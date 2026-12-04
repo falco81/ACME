@@ -18,7 +18,16 @@ const { chromium } = require('playwright');
 const path = require('path');
 
 const CONTRAST = () => {
-  const parse = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(parseFloat); return {r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1}; };
+  /* any computed colour (rgb(), oklch(), color(srgb ...)) as 0-255 sRGB and alpha: the canvas
+     converts, and theme.css's colours come back from getComputedStyle in their own space */
+  const ink = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+  const parse = c => {
+    if (!c || c === 'transparent') return {r: 0, g: 0, b: 0, a: 0};
+    ink.clearRect(0, 0, 1, 1); ink.fillStyle = c; ink.fillRect(0, 0, 1, 1);
+    const d = ink.getImageData(0, 0, 1, 1).data;
+    const a = d[3] / 255;
+    return {r: d[0], g: d[1], b: d[2], a};          // ImageData is not premultiplied
+  };
   const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
   const blend = (t, b) => ({r: t.r * t.a + b.r * (1 - t.a), g: t.g * t.a + b.g * (1 - t.a), b: t.b * t.a + b.b * (1 - t.a), a: 1});
   window.__ratio = e => {

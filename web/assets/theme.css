@@ -1,0 +1,141 @@
+/* theme.css - the colours, the faces, the type scale, the radii and the elevation of every page,
+   said once (the Spectro design system's tokens). Loaded before acme.css and every page's own
+   stylesheet; nothing else names a colour - tools/ui_lint.py says where one does. See docs/ui.md.
+
+   Every colour has a light and a dark value (light-dark()); which one shows is the page's
+   color-scheme, set by data-theme on <html>: "dark" (the default), "light", or "system"
+   (the device's own choice). */
+
+@font-face {
+  font-family: "zalando-sans";
+  src: url("fonts/zalando-sans.woff2") format("woff2-variations");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+/* The space from a system face: Zalando Sans's tabular figures (font-variant-numeric:
+   tabular-nums, set on every table cell) widen its space to a figure's width too, and
+   "went well" read "went  well". The space draws nothing, so only its width comes from here;
+   with none of these faces installed the browser falls back to Zalando Sans's own. */
+@font-face {
+  font-family: "zalando-sans";
+  src: local("Arial"), local("Helvetica"), local("Liberation Sans"), local("DejaVu Sans");
+  font-weight: 100 900; font-style: normal; unicode-range: U+0020;
+}
+@font-face {
+  font-family: "roboto-mono";
+  src: url("fonts/roboto-mono.woff2") format("woff2-variations");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+
+:root { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="system"] { color-scheme: light dark; }
+
+:root {
+  /* ---- Surfaces: the page, a card on it, a hover, a nested field, a control, a popover ---- */
+  --surface-base:         light-dark(oklch(93% 0.01024 250), oklch(13% 0.01842 250));
+  --surface-main:         light-dark(oklch(99% 0.00419 250), oklch(20% 0.00962 250));
+  --surface-main-dim:     light-dark(oklch(96% 0.00819 250), oklch(23% 0.01566 250));
+  --surface-main-variant: light-dark(oklch(95% 0.0128 250),  oklch(25% 0.01566 250));
+  --surface-control:      light-dark(oklch(100% 0.00655 250), oklch(28% 0.01331 250));
+  --surface-front:        light-dark(oklch(100% 0.00819 250), oklch(26% 0.01566 250));
+
+  /* ---- Text ---- */
+  --text-primary:           light-dark(oklch(20% 0.01 250), oklch(96% 0.004 250));
+  --text-secondary:         light-dark(oklch(44% 0.012 250), oklch(78% 0.01 250));
+  --text-secondary-variant: light-dark(oklch(50% 0.012 250), oklch(70% 0.012 250));
+  /* text on a solid status or brand fill: the dark theme's fills are light, the light's deep */
+  --text-on-solid:          light-dark(oklch(100% 0 0), oklch(18% 0.02 250));
+
+  /* ---- Brand and status ---- */
+  --brand-primary:      light-dark(oklch(49% 0.20 255), oklch(74% 0.15 250));
+  --brand-secondary:    light-dark(oklch(52% 0.16 55),  oklch(76% 0.14 55));
+  --status-success:     light-dark(oklch(50% 0.15 146), oklch(74% 0.17 146));
+  --status-warning:     light-dark(oklch(50% 0.12 70),  oklch(78% 0.14 80));
+  --status-error:       light-dark(oklch(52% 0.20 27),  oklch(70% 0.18 25));
+  --status-information: light-dark(oklch(50% 0.16 245), oklch(74% 0.14 240));
+  --status-violet:      light-dark(oklch(50% 0.18 300), oklch(76% 0.13 300));
+
+  /* the quiet badge: a tinted surface and the text on it */
+  --surface-green-subtle:     light-dark(oklch(93% 0.05 146), oklch(30% 0.06 146));
+  --surface-amber-subtle:     light-dark(oklch(94% 0.06 85),  oklch(31% 0.06 80));
+  --surface-red-subtle:       light-dark(oklch(93% 0.04 27),  oklch(30% 0.07 25));
+  --surface-blue-subtle:      light-dark(oklch(93% 0.04 245), oklch(30% 0.06 245));
+  --surface-violet-subtle:    light-dark(oklch(93% 0.04 300), oklch(30% 0.06 300));
+  --surface-neutral-subtle:   light-dark(oklch(92% 0.008 250), oklch(30% 0.012 250));
+  --text-on-green-subtle:     light-dark(oklch(36% 0.10 146), oklch(88% 0.10 146));
+  --text-on-amber-subtle:     light-dark(oklch(40% 0.09 70),  oklch(90% 0.10 85));
+  --text-on-red-subtle:       light-dark(oklch(42% 0.15 27),  oklch(88% 0.08 25));
+  --text-on-blue-subtle:      light-dark(oklch(40% 0.13 250), oklch(88% 0.07 245));
+  --text-on-violet-subtle:    light-dark(oklch(42% 0.15 300), oklch(88% 0.07 300));
+  --text-on-neutral-subtle:   light-dark(oklch(36% 0.012 250), oklch(86% 0.01 250));
+
+  /* categories (teams, kinds, places): a colour that only tells one thing from another */
+  --cat-teal:   light-dark(oklch(52% 0.10 185), oklch(80% 0.12 185));
+  --cat-cyan:   light-dark(oklch(52% 0.10 215), oklch(80% 0.11 215));
+  --cat-indigo: light-dark(oklch(50% 0.16 275), oklch(74% 0.13 275));
+  --cat-pink:   light-dark(oklch(54% 0.18 350), oklch(77% 0.14 350));
+  --cat-rose:   light-dark(oklch(54% 0.18 15),  oklch(75% 0.14 15));
+  --cat-lime:   light-dark(oklch(52% 0.14 130), oklch(84% 0.17 130));
+  --cat-brown:  light-dark(oklch(50% 0.08 55),  oklch(74% 0.08 55));
+
+  /* ---- Lines ---- */
+  --border-subtle:  light-dark(oklch(25% 0.05 250 / 0.09), oklch(85% 0.02 250 / 0.08));
+  --border:         light-dark(oklch(25% 0.05 250 / 0.16), oklch(85% 0.02 250 / 0.14));
+  --border-strong:  light-dark(oklch(25% 0.05 250 / 0.28), oklch(85% 0.02 250 / 0.24));
+  --border-shiny:   light-dark(oklch(100% 0 0 / 0.6), oklch(100% 0 0 / 0.07));
+
+  /* ---- Depth: the colour of a shadow, a raised card, a sunken field ---- */
+  --shadow: light-dark(oklch(25% 0.04 250), oklch(0% 0 0));
+  --sheen: oklch(100% 0 0);
+  --elevation:
+    0 1px 2px color-mix(in oklch, var(--shadow) 10%, transparent),
+    0 2px 6px -1px color-mix(in oklch, var(--shadow) 8%, transparent);
+  --elevation-raised:
+    0 4px 10px -2px color-mix(in oklch, var(--shadow) 16%, transparent),
+    0 12px 28px -6px color-mix(in oklch, var(--shadow) 22%, transparent);
+  --embossment: inset 0 1px 2px color-mix(in oklch, var(--shadow) 10%, transparent);
+  --focus-ring: 0 0 0 2px var(--surface-main), 0 0 0 4px var(--brand-primary);
+
+  /* ---- Faces ---- */
+  --font-stack-main:      "zalando-sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-stack-monospace: "roboto-mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-axes-body: "wdth" 94;
+  --font-axes-headings: "wdth" 104;
+
+  /* ---- Type scale (px): 10 12 13 16 19 22 27 32, and 40 / 48 for a figure on its own ---- */
+  --font-size-xs: 10px; --font-size-s: 12px; --font-size-m: 13px; --font-size-l: 16px;
+  --font-size-xl: 19px; --font-size-2xl: 22px; --font-size-3xl: 27px; --font-size-4xl: 32px;
+
+  /* ---- Radii: subtle (a chip), default (a control), strong (a card), pill ---- */
+  --radius-subtle: 4px; --radius: 6px; --radius-strong: 12px; --radius-pill: 999px;
+
+  /* ---- ACME's own names for all of the above (what the stylesheets use) ---- */
+  --face:   var(--font-stack-main);
+  --mono:   var(--font-stack-monospace);
+  --bg:     var(--surface-base);
+  --panel:  var(--surface-main);
+  --panel2: var(--surface-main-variant);
+  --line:   var(--border);
+  --tx:     var(--text-primary);
+  --tx-dim: var(--text-secondary);
+  --tx-mut: var(--text-secondary-variant);
+  --on-solid: var(--text-on-solid);
+  --ok:     var(--status-success);
+  --warn:   var(--status-warning);
+  --crit:   var(--status-error);
+  --info:   var(--status-information);
+  --accent: var(--brand-primary);
+  --violet: var(--status-violet);
+  --load:   var(--brand-secondary);
+  --ok-bg:     color-mix(in oklch, var(--status-success) 14%, transparent);
+  --warn-bg:   color-mix(in oklch, var(--status-warning) 14%, transparent);
+  --crit-bg:   color-mix(in oklch, var(--status-error) 14%, transparent);
+  --info-bg:   color-mix(in oklch, var(--status-information) 14%, transparent);
+  --violet-bg: color-mix(in oklch, var(--status-violet) 14%, transparent);
+  --r: var(--radius-strong);
+}
+
+/* The faces, on everything that does not ask for another. */
+body { font-family: var(--font-stack-main); font-variation-settings: var(--font-axes-body); }
+h1, h2, h3, h4 { font-variation-settings: var(--font-axes-headings); }
+.mono, code, kbd, pre, samp { font-family: var(--font-stack-monospace); font-variation-settings: normal; }

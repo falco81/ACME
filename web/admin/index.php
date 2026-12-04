@@ -663,15 +663,17 @@ $site    = (string) ($initial['site'] ?? '');
 $title   = $site !== '' ? $site . ' · ACME' : 'acme';
 $lang    = acme_lang_pick($me, (string) ($health['lang'] ?? 'cs'));
 $load    = $lang !== 'en' && acme_lang_pack($lang) !== null;
+$theme   = acme_theme_pick($me);
+acme_theme_remember($me, $theme);
 if ($me && ($_COOKIE['acme_lang'] ?? '') !== $lang) {
     setcookie('acme_lang', $lang, ['expires' => time() + 365 * 86400, 'path' => '/',
               'secure' => acme_https(), 'httponly' => false, 'samesite' => 'Strict']);
 }
 ?>
 <!doctype html>
-<html lang="<?= h($lang) ?>" class="app-shell-root<?= $load ? ' i18n-wait' : '' ?>">
+<html lang="<?= h($lang) ?>" data-theme="<?= h($theme) ?>" class="app-shell-root<?= $load ? ' i18n-wait' : '' ?>">
 <head>
-<?php acme_head($title, $lang, $load, $nonce, '/'); ?>
+<?php acme_head($title, $lang, $load, $nonce, '/', $theme); ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/certs.css')): ?>
 <link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/certs.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/certs.css')) ?>">
 <?php endif; ?>
@@ -940,13 +942,11 @@ if ($me && ($_COOKIE['acme_lang'] ?? '') !== $lang) {
 
 <!-- ===================== Overview ===================== -->
 <section class="panel" id="tab-overview">
-  <!-- As in otp: the product's own tiles first (here the certificates, drawn by
-       certs.js in front of isemon), then the server's, then what certs.js draws. -->
+  <!-- As in otp: the product's own tiles first (the certificates, drawn by certs.js), then
+       the server's in a strip of their own - isemon's with them - then what certs.js draws. -->
   <div class="grid top" id="ov-row1">
-    <div class="card metric warn" id="card-isemon"><div class="label">isemon</div>
-      <div class="value" id="m-isemon">–</div><div class="sub" id="m-isemon-sub">&nbsp;</div></div>
   </div>
-  <div class="grid top" style="margin-top:14px">
+  <div class="grid top ov-strip" id="ov-row2">
     <div class="card metric ok" id="card-server"><div class="label">This server</div>
       <div class="value" id="m-server">–</div><div class="sub" id="m-server-sub">&nbsp;</div></div>
     <div class="card metric info" id="card-cluster"><div class="label">High availability</div>
@@ -955,6 +955,8 @@ if ($me && ($_COOKIE['acme_lang'] ?? '') !== $lang) {
       <div class="value" id="m-db">–</div><div class="sub" id="m-db-sub">&nbsp;</div></div>
     <div class="card metric ok" id="card-maint"><div class="label">Maintenance and upgrades</div>
       <div class="value" id="m-maint">–</div><div class="sub" id="m-maint-sub">&nbsp;</div></div>
+    <div class="card metric warn" id="card-isemon"><div class="label">isemon</div>
+      <div class="value" id="m-isemon">–</div><div class="sub" id="m-isemon-sub">&nbsp;</div></div>
   </div>
   <div id="ov-certs" style="margin-top:14px"></div>
 </section>

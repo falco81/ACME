@@ -1093,6 +1093,23 @@ function showMe() {
     };
     lsec.appendChild(formField('The language of these pages', lang));
 
+    /* The colour scheme: dark (the default), light, or the device's own - kept with the account
+       and in a cookie, so the sign-in page and the portal come in it too; no reload needed. */
+    var tsec = el('div', 'me-sec');
+    tsec.appendChild(el('h3', '', 'Appearance'));
+    body.appendChild(tsec);
+    var theme = selectBox([['dark', 'Dark'], ['light', 'Light'], ['system', 'As the device']],
+                          document.documentElement.getAttribute('data-theme') || 'dark');
+    theme.onchange = function () {
+      var want = theme.value;
+      api('prefs', {theme: want}).then(function () {
+        document.documentElement.setAttribute('data-theme', want);
+        document.cookie = 'acme_theme=' + want + '; path=/; max-age=31536000; SameSite=Strict'
+          + (location.protocol === 'https:' ? '; Secure' : '');
+      }).catch(oops);
+    };
+    tsec.appendChild(formField('The colours of these pages', theme));
+
     /* Passkeys - Face ID, Touch ID (1.0.53): while a passkey is a way of the second step, the
        account's own - listed, renamed, taken away, one of this device added. */
     if (ME.passkeys_on) body.appendChild(meSecPasskeys());
@@ -2650,14 +2667,18 @@ function drawSettings() {
 /* Name, control, then the words, each in its own row of the grid, so every
    box on a row starts at the same height even where one name takes two
    lines (1.0.20). */
-/* What a setting does, in three lines at most (1.0.156): a click opens the
+/* What a setting does, in two lines at most (1.0.156): a click opens the
    rest in place; the whole is on the name and its (i) as well. */
 function saysClamped(words) {
   var box = saysBlock(words);
   box.classList.add('clamp');
   box.addEventListener('click', function () { box.classList.toggle('open'); });
-  /* Marked once drawn, so only a text that is cut looks like one. */
-  setTimeout(function () { if (box.scrollHeight > box.clientHeight + 2) box.classList.add('cut'); }, 0);
+  /* Marked once it is seen (and again when its width changes), so only a text
+     that is cut looks like one - at drawing time it is not on the page yet. */
+  foldMeasured(box, function () {
+    if (!box.isConnected || !box.clientHeight || box.classList.contains('open')) return;
+    box.classList.toggle('cut', box.scrollHeight > box.clientHeight + 2);
+  });
   return box;
 }
 function settingItem(s) {
@@ -14101,7 +14122,7 @@ function txEditable(ed, f, doc) {
       ed.style.outline = on ? '2px solid #2563eb' : (ed._hover ? '1px dashed #60a5fa' : (changed ? '1px dashed #f59e0b' : '1px dashed transparent'));
       ed.style.outlineOffset = '3px';
       ed.style.borderRadius = '3px';
-      ed.style.background = on ? 'rgba(37,99,235,.06)' : '';
+      ed.style.background = on ? 'color-mix(in oklch, var(--accent) 6%, transparent)' : '';
     }
     ed.classList.toggle('tx-changed', changed);
     if (ed._mark2) ed._mark2(changed);

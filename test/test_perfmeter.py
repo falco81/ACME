@@ -219,7 +219,7 @@ class Cluster(unittest.TestCase):
 
 class Choices(unittest.TestCase):
     def test_the_choice_is_kept_with_the_account(self):
-        self.assertIn("prefs.update(h.store.clean_prefs({k: b[k] for k in ('hload', 'hpanel') if k in b}))",
+        self.assertIn("prefs.update(h.store.clean_prefs({k: b[k] for k in ('hload', 'hpanel', 'theme') if k in b}))",
                       read('acmelib', 'engine', '355_editing_the_columns_switched.py'))
 
     def test_off_unless_chosen_and_only_known_ones(self):

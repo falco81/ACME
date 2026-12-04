@@ -342,6 +342,7 @@ if ($gate !== null) {
     $me = null;
 }
 $lang = acme_lang_pick(null, (string) ($info['lang'] ?? 'cs'));
+$theme = acme_theme_pick(null);
 $load = $lang !== 'en' && acme_lang_pack($lang) !== null;
 $title = (string) ($info['title'] ?? '');
 /* Signing in with Windows (1.0.99): the button, tried by itself, or no password at all. */
@@ -365,9 +366,9 @@ if ($title_ours) {
 }
 ?>
 <!doctype html>
-<html lang="<?= h($lang) ?>" class="app-shell-root<?= $load ? ' i18n-wait' : '' ?>">
+<html lang="<?= h($lang) ?>" data-theme="<?= h($theme) ?>" class="app-shell-root<?= $load ? ' i18n-wait' : '' ?>">
 <head>
-<?php acme_head($title, $lang, $load, $nonce, '/'); ?>
+<?php acme_head($title, $lang, $load, $nonce, '/', $theme); ?>
 <?php if ($me && is_file(__DIR__ . '/assets/certs-portal.js')):
     /* The certificate manager's own pieces (names, days left, states), as the administration has them. */
     foreach (['certs.css', 'certs-portal.css', 'portal-teams.css', 'ctxmenu.css', 'calendar.css'] as $css):

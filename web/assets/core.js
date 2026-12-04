@@ -2289,7 +2289,7 @@ function nativeTipsAway(root) {
     t.parentNode.removeChild(t);
   });
 }
-/* Long explaining paragraphs - a pane's lede, a card's note - in three lines
+/* Long explaining paragraphs - a pane's lede, a card's note - in two lines
    (1.0.157): a click opens the rest in place, and the whole is in the page's
    panel on the pointer. Never a warning or an error, nor one with a link or a
    button in it, nor anything in a dialog: those are read whole. */
@@ -2316,20 +2316,23 @@ function longWordsFolded(root) {
       }
     };
     p.addEventListener('click', function () { p.classList.toggle('open'); });
-    /* Measured when it is seen and whenever its size changes - a pane drawn
-       hidden has nothing to measure yet, and the page's language makes a
-       text longer or shorter. */
-    if (typeof ResizeObserver === 'function') {
-      if (!FOLD_SEEN) FOLD_SEEN = new ResizeObserver(function (rows) {
-        rows.forEach(function (r) { if (r.target._foldMark) r.target._foldMark(); });
-      });
-      p._foldMark = mark;
-      FOLD_SEEN.observe(p);
-    } else {
-      setTimeout(mark, 60);
-      setTimeout(mark, 800);
-    }
+    foldMeasured(p, mark);
   });
+}
+/* Run mark(node) when the node is seen and whenever its size changes - a pane
+   drawn hidden has nothing to measure yet, and the page's language makes a
+   text longer or shorter. */
+function foldMeasured(node, mark) {
+  if (typeof ResizeObserver === 'function') {
+    if (!FOLD_SEEN) FOLD_SEEN = new ResizeObserver(function (rows) {
+      rows.forEach(function (r) { if (r.target._foldMark) r.target._foldMark(); });
+    });
+    node._foldMark = mark;
+    FOLD_SEEN.observe(node);
+  } else {
+    setTimeout(mark, 60);
+    setTimeout(mark, 800);
+  }
 }
 (function () {
   if (typeof MutationObserver !== 'function' || typeof document === 'undefined') return;

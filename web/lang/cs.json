@@ -81783,6 +81783,26 @@
   "z_4142": {
    "source": "the realm in other letters - not taken",
    "text": "realm jinými písmeny - nepřijme se"
+  },
+  "zui_01": {
+   "source": "Appearance",
+   "text": "Vzhled"
+  },
+  "zui_02": {
+   "source": "The colours of these pages",
+   "text": "Barvy těchto stránek"
+  },
+  "zui_03": {
+   "source": "Dark",
+   "text": "Tmavé"
+  },
+  "zui_04": {
+   "source": "Light",
+   "text": "Světlé"
+  },
+  "zui_05": {
+   "source": "As the device",
+   "text": "Podle zařízení"
   }
  },
  "patterns": {

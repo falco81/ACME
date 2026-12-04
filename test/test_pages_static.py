@@ -558,7 +558,8 @@ class WhatHappensLayout(unittest.TestCase):
         # a code block with no heading as tall as an http line: its copy button not on its edge
         self.assertIn('.rp-code > pre:first-child{box-sizing:border-box;min-height:42px;', css)
         # a long address wraps under the buttons, which stay at the top
-        self.assertIn('.rp-method{flex:none;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:5px 7px;margin-top:5.5px;', css)
+        # (a 22 px chip: its middle on the address's first line, 16 px down)
+        self.assertIn('.rp-method{flex:none;font:700 12px/1 var(--mono);padding:5px 7px;margin-top:5px;', css)
         # one gap in a column: no extra margins of the chips or a folded part
         self.assertIn('.rp-conn{display:flex;flex-wrap:wrap;gap:6px;margin:0}', css)
         self.assertIn('.rp-withconn{display:flex;flex-direction:column;gap:6px;min-width:0}', css)

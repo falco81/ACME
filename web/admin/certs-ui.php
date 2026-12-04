@@ -36,7 +36,7 @@ function acme_certs_tab_buttons(): void
           title="How names are proved to an ACME CA: DNS-01 through acme's own DNS server or your DNS provider, HTTP-01 here or on your web servers over SSH.">Validation</button>
   <button role="tab" aria-selected="false" data-tab="targets" data-icon="net" data-cicon="target"
           title="Where certificates go: Linux servers over SSH, F5, NetScaler, MikroTik, FortiGate and the rest - and what is deployed on each.">Targets</button>
-  <button role="tab" aria-selected="false" data-tab="tests" data-icon="check" data-cicon="proof"
+  <button role="tab" aria-selected="false" data-tab="tests" data-icon="pulse" data-cicon="pulse"
           title="Tests of what the servers really serve: HTTPS, SMTP, RDP, LDAP… - defined here, attached to certificates, run after each deployment and by themselves.">Tests</button>
   <button role="tab" aria-selected="false" data-tab="jobs" data-icon="history" data-cicon="job"
           title="Every piece of work - an issue, a renewal, a deployment, a test - with each of its steps. Running ones update by themselves.">Jobs<span class="count" id="tabn-jobs"></span></button>

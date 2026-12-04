@@ -204,6 +204,30 @@ function acme_lang_pick(?array $me, string $default): string
     return ($want !== '' && isset($langs[$want])) ? $want : 'en';
 }
 
+/** The colour scheme a page is drawn in: "dark" (the default), "light", or "system" (the
+    device's own choice) - the person's own choice, then this browser's cookie. */
+function acme_theme_pick(?array $me): string
+{
+    $want = '';
+    if ($me && isset($me['prefs']) && is_array($me['prefs'])) {
+        $want = (string) ($me['prefs']['theme'] ?? '');
+    }
+    if ($want === '') {
+        $want = (string) ($_COOKIE['acme_theme'] ?? '');
+    }
+    return in_array($want, ['dark', 'light', 'system'], true) ? $want : 'dark';
+}
+
+/** Keep the browser's cookie in step with a signed-in person's choice, so that the pages drawn
+    before anybody signs in (and the portal) come in the same scheme. */
+function acme_theme_remember(?array $me, string $theme): void
+{
+    if ($me && ($_COOKIE['acme_theme'] ?? '') !== $theme) {
+        setcookie('acme_theme', $theme, ['expires' => time() + 365 * 86400, 'path' => '/',
+                  'secure' => acme_https(), 'httponly' => false, 'samesite' => 'Strict']);
+    }
+}
+
 /** Answer `?api=lang` - one language's texts as a script - and stop. */
 function acme_serve_lang(): void
 {
@@ -283,11 +307,14 @@ function acme_guard_post(): void
     }
 }
 
-/** The head of a page: the language, the words-swapper, the style. */
-function acme_head(string $title, string $lang, bool $load, string $nonce, string $base): void
+/** The head of a page: the language, the words-swapper, the style (theme.css's tokens first,
+    then acme.css); $theme is acme_theme_pick()'s, for the browser's own chrome. */
+function acme_head(string $title, string $lang, bool $load, string $nonce, string $base,
+                   string $theme = 'dark'): void
 {
     $langs = acme_langs();
     $v = ACME_VERSION . '-' . (int) @filemtime(__DIR__ . '/assets/acme.css')
+       . '-' . (int) @filemtime(__DIR__ . '/assets/theme.css')
        . '-' . (int) @filemtime(__DIR__ . '/assets/core.js');
     echo "<meta charset=\"utf-8\">\n";
     echo "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n";
@@ -304,7 +331,16 @@ function acme_head(string $title, string $lang, bool $load, string $nonce, strin
     echo '<meta name="apple-mobile-web-app-capable" content="yes">' . "\n";
     echo '<meta name="mobile-web-app-capable" content="yes">' . "\n";
     echo '<meta name="apple-mobile-web-app-status-bar-style" content="black">' . "\n";
-    echo '<meta name="theme-color" content="#161b22">' . "\n";
+    // the browser's chrome in the colour of a card (theme.css's --surface-main, light and dark)
+    $chrome = ['dark' => '#1c2024', 'light' => '#f6f9fb'];
+    if ($theme === 'system') {
+        foreach ($chrome as $scheme => $hex) {
+            echo '<meta name="theme-color" media="(prefers-color-scheme: ' . $scheme . ')" content="'
+               . $hex . '">' . "\n";
+        }
+    } else {
+        echo '<meta name="theme-color" content="' . $chrome[$theme === 'light' ? 'light' : 'dark'] . '">' . "\n";
+    }
     if ($load) {
         echo '<script nonce="' . h($nonce) . '" src="?api=lang&amp;code=' . h(rawurlencode($lang))
            . '&amp;v=' . (int) ($langs[$lang]['mtime'] ?? 0) . '"></script>' . "\n";
@@ -314,6 +350,8 @@ function acme_head(string $title, string $lang, bool $load, string $nonce, strin
        . '; window.ACME_LANG = ' . json_encode($lang) . ";</script>\n";
     echo '<script nonce="' . h($nonce) . '" src="' . h($base) . 'assets/i18n.js?v=' . h($v)
        . '"></script>' . "\n";
+    echo '<link rel="stylesheet" nonce="' . h($nonce) . '" href="' . h($base) . 'assets/theme.css?v='
+       . h($v) . '">' . "\n";
     echo '<link rel="stylesheet" nonce="' . h($nonce) . '" href="' . h($base) . 'assets/acme.css?v='
        . h($v) . '">' . "\n";
 }

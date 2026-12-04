@@ -2576,7 +2576,6 @@ function build(row, d, opts) {
     /* a terminal window: its title says what it is, the lines below it */
     var term = el('div', 'pb-term');
     var tb = el('div', 'pb-term-bar');
-    tb.appendChild(noI18n(el('span', 'pb-term-dots', '')));
     refs.termT = noI18n(el('span', 'pb-term-t', ''));
     tb.appendChild(refs.termT);
     refs.termN = el('span', 'pb-term-n', '');

@@ -316,6 +316,8 @@ def list_position(v):
 
 # Letters of any language (1.0.153): an administrator from the directory whose
 # account is called žofie could not sign in - the name was refused.
+# The pages' colour schemes a person can choose (prefs['theme']); web/acme-page.php knows them too.
+UI_THEMES = ('dark', 'light', 'system')
 ACCOUNT_NAME_RE = re.compile(r'[^\W_][\w.@\\-]{0,120}\Z')
 
 
@@ -758,6 +760,11 @@ class Storage(object):
             if str(prefs['lang']) not in ('cs', 'en'):
                 raise ValueError('no such language here: %s' % prefs['lang'])
             out['lang'] = str(prefs['lang'])
+        # The colour scheme of the pages: dark (the default), light, or the device's own.
+        if 'theme' in prefs:
+            if str(prefs['theme']) not in UI_THEMES:
+                raise ValueError('theme is one of %s' % ', '.join(UI_THEMES))
+            out['theme'] = str(prefs['theme'])
         # The performance meter in the header (1.0.48): its look and the style of its details;
         # off unless chosen.
         for k, allowed in (('hload', HLOAD_LOOKS), ('hpanel', HLOAD_PANELS)):

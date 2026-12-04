@@ -2,18 +2,18 @@
    of isemon's stylesheet (isemon 1.10.276) acme.css does not carry: a value
    beside its name (.kv), and the steps of a guide. Scoped to the card and its
    popups, so nothing else on the page changes. */
-.sshk.card{margin:4px 0 0;padding:16px 18px;border:1px solid var(--line);border-radius:14px;
+.sshk.card{margin:4px 0 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;
   background:var(--panel)}
-.sshk.card > h2{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;font-size:15px}
+.sshk.card > h2{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;font-size:13px}
 .sshk.card > h2 .right{margin-left:auto;font-size:13px;font-weight:500;color:var(--tx-dim)}
 .sshk > p.note{margin:0 0 10px}
 /* ---- what a value looks like beside its name (isemon) ------------------- */
 .sshk .kv{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;
-    font-size:14px;gap:12px;border-bottom:1px solid rgba(38,44,55,.5)}
+    font-size:13px;gap:12px;border-bottom:1px solid color-mix(in oklch, var(--line) 50%, transparent)}
 .sshk .kv:last-child{border-bottom:0}
 .sshk .kv .k{color:var(--tx-dim)} .sshk .kv .v{font-weight:600;text-align:right;word-break:break-word}
 .sshk .kv .d{display:block;color:var(--tx-mut);font-size:12px;font-weight:400}
-.sshk .kv .v.sshk-fp .mono{font-size:12.5px}
+.sshk .kv .v.sshk-fp .mono{font-size:12px}
 .sshk .sshk-draft{margin:8px 0 0;color:var(--warn)}
 /* a box inside a card: one job, set apart from the rest of it (isemon) */
 .sshk .subpanel{border:1px solid var(--line);border-radius:12px;background:var(--panel2);
@@ -21,19 +21,19 @@
 .sshk .subpanel > p.note:first-child{margin-top:0}
 .sshk .btnrow{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
 .sshk .btnrow .spacer{flex:1}
-.sshk .btnhelp{color:var(--tx-mut);font-size:12.5px;margin:6px 0 4px}
+.sshk .btnhelp{color:var(--tx-mut);font-size:12px;margin:6px 0 4px}
 /* ---- the guide (isemon's .guide-step ...) -------------------------------- */
 .sshk-guide .guide-step{margin:0 0 16px}
 .sshk-guide .guide-head{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:6px}
 .sshk-guide .guide-n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
-  border-radius:50%;background:var(--info-bg);color:var(--info);font-size:12.5px;flex:none}
+  border-radius:50%;background:var(--info-bg);color:var(--info);font-size:12px;flex:none}
 .sshk-guide .guide-words{color:var(--tx-dim);line-height:1.55;padding-left:34px}
 .sshk-guide .guide-words ul{margin:6px 0 6px 18px;padding:0}
 .sshk-guide .guide-words li{margin:2px 0}
 .sshk-guide .guide-code{position:relative;margin:8px 0 0 34px}
 .sshk-guide .guide-code pre{margin:0;padding-right:84px}
 .sshk-guide .guide-code .btn{position:absolute;top:6px;right:6px}
-.sshk-guide .guide-note{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--panel2);
+.sshk-guide .guide-note{margin:0 0 14px;padding:10px 12px;border-radius:6px;background:var(--panel2);
   color:var(--tx-dim);line-height:1.55}
 .sshk-guide .guide-note.warn{background:var(--warn-bg);color:var(--tx)}
 /* the steps of Try reaching it */
@@ -51,20 +51,20 @@
    filled red and blue acme's pages use elsewhere. Inside the card only. */
 .sshk .btn.danger{background:var(--panel2);border-color:var(--line);color:var(--tx)}
 .sshk .btn.danger:hover:not(:disabled){background:var(--panel2);border-color:var(--crit);color:var(--crit)}
-.sshk .btn.primary{background:var(--info-bg);border-color:rgba(88,166,255,.35);color:var(--info)}
+.sshk .btn.primary{background:var(--info-bg);border-color:color-mix(in oklch, var(--info) 35%, transparent);color:var(--info)}
 .sshk .btn.primary:hover:not(:disabled){background:var(--info-bg);border-color:var(--info);color:var(--info)}
 .sshk .btn.primary svg{opacity:.85}
 
 /* the host keys Try reaching it saw, and what was done with them in the form */
 .sshk-hk{margin:10px 0 12px}
 .sshk-hk > h4{margin:0 0 6px}
-.sshk-hk .note{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--panel2)}
-.sshk-hk .note.good{background:var(--ok-bg, var(--panel2));border-left:3px solid var(--ok)}
+.sshk-hk .note{margin:0 0 8px;padding:10px 12px;border-radius:6px;background:var(--panel2)}
+.sshk-hk .note.good{background:var(--ok-bg);border-left:3px solid var(--ok)}
 .sshk-hk .note.warn{background:var(--warn-bg);border-left:3px solid var(--warn)}
 .sshk-hk .note p{margin:2px 0 6px}
-.sshk-hk-fp{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;font-size:12.5px;margin:2px 0}
+.sshk-hk-fp{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;font-size:12px;margin:2px 0}
 .sshk-hk-fp .mono{word-break:break-all}
 .sshk-hk-pair{display:flex;gap:10px;align-items:baseline;margin:4px 0}
-.sshk-hk-pair .k{color:var(--tx-dim);min-width:90px;font-size:12.5px}
+.sshk-hk-pair .k{color:var(--tx-dim);min-width:90px;font-size:12px}
 .sshk-hk .btnrow{display:flex;gap:9px;margin-top:8px}
 .ct-fform .sshk-hk-changed textarea,.ct-fform .sshk-hk-changed input{border-color:var(--ok)}

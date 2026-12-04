@@ -14,7 +14,7 @@
 .dnss-ask input{flex:1;min-width:200px}
 .dnss-ask select{width:auto}
 .dnss-result .dnss-head{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;
-  padding:8px 12px;border-radius:10px;margin:0 0 10px;border:1px solid var(--line)}
+  padding:8px 12px;border-radius:6px;margin:0 0 10px;border:1px solid var(--line)}
 .dnss-result .dnss-head.good{background:var(--ok-bg);border-color:transparent}
 .dnss-result .dnss-head.bad{background:var(--crit-bg);border-color:transparent}
 .dnss-result .dnss-tries{margin:0 0 12px}

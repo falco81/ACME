@@ -24,6 +24,7 @@
   on the list just hidden - Tab began again at the top of the page.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -46,9 +47,33 @@ def src(rel):
         return f.read()
 
 
-def lum(hexc):
-    c = [int(hexc[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+OKLCH = r'oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)'
+
+
+def oklch_to_srgb(lightness, chroma, hue):
+    """An OKLCH colour as gamma-encoded sRGB, each channel 0..1 (clipped to the gamut)."""
+    a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+    l_ = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m_ = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s_ = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    lin = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+           -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+           -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
+    enc = lambda x: 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+    return tuple(min(1.0, max(0.0, enc(x))) for x in lin)
+
+
+def theme_tokens():
+    """theme.css's light-dark() colours: {name: (light sRGB, dark sRGB)}."""
+    pat = r'--([\w-]+):\s*light-dark\(' + OKLCH + r',\s*' + OKLCH + r'\)'
+    return {m[0]: (oklch_to_srgb(float(m[1]) / 100, float(m[2]), float(m[3])),
+                   oklch_to_srgb(float(m[4]) / 100, float(m[5]), float(m[6])))
+            for m in re.findall(pat, src('web/assets/theme.css'))}
+
+
+def lum(rgb):
+    """WCAG relative luminance of gamma-encoded sRGB (0..1 channels)."""
+    c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in rgb]
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 
 
@@ -79,21 +104,20 @@ class Source(unittest.TestCase):
         self.assertEqual(core.count('modalAria();'), 2)
 
     def test_tokens_aa(self):
+        """The greys, the violet on its chip and the warning's amber: 4.5:1 in either scheme."""
         css = src('web/assets/acme.css')
-        root = css[css.index(':root{'):css.index('*{box-sizing')]
-        tok = dict(re.findall(r'--([\w-]+):(#[0-9a-fA-F]{6})', root))
-        for bg in ('bg', 'panel', 'panel2'):
-            self.assertGreaterEqual(ratio(tok['tx-mut'], tok[bg]), 4.5, bg)
-            self.assertGreaterEqual(ratio(tok['tx-dim'], tok[bg]), 4.5, bg)
+        tok = theme_tokens()
+        for scheme in (0, 1):                       # light-dark(): light first
+            col = {n: pair[scheme] for n, pair in tok.items()}
+            for bg in ('surface-base', 'surface-main', 'surface-main-variant', 'surface-main-dim'):
+                for fg in ('text-secondary', 'text-secondary-variant', 'status-warning',
+                           'status-information', 'status-violet'):
+                    self.assertGreaterEqual(ratio(col[fg], col[bg]), 4.5, (scheme, fg, bg))
+            # the violet words on their chip (--violet-bg: 14 % of it) on a panel
+            for bg in ('surface-main', 'surface-main-variant'):
+                chip = tuple(v * .14 + b * .86 for v, b in zip(col['status-violet'], col[bg]))
+                self.assertGreaterEqual(ratio(col['status-violet'], chip), 4.5, (scheme, bg))
         self.assertIn(':where(a:link, a:visited){color:var(--info)}', css)
-        # the violet words on their chip (--violet-bg: 14 % of it) on a panel
-        v = tok['violet']
-        bgv = re.search(r'--violet-bg:rgba\((\d+),(\d+),(\d+),([\d.]+)\)', root)
-        rgb, a = [int(bgv.group(i)) for i in (1, 2, 3)], float(bgv.group(4))
-        for bg in ('panel', 'panel2'):
-            base = [int(tok[bg][i:i + 2], 16) for i in (1, 3, 5)]
-            chip = '#' + ''.join('%02x' % round(c * a + b * (1 - a)) for c, b in zip(rgb, base))
-            self.assertGreaterEqual(ratio(v, chip), 4.5, (bg, chip))
 
     def test_column_menu_keys(self):
         js = src('web/assets/cols.js')
