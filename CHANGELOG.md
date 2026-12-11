@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.166 - not released
+
 ## 1.0.165 - 2026-12-11
 
 - Microsoft AD CS: a **standalone CA** (no Active Directory, no templates - e.g. on a server outside the domain) in all three sources - Web Enrollment, RPC and through acme-agent. *Kind of CA* → *Standalone CA*: no template asked for, the request sent without the `CertificateTemplate` attribute (the other attributes still go), a waiting request fetched later as before. Through the agent its policy allows it with `acme-agent allow adcs "HOST\CA Name" template=-` (the policy designer and the agent's card know it; `*` does not include it), and *Test* asks the CA what kind it is. Enterprise CAs and every source saved before work as they did. Asking a standalone CA for its templates now says why it has none (0x8007054b).
