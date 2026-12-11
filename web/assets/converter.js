@@ -229,6 +229,10 @@
         pw.type = 'password';
         pw.autocomplete = 'new-password';
         pw.placeholder = 'a password for the new file';
+        var pw2 = el('input');
+        pw2.type = 'password';
+        pw2.autocomplete = 'new-password';
+        pw2.placeholder = 'the same once more';
         GROUPS.forEach(function (g) {
           var items = (d.offer || []).filter(function (x) { return x.group === g[0]; });
           if (!items.length || !items.some(function (x) { return x.ok; })) return;
@@ -254,43 +258,81 @@
               t.classList.add('on');
               pick = x;
               bar.classList.add('ready');
-              pwF.hidden = !x.password && !x.password_optional;
+              bar.classList.remove('cvt-g-cert', 'cvt-g-ca', 'cvt-g-box', 'cvt-g-key', 'cvt-g-csr');
+              bar.classList.add('cvt-g-' + x.group);
+              var locks = x.password || x.password_optional;
+              pwWrap.hidden = !locks;
               pwF.querySelector('.cg-l').textContent = tr(x.password ? 'A password for it' : 'A password for it (optional)');
               pwS.textContent = tr(x.password ? (x.format === 'jks' ? 'JKS: 6 characters at least.' : '4 characters at least.')
                 : 'Empty: the file is not locked. Given: 4 characters at least.');
               pw.placeholder = tr(x.password ? 'a password for the new file' : 'none - not locked');
               clear(chosen);
-              chosen.appendChild(el('small', '', 'You get'));
-              chosen.appendChild(el('b', '', wd[0] + (wd[1] ? ' · ' : '')));
-              if (wd[1]) chosen.appendChild(data('b', '', wd[1]));
-              if (x.ext) chosen.appendChild(data('span', 'cvt-ext', x.ext));
-              go.disabled = false;
-              if (x.password) setTimeout(function () { try { pw.focus(); } catch (e) { } }, 30);
+              var badge = data('span', 'cvt-pick-b', wd[1] || '?');
+              chosen.appendChild(badge);
+              var cw = el('div', 'cvt-pick-w');
+              cw.appendChild(el('small', '', 'You get'));
+              var nm = el('div', 'cvt-pick-n');
+              nm.appendChild(el('b', '', wd[0]));
+              if (x.ext) nm.appendChild(data('span', 'cvt-ext', x.ext));
+              cw.appendChild(nm);
+              cw.appendChild(el('span', 'cvt-pick-s', wd[2]));
+              chosen.appendChild(cw);
+              matchSay();
+              try { bar.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch (e) { }
+              if (x.password) setTimeout(function () { try { pw.focus({preventScroll: true}); } catch (e) { } }, 350);
             };
             tiles.appendChild(t);
           });
           sec.appendChild(tiles);
           f.out.appendChild(sec);
         });
-        var bar = el('div', 'cvt-bar');
-        var chosen = el('div', 'cvt-chosen');
-        chosen.appendChild(el('span', 'cg-s', 'Pick what to make above.'));
-        bar.appendChild(chosen);
+        /* 1.0.179: the file made - its own card under the tiles (not a bar over them): what
+           comes out, its password twice, the button */
+        var bar = el('div', 'cvt-done');
+        bar.appendChild(stepHead(3, 'Your file', 'download'));
+        var row = el('div', 'cvt-done-row');
+        var chosen = el('div', 'cvt-pick');
+        chosen.appendChild(el('span', 'cvt-pick-none', 'Pick what to make above.'));
+        row.appendChild(chosen);
+        var pwWrap = el('div', 'cvt-pws');
         var pwF = labelled('A password for it', pwBox(pw), '4 characters at least.', pw);
         var pwS = pwF.querySelector('.cg-s');
-        pwF.classList.add('cvt-bar-pw');
-        pwF.hidden = true;
-        bar.appendChild(pwF);
+        var pw2F = labelled('Once more', pwBox(pw2), '', pw2);
+        var match = el('span', 'cvt-match');
+        pw2F.appendChild(match);
+        pwWrap.appendChild(pwF);
+        pwWrap.appendChild(pw2F);
+        pwWrap.hidden = true;
+        row.appendChild(pwWrap);
         var go = cmdButton('Convert and download', 'download', 'primary');
+        go.classList.add('cvt-go');
         go.disabled = true;
-        bar.appendChild(go);
+        row.appendChild(go);
+        bar.appendChild(row);
         f.out.appendChild(bar);
+        function matchSay() {
+          var need = pick && (pick.password || (pick.password_optional && (pw.value || pw2.value)));
+          clear(match);
+          match.className = 'cvt-match';
+          var ok = true;
+          if (need && (pw.value || pw2.value)) {
+            ok = pw.value === pw2.value;
+            match.classList.add(ok ? 'ok' : 'bad');
+            match.appendChild(icon(ok ? 'check' : 'close', 13));
+            match.appendChild(el('span', '', ok ? 'the same' : 'not the same'));
+          }
+          if (need && !pw.value) ok = !pick.password;
+          go.disabled = !pick || !ok;
+        }
+        pw.addEventListener('input', matchSay);
+        pw2.addEventListener('input', matchSay);
         go.onclick = function () {
           if (!pick) return;
           var b = source();
           b.to = pick.format;
-          if (pick.password || (pick.password_optional && pw.value)) {
+          if (pick.password || (pick.password_optional && (pw.value || pw2.value))) {
             if (pw.value.length < (pick.format === 'jks' ? 6 : 4)) { toast('the password is too short', 'bad'); pw.focus(); return; }
+            if (pw.value !== pw2.value) { toast('the two passwords are not the same', 'bad'); pw2.focus(); return; }
             b.out_password = pw.value;
           }
           busy(go, true);

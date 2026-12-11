@@ -4,7 +4,11 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.179 - not released
+## 1.0.179 - 2026-12-11
+
+- Converter: the file made is a card of its own under the tiles (step 3 "Your file": what comes
+  out in the colour of its kind, its password, the button) - no bar over the tiles; a password
+  is typed twice and the two are compared as they are typed.
 
 ## 1.0.178 - 2026-12-11
 

@@ -656,16 +656,36 @@
 .cvt-ext{align-self:flex-start;font-family:var(--mono,ui-monospace,monospace);font-size:10.5px;color:var(--tx-dim);
   padding:1px 6px;border-radius:5px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap;max-width:100%;
   overflow:hidden;text-overflow:ellipsis}
-.cvt-bar{position:sticky;bottom:-1px;z-index:2;display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-top:8px;
-  padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel2) 94%,transparent);
-  backdrop-filter:blur(6px);box-shadow:0 -8px 24px rgba(0,0,0,.25)}
-.cvt-bar.ready{border-color:rgba(88,166,255,.4)}
-.cvt-chosen{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 220px;padding-bottom:9px}
-.cvt-chosen small{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-mut);margin-right:2px}
-.cvt-chosen b{font-size:13px;color:var(--tx)}
-.cvt-bar-pw{flex:1 1 240px;max-width:340px}
-.cvt-bar > .btn{flex:none;height:38px}
-@media (max-width:760px){.cvt-row{flex-direction:column;align-items:stretch}.cvt-bar-pw{max-width:none}}
+/* the file made (1.0.179): a card of its own under the tiles */
+.cvt-done{margin-top:14px;padding:14px 16px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);
+  transition:border-color .15s,box-shadow .15s}
+.cvt-done.ready{border-color:color-mix(in srgb,var(--cvt-acc,#58a6ff) 55%,transparent);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--cvt-acc,#58a6ff) 12%,transparent)}
+.cvt-done.cvt-g-cert{--cvt-acc:#58a6ff}.cvt-done.cvt-g-ca{--cvt-acc:#a371f7}.cvt-done.cvt-g-box{--cvt-acc:#d29922}
+.cvt-done.cvt-g-key{--cvt-acc:#f85149}.cvt-done.cvt-g-csr{--cvt-acc:#3fb950}
+.cvt-done .cvt-step-h{margin:0 0 12px}
+.cvt-done-row{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,1.3fr) auto;gap:18px;align-items:end}
+.cvt-pick{display:flex;align-items:center;gap:12px;min-width:0;align-self:center}
+.cvt-pick-none{font-size:12.5px;color:var(--tx-mut)}
+.cvt-pick-b{flex:none;display:grid;place-items:center;min-width:52px;height:52px;padding:0 8px;border-radius:12px;
+  font-size:12px;font-weight:800;letter-spacing:.03em;color:var(--cvt-acc,#58a6ff);
+  background:color-mix(in srgb,var(--cvt-acc,#58a6ff) 15%,transparent);border:1px solid color-mix(in srgb,var(--cvt-acc,#58a6ff) 35%,transparent)}
+.cvt-pick-w{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cvt-pick-w small{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--tx-mut)}
+.cvt-pick-n{display:flex;align-items:center;gap:8px;min-width:0}
+.cvt-pick-n b{font-size:15px;font-weight:700;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cvt-pick-n .cvt-ext{align-self:center}
+.cvt-pick-s{font-size:11.5px;line-height:1.4;color:var(--tx-mut)}
+.cvt-pws{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}
+.cvt-pws[hidden]{display:none}
+.cvt-pws .cg-f{position:relative;min-width:0}
+.cvt-pws .cg-s{min-height:16px}
+.cvt-match{position:absolute;right:0;top:0;display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600}
+.cvt-match.ok{color:#3fb950}.cvt-match.bad{color:#f85149}
+.cvt-go{height:42px;padding:0 20px;align-self:end;margin-bottom:20px}
+@media (max-width:900px){.cvt-done-row{grid-template-columns:1fr}.cvt-go{width:100%;margin-bottom:0}}
+@media (max-width:560px){.cvt-pws{grid-template-columns:1fr}}
+@media (max-width:760px){.cvt-row{flex-direction:column;align-items:stretch}}
 
 /* Key and CSR as the portal's request form (1.0.171): its sections, names in the SAN by kind,
    key tiles, uses with presets and "What it will say" - the same rules, kept to .cg */

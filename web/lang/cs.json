@@ -83007,6 +83007,18 @@
   "z_4449": {
    "source": "The same PKCS#12 as .pfx, with the ending .p12 - macOS, Linux, Java, phones.",
    "text": "Totéž PKCS#12 jako .pfx, s příponou .p12 – macOS, Linux, Java, telefony."
+  },
+  "z_4450": {
+   "source": "Your file",
+   "text": "Váš soubor"
+  },
+  "z_4451": {
+   "source": "Once more",
+   "text": "Ještě jednou"
+  },
+  "z_4452": {
+   "source": "the same once more",
+   "text": "totéž ještě jednou"
   }
  },
  "patterns": {
