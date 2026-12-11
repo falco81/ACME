@@ -320,3 +320,10 @@ A certificate asked for from a profile is issued at once when all of these hold:
 - none of its names belongs to a certificate of another owner (such a request waits for that owner's approval, so that nobody takes over another's names).
 
 Who approves is a membership's role *Approver* - it is not needed when nothing waits.
+
+Nobody approves their own request - a full administrator included (four eyes): who asked for it,
+or sent its CSR or names, is refused. A team that wants it otherwise switches on *Their own
+request* in its approval rule (Owners and teams → the team → its limits → approval); unless the
+team's separation of duties forbids it, the one who asked may then approve it too, on the portal
+and in the administration alike. A full administrator who needs a certificate for themselves can
+also add it in the administration (Certificates → Add a certificate) - nothing waits there.

@@ -446,7 +446,7 @@ def mine_public(h, s, pairs, me=None):
             # whether the one who asked is told by mail when it is approved or declined
             one['told_by_mail'] = told_by_mail(st_, r['id'])
             # whether its Approve would be refused, and why (said, not offered and then refused)
-            if one['asked_by_me']:
+            if one['asked_by_me'] and not _self_ok(st_, r):
                 one['may_approve'], one['approve_why'] = False, (
                     'you asked for it yourself, or sent its CSR or names - someone else '
                     'approves it')
@@ -821,11 +821,18 @@ def portal_may_owner(names, tms, defined):
     return may_owner
 
 
+def _self_ok(store, row):
+    from acmelib.certs import teampolicy as TP
+    return TP.self_allowed(store, row)
+
+
 def admin_may_approve(store, row, s, held=None, defined=None):
     """(whether this session of the administration may approve the request, why not) - the
     checks of /api/certs/approve, said beforehand (the list and the view: no Approve offered
     that is then refused)."""
-    if asked_by_admin(store, row, s):
+    from acmelib.certs import teampolicy as TP
+    if asked_by_admin(store, row, s) and not TP.self_allowed(store, row):
+        # (1.0.167) as /api/certs/approve: the team's rule "their own request" lets them
         return False, ('you asked for it yourself, or gave it its CSR or names - have another '
                        'administrator approve or decline it (a full administrator who needs a '
                        'certificate adds it here: Add a certificate)')

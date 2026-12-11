@@ -561,8 +561,18 @@ class Approvals(unittest.TestCase):
         cid = self.ask()
         with self.assertRaises(E.ApiError):
             self.approve('eva', cid)
+        # the administration says the same as /api/certs/approve does (1.0.167: a full
+        # administrator who asked was told "you cannot approve it" though the rule lets them)
+        from unittest import mock
+        from acmelib.certs import store as S_
+        row = S_.cert_get(STORE, cid)
+        adm = {'name': 'boss', 'role': 'fulladmin'}
+        with mock.patch.object(P, 'asked_by_admin', return_value=True):
+            self.assertFalse(P.admin_may_approve(STORE, row, adm)[0])
         T.save_team(STORE, {'old_name': 'Web', 'name': 'Web', 'policy': {
             'approval': {'mode': 'always', 'self': True}}}, 'x')
+        with mock.patch.object(P, 'asked_by_admin', return_value=True):
+            self.assertEqual(P.admin_may_approve(STORE, row, adm), (True, ''))
         self.approve('eva', cid)
         self.assertNotEqual(self.state(cid), P.WAITING)
 

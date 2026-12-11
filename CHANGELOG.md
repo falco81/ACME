@@ -4,7 +4,12 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.167 - not released
+## 1.0.167 - 2026-12-11
+
+- A request waiting for approval: with its team's rule *Their own request* on, the administration
+  and the portal said "you cannot approve it" to the one who asked, though approving it was
+  allowed - Approve is now offered as the rule says. docs/request-profiles.md: who may approve
+  their own request.
 
 ## 1.0.166 - 2026-12-11
 
