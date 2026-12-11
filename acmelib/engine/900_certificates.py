@@ -52,6 +52,8 @@ CERT_DEFAULTS = {
     'portal_cert_max': 10,
     'portal_cert_auto': 0,
     'portal_cert_held': 1,
+    'portal_cert_view': 1,
+    'portal_cert_view_online': 1,
     'portal_cert_keys': 0,
     'portal_cert_challenge': '',
     # --- acme's own DNS server (DNS-01) ---------------------------------------------
@@ -111,6 +113,8 @@ NAMES.update({
     'portal_cert_max': 'Requests one person may make',
     'portal_cert_auto': 'Issued without an administrator',
     'portal_cert_held': 'A name another owner holds waits for them',
+    'portal_cert_view': 'Show a certificate',
+    'portal_cert_view_online': 'Show a certificate: servers and addresses too',
     'portal_cert_keys': 'People may take their key (PFX)',
     'dns_server': 'acme’s own DNS server',
     'dns_listen': 'Listens on',
@@ -197,6 +201,11 @@ SAYS.update({
                              'ACME. Empty: only sources that need none (own CA, self-signed).',
     'portal_cert_max': 'How many certificates one person may ask for there; those declined do '
                        'not count, deleted ones neither.',
+    'portal_cert_view': 'The viewer of the administration on the pages (1.0.170): a file, a text, '
+                        'a chain or a key read and described - nothing kept.',
+    'portal_cert_view_online': 'The viewer may also look at what a server serves, a file at an '
+                               'address, a server\'s TLS and a domain\'s records: this server '
+                               'connects where the person says. Off: files and texts only.',
     'portal_cert_held': 'On (as before 1.0.168): a request for a name that a certificate of '
                         'another owner - another team, a person, one added by hand - already '
                         'has, or a wildcard over it, waits for that owner\'s approval. Off: every '
@@ -248,6 +257,7 @@ TUNABLE.update({
     'pki_publish': (0, 1),
     'portal_cert': (0, 1), 'portal_cert_max': (1, 1000), 'portal_cert_auto': (0, 1),
     'portal_cert_held': (0, 1),
+    'portal_cert_view': (0, 1), 'portal_cert_view_online': (0, 1),
     'portal_cert_keys': (0, 1),
     'dns_server': (0, 1), 'dns_port': (1, 65535), 'dns_ttl': (0, 86400),
     'dns_expose': ('both', 'vip', 'nodes'),
@@ -270,7 +280,8 @@ PANES['db'] = list(PANES['db']) + ['certs_keep_jobs_days', 'certs_keep_versions'
 # pages), after the engine's own of who may sign in there.
 PORTAL_CERT_KEYS = ['portal_cert', 'portal_cert_suffixes', 'portal_cert_issuers',
                     'portal_cert_challenge', 'portal_cert_auto', 'portal_cert_held',
-                    'portal_cert_max', 'portal_cert_keys']
+                    'portal_cert_max', 'portal_cert_keys', 'portal_cert_view',
+                    'portal_cert_view_online']
 PANES['portal'] = [k for k in PANES.get('portal', []) if k not in PORTAL_CERT_KEYS
                    and k != 'portal_help'] + PORTAL_CERT_KEYS + (
     ['portal_help'] if 'portal_help' in PANES.get('portal', []) else [])

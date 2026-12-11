@@ -2129,6 +2129,12 @@ var PHP_SAFETY = <?= ($me['role'] ?? '') === 'fulladmin' ? json_encode(acme_php_
 <?php if (is_file(dirname(__DIR__) . '/assets/cas.js')): ?>
 <script nonce="<?= h($nonce) ?>" src="/assets/cas.js?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/cas.js')) ?>"></script>
 <?php endif; ?>
+<?php if (is_file(dirname(__DIR__) . '/assets/converter.js')): /* the converter (1.0.170) */ ?>
+<script nonce="<?= h($nonce) ?>" src="/assets/converter.js?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/converter.js')) ?>"></script>
+<?php endif; ?>
+<?php if (is_file(dirname(__DIR__) . '/assets/csrgen.js')): /* Key and CSR (1.0.170) */ ?>
+<script nonce="<?= h($nonce) ?>" src="/assets/csrgen.js?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/csrgen.js')) ?>"></script>
+<?php endif; ?>
 <?php if (is_file(dirname(__DIR__) . '/assets/certview.js')): ?>
 <script nonce="<?= h($nonce) ?>" src="/assets/certview.js?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/certview.js')) ?>"></script>
 <?php endif; ?>

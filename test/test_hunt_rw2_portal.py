@@ -255,6 +255,20 @@ class HuntRw2Portal(unittest.TestCase):
             self.team_policy('WWeb', key_download=True)
         self.assertIn('pfx', self.row('wown', cid)['formats'])
 
+    # ---- Delete with Revoke it first (1.0.170) -----------------------------------------------
+    def test_03b_delete_revoking_first_is_checked(self):
+        cid = self.issued('w2rev.web.example.test', 'WWeb')
+        st, got = self.call('POST', '/api/portal/cert_delete', {
+            'id': cid, 'revoke': 1, 'reason': 'certificateHold'}, self.portal('wown'))
+        self.assertEqual(st, 400, got)
+        # self-signed: its CA cannot revoke - said, nothing asked for, nothing deleted
+        st, got = self.call('POST', '/api/portal/cert_delete', {
+            'id': cid, 'revoke': 1, 'reason': 'superseded'}, self.portal('wown'))
+        self.assertEqual(st, 400, got)
+        self.assertIn('cannot be revoked', str(got))
+        st, one = self.call('GET', '/api/certs/one?id=%d' % cid, None, self.admin)
+        self.assertEqual(st, 200, one)
+
     # ---- the teams' actions on the command line ---------------------------------------------
     def test_04_team_actions_on_the_command_line(self):
         cid = self.issued('w2act.web.example.test', 'WWeb')

@@ -61,7 +61,7 @@ def _low(v):
 CAPS = ('cert.view', 'cert.request', 'cert.renew', 'cert.auto', 'cert.edit', 'cert.revoke',
         'cert.delete', 'cert.key', 'cert.approve', 'deploy.view', 'deploy.run', 'deploy.manage',
         'target.view', 'target.manage', 'target.test', 'team.view', 'team.members',
-        'team.policy', 'team.create', 'team.activity', 'test.view', 'test.manage')
+        'team.policy', 'team.create', 'team.activity', 'test.view', 'test.manage', 'tools.use')
 CAP_WORDS = {
     'cert.view': 'see the team\'s certificates, their jobs and deployments',
     'cert.request': 'ask for new certificates owned by the team',
@@ -85,6 +85,8 @@ CAP_WORDS = {
     'team.activity': 'see what happened in the team',
     'test.view': 'see the team\'s tests',
     'test.manage': 'add, change, delete and run the team\'s tests',
+    # the Tools of the enrolment pages (1.0.170): Show a certificate, Key and CSR, the converter
+    'tools.use': 'use the tools: show a certificate, make a key and its CSR, convert formats',
 }
 CAP_GROUPS = (('Certificates', ('cert.view', 'cert.request', 'cert.renew', 'cert.auto',
                                 'cert.edit', 'cert.revoke', 'cert.delete', 'cert.key',
@@ -93,7 +95,8 @@ CAP_GROUPS = (('Certificates', ('cert.view', 'cert.request', 'cert.renew', 'cert
               ('Devices', ('target.view', 'target.manage', 'target.test')),
               ('Tests', ('test.view', 'test.manage')),
               ('The team', ('team.view', 'team.members', 'team.policy', 'team.create',
-                            'team.activity')))
+                            'team.activity')),
+              ('Tools', ('tools.use',)))
 VIEW_CAPS = frozenset(('cert.view', 'deploy.view', 'target.view', 'team.view'))
 # The old rights, as capabilities - a member with an old right holds exactly what it gave.
 RIGHT_CAPS = {'view': VIEW_CAPS}
@@ -110,6 +113,8 @@ RIGHT_CAPS['approve'] = RIGHT_CAPS['view'] | {'cert.approve'}
 # test.view (1.0.128): every role built on the Viewer sees the team's tests too (a Team manager
 # gives the Viewer role); the old right `view` stays exactly as it was (VIEW_CAPS)
 _R_VIEWER = VIEW_CAPS | {'test.view'}
+# tools.use (1.0.170): the Tools of the pages - every built-in role (nothing of the team's in it)
+_R_VIEWER = _R_VIEWER | {'tools.use'}
 _R_REQUESTER = _R_VIEWER | {'cert.request'}
 _R_RENEWER = _R_VIEWER | {'cert.renew', 'cert.auto'}
 # The built-in roles: in the code, never in the table, never changed or deleted.
@@ -385,6 +390,10 @@ def member_caps(m, cat, now=None):
     got = set()
     for r in m.get('rights') or []:
         got |= RIGHT_CAPS.get(r, set())
+        # a member with an old right uses the Tools of the pages (1.0.170), as every built-in
+        # role does - the right itself (RIGHT_CAPS, rights_of_caps) stays as it was
+        if r in RIGHT_CAPS:
+            got.add('tools.use')
     for r in m.get('roles') or []:
         one = cat.get(_low(r))
         if one:

@@ -988,6 +988,12 @@ def cert_drop(store, row, by):
     """A certificate gone from acme: its deployments, versions, finished jobs and
     what the portal kept of who asked for it (nothing on the targets, nothing at the CA)."""
     db = store.db
+    # what the portal's History of requests shows of it, kept after it (1.0.170)
+    try:
+        from acmelib.certs import reqhist
+        reqhist.keep(store, row, by)
+    except Exception as e:                              # noqa: BLE001
+        E.log('the history of %s was not kept: %s' % (row.get('name'), e), 'warn')
     # All of it or nothing, the certificate's row first (hunt w6): a stop in the middle left the
     # certificate without its deployments, tests and versions - and a second Delete sent at once
     # (a double click, two administrators) found it gone and still said "deleted" again.
@@ -1072,10 +1078,16 @@ def _cert_delete(h, s):
     reason = str(b.get('reason') or 'cessationOfOperation')
     if reason not in REVOKE_REASONS:
         raise ValueError('the reason is one of %s' % ', '.join(REVOKE_REASONS))
+    job_id = revoke_then_delete(h.store, row, reason, by)
+    return {'job_id': job_id, 'message': '%s is being revoked, then deleted' % row['name']}
 
+
+def revoke_then_delete(store, row, reason, by):
+    """Revoked at its CA, then deleted, in one job -> its id (the administration's Delete with
+    Revoke it first; the portal's too, 1.0.170)."""
     # Seen in the list as it goes (1.0.23): "being revoked, then deleted" until the
     # CA has it; a revocation that fails leaves it "revocation failed", not deleted.
-    h.store.db.update('certs', row['id'], {'state': 'deleting', 'state_at': time.time()})
+    store.db.update('certs', row['id'], {'state': 'deleting', 'state_at': time.time()})
 
     def fn(job):
         try:
@@ -1097,12 +1109,11 @@ def _cert_delete(h, s):
         cert_drop(job.store, row, by)
         return True, '%s revoked and deleted' % row['name']
     try:
-        job_id = jobs.submit(h.store, 'revoke', fn, cert_id=row['id'], by=by,
-                             said='reason: %s, then deleted' % reason)
+        return jobs.submit(store, 'revoke', fn, cert_id=row['id'], by=by,
+                           said='reason: %s, then deleted' % reason)
     except ValueError as e:
-        h.store.db.update('certs', row['id'], {'state': row.get('state') or 'ok'})
+        store.db.update('certs', row['id'], {'state': row.get('state') or 'ok'})
         raise E.ApiError(409, str(e))
-    return {'job_id': job_id, 'message': '%s is being revoked, then deleted' % row['name']}
 
 
 @api('POST', '/api/certs/keep', 'certadmin')
@@ -3894,6 +3905,8 @@ from acmelib.certs import api_modules  # noqa: E402,F401  (the page Modules: ver
 from acmelib.certs import api_checks  # noqa: E402,F401  (tests of what the servers serve)
 from acmelib.certs import api_onlineimport  # noqa: E402,F401  (Import from a source; a key added later)
 from acmelib.certs import api_certview  # noqa: E402,F401  (show a certificate: any file read and described)
+from acmelib.certs import api_csrgen  # noqa: E402,F401  (a key and its CSR made and handed over; the viewer on the portal)
+from acmelib.certs import api_convert  # noqa: E402,F401  (the converter: any format into any other)
 from acmelib.certs import listsearch  # noqa: E402,F401  (the search box over the certificates)
 from acmelib.certs import isemonsync  # noqa: E402,F401  (Settings → isemon: the first full sync)
 from acmelib.certs import api_ctxmenu  # noqa: E402,F401  (the right button's Clone: the same credentials, 1.0.138)

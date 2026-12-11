@@ -133,7 +133,9 @@
 .pw-sub-h{display:flex;align-items:center;gap:8px;margin:20px 0 4px;font-size:13.5px;color:var(--tx-dim)}
 .pw-cm-h{display:flex;align-items:center;gap:8px;margin:18px 0 8px !important;font-size:13.5px}
 .pw-cm-h .pw-ic{color:var(--info)}
-.pw-cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.pw-cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:stretch}
+/* the cards side by side as tall as each other (1.0.170): Needs attention and Limits in force */
+.pw-side > .card:last-child{flex:1 1 auto}
 .pw-side{display:flex;flex-direction:column;gap:18px;min-width:0}
 .pw-cols > .card{margin:0}
 
@@ -175,7 +177,7 @@
 .pw-hero-caps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pw-hero-caps .pw-chip .pw-ic{color:var(--ok)}
 .pw-quick{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
-.pw-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.pw-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
 /* six tiles: one row of six, else two rows of three - never four and an orphaned two */
 .pw-tiles:has(> .pw-tile:nth-child(6)){grid-template-columns:repeat(6,minmax(0,1fr))}
 .pw-tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:16px 16px 14px;border-radius:15px;
@@ -697,3 +699,26 @@ body.pw-on .wrap.portal{max-width:1400px}
 .pw-hist-log{padding:0 10px 10px}
 .pw-hist-log:empty{display:none}
 @media (max-width:640px){.pw-hist-b{padding-left:14px}}
+/* a deleted certificate in the History of requests (1.0.170) */
+.pw-hist-r.gone{opacity:.92}
+.pw-hist-r.gone .pw-hist-t b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--crit) 60%,transparent)}
+.pw-hist-gone{display:flex;align-items:center;gap:6px;color:var(--crit);flex-wrap:wrap}
+.pw-hist-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:6px;padding-top:10px;border-top:1px solid var(--line)}
+/* the Tools (1.0.170): one card each, as the overview's tiles */
+.pw-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.pw-tool{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:16px;padding:20px;border-radius:16px;
+  border:1px solid var(--line);background:linear-gradient(160deg,var(--panel2) 0%,var(--panel) 70%);position:relative;overflow:hidden;
+  transition:transform .15s,border-color .15s,box-shadow .15s;--t:var(--info)}
+.pw-tool.warn{--t:var(--warn)}
+.pw-tool.violet{--t:var(--violet)}
+.pw-tool::after{content:'';position:absolute;right:-40px;bottom:-40px;width:130px;height:130px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--t) 16%,transparent),transparent 70%);pointer-events:none}
+.pw-tool:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--t) 55%,transparent);box-shadow:0 10px 26px rgba(0,0,0,.25)}
+.pw-tool:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+.pw-tool-ic{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;color:var(--t);
+  background:color-mix(in srgb,var(--t) 15%,transparent)}
+.pw-tool-w{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.pw-tool-t{font-size:16px}
+.pw-tool-s{font-size:13px;color:var(--tx-dim);line-height:1.45}
+.pw-tool-go{flex:none;color:var(--tx-mut);transition:transform .15s,color .15s}
+.pw-tool:hover .pw-tool-go{transform:translateX(3px);color:var(--t)}

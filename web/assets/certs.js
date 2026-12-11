@@ -11358,6 +11358,14 @@ on('ct-tests', 'click', function () { runTestsDialog(null); });
 on('ct-view', 'click', function () { if (window.ACME_CERTVIEW) window.ACME_CERTVIEW.open(); });
 on('ct-self', 'click', function () { selfSigned(); });
 on('ct-csr', 'click', function () { csrDialog(); });
+/* Key and CSR (1.0.170): csrgen.js - made, handed over, nothing kept */
+on('ct-csrgen', 'click', function () {
+  if (window.ACME_CSRGEN) window.ACME_CSRGEN.open({call: function (body) { return capi('certs/csrgen', body, 330); }});
+});
+/* the converter (1.0.170): converter.js - any format into any other, nothing kept */
+on('ct-convert', 'click', function () {
+  if (window.ACME_CONVERTER) window.ACME_CONVERTER.open({call: function (body) { return capi('certs/convert', body, 120); }});
+});
 var certsAgain = debounce(function () { CL.page = 0; loadCerts(); }, 250);
 on('ct-q', 'input', certsAgain);
 if ($('ct-q')) qSuggest($('ct-q'), 'certs');

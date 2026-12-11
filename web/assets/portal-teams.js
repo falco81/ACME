@@ -22,6 +22,9 @@ var WS = {d: null, me: null, team: '*', view: 'home', below: true, host: null, m
 
 /* ---- icons of its own --------------------------------------------------------------------- */
 var OWN_ICONS = {
+  /* the Tools (1.0.170) */
+  tools: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.4 2.4-2.3-.4-.4-2.3z"/>',
+  swap: '<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>',
   cert: '<rect x="3.5" y="4" width="17" height="12" rx="2"/><path d="M7.5 8h9M7.5 11h5"/>'
     + '<circle cx="16" cy="16.5" r="2.6"/><path d="M14.4 18.6l-.9 3 2.5-1.1 2.5 1.1-.9-3"/>',
   home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V19a1 1 0 0 0 1 1h3.5v-5.5h3V20H17a1 1 0 0 0 1-1V9.5"/>',
@@ -352,7 +355,9 @@ var VIEWS = [
   {id: 'activity', icon: 'pulse', words: 'Activity', may: function () { return can('team.activity'); }},
   /* governance (1.0.138) */
   {id: 'health', icon: 'chart', words: 'Health', may: function () { return can('cert.view'); }},
-  {id: 'access', icon: 'shield', words: 'Access', may: function () { return true; }}
+  {id: 'access', icon: 'shield', words: 'Access', may: function () { return true; }},
+  /* Show a certificate, Key and CSR, the converter (1.0.170) - the role's "use the tools" */
+  {id: 'tools', icon: 'tools', words: 'Tools', may: function () { return can('tools.use', '*'); }}
 ];
 
 function start(host, me, d) {
@@ -457,7 +462,7 @@ function go(view, first) {
   try {
     ({home: viewHome, certs: viewCerts, inbox: viewInbox, devices: viewDevices, tests: viewTests, deploys: viewDeploys,
       members: viewMembers, teams: viewTeams, activity: viewActivity, health: viewHealth,
-      access: viewAccess})[view](main);
+      access: viewAccess, tools: viewTools})[view](main);
   } catch (e) {
     if (window.console) console.error(e);
     failed(main, e);
@@ -923,6 +928,55 @@ function limitsNote(name) {
   return box;
 }
 
+/* Show a certificate (1.0.170): the administration's viewer, asking the portal's routes */
+var CV_ROUTES = {'certs/inspect': 'inspect', 'certs/inspect_online': 'inspect-online',
+  'certs/tlsscan': 'tlsscan', 'certs/domaininfo': 'domaininfo'};
+function showACert() {
+  need(['certview.css', 'certview.js']).then(function () {
+    window.ACME_CERTVIEW.capi = function (path, body, wait) {
+      if (!CV_ROUTES[path]) return Promise.reject(new Error(tr('not offered on these pages')));
+      return api(CV_ROUTES[path], body, wait);
+    };
+    window.ACME_CERTVIEW.open();
+  }).catch(function (e) { toast(String(e.message || e), 'bad'); });
+}
+/* Key and CSR (1.0.170): made by acme, handed over, nothing kept */
+function keyAndCsr() {
+  need(['certview.css', 'csrgen.js']).then(function () {
+    window.ACME_CSRGEN.open({call: function (body) { return api('csrgen', body, 330); }});
+  }).catch(function (e) { toast(String(e.message || e), 'bad'); });
+}
+/* the converter (1.0.170): any format into any other, nothing kept */
+function convertTool() {
+  need(['certview.css', 'converter.js']).then(function () {
+    window.ACME_CONVERTER.open({call: function (body) { return api('convert', body, 120); }});
+  }).catch(function (e) { toast(String(e.message || e), 'bad'); });
+}
+/* TOOLS (1.0.170): what helps with certificates kept elsewhere - nothing of it is kept here */
+function viewTools(main) {
+  main.appendChild(pageHead('tools', 'Tools', 'For certificates and keys you have in hand: look inside, make a key and its request, convert between formats. Nothing you give is kept.'));
+  var d = window.ACME_PORTAL_CERTS && ACME_PORTAL_CERTS.d ? ACME_PORTAL_CERTS.d() : null;
+  var grid = el('div', 'pw-tools');
+  [['eye', 'info', 'Show a certificate', 'Any certificate, chain, request, CRL, key or keystore - PEM, DER, P7B, PFX / P12, JKS - dropped or pasted, every field explained; what a server serves, too.', showACert, 'pw-tool-view', !(d && d.view === false)],
+   ['key', 'warn', 'Key and CSR', 'A private key and its request (CSR) for an authority acme does not talk to: names, subject, key type, what it is for. The key is handed to you, never kept.', keyAndCsr, 'pw-tool-csr', true],
+   ['swap', 'violet', 'Convert', 'Any format into any other: PEM, DER, P7B, PFX / P12 (modern and legacy), JKS, PKCS#1 and PKCS#8 keys, requests.', convertTool, 'pw-tool-convert', !(d && d.view === false)]
+  ].forEach(function (x) {
+    if (!x[6]) return;
+    var b = el('button', 'pw-tool ' + x[1]);
+    b.type = 'button';
+    b.id = x[5];
+    b.appendChild(ic(x[0], 24, 'pw-tool-ic'));
+    var w = el('div', 'pw-tool-w');
+    w.appendChild(el('b', 'pw-tool-t', x[2]));
+    w.appendChild(el('span', 'pw-tool-s', x[3]));
+    b.appendChild(w);
+    b.appendChild(ic('next', 18, 'pw-tool-go'));
+    b.onclick = x[4];
+    grid.appendChild(b);
+  });
+  main.appendChild(grid);
+}
+
 /* =============================================================================================
    CERTIFICATES - certs-portal.js's list, one page at a time, searched on the server
    ============================================================================================= */
@@ -1053,6 +1107,16 @@ function viewInbox(main) {
     if (rows.length) cardRight(hist, noI18n(el('span', 'pw-badge', String(d.total || rows.length))));
     if (!rows.length) { hl.appendChild(emptyState('history', 'No request yet', 'What is asked for on the portal - yours and your team\u2019s - is listed here, with its jobs and their log.')); return; }
     rows.forEach(function (r) { hl.appendChild(historyRow(r)); });
+    /* everything else the team did - its whole log (1.0.170) */
+    var av = VIEWS.filter(function (x) { return x.id === 'activity'; })[0];
+    if (av && av.may()) {
+      var all = cmdButton('The team\u2019s whole log', 'log', 'small');
+      all.onclick = function () { go('activity'); };
+      var foot = el('div', 'pw-hist-foot');
+      foot.appendChild(el('span', 'muted small', 'Deleted certificates stay here with their jobs; every other change of the team is in its log.'));
+      foot.appendChild(all);
+      hl.appendChild(foot);
+    }
     explainWhatWasDrawn(hist);
   }).catch(function (e) { clear(hl); hl.appendChild(el('p', 'muted small', (e && e.message) || 'The history could not be read.')); });
   loadInbox().then(function (d) {
@@ -1075,8 +1139,8 @@ function viewInbox(main) {
 var JOB_KIND = {issue: 'issued', renew: 'renewed', revoke: 'revoked', deploy: 'deployed', 'delete': 'deleted'};
 function historyRow(r) {
   var C = window.ACME_PORTAL_CERTS || {};
-  var st = (C.STATE || {})[r.state] || [r.state || '-', 'dim'];
-  var row = el('details', 'pw-hist-r');
+  var st = r.gone ? ['deleted', 'crit'] : ((C.STATE || {})[r.state] || [r.state || '-', 'dim']);
+  var row = el('details', 'pw-hist-r' + (r.gone ? ' gone' : ''));
   var sum = el('summary', 'pw-hist-s');
   sum.appendChild(dot(st[1]));
   var w = el('div', 'pw-hist-w');
@@ -1094,16 +1158,27 @@ function historyRow(r) {
     m.appendChild(document.createTextNode(' · '));
     m.appendChild(el('span', j0.state === 'running' || j0.state === 'queued' ? 'ct-pulse' : (j0.ok ? 'cp-good' : 'ct-bad'), j0.state === 'running' || j0.state === 'queued' ? 'its job is running' : (j0.ok ? 'its last job went well' : 'its last job failed')));
   }
+  /* deleted (1.0.170): by whom and when - the certificate is not here to open any more */
+  if (r.gone) {
+    var gm = el('div', 'pw-hist-m small pw-hist-gone');
+    gm.appendChild(ic('trash', 13));
+    gm.appendChild(el('span', '', 'deleted'));
+    if (r.deleted_by) gm.appendChild(data('span', '', whoWords(r.deleted_by)));
+    if (r.deleted_at) gm.appendChild(el('span', 'muted', agoW(r.deleted_at)));
+    w.appendChild(gm);
+  }
   w.appendChild(m);
   sum.appendChild(w);
-  var open = el('button', 'btn small ghost', 'Open');
-  open.type = 'button';
-  open.onclick = function (e) { e.preventDefault(); e.stopPropagation(); openCert({id: r.id, name: r.name, names: r.names, owner: r.owner, state: r.state}); };
-  sum.appendChild(open);
+  if (!r.gone) {
+    var open = el('button', 'btn small ghost', 'Open');
+    open.type = 'button';
+    open.onclick = function (e) { e.preventDefault(); e.stopPropagation(); openCert({id: r.id, name: r.name, names: r.names, owner: r.owner, state: r.state}); };
+    sum.appendChild(open);
+  }
   row.appendChild(sum);
   var body = el('div', 'pw-hist-b');
   if (r.note) body.appendChild(data('p', 'small muted', r.note));
-  if (!arr(r.jobs).length) body.appendChild(el('p', 'muted small', 'No job yet - it waits for an approval.'));
+  if (!arr(r.jobs).length) body.appendChild(el('p', 'muted small', r.gone ? 'It had no job.' : 'No job yet - it waits for an approval.'));
   arr(r.jobs).forEach(function (j) {
     var jr = el('details', 'pw-hist-j');
     var js = el('summary', 'pw-hist-js');
@@ -1118,6 +1193,8 @@ function historyRow(r) {
     jr.addEventListener('toggle', function () {
       if (!jr.open || lg.getAttribute('data-read')) return;
       lg.setAttribute('data-read', '1');
+      /* a deleted certificate's: its log kept with it (1.0.170) */
+      if (j.steps) { lg.appendChild(C.jobLog ? C.jobLog(arr(j.steps)) : el('pre', '', JSON.stringify(j.steps))); return; }
       lg.appendChild(skeleton(1));
       api('cert-job&id=' + encodeURIComponent(j.id)).then(function (d) {
         clear(lg);

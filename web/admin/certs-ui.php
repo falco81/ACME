@@ -65,6 +65,10 @@ function acme_certs_tab_panels(): void
               title="A self-signed certificate in one step: its names, its key and how long it lasts.">Self-signed</button>
       <button class="btn cmd small ct-manage" id="ct-csr" data-icon="key"
               title="A key made here and a CSR for an authority acme does not speak to; the certificate it sends back is uploaded later.">CSR for an outside CA</button>
+      <button class="btn cmd small" id="ct-csrgen" data-icon="key"
+              title="A private key and its CSR made here and handed to you - nothing kept: for an authority acme does not talk to, or a device that cannot make its own.">Key and CSR</button>
+      <button class="btn cmd small" id="ct-convert" data-icon="refresh"
+              title="Any certificate, chain, key or keystore into any other format - PEM, DER, P7B, PFX/P12, JKS, PKCS#1/PKCS#8 keys. Nothing is kept.">Convert</button>
       <button class="btn cmd small primary ct-manage" id="ct-add" data-icon="add"
               title="A new certificate: where it comes from, its names, its key, how its names are proved, when it renews and where it goes.">Add a certificate</button>
     </span></h2>

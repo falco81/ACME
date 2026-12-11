@@ -256,12 +256,16 @@ td.cp-changed{color:var(--warn);font-weight:600}
   .cp-rq-hero{flex-direction:column}
 }
 
-/* the authorities of its chain in the download (1.0.169): set apart, violet */
-.cp-ca-head{display:flex;align-items:center;gap:12px;margin-top:18px;padding:10px 12px;border-radius:12px;
-  background:var(--violet-bg);border:1px solid color-mix(in srgb,var(--violet) 35%,transparent)}
-.cp-ca-ic{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
-  background:color-mix(in srgb,var(--violet) 18%,transparent);color:var(--violet)}
-.cp-ca-w{display:flex;flex-direction:column;gap:2px;min-width:0}
-.cp-ca-list{margin-top:8px}
-.cp-format.cp-ca{border-left:3px solid var(--violet)}
-.cp-format.cp-ca .tag{background:var(--violet-bg);color:var(--violet)}
+/* the download in two boxed sections (1.0.170): its certificate authority (violet) on top,
+   the certificate itself (blue) under it */
+.cp-dl-sec{--sec:var(--info);--sec-bg:var(--info-bg);border:1px solid color-mix(in srgb,var(--sec) 30%,transparent);
+  border-radius:14px;padding:12px;margin-top:12px;
+  background:linear-gradient(180deg,var(--sec-bg),transparent 90px)}
+.cp-dl-sec.ca{--sec:var(--violet);--sec-bg:var(--violet-bg)}
+.cp-dl-head{display:flex;align-items:center;gap:12px;padding:2px 2px 10px}
+.cp-dl-ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--sec) 20%,transparent);color:var(--sec)}
+.cp-dl-w{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cp-dl-w b{font-size:15px}
+.cp-dl-sec .cp-format{border-left:3px solid var(--sec)}
+.cp-dl-sec .cp-format .tag{background:var(--sec-bg);color:var(--sec)}

@@ -204,6 +204,10 @@ if (isset($_GET['api'])) {
                'cert-auto' => '/api/portal/cert_auto', 'cert-revoke' => '/api/portal/cert_revoke',
                'cert-approve' => '/api/portal/cert_approve', 'csr-decode' => '/api/portal/csr_decode',
                'cert-csr' => '/api/portal/cert_csr',
+               /* Key and CSR, Show a certificate (1.0.170): nothing kept */
+               'csrgen' => '/api/portal/csrgen', 'inspect' => '/api/portal/inspect',
+               'inspect-online' => '/api/portal/inspect_online', 'tlsscan' => '/api/portal/tlsscan',
+               'domaininfo' => '/api/portal/domaininfo', 'convert' => '/api/portal/convert',
                // The one-time code at every sign-in (1.0.40, as otp 1.0.228) - typed, above.
                'gate_again' => '/api/portal/gate/again',
                // The check of the card that could not be made (1.0.113).

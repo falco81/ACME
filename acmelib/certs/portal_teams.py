@@ -400,10 +400,28 @@ def _request_history(h):
                     r.get('created_by') or '', 'profile': meta.get('profile') or '',
                     'note': meta.get('note') or '', 'waited': bool(meta.get('waits')),
                     'mine': mine, 'not_after': r.get('not_after')})
+    # ...and the certificates deleted since (1.0.170): their team's, or asked for by them
+    from acmelib.certs import reqhist
+    seen = set(me.reach('cert.view'))
+    for rec in reqhist.gone(h.store):
+        mine = bool(set(rec.get('askers') or []) & ids)
+        if not mine and _low(rec.get('owner')) not in seen:
+            continue
+        if team and team != '*' and _low(rec.get('owner')) != team and not mine:
+            continue
+        one = {k: rec.get(k) for k in ('id', 'name', 'owner', 'names', 'at', 'asked_by',
+                                       'profile', 'note', 'waited', 'not_after', 'deleted_at',
+                                       'deleted_by')}
+        one.update({'state': 'deleted', 'was': rec.get('state') or '', 'mine': mine,
+                    'gone': True, 'jobs': rec.get('jobs') or []})
+        one['at'] = one['at'] or rec.get('deleted_at')
+        out.append(one)
     out.sort(key=lambda x: -(float(x['at'] or 0)))
     total = len(out)
     out = out[:HISTORY_MOST]
     for one in out:
+        if one.get('gone'):
+            continue
         # the latest jobs of each shown only (a team of thousands: not one query each)
         one['jobs'] = [{'id': j['id'], 'ts': j['ts'], 'kind': j['kind'], 'state': j['state'],
                         'ok': bool(j['ok']), 'finished': j.get('finished'),
@@ -455,6 +473,14 @@ def do_action(me, rec):
             if jobs.cert_busy(store, row['id']):
                 raise E.ApiError(409, 'a job is working on %s - approve it again when it ends'
                                  % row['name'])
+            if rec.get('revoke'):
+                why_not = A.revocable(store, row)
+                if why_not:
+                    raise ValueError('%s cannot be revoked: %s' % (row['name'], why_not))
+                job = A.revoke_then_delete(store, row, str(rec.get('reason') or
+                                                           'cessationOfOperation'), by)
+                TP.action_done(store, rec['id'], 'revoking, then deleting: job %s' % job)
+                return 'approved - %s is being revoked, then deleted' % row['name']
             A.cert_drop(store, row, by)
             TP.action_done(store, rec['id'], 'deleted')
             return 'approved - %s is deleted' % row['name']

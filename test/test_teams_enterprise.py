@@ -267,10 +267,13 @@ class Roles(unittest.TestCase):
                                                   'team.activity'}
         # 1.0.128: the Device manager manages the team's tests
         want['Device manager'] |= {'test.manage'}
+        # 1.0.170: every built-in role uses the Tools of the pages
+        for k in want:
+            want[k] |= {'tools.use'}
         want['Team owner'] = set(T.CAPS)
         got = {r['name']: set(r['caps']) for r in T.roles(STORE) if r['builtin']}
         self.assertEqual(got, want)
-        self.assertEqual(len(T.CAPS), 22)
+        self.assertEqual(len(T.CAPS), 23)
 
     def test_old_rights_unchanged(self):
         self.assertEqual(T.RIGHT_CAPS['view'], {'cert.view', 'deploy.view', 'target.view',

@@ -478,7 +478,10 @@ function certDialog(id, fresh) {
   }
   /* ...not where its CA cannot revoke it (revoke_no, as the administration's): offered on a
      self-signed one, its job failed "Self-signed cannot revoke a certificate" */
-  if (has(c, 'cert.revoke') && c.not_after && (c.state !== 'revoked' || c.alt_state === 'revoke-failed') && !c.revoke_no) {
+  /* revocable here: Delete offers Revoke it first (1.0.170) - its own Revoke only without Delete */
+  var mayRevoke = has(c, 'cert.revoke') && c.not_after && (c.state !== 'revoked' || c.alt_state === 'revoke-failed') && !c.revoke_no;
+  var mayDelete = CP.paged && has(c, 'cert.delete') && !running(c);
+  if (mayRevoke) {
     buttons.push({words: 'Revoke', cls: 'danger', icon: 'ban', once: true, go: function () { modalOver(function () { revokeDialogP(c); }, function () { certDialog(c.id); }); }});
   }
   if (has(c, 'cert.renew') && renewable(c)) {
@@ -494,16 +497,9 @@ function certDialog(id, fresh) {
     }});
   }
   /* deleted, not revoked (1.0.125, cert.delete) - asked twice, as everything that destroys */
-  if (CP.paged && has(c, 'cert.delete') && !running(c)) {
-    buttons.push({words: 'Delete', icon: 'trash', go: function (b) {
-      busy(b, true);
-      api('cert-delete', {id: c.id}).then(function (d) {
-        /* asked for: the dialog closed (its Delete again would ask a second time) */
-        closeModal();
-        if (d && d.waits) { toast(d.message || 'it waits for an approval first', 'good'); load(); return; }
-        toast(d.message || 'deleted', 'good');
-        load();
-      }).catch(oops).then(function () { busy(b, false); });
+  if (mayDelete) {
+    buttons.push({words: 'Delete', cls: 'danger', icon: 'trash', left: true, once: true, go: function () {
+      modalOver(function () { deleteDialogP(c, mayRevoke); }, function () { certDialog(c.id); });
     }});
   }
   if (c.not_after && c.state !== 'revoked') buttons.push({words: 'Download', cls: 'primary', icon: 'download', go: function () {
@@ -681,6 +677,36 @@ function revokeDialogP(c) {
     }).catch(oops).then(function () { busy(b, false); });
   }}], 'narrow');
 }
+/* Delete (1.0.170), as the administration's: revoked at its CA first unless the switch is
+   turned off - one button, not Revoke and Delete side by side */
+function deleteDialogP(c, mayRevoke) {
+  var also = null, reason = null;
+  var no = mayRevoke ? '' : (c.revoke_no || (c.not_after && c.state !== 'revoked' ? 'you may not revoke it' : ''));
+  modal('Delete ' + (c.cn || c.name), function (body) {
+    body.appendChild(el('p', 'note', 'It is deleted from acme with its versions and deployments - this cannot be taken back. Nothing is removed from the targets: what is in place there stays.'));
+    also = switchBox(!!mayRevoke);
+    if (!mayRevoke) also._input.disabled = true;
+    var f = formField('Revoke it first', also, !mayRevoke ? (no ? 'Not possible: ' + no + '.' : 'Not issued or revoked already: nothing to revoke.')
+      : 'Its CA is told it must not be trusted any more, then it is deleted. If the revocation fails, nothing is deleted and you are told why.');
+    body.appendChild(f);
+    reason = selectBox(REVOKE_REASONS_P, 'cessationOfOperation');
+    var rf = formField('Why', reason, 'Said to the CA.');
+    body.appendChild(rf);
+    var sync = function () { rf.hidden = !also._get(); };
+    also._input.addEventListener('change', sync);
+    sync();
+  }, [{words: 'No, leave it', close: true}, {words: 'Delete it', cls: 'danger', icon: 'trash', once: true, go: function (b) {
+    busy(b, true);
+    var rev = !!also._get();
+    api('cert-delete', {id: c.id, revoke: rev ? 1 : 0, reason: reason.value}).then(function (d) {
+      closeModal();
+      closeModal();
+      if (d && d.waits) { toast(d.message || 'it waits for an approval first', 'good'); load(); return; }
+      toast(d.message || (rev ? 'it is being revoked, then deleted' : 'deleted'), 'good');
+      load();
+    }).catch(function (e) { busy(b, false); oops(e); });
+  }}], 'narrow');
+}
 function declineDialog(c) {
   var why = null;
   modal('Decline ' + (c.cn || c.name), function (body) {
@@ -757,12 +783,28 @@ function followJob(jobId, host, ticket) {
 }
 
 /* ---- download ------------------------------------------------------------------ */
+/** A section's head in the download: an icon, its words, what it is. */
+function dlHead(iconKey, words, sub) {
+  var h = el('div', 'cp-dl-head');
+  var i = el('span', 'cp-dl-ic');
+  i.innerHTML = iconMarkup(iconKey, 16);
+  h.appendChild(i);
+  var w = el('div', 'cp-dl-w');
+  w.appendChild(el('b', '', words));
+  w.appendChild(el('span', 'muted small', sub));
+  h.appendChild(w);
+  return h;
+}
 function downloadDialog(c) {
   var fmts = c.formats || (CP.d && CP.d.formats) || ['fullchain-pem', 'cert-pem', 'chain-pem'];
   var order = ['fullchain-pem', 'cert-pem', 'chain-pem', 'cert-der', 'p7b', 'pfx'];
   modal('Download', function (body) {
     body.appendChild(namesChips([c.cn || c.name]));
-    body.appendChild(el('p', 'note', 'The certificate as your server or device wants it. Pick a format.'));
+    var caSec = el('div', 'cp-dl-sec ca');
+    body.appendChild(caSec);
+    var crtSec = el('div', 'cp-dl-sec crt');
+    crtSec.appendChild(dlHead('cert', 'The certificate', 'As your server or device wants it. Pick a format.'));
+    body.appendChild(crtSec);
     var list = el('div', 'cp-formats');
     order.filter(function (f) { return fmts.indexOf(f) >= 0; }).forEach(function (f) {
       var w = FORMATS[f] || [f, '', ''];
@@ -813,19 +855,13 @@ function downloadDialog(c) {
       item.appendChild(go);
       list.appendChild(item);
     });
-    body.appendChild(list);
-    /* the authorities of its chain (1.0.169): set apart - they are not this certificate */
+    crtSec.appendChild(list);
+    /* the authorities of its chain (1.0.169): set apart - they are not this certificate; on
+       top (1.0.170) */
     var cas = ['root-pem', 'root-der', 'intermediate-pem'].filter(function (f) { return fmts.indexOf(f) >= 0; });
+    if (!cas.length) caSec.hidden = true;
     if (cas.length) {
-      var ch = el('div', 'cp-ca-head');
-      var ci = el('span', 'cp-ca-ic');
-      ci.innerHTML = iconMarkup('shield', 16);
-      ch.appendChild(ci);
-      var cw = el('div', 'cp-ca-w');
-      cw.appendChild(el('b', '', 'Its certificate authority'));
-      cw.appendChild(el('span', 'muted small', 'Not this certificate: the authorities that signed it - to trust them where it is checked.'));
-      ch.appendChild(cw);
-      body.appendChild(ch);
+      caSec.appendChild(dlHead('shield', 'Its certificate authority', 'Not this certificate: the authorities that signed it - to trust them where it is checked.'));
       var cl = el('div', 'cp-formats cp-ca-list');
       cas.forEach(function (f) {
         var w = FORMATS[f] || [f, '', ''];
@@ -848,7 +884,7 @@ function downloadDialog(c) {
         item.appendChild(go);
         cl.appendChild(item);
       });
-      body.appendChild(cl);
+      caSec.appendChild(cl);
     }
     if (fmts.indexOf('pfx') < 0) body.appendChild(el('p', 'note small', c.from_csr ? 'Issued for the CSR you sent: its private key is where you made the CSR.' : 'The private key stays where it was made: the server that uses the certificate has it.'));
   }, [{words: 'Close', close: true}]);
@@ -1921,6 +1957,8 @@ window.ACME_PORTAL_PARTS = window.ACME_PORTAL_PARTS || [];
 window.ACME_PORTAL_PARTS.push(part);
 /* For the team workspace (portal-teams.js): the same list, dialogs and asking, team-aware. */
 window.ACME_PORTAL_CERTS = {
+  /* what the portal's answer said (1.0.170: whether Show a certificate is offered) */
+  d: function () { return CP.d && !CP.d.stub ? CP.d : null; },
   /* the list of one team's certificates into `host` (a card with #cp-list in it) */
   mount: function (list, q, ctx) {
     CP.host = list;

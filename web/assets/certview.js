@@ -77,7 +77,7 @@
   function dtag(text, tone) { return noI18n(tag(text, tone)); }
   function arr(v) { return Array.isArray(v) ? v : (v === undefined || v === null || v === '' ? [] : [v]); }
   function call(body) {
-    var capi = window.ACME_CERTS && window.ACME_CERTS.api;
+    var capi = CV.capi || (window.ACME_CERTS && window.ACME_CERTS.api);
     return capi ? capi('certs/inspect', body, 120) : api('certs/inspect', body, 120);
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -960,7 +960,7 @@
     wait.appendChild(el('b', '', 'Testing the server…'));
     wait.appendChild(el('span', 'muted small', 'Every protocol, cipher and key exchange it speaks, how twenty clients would connect, what it says over HTTP - a few hundred short connections, up to a minute and a half.'));
     pane.appendChild(wait);
-    var capi = window.ACME_CERTS && window.ACME_CERTS.api;
+    var capi = CV.capi || (window.ACME_CERTS && window.ACME_CERTS.api);
     var body = {target: ol.host + ':' + ol.port, sni: ol.sni || undefined};
     (capi ? capi('certs/tlsscan', body, 115) : api('certs/tlsscan', body, 115)).then(function (r) {
       clear(pane);
@@ -1393,7 +1393,7 @@
     wait.appendChild(el('b', '', 'Looking at the domain…'));
     wait.appendChild(el('span', 'muted small', 'Its records, its name servers one by one, its mail\'s security, DNSSEC from the root, the registry (RDAP and WHOIS) and the networks of its addresses - up to a minute.'));
     pane.appendChild(wait);
-    var capi = window.ACME_CERTS && window.ACME_CERTS.api;
+    var capi = CV.capi || (window.ACME_CERTS && window.ACME_CERTS.api);
     (capi ? capi('certs/domaininfo', {name: name}, 75) : api('certs/domaininfo', {name: name}, 75)).then(function (o) {
       clear(pane);
       domainReport(pane, o);
@@ -1863,7 +1863,7 @@
             busy(fetchB, true);
             if (f.said) { f.said.className = 'cv-said'; f.said.textContent = tr('Asking…'); }
             var ticket = modalTicket();
-            var capi = window.ACME_CERTS && window.ACME_CERTS.api;
+            var capi = CV.capi || (window.ACME_CERTS && window.ACME_CERTS.api);
             var body = {what: f.what, target: t, sni: held.sni || undefined};
             (capi ? capi('certs/inspect_online', body, 60) : api('certs/inspect_online', body, 60)).then(function (ans) {
               if (!modalStill(ticket)) return;

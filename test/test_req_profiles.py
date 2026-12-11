@@ -366,6 +366,84 @@ class Portal(unittest.TestCase):
         self.assertNotIn(got['id'], [r['id'] for r in portal(
             stranger, 'GET', '/api/portal/request_history')['rows']])
 
+    def test_deleted_stays_in_the_history(self):
+        # 1.0.170: a certificate deleted - with Revoke it first or not - stays in the History of
+        # requests with who deleted it and its jobs' steps; not shown to a stranger
+        import acmelib.certs.portal_teams  # noqa: F401  (its routes)
+        got = portal(EVA, 'POST', '/api/portal/cert_request', {
+            'profile': 'Web servers', 'names': ['gone.example.test'], 'team': 'Web',
+            'key_type': 'ec-256'})
+        wait_cert(got['id'])
+        A.cert_drop(STORE, S.cert_get(STORE, got['id']), 'portal:eva')
+        self.assertIsNone(S.cert_get(STORE, got['id']))
+        rows = portal(EVA, 'GET', '/api/portal/request_history')['rows']
+        one = [r for r in rows if r['id'] == got['id']][0]
+        self.assertTrue(one['gone'])
+        self.assertEqual((one['state'], one['deleted_by'], one['owner']),
+                         ('deleted', 'portal:eva', 'Web'))
+        self.assertTrue(one['jobs'] and one['jobs'][0]['steps'])
+        stranger = person('olga', groups=[], mail='olga@corp.test')
+        self.assertNotIn(got['id'], [r['id'] for r in portal(
+            stranger, 'GET', '/api/portal/request_history')['rows']])
+
+    def test_key_and_csr_and_the_viewer(self):
+        # 1.0.170: a key and its CSR made and handed over (nothing kept); the viewer on the pages
+        got = portal(EVA, 'POST', '/api/portal/csrgen', {
+            'names': ['gen.example.test', '10.9.8.7'], 'sans': ['email:it@example.test'],
+            'key_type': 'ec-256', 'subject': {'O': 'Acme', 'C': 'cz'}, 'eku': ['serverAuth'],
+            'key_password': 'a-long-password'})
+        self.assertIn('ENCRYPTED PRIVATE KEY', got['key_pem'])
+        info = pki.csr_info(got['csr_pem'], strict=False)
+        self.assertEqual(info['cn'], 'gen.example.test')
+        self.assertIn('10.9.8.7', info['names'])
+        self.assertIn('O=Acme', info['subject_dn'])
+        body = got['key_pem'].splitlines()[2]                          # nothing kept
+        for r in STORE.db.rows('SELECT v FROM meta'):
+            self.assertNotIn(body, str(r['v']))
+        for bad in ({'names': []}, {'names': ['x.example.test'], 'subject': {'C': 'CZE'}},
+                    {'names': ['x.example.test'], 'key_type': 'dsa'},
+                    {'names': ['x.example.test'], 'eku': ['anything']},
+                    {'names': ['x.example.test'], 'key_password': 'short'}):
+            self.assertEqual(portal_status(EVA, 'POST', '/api/portal/csrgen', bad), 400, bad)
+        # the converter: the CSR to DER and back; a key with its certificate into a PFX and out
+        der = portal(EVA, 'POST', '/api/portal/convert', {'text': got['csr_pem'], 'to': 'csr-der'})
+        self.assertEqual(base64.b64decode(der['data_b64'])[:1], b'\x30')
+        key = pki.make_key('ec-256')
+        crt = pki.self_signed(key, ['conv.example.test'])
+        crt = crt[0] if isinstance(crt, tuple) else crt
+        seen = portal(EVA, 'POST', '/api/portal/convert', {'text': key + crt})
+        ok = {o['format'] for o in seen['offer'] if o['ok']}
+        self.assertTrue({'pfx', 'jks', 'p7b', 'key-pem', 'cert-der'} <= ok, ok)
+        self.assertNotIn('key-rsa', ok)                                 # an EC key
+        pfx = portal(EVA, 'POST', '/api/portal/convert', {'text': key + crt, 'to': 'pfx',
+                                                          'out_password': 'pfx-pass'})
+        back = portal(EVA, 'POST', '/api/portal/convert', {
+            'data_b64': pfx['data_b64'], 'filename': 'a.pfx', 'password': 'pfx-pass',
+            'to': 'key-pem'})
+        self.assertEqual(pki.key_info(base64.b64decode(back['data_b64']).decode())['pub_sha256'],
+                         pki.key_info(key)['pub_sha256'])
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/convert', {
+            'text': key + crt, 'to': 'pfx', 'out_password': ''}), 400)
+        # the tools are a role's (tools.use): somebody of no team has none
+        stranger = person('olga', groups=[], mail='olga@corp.test')
+        self.assertEqual(portal_status(stranger, 'POST', '/api/portal/convert',
+                                       {'text': crt}), 403)
+        # the viewer: the CSR read back through the portal's route
+        seen = portal(EVA, 'POST', '/api/portal/inspect', {'text': got['csr_pem']})
+        self.assertIn('gen.example.test', json.dumps(seen))
+        E.CONFIG['portal_cert_view_online'] = 0
+        try:
+            self.assertEqual(portal_status(EVA, 'POST', '/api/portal/tlsscan',
+                                           {'target': 'localhost'}), 403)
+        finally:
+            E.CONFIG.pop('portal_cert_view_online', None)
+        E.CONFIG['portal_cert_view'] = 0
+        try:
+            self.assertEqual(portal_status(EVA, 'POST', '/api/portal/inspect',
+                                           {'text': got['csr_pem']}), 403)
+        finally:
+            E.CONFIG.pop('portal_cert_view', None)
+
     def test_download_its_authorities(self):
         # 1.0.169: the root and the intermediates of its chain, by themselves
         got = portal(EVA, 'POST', '/api/portal/cert_request', {

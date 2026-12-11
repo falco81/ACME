@@ -82175,6 +82175,414 @@
   "z_4240": {
    "source": "Not this certificate: the authorities that signed it - to trust them where it is checked.",
    "text": "Nejde o tento certifikát, ale o autority, které ho podepsaly - aby jim důvěřovalo to, co ho ověřuje."
+  },
+  "z_4241": {
+   "source": "As your server or device wants it. Pick a format.",
+   "text": "Tak, jak ho chce váš server nebo zařízení. Vyberte formát."
+  },
+  "z_4242": {
+   "source": "Not issued or revoked already: nothing to revoke.",
+   "text": "Nevydaný nebo už odvolaný: není co odvolat."
+  },
+  "z_4243": {
+   "source": "you may not revoke it",
+   "text": "nesmíte ho odvolat"
+  },
+  "z_4244": {
+   "source": "it is being revoked, then deleted",
+   "text": "odvolává se, pak se smaže"
+  },
+  "z_4245": {
+   "source": "the reason is not one the portal gives",
+   "text": "tento důvod portál nenabízí"
+  },
+  "z_4246": {
+   "source": "Tools",
+   "text": "Nástroje"
+  },
+  "z_4247": {
+   "source": "For certificates and keys you have in hand: look inside, make a key and its request, convert between formats. Nothing you give is kept.",
+   "text": "Pro certifikáty a klíče, které máte v ruce: prohlédnout je, vytvořit klíč a jeho žádost, převést mezi formáty. Nic z toho, co zadáte, se neukládá."
+  },
+  "z_4248": {
+   "source": "Any certificate, chain, request, CRL, key or keystore - PEM, DER, P7B, PFX / P12, JKS - dropped or pasted, every field explained; what a server serves, too.",
+   "text": "Jakýkoli certifikát, řetěz, žádost, CRL, klíč nebo úložiště klíčů - PEM, DER, P7B, PFX / P12, JKS - přetažený nebo vložený, s vysvětlením každé položky; i to, co posílá server."
+  },
+  "z_4249": {
+   "source": "Key and CSR",
+   "text": "Klíč a CSR"
+  },
+  "z_4250": {
+   "source": "A private key and its request (CSR) for an authority acme does not talk to: names, subject, key type, what it is for. The key is handed to you, never kept.",
+   "text": "Privátní klíč a jeho žádost (CSR) pro autoritu, se kterou acme nemluví: jména, subjekt, typ klíče, k čemu je. Klíč dostanete vy, nikde se neukládá."
+  },
+  "z_4251": {
+   "source": "Convert",
+   "text": "Převést"
+  },
+  "z_4252": {
+   "source": "Any format into any other: PEM, DER, P7B, PFX / P12 (modern and legacy), JKS, PKCS#1 and PKCS#8 keys, requests.",
+   "text": "Jakýkoli formát do jiného: PEM, DER, P7B, PFX / P12 (moderní i starší), JKS, klíče PKCS#1 a PKCS#8, žádosti."
+  },
+  "z_4253": {
+   "source": "use the tools: show a certificate, make a key and its CSR, convert formats",
+   "text": "používat nástroje: zobrazit certifikát, vytvořit klíč a CSR, převádět formáty"
+  },
+  "z_4254": {
+   "source": "the tools are not yours to use: a role with \"use the tools\" on a team gives them",
+   "text": "nástroje nemůžete používat: dá vám je role s oprávněním „používat nástroje“ v některém týmu"
+  },
+  "z_4255": {
+   "source": "Show a certificate is not offered on these pages",
+   "text": "Zobrazení certifikátu se na těchto stránkách nenabízí"
+  },
+  "z_4256": {
+   "source": "looking at servers and addresses is not offered on these pages",
+   "text": "prohlížení serverů a adres se na těchto stránkách nenabízí"
+  },
+  "z_4257": {
+   "source": "Show a certificate: servers and addresses too",
+   "text": "Zobrazit certifikát: i servery a adresy"
+  },
+  "z_4258": {
+   "source": "The viewer of the administration on the pages (1.0.170): a file, a text, a chain or a key read and described - nothing kept.",
+   "text": "Prohlížeč z administrace na stránkách (1.0.170): soubor, text, řetěz nebo klíč se přečte a popíše - nic se neukládá."
+  },
+  "z_4259": {
+   "source": "The viewer may also look at what a server serves, a file at an address, a server's TLS and a domain's records: this server connects where the person says. Off: files and texts only.",
+   "text": "Prohlížeč smí zjistit i to, co posílá server, soubor na adrese, TLS serveru a záznamy domény: tento server se připojí, kam člověk řekne. Vypnuto: jen soubory a texty."
+  },
+  "z_4260": {
+   "source": "not offered on these pages",
+   "text": "na těchto stránkách se nenabízí"
+  },
+  "z_4261": {
+   "source": "Key and CSR (1.0.170)",
+   "text": "Klíč a CSR (1.0.170)"
+  },
+  "z_4262": {
+   "source": "A private key and its request (CSR)",
+   "text": "Privátní klíč a jeho žádost (CSR)"
+  },
+  "z_4263": {
+   "source": "Made here and handed to you - nothing is kept: the key is yours alone. Send the CSR to your authority; the key stays with the server that will use the certificate.",
+   "text": "Vytvoří se zde a dostanete je - nic se neukládá: klíč máte jen vy. CSR pošlete své autoritě; klíč zůstává na serveru, který bude certifikát používat."
+  },
+  "z_4264": {
+   "source": "DNS names and addresses",
+   "text": "DNS jména a adresy"
+  },
+  "z_4265": {
+   "source": "One per line: they go in the SAN. The first is the common name unless you give one below.",
+   "text": "Jedno na řádek: jdou do SAN. První je jméno subjektu (CN), pokud níže nezadáte jiné."
+  },
+  "z_4266": {
+   "source": "Left empty: the first name. A person's name for a certificate of a person.",
+   "text": "Prázdné: první jméno. U certifikátu osoby jméno člověka."
+  },
+  "z_4267": {
+   "source": "Other names in the SAN",
+   "text": "Další jména v SAN"
+  },
+  "z_4268": {
+   "source": "email:, uri: or upn: (a Windows sign-in name), one per line.",
+   "text": "email:, uri: nebo upn: (přihlašovací jméno do Windows), jedno na řádek."
+  },
+  "z_4269": {
+   "source": "Organisation (O)",
+   "text": "Organizace (O)"
+  },
+  "z_4270": {
+   "source": "Department (OU)",
+   "text": "Oddělení (OU)"
+  },
+  "z_4271": {
+   "source": "Region (ST)",
+   "text": "Kraj (ST)"
+  },
+  "z_4272": {
+   "source": "E-mail in the subject",
+   "text": "E-mail v subjektu"
+  },
+  "z_4273": {
+   "source": "All of it may stay empty: most authorities fill in the subject themselves.",
+   "text": "Vše může zůstat prázdné: většina autorit si subjekt doplní sama."
+  },
+  "z_4274": {
+   "source": "RSA 2048 is what every device takes; EC P-256 is smaller and as strong as RSA 3072.",
+   "text": "RSA 2048 přijme každé zařízení; EC P-256 je menší a silný jako RSA 3072."
+  },
+  "z_4275": {
+   "source": "Lock the key with a password",
+   "text": "Zamknout klíč heslem"
+  },
+  "z_4276": {
+   "source": "Optional, 8 characters at least: the key is then encrypted (PKCS#8). Left empty: a plain key.",
+   "text": "Nepovinné, aspoň 8 znaků: klíč se pak zašifruje (PKCS#8). Prázdné: nezašifrovaný klíč."
+  },
+  "z_4277": {
+   "source": "Web server (TLS server)",
+   "text": "Webový server (TLS server)"
+  },
+  "z_4278": {
+   "source": "Client sign-in (TLS client)",
+   "text": "Přihlášení klienta (TLS klient)"
+  },
+  "z_4279": {
+   "source": "E-mail (S/MIME)",
+   "text": "E-mail (S/MIME)"
+  },
+  "z_4280": {
+   "source": "Asked for in the CSR; the authority decides what it puts in the certificate (with a template, usually the template).",
+   "text": "Žádá se v CSR; co dá do certifikátu, rozhodne autorita (se šablonou obvykle šablona)."
+  },
+  "z_4281": {
+   "source": "a name at least",
+   "text": "aspoň jedno jméno"
+  },
+  "z_4282": {
+   "source": "the password of the key is 8 characters at least",
+   "text": "heslo klíče má aspoň 8 znaků"
+  },
+  "z_4283": {
+   "source": "made - take the key now: it is not kept",
+   "text": "vytvořeno - klíč si vezměte hned: neukládá se"
+  },
+  "z_4284": {
+   "source": "Made - the key is shown once",
+   "text": "Vytvořeno - klíč se ukáže jen jednou"
+  },
+  "z_4285": {
+   "source": "Send it to the authority.",
+   "text": "Pošlete ji autoritě."
+  },
+  "z_4286": {
+   "source": "Private key (locked with your password)",
+   "text": "Privátní klíč (zamčený vaším heslem)"
+  },
+  "z_4287": {
+   "source": "Keep it on the server only. acme has forgotten it.",
+   "text": "Mějte ho jen na serveru. acme ho zapomněl."
+  },
+  "z_4288": {
+   "source": "a name at least: a DNS name, an address, an e-mail or a common name",
+   "text": "aspoň jedno jméno: DNS jméno, adresa, e-mail nebo jméno subjektu"
+  },
+  "z_4289": {
+   "source": "the common name (CN) is 64 characters at most",
+   "text": "jméno subjektu (CN) má nejvýš 64 znaků"
+  },
+  "z_4290": {
+   "source": "the subject is {C, ST, L, O, OU, emailAddress}",
+   "text": "subjekt je {C, ST, L, O, OU, emailAddress}"
+  },
+  "z_4291": {
+   "source": "the country (C) is two letters, CZ for one",
+   "text": "země (C) jsou dvě písmena, např. CZ"
+  },
+  "z_4292": {
+   "source": "keys are being made already: try again in a moment",
+   "text": "klíče se už vytvářejí: zkuste to za chvíli"
+  },
+  "z_4293": {
+   "source": "Any format into any other",
+   "text": "Jakýkoli formát do jiného"
+  },
+  "z_4295": {
+   "source": "PEM, DER, P7B, PFX / P12, JKS, JCEKS, keys and requests - read and written here, nothing kept. A private key goes back only in the file you take.",
+   "text": "PEM, DER, P7B, PFX / P12, JKS, JCEKS, klíče a žádosti - čtou se a zapisují tady, nic se neukládá. Privátní klíč se vrací jen v souboru, který si vezmete."
+  },
+  "z_4296": {
+   "source": "What you have",
+   "text": "Co máte"
+  },
+  "z_4297": {
+   "source": "Drop a file here, or click to pick one",
+   "text": "Přetáhněte sem soubor, nebo klikněte a vyberte ho"
+  },
+  "z_4298": {
+   "source": "only for a locked file (PFX, JKS, an encrypted key)",
+   "text": "jen u zamčeného souboru (PFX, JKS, šifrovaný klíč)"
+  },
+  "z_4299": {
+   "source": "a file of 6 MB at most",
+   "text": "soubor nejvýš 6 MB"
+  },
+  "z_4300": {
+   "source": "drop a file or paste its text",
+   "text": "přetáhněte soubor nebo vložte jeho text"
+  },
+  "z_4301": {
+   "source": "A request",
+   "text": "Žádost"
+  },
+  "z_4302": {
+   "source": "locked - give its password",
+   "text": "zamčené - zadejte jeho heslo"
+  },
+  "z_4303": {
+   "source": "What to make of it",
+   "text": "Co z toho udělat"
+  },
+  "z_4304": {
+   "source": "a password for the new file",
+   "text": "heslo nového souboru"
+  },
+  "z_4305": {
+   "source": "PFX and the locked key: 4 characters at least; JKS: 6.",
+   "text": "PFX a zamčený klíč: aspoň 4 znaky; JKS: 6."
+  },
+  "z_4306": {
+   "source": "Convert and download",
+   "text": "Převést a stáhnout"
+  },
+  "z_4307": {
+   "source": "downloaded",
+   "text": "staženo"
+  },
+  "z_4308": {
+   "source": "Containers with the key",
+   "text": "Kontejnery s klíčem"
+  },
+  "z_4309": {
+   "source": "The request (CSR)",
+   "text": "Žádost (CSR)"
+  },
+  "z_4310": {
+   "source": "The certificate and its chain - nginx, Apache, most servers.",
+   "text": "Certifikát a jeho řetěz - nginx, Apache, většina serverů."
+  },
+  "z_4311": {
+   "source": "Binary (.cer) - what Windows opens with a double click.",
+   "text": "Binárně (.cer) - co Windows otevře dvojklikem."
+  },
+  "z_4312": {
+   "source": "PKCS#7, binary - Windows, IIS, Java.",
+   "text": "PKCS#7, binárně - Windows, IIS, Java."
+  },
+  "z_4313": {
+   "source": "PKCS#7 as text (BEGIN PKCS7).",
+   "text": "PKCS#7 jako text (BEGIN PKCS7)."
+  },
+  "z_4314": {
+   "source": "The authority at the top, as text.",
+   "text": "Autorita na vrcholu, jako text."
+  },
+  "z_4315": {
+   "source": "The same, binary (.cer).",
+   "text": "Totéž binárně (.cer)."
+  },
+  "z_4316": {
+   "source": "The authorities between it and the root.",
+   "text": "Autority mezi ním a kořenem."
+  },
+  "z_4317": {
+   "source": "Certificate, chain and key in one file locked with a password - modern (AES-256).",
+   "text": "Certifikát, řetěz a klíč v jednom souboru zamčeném heslem - moderní (AES-256)."
+  },
+  "z_4318": {
+   "source": "PKCS#12 legacy",
+   "text": "PKCS#12 starší"
+  },
+  "z_4319": {
+   "source": "For old systems: Windows Server 2016 and older, old Java, appliances (3DES).",
+   "text": "Pro starší systémy: Windows Server 2016 a starší, stará Java, zařízení (3DES)."
+  },
+  "z_4320": {
+   "source": "Tomcat and other Java servers.",
+   "text": "Tomcat a další servery v Javě."
+  },
+  "z_4321": {
+   "source": "All in one text file - HAProxy, some appliances.",
+   "text": "Vše v jednom textovém souboru - HAProxy, některá zařízení."
+  },
+  "z_4322": {
+   "source": "BEGIN PRIVATE KEY - what most software takes.",
+   "text": "BEGIN PRIVATE KEY - co bere většina programů."
+  },
+  "z_4323": {
+   "source": "Private key, locked",
+   "text": "Privátní klíč, zamčený"
+  },
+  "z_4324": {
+   "source": "Encrypted with a password (AES-256).",
+   "text": "Zašifrovaný heslem (AES-256)."
+  },
+  "z_4325": {
+   "source": "BEGIN RSA / EC PRIVATE KEY - older software.",
+   "text": "BEGIN RSA / EC PRIVATE KEY - starší programy."
+  },
+  "z_4326": {
+   "source": "BEGIN RSA PRIVATE KEY - RSA keys only.",
+   "text": "BEGIN RSA PRIVATE KEY - jen klíče RSA."
+  },
+  "z_4327": {
+   "source": "PKCS#8, binary.",
+   "text": "PKCS#8, binárně."
+  },
+  "z_4328": {
+   "source": "BEGIN CERTIFICATE REQUEST.",
+   "text": "BEGIN CERTIFICATE REQUEST."
+  },
+  "z_4329": {
+   "source": "Binary.",
+   "text": "Binárně."
+  },
+  "z_4330": {
+   "source": "Any certificate, chain, key or keystore into any other format - PEM, DER, P7B, PFX/P12, JKS, PKCS#1/PKCS#8 keys. Nothing is kept.",
+   "text": "Jakýkoli certifikát, řetěz, klíč nebo úložiště klíčů do jiného formátu - PEM, DER, P7B, PFX/P12, JKS, klíče PKCS#1/PKCS#8. Nic se neukládá."
+  },
+  "z_4331": {
+   "source": "A private key and its CSR made here and handed to you - nothing kept: for an authority acme does not talk to, or a device that cannot make its own.",
+   "text": "Privátní klíč a jeho CSR vytvořené tady a předané vám - nic se neukládá: pro autoritu, se kterou acme nemluví, nebo zařízení, které si je neumí vytvořit samo."
+  },
+  "z_4332": {
+   "source": "there is no certificate in it",
+   "text": "není v tom certifikát"
+  },
+  "z_4333": {
+   "source": "there is no private key in it",
+   "text": "není v tom privátní klíč"
+  },
+  "z_4334": {
+   "source": "its private key is locked: give its password",
+   "text": "jeho privátní klíč je zamčený: zadejte heslo"
+  },
+  "z_4335": {
+   "source": "only for an RSA key",
+   "text": "jen pro klíč RSA"
+  },
+  "z_4336": {
+   "source": "there is no chain in it",
+   "text": "není v tom řetěz"
+  },
+  "z_4337": {
+   "source": "its chain does not end with a root",
+   "text": "jeho řetěz nekončí kořenem"
+  },
+  "z_4338": {
+   "source": "there is no intermediate in it",
+   "text": "není v tom mezilehlá CA"
+  },
+  "z_4339": {
+   "source": "there is no request (CSR) in it",
+   "text": "není v tom žádost (CSR)"
+  },
+  "z_4340": {
+   "source": "too many files are being converted at once: try again",
+   "text": "převádí se příliš mnoho souborů najednou: zkuste to znovu"
+  },
+  "z_4341": {
+   "source": "It had no job.",
+   "text": "Neměl žádný job."
+  },
+  "z_4342": {
+   "source": "The team’s whole log",
+   "text": "Celý log týmu"
+  },
+  "z_4343": {
+   "source": "Deleted certificates stay here with their jobs; every other change of the team is in its log.",
+   "text": "Smazané certifikáty tu zůstávají i s joby; všechny ostatní změny týmu jsou v jeho logu."
   }
  },
  "patterns": {
@@ -114561,6 +114969,46 @@
   "pz_1560": {
    "source": "{0} is signed by its root itself: there is no intermediate",
    "text": "{0} je podepsaný přímo kořenem: žádná mezilehlá CA není"
+  },
+  "pz_1561": {
+   "source": "{0} revokes and deletes {1} from the portal ({2})",
+   "text": "{0} odvolává a maže {1} z portálu ({2})"
+  },
+  "pz_1562": {
+   "source": "approved - {0} is being revoked, then deleted",
+   "text": "schváleno - {0} se odvolává, pak se smaže"
+  },
+  "pz_1563": {
+   "source": "delete {0}, revoked first (reason: {1})",
+   "text": "smazat {0}, nejdřív odvolat (důvod: {1})"
+  },
+  "pz_1564": {
+   "source": "{0} cannot be revoked: {1}",
+   "text": "{0} nejde odvolat: {1}"
+  },
+  "pz_1565": {
+   "source": "the key is one of {0}",
+   "text": "klíč je jeden z: {0}"
+  },
+  "pz_1566": {
+   "source": "{0} is one line of 128 characters at most",
+   "text": "{0} je jeden řádek o nejvýš 128 znacích"
+  },
+  "pz_1567": {
+   "source": "what it is for is some of {0}",
+   "text": "účel je některý z: {0}"
+  },
+  "pz_1568": {
+   "source": "the password of the key is {0} characters at least",
+   "text": "heslo klíče má aspoň {0} znaků"
+  },
+  "pz_1569": {
+   "source": "{0} needs a password for the file ({1} characters at least)",
+   "text": "{0} potřebuje heslo souboru (aspoň {1} znaků)"
+  },
+  "pz_1570": {
+   "source": "a file of {0} MB at most is converted",
+   "text": "převede se soubor o nejvýš {0} MB"
   }
  },
  "rich": {

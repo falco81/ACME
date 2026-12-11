@@ -78,7 +78,7 @@ const { chromium } = require('playwright');
       await page.locator('#pw-main tbody tr', {hasText: 'rt10-del.example.test'}).first().click();
       await pause(1500);
       await foot(/^Delete$/).click(); await pause(400);
-      await foot(/^Delete$/).click(); await pause(2000);
+      await foot(/^Delete it$/).click(); await pause(2000);
       out.open = await open();
       await page.locator('#pw-main tbody tr', {hasText: 'rt10-key.example.test'}).first().click();
       await pause(1500);

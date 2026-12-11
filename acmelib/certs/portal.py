@@ -1185,6 +1185,10 @@ def _certs_answer(h, s, have, sufs, iss, n):
             'key_types': list(schema.KEY_TYPES), 'most': most(), 'used': n,
             'auto': bool(E.CONFIG.get('portal_cert_auto')),
             'keys': bool(E.CONFIG.get('portal_cert_keys')),
+            # Show a certificate on the pages (1.0.170), and whether it reaches out too
+            'view': bool(E.CONFIG.get('portal_cert_view', 1)),
+            'view_online': bool(E.CONFIG.get('portal_cert_view', 1) and
+                                E.CONFIG.get('portal_cert_view_online', 1)),
             'groups': [cn for _, cn in my_groups(h, s)][:50],
             # The teams they may ask for a certificate for (Settings → Owners and teams).
             'teams': sorted(n for n, r in my_teams(h, s).values() if 'request' in r),
@@ -1604,12 +1608,14 @@ def revoke_checked(row, reason, again):
                          % row['name'])
 
 
-def action_waits(h, s, row, action, words, more=None):
+def action_waits(h, s, row, action, words, more=None, also=()):
     """An action the policy of the certificate's team makes wait for an approval (1.0.125,
     approve_actions): asked for (`more` kept with it), and the answer the page shows - None
     when it does not wait."""
     from acmelib.certs import teampolicy as TP
-    if E.portal_sees_all(s) or not TP.action_needs_approval(h.store, row.get('owner'), action):
+    # also: other actions it does too (a delete that revokes first waits where a revoke would)
+    if E.portal_sees_all(s) or not any(TP.action_needs_approval(h.store, row.get('owner'), a)
+                                       for a in (action,) + tuple(also)):
         return None
     rec = TP.action_ask(h.store, row.get('owner'), action, row['id'],
                         TP.approver_portal(h, s), words)
@@ -1645,16 +1651,36 @@ def _portal_revoke(h):
 
 @E.route('POST', '/api/portal/cert_delete')
 def _portal_delete(h):
-    """{id} a certificate of a team deleted (1.0.125, cert.delete) - not revoked; waiting for an
-    approval first where the team's policy says so (approve_actions delete)."""
+    """{id, revoke?, reason?} a certificate of a team deleted (1.0.125, cert.delete); waiting for
+    an approval first where the team's policy says so (approve_actions delete). revoke (1.0.170,
+    also cert.revoke): revoked at its CA first, in one job, as the administration's Delete."""
     s = portal_session(h)
     b = h.body()
     row = need_right(h, s, b.get('id'), 'cert.delete', 'deleting')
     if jobs.cert_busy(h.store, row['id']):
         raise E.ApiError(409, 'a job is working on %s: wait for it to end' % row['name'])
-    waits = action_waits(h, s, row, 'delete', 'delete %s' % row['name'])
+    revoke = A._flag(b.get('revoke'), 0)
+    reason = str(b.get('reason') or 'cessationOfOperation')
+    more = None
+    if revoke:
+        need_right(h, s, row['id'], 'cert.revoke', 'revoking')
+        if reason not in A.REVOKE_REASONS or reason in ('cACompromise', 'certificateHold'):
+            raise E.ApiError(400, 'the reason is not one the portal gives')
+        why_not = A.revocable(h.store, row)
+        if why_not:
+            raise E.ApiError(400, '%s cannot be revoked: %s - delete it without revoking'
+                             % (row['name'], why_not))
+        more = {'revoke': True, 'reason': reason}
+    waits = action_waits(h, s, row, 'delete', 'delete %s%s' % (
+        row['name'], ', revoked first (reason: %s)' % reason if revoke else ''), more,
+        also=('revoke',) if revoke else ())
     if waits:
         return waits
+    if revoke:
+        job_id = A.revoke_then_delete(h.store, row, reason, portal_by(s))
+        h.store.add_event('certificates', '%s revokes and deletes %s from the portal (%s)' % (
+            s['name'], row['name'], reason), 'warn', who=s['name'])
+        return {'job_id': job_id, 'message': '%s is being revoked, then deleted' % row['name']}
     A.cert_drop(h.store, row, portal_by(s))
     return {'message': '%s deleted' % row['name']}
 
