@@ -15,8 +15,54 @@
 (function () {
   'use strict';
 
-  var KIND_ICON = {inventory: 'list', expiry: 'clock', compliance: 'shield', agents: 'router', access: 'people'};
-  var KIND_TONE = {inventory: 'info', expiry: 'warn', compliance: 'ok', agents: 'violet', access: 'info'};
+  var KIND_ICON = {inventory: 'list', expiry: 'clock', compliance: 'shield', agents: 'router', access: 'people', map: 'net'};
+  var KIND_TONE = {inventory: 'info', expiry: 'warn', compliance: 'ok', agents: 'violet', access: 'info', map: 'violet'};
+  /* the drawings of "Where acme keeps certificates" (1.0.181): a card each, a little picture */
+  var LAYOUTS = [
+    ['map', 'The map', 'Certificates on the left, servers on the right, a line for every deployment.',
+     '<rect x="4" y="9" width="20" height="7" rx="2"/><rect x="4" y="20" width="20" height="7" rx="2"/><rect x="4" y="31" width="20" height="7" rx="2"/>' +
+     '<rect x="52" y="6" width="22" height="14" rx="3"/><rect x="52" y="24" width="22" height="18" rx="3"/>' +
+     '<path class="l" d="M24 12 C38 12 38 11 52 11 M24 12 C38 12 38 30 52 30 M24 23 C38 23 38 15 52 15 M24 34 C38 34 38 36 52 36"/>'],
+    ['constellation', 'The constellation', 'Servers around, the certificates in the middle.',
+     '<circle class="l" cx="39" cy="24" r="15"/><rect x="31" y="20" width="16" height="7" rx="3.5"/>' +
+     '<rect x="30" y="1" width="18" height="8" rx="2"/><rect x="2" y="20" width="18" height="8" rx="2"/><rect x="58" y="20" width="18" height="8" rx="2"/><rect x="30" y="39" width="18" height="8" rx="2"/>' +
+     '<path class="l" d="M39 9 L39 20 M20 24 L31 24 M58 24 L47 24 M39 39 L39 27"/>'],
+    ['rack', 'The rack', 'A card for every server: its services and their certificates.',
+     '<rect x="2" y="3" width="22" height="19" rx="3"/><rect x="28" y="3" width="22" height="19" rx="3"/><rect x="54" y="3" width="22" height="19" rx="3"/>' +
+     '<rect x="2" y="26" width="22" height="19" rx="3"/><rect x="28" y="26" width="22" height="19" rx="3"/><rect x="54" y="26" width="22" height="19" rx="3"/>' +
+     '<path class="l" d="M6 12h14M6 16h10M32 12h14M58 12h14M58 16h9M6 35h14M32 35h14M32 39h10M58 35h14"/>'],
+    ['matrix', 'The matrix', 'Certificates down, servers across, a tile where it is served.',
+     '<rect x="2" y="12" width="14" height="5" rx="1.5"/><rect x="2" y="22" width="14" height="5" rx="1.5"/><rect x="2" y="32" width="14" height="5" rx="1.5"/><rect x="2" y="42" width="14" height="5" rx="1.5"/>' +
+     '<rect class="t" x="22" y="10" width="9" height="8" rx="2"/><rect class="t" x="46" y="10" width="9" height="8" rx="2"/><rect class="t" x="34" y="20" width="9" height="8" rx="2"/>' +
+     '<rect class="t" x="58" y="30" width="9" height="8" rx="2"/><rect class="t" x="22" y="40" width="9" height="8" rx="2"/><rect class="t" x="46" y="40" width="9" height="8" rx="2"/>' +
+     '<path class="l" d="M26 2v5M38 2v5M50 2v5M62 2v5"/>']];
+  function layoutPick(value) {
+    var box = el('div', 'rpt-lays');
+    box.setAttribute('role', 'radiogroup');
+    box.setAttribute('aria-label', tr('The drawing'));
+    box.value = value || 'map';
+    LAYOUTS.forEach(function (x) {
+      var b = el('button', 'rpt-lay' + (x[0] === box.value ? ' on' : ''));
+      b.type = 'button';
+      b.dataset.layout = x[0];
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', x[0] === box.value ? 'true' : 'false');
+      var pic = el('span', 'rpt-lay-pic');
+      pic.innerHTML = '<svg viewBox="0 0 78 49" aria-hidden="true">' + x[3] + '</svg>';
+      b.appendChild(pic);
+      b.appendChild(el('b', '', x[1]));
+      b.appendChild(el('span', 'muted small', x[2]));
+      b.onclick = function () {
+        box.value = x[0];
+        box.querySelectorAll('.rpt-lay').forEach(function (y) {
+          y.classList.toggle('on', y === b);
+          y.setAttribute('aria-checked', y === b ? 'true' : 'false');
+        });
+      };
+      box.appendChild(b);
+    });
+    return box;
+  }
   var DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   var R = {d: null, busy: false};
 
@@ -249,6 +295,10 @@
     if ((r.teams || []).length) r.teams.forEach(function (t) { chips.appendChild(dataChip(t, 'info', 'people')); });
     else chips.appendChild(chip('Every team', 'dim', 'people'));
     (r.formats || []).forEach(function (f) { chips.appendChild(chip(String(f).toUpperCase(), f === 'pdf' ? 'crit' : 'ok', 'download')); });
+    if (r.kind === 'map') {
+      var lw = LAYOUTS.filter(function (x) { return x[0] === ((r.options || {}).layout || 'map'); })[0];
+      if (lw) chips.appendChild(chip(lw[1], 'violet', 'net'));
+    }
     chips.appendChild(chip(schedWords(r.schedule), r.schedule && r.schedule.every !== 'off' ? 'violet' : 'dim', 'clock'));
     if (!r.enabled) chips.appendChild(chip('Paused', 'warn'));
     if ((r.recipients || []).length) chips.appendChild(chip(r.recipients.length === 1 ? 'Mailed to 1 address' : 'Mailed to ' + r.recipients.length + ' addresses', 'dim', 'mail'));
@@ -319,6 +369,14 @@
     });
     pp.appendChild(tiles);
     if (p.note) pp.appendChild(data('p', 'rpt-paper-note', p.note));
+    if (p.drawing) {
+      pp.appendChild(data('h4', 'rpt-paper-h', p.drawing.words));
+      var mp = el('div', 'rpt-map');
+      if (!(p.drawing.svgs || []).length) mp.appendChild(data('p', 'muted', p.drawing.empty));
+      /* drawn by the server, every word in it escaped (mapdraw.svg) */
+      (p.drawing.svgs || []).forEach(function (sv) { var f = noI18n(el('div', 'rpt-map-part')); f.innerHTML = sv; mp.appendChild(f); });
+      pp.appendChild(mp);
+    }
     if (p.heading) pp.appendChild(data('h4', 'rpt-paper-h', p.heading));
     pp.appendChild(table(p.columns, p.rows, p.tones));
     var more = function (shown, total) {
@@ -499,12 +557,20 @@
             });
             daysItem.hidden = f.kind !== 'expiry';
             if (partsItem) partsItem.hidden = f.kind !== 'inventory';
+            if (layItem) layItem.hidden = f.kind !== 'map';
           };
           kinds.appendChild(b);
         });
         bd.appendChild(formField('What the report says', kinds));
         daysItem.hidden = f.kind !== 'expiry';
         bd.appendChild(daysItem);
+        /* the drawing of the map (1.0.181) */
+        var lays = layoutPick((r.options || {}).layout);
+        lays.id = 'rpt-f-layout';
+        var layItem = formField('The drawing', lays, 'How the servers, their services and their certificates are drawn - on the page and in the PDF; the CSV has every row.');
+        layItem.hidden = f.kind !== 'map';
+        bd.appendChild(layItem);
+        f.layout = lays;
         /* the parts of the certificate inventory (1.0.151): a new report every one - the
            complete report; one defined before the certificates only, as it was made */
         var have = (r.options || {}).sections;
@@ -626,7 +692,8 @@
     var out = {name: f.name.value.trim(), kind: f.kind, teams: f.teams(), formats: f.formats(),
                schedule: f.schedule(), recipients: f.to.value, lang: f.lang.value, keep: Number(f.keep.value) || 12,
                enabled: !!f.on._get(), options: f.kind === 'expiry' ? {days: Number(f.days.value) || 90} :
-                 f.kind === 'inventory' ? {sections: f.parts()} : {}};
+                 f.kind === 'inventory' ? {sections: f.parts()} :
+                 f.kind === 'map' ? {layout: f.layout.value} : {}};
     if (f.id) out.id = f.id;
     return out;
   }

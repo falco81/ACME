@@ -373,6 +373,83 @@ class Units(unittest.TestCase):
                 RP.save(STORE, {'id': r['id'], 'name': RP.public(old)['name'],
                                 'options': bad}, 'test')
 
+    def test_map_every_layout(self):
+        """1.0.181: Where acme keeps certificates - every layout a drawing on the page and in
+        the PDF, the services told from the deployments' settings, its rows the CSV."""
+        for t in ('cert_targets', 'cert_tests', 'cert_checks'):
+            STORE.db.run('DELETE FROM %s' % t)
+        STORE.db.run('DELETE FROM cert_deploys')
+        tg = [('ca2', 'agent_windows', {'host': 'ca2.example.test'}),
+              ('web01', 'ssh', {'host': 'web01.example.test', 'port': 22,
+                                'password': 'Secret-Pw-9'}),
+              ('fw01', 'fortigate', {'host': '10.0.0.1'}),
+              ('off-box', 'ssh', {})]
+        for name, kind, cfg in tg:
+            STORE.db.insert('cert_targets', {'name': name, 'kind': kind, 'config': json.dumps(cfg),
+                                             'enabled': 0 if name == 'off-box' else 1})
+        for cert, target, opts in (('shop', 'ca2', {'store': True, 'rdp': True}),
+                                   ('shop', 'ca2', {'store': True, 'iis': 'Default Web Site|a|443'}),
+                                   ('mx', 'ca2', {'store': True, 'role_ocsp': True}),
+                                   ('api', 'web01', {'preset': 'nginx'}),
+                                   ('mx', 'web01', {'preset': 'postfix'}),
+                                   ('api', 'fw01', {'admin': True, 'sslvpn': True}),
+                                   ('free', 'off-box', {'preset': 'nginx'}),
+                                   ('gone', 'web01', {'preset': 'apache'})):
+            STORE.db.insert('cert_deploys', {'cert_id': self.ids[cert], 'target': target,
+                                             'enabled': 1, 'state': 'ok',
+                                             'options': json.dumps(opts)})
+        with self.assertRaises(ValueError):
+            self.rep('map', options={'layout': 'pie'})
+        for lay in ('map', 'constellation', 'rack', 'matrix'):
+            r = self.rep('map', options={'layout': lay})
+            self.assertEqual(RP.public(r)['options'], {'layout': lay})
+            d = RP.build(STORE, r, lang='en')
+            dg = d['diagram']
+            self.assertEqual([s['name'] for s in dg['servers']], ['ca2', 'fw01', 'web01'],
+                             'Windows first; a switched off target and a revoked one left out')
+            svc = {s['name']: [v['svc'] for v in s['services']] for s in dg['servers']}
+            self.assertEqual(svc['ca2'], ['Remote Desktop', 'IIS Default Web Site',
+                                          'Online Responder'])
+            self.assertEqual(svc['web01'], ['nginx', 'Postfix'])
+            self.assertEqual(svc['fw01'], ['Admin GUI', 'SSL VPN'])
+            self.assertEqual(len(d['rows']), 7)
+            self.assertEqual(d['tiles'][0][1], 3)
+            p = RP.preview(d)
+            self.assertTrue(p['drawing']['svgs'])
+            for sv in p['drawing']['svgs']:
+                self.assertTrue(sv.startswith('<svg') and sv.endswith('</svg>'))
+                self.assertIn('ca2', sv)
+                self.assertNotIn('Secret-Pw', sv)
+            pdf = RP.render_pdf(d)
+            self.assertTrue(pdf.startswith(b'%PDF'))
+            if shutil.which('pdftotext'):
+                with tempfile.NamedTemporaryFile(suffix='.pdf') as f:
+                    f.write(pdf)
+                    f.flush()
+                    txt = subprocess.run(['pdftotext', '-layout', f.name, '-'],
+                                         capture_output=True, text=True).stdout
+                self.assertIn('web01', txt)
+                self.assertIn('Online Responder', txt)
+            csv_ = RP.render_csv(d).decode('utf-8-sig')
+            self.assertIn('Remote Desktop', csv_)
+            self.assertNotIn('Secret-Pw', csv_)
+        cz = RP.build(STORE, r, lang='cs')
+        self.assertTrue(RP.render_pdf(cz).startswith(b'%PDF'))
+        # many servers: the PDF in parts, each fitting a page
+        from acmelib.certs import mapdraw as MD
+        big = {'servers': [{'name': 'srv%02d' % i, 'kind': 'Linux', 'where': '', 'fam': 'l',
+                            'letter': 'L', 'services': [
+                                {'svc': 'nginx', 'code': 'NGX', 'cert': 'c%d' % (i % 9),
+                                 'left': i * 3, 'tone': MD.tone(i * 3)}]} for i in range(40)],
+               'certs': [{'name': 'c%d' % k, 'left': k * 3, 'tone': MD.tone(k * 3),
+                          'days': '%d d' % (k * 3), 'n': 5} for k in range(9)],
+               'words': d['diagram']['words']}
+        for lay in MD.LAYOUTS:
+            got = MD.parts(big, lay, 1100.0, 640.0)
+            self.assertGreater(len(got), 1, lay)
+            for _sk, w, h in got:
+                self.assertLessEqual(h, 700, lay)
+
     def test_expiry(self):
         got = RP.build(STORE, self.rep('expiry', ['Europe'], options={'days': 30}), lang='en')
         self.assertEqual([r['name'] for r in got['rows']], ['old', 'shop', 'mx'])
@@ -738,7 +815,7 @@ class Api(unittest.TestCase):
         got = self.must('GET', '/api/reports')
         self.assertEqual(got['reports'], [])
         self.assertEqual([k['kind'] for k in got['kinds']],
-                         ['inventory', 'expiry', 'compliance', 'agents', 'access'])
+                         ['inventory', 'expiry', 'compliance', 'agents', 'access', 'map'])
         d = self.must('GET', '/api/teams/digest', args={'team': 'Web'})
         self.assertFalse(d['digest']['on'])
 
@@ -906,7 +983,9 @@ class Pages(Api):
             php.wait(10)
         self.assertNotIn('error', seen, seen.get('error'))
         self.assertEqual(seen['errors'], [], seen['errors'])
-        self.assertTrue(seen['emptyKinds'] >= 5, seen)
+        self.assertTrue(seen['emptyKinds'] >= 6, seen)
+        self.assertEqual((seen.get('layCards'), seen.get('layOn'), seen.get('mapParts')),
+                         (4, 'rack', 1), seen)
         self.assertTrue(seen['saved'], seen)
         self.assertGreater(seen['previewRows'], 0, seen)
         self.assertEqual(seen['invParts'], {'shown': True, 'on': ['certs', 'deploys', 'targets', 'tests']}, seen)

@@ -187,9 +187,36 @@ class _Page(object):
 
     def rect(self, x, y, w, h, rgb, radius=0.0):
         self.fill(rgb)
+        self.add(self._box(x, y, w, h, radius) + ' f')
+
+    def outline(self, x, y, w, h, rgb, radius=0.0, lw=0.6, dash=False):
+        """A box's edge only (the drawings of the reports, 1.0.181)."""
+        self.stroke(rgb)
+        self.add('%s w %s%s S%s' % (_n(lw), '[2.5 3] 0 d ' if dash else '',
+                                    self._box(x, y, w, h, radius), ' [] 0 d' if dash else ''))
+
+    def circle(self, x, y, r, fill=None, stroke=None, lw=0.6, dash=False):
+        k = 0.5523 * r
+        path = ('%s %s m ' % (_n(x + r), _n(y)) +
+                ' '.join('%s %s %s %s %s %s c' % tuple(_n(v) for v in seg) for seg in (
+                    (x + r, y + k, x + k, y + r, x, y + r), (x - k, y + r, x - r, y + k, x - r, y),
+                    (x - r, y - k, x - k, y - r, x, y - r), (x + k, y - r, x + r, y - k, x + r, y))))
+        if fill:
+            self.fill(fill)
+            self.add(path + ' f')
+        if stroke:
+            self.stroke(stroke)
+            self.add('%s w %s%s S%s' % (_n(lw), '[2.5 4] 0 d ' if dash else '', path,
+                                        ' [] 0 d' if dash else ''))
+
+    def curve(self, x1, y1, ax, ay, bx, by, x2, y2, rgb, lw=1.0):
+        self.stroke(rgb)
+        self.add('%s w %s %s m %s %s %s %s %s %s c S' % (
+            _n(lw), _n(x1), _n(y1), _n(ax), _n(ay), _n(bx), _n(by), _n(x2), _n(y2)))
+
+    def _box(self, x, y, w, h, radius):
         if radius <= 0:
-            self.add('%s %s %s %s re f' % (_n(x), _n(y), _n(w), _n(h)))
-            return
+            return '%s %s %s %s re' % (_n(x), _n(y), _n(w), _n(h))
         r = min(radius, w / 2.0, h / 2.0)
         k = 0.5523 * r
         p = [('%s %s m', (x + r, y)), ('%s %s l', (x + w - r, y)),
@@ -200,15 +227,21 @@ class _Page(object):
              ('%s %s %s %s %s %s c', (x + r - k, y + h, x, y + h - r + k, x, y + h - r)),
              ('%s %s l', (x, y + r)),
              ('%s %s %s %s %s %s c', (x, y + r - k, x + r - k, y, x + r, y))]
-        self.add(' '.join(f % tuple(_n(v) for v in a) for f, a in p) + ' f')
+        return ' '.join(f % tuple(_n(v) for v in a) for f, a in p) + ' h'
 
     def line(self, x1, y1, x2, y2, rgb, w=0.6):
         self.stroke(rgb)
         self.add('%s w %s %s m %s %s l S' % (_n(w), _n(x1), _n(y1), _n(x2), _n(y2)))
 
-    def text(self, x, y, words, size, rgb=INK, bold=False, align='left', room=None):
+    def text(self, x, y, words, size, rgb=INK, bold=False, align='left', room=None, rot=False):
         if room is not None:
             words = fit(words, size, room, bold)
+        if rot:
+            # turned a quarter left, read bottom up (a column's head)
+            self.fill(rgb)
+            self.add(b'BT /' + (b'F2' if bold else b'F1') + (' %s Tf 0 1 -1 0 %s %s Tm ' % (
+                _n(size), _n(x), _n(y))).encode('ascii') + _s(encode(words)) + b' Tj ET')
+            return
         if align == 'right':
             x -= width(words, size, bold)
         elif align == 'center':
@@ -301,6 +334,28 @@ class Doc(object):
             self.page.text(x + 14, self.y - 27, str(value), 19, ink, bold=True, room=w - 20)
             self.page.text(x + 14, self.y - 44, str(label), 8.5, MUTED, room=w - 20)
         self.y -= h + 14
+
+    def drawing(self, part, put, title=''):
+        """A drawing (mapdraw's part: (sketch, width, height)) at full width, its title above
+        it, scaled down to the room left on the page when that keeps it at least 0.7 of its
+        size on a page of its own - else on a new page. `put(page, sketch, x, y, scale)`
+        draws it."""
+        sk, w, h = part
+        room_w = PAGE_W - 2 * MARGIN
+        head = 30.0 if title else 0.0
+        full_h = PAGE_H - 2 * MARGIN - 32 - 30 - head
+        s = min(1.0, room_w / float(w), full_h / float(h))
+        left = self.y - (MARGIN + 26) - head
+        if h * s > left:
+            if left / float(h) >= s * 0.7:
+                s = left / float(h)
+            else:
+                self._new_page()
+        if title:
+            self.page.text(MARGIN, self.y - 14, title, 13, INK, bold=True, room=room_w)
+            self.y -= head
+        put(self.page, sk, MARGIN + (room_w - w * s) / 2.0, self.y, s)
+        self.y -= h * s + 14
 
     def table(self, heads, rows, tones=None, size=8.5, empty='-'):
         """A table: `heads` (a '#' first: a number, aligned right), `rows` of words; `tones`

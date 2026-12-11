@@ -12,6 +12,7 @@ digest by mail: [teams.md](teams.md#the-digest-by-mail-t12-10140).)
 | Compliance with the CA/B rules (`compliance`) | each issued certificate checked as the request profiles' compliance check does ([request-profiles.md](request-profiles.md)): the CA/Browser Forum's longest validity for a public CA and its schedule, RSA/EC key sizes, SHA-1, the company's own rules - *complies*, *does not comply*, *complies until a rule changes* |
 | Agents and their health (`agents`) | the target agents: platform, mode, state (answers, quiet, refused, joining…), version, last heard from, when its own certificate ends, what needs a look |
 | Teams and access (`access`) | each team's members with their roles or rights and ends, the temporary roles granted now, each team's last access review |
+| Where acme keeps certificates (`map`, 1.0.181) | a picture of the servers (targets) the certificates in scope are deployed to, the services on each and the certificate each serves - drawn as one of four layouts (below); its table and CSV: a row for every service - server, kind, where, service, certificate, ends, days left, deployment |
 
 | Setting | |
 |---|---|
@@ -23,6 +24,31 @@ digest by mail: [teams.md](teams.md#the-digest-by-mail-t12-10140).)
 | Language | Czech, English, or the mails' (`report_lang`, else `mail_lang`) - the words through the pages' translation, as the alerts' |
 | Runs kept | 1-100 (12): the newest runs with their files |
 | Schedule active | off pauses the schedule; Run now still works |
+
+**Where acme keeps certificates** (1.0.181, `options.layout`; the CLI `--report-layout`, the
+console's form). The same thing drawn four ways - chosen with cards (each a little picture)
+when the report is defined; the preview draws it in the pages' colours, the PDF in light ones
+on paper:
+
+| Layout | How it is drawn |
+|---|---|
+| The map (`map`, the default) | certificates on the left, servers with their services on the right, a line for every deployment |
+| The constellation (`constellation`) | servers around, the certificates in the middle; ten servers a drawing when there are more than twelve |
+| The rack (`rack`) | a card for every server: its kind, where it is, the soonest end, each service with its certificate and days left, a bar of their colours |
+| The matrix (`matrix`) | certificates down, servers across, a tile with the services' codes where a server serves it; the days left at the end of the row |
+
+- Colours: green 30 days and more left, amber under 30, red under 14 or expired; grey not
+  issued yet. A server's badge says what it is: W Windows, L Linux/Unix, V virtualisation,
+  C a cloud service, else the first letter of its kind.
+- **The services** are told from each deployment's own settings, for every module: IIS sites,
+  Remote Desktop, Exchange and the Windows roles (Online Responder, NDES, LDAPS, AD FS ...),
+  a Linux server's preset (nginx, Postfix ...) or its service, the switches on and choices made
+  in any other module's deployment fields (FortiGate's admin GUI and SSL VPN ...); a deployment
+  that says nothing is its target's kind. Passwords, keys and tokens are never shown.
+- Left out: switched off targets and deployments, revoked and switched off certificates.
+- Tiles: servers, services, certificates, ending within 30 days, tests passing.
+- A big estate is drawn in parts - in the PDF each fits a page (the map and the rack as many
+  servers as fit, the matrix about 17 servers across and 12 certificates down).
 
 **Sections of the inventory** (1.0.151, `options.sections`; the CLI `--report-sections
 certs,deploys,targets,tests`, the console's form): each on or off, at least one. A new inventory

@@ -4,7 +4,19 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.181 - not released
+## 1.0.181 - 2026-12-11
+
+- Reports: a new kind, *Where acme keeps certificates* (`map`) - a picture of the servers acme
+  deploys to, the services on each and the certificate each serves, with the days left in
+  colour. Four layouts to choose with picture cards when the report is defined: the map, the
+  constellation, the rack, the matrix; drawn on the preview page and in the PDF (in parts that
+  fit a page), every service a row of the CSV. The services are told from every module's
+  deployment settings. CLI `--report-kind map --report-layout ...`, the console's form.
+  docs/reports.md.
+- A test tied to one deployment of several on a target: the deployment is now named by what it
+  does (Remote Desktop, IIS Default Web Site, Online Responder, nginx, SSL VPN, ... - from any
+  module's own deployment fields) - it said "undefined" with no output file and listed inner
+  settings like pfx_format.
 
 ## 1.0.180 - 2026-12-11
 

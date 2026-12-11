@@ -83023,6 +83023,114 @@
   "z_4453": {
    "source": "every deployment there",
    "text": "každé nasazení tam"
+  },
+  "z_4454": {
+   "source": "Where acme keeps certificates",
+   "text": "Kde acme spravuje certifikáty"
+  },
+  "z_4455": {
+   "source": "A picture of the servers acme deploys to, the services on each and the certificate each serves - drawn as the map, the constellation, the rack or the matrix.",
+   "text": "Obrázek serverů, na které acme nasazuje, služeb na každém z nich a certifikátu, který každá služba používá – nakreslený jako mapa, souhvězdí, rack nebo matice."
+  },
+  "z_4456": {
+   "source": "The map",
+   "text": "Mapa"
+  },
+  "z_4457": {
+   "source": "The constellation",
+   "text": "Souhvězdí"
+  },
+  "z_4458": {
+   "source": "The rack",
+   "text": "Rack"
+  },
+  "z_4459": {
+   "source": "The matrix",
+   "text": "Matice"
+  },
+  "z_4460": {
+   "source": "Certificates on the left, servers with their services on the right - a line for every deployment.",
+   "text": "Certifikáty vlevo, servery se službami vpravo – čára za každé nasazení."
+  },
+  "z_4461": {
+   "source": "Servers around, the certificates in the middle - a line for every deployment.",
+   "text": "Servery dokola, certifikáty uprostřed – čára za každé nasazení."
+  },
+  "z_4462": {
+   "source": "A card for every server: its services and the certificate each serves.",
+   "text": "Karta pro každý server: jeho služby a certifikát každé z nich."
+  },
+  "z_4463": {
+   "source": "Certificates down, servers across - a tile where a service serves it.",
+   "text": "Certifikáty v řádcích, servery ve sloupcích – dlaždice tam, kde ho služba používá."
+  },
+  "z_4464": {
+   "source": "Certificates on the left, servers on the right, a line for every deployment.",
+   "text": "Certifikáty vlevo, servery vpravo, čára za každé nasazení."
+  },
+  "z_4465": {
+   "source": "Servers around, the certificates in the middle.",
+   "text": "Servery dokola, certifikáty uprostřed."
+  },
+  "z_4466": {
+   "source": "A card for every server: its services and their certificates.",
+   "text": "Karta pro každý server: jeho služby a jejich certifikáty."
+  },
+  "z_4467": {
+   "source": "Certificates down, servers across, a tile where it is served.",
+   "text": "Certifikáty v řádcích, servery ve sloupcích, dlaždice tam, kde se používá."
+  },
+  "z_4468": {
+   "source": "The drawing",
+   "text": "Nákres"
+  },
+  "z_4469": {
+   "source": "How the servers, their services and their certificates are drawn - on the page and in the PDF; the CSV has every row.",
+   "text": "Jak se nakreslí servery, jejich služby a certifikáty – na stránce i v PDF; CSV obsahuje všechny řádky."
+  },
+  "z_4470": {
+   "source": "30 days and more",
+   "text": "30 dní a více"
+  },
+  "z_4471": {
+   "source": "under 30 days",
+   "text": "méně než 30 dní"
+  },
+  "z_4472": {
+   "source": "under 14 days or expired",
+   "text": "méně než 14 dní nebo vypršel"
+  },
+  "z_4473": {
+   "source": "ends",
+   "text": "končí"
+  },
+  "z_4474": {
+   "source": "servers",
+   "text": "servery"
+  },
+  "z_4475": {
+   "source": "services",
+   "text": "služby"
+  },
+  "z_4476": {
+   "source": "tests passing",
+   "text": "testy v pořádku"
+  },
+  "z_4477": {
+   "source": "Every service and its certificate",
+   "text": "Každá služba a její certifikát"
+  },
+  "z_4478": {
+   "source": "Nothing is deployed yet.",
+   "text": "Zatím není nic nasazeno."
+  },
+  "z_4479": {
+   "source": "Admin GUI",
+   "text": "Administrační rozhraní"
+  },
+  "z_4480": {
+   "source": "certificate store",
+   "text": "úložiště certifikátů"
   }
  },
  "patterns": {
@@ -115509,6 +115617,10 @@
   "pz_1585": {
    "source": "the certificate has no such deployment on {0}",
    "text": "certifikát takové nasazení na {0} nemá"
+  },
+  "pz_1586": {
+   "source": "{0} d",
+   "text": "{0} d"
   }
  },
  "rich": {

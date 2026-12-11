@@ -11060,14 +11060,64 @@ var CK_AUTO = null;      /* the tests run by themselves (certs_checks_auto), as 
    them apart: the target, then what the deployment does (its options as the list says them). */
 var DEP_OF = {};
 function afterTgt(x) { return String(x || '').split('#')[0]; }
+/* what a deployment does, in words (1.0.181): its services - IIS sites, Remote Desktop, the
+   Windows roles, the preset of a Linux server, what a FortiGate uses it for - else its
+   settings that tell it apart; never an object or "undefined" */
+var DEP_ROLE = {rds: 'Remote Desktop Services', rdgw: 'RD Gateway', adfs: 'AD FS', wap: 'Web Application Proxy',
+  sql: 'SQL Server', ldaps: 'LDAPS', winrm: 'WinRM HTTPS', sstp: 'SSTP VPN', ccs: 'IIS Central Certificate Store',
+  ftp: 'IIS FTP', ocsp: 'Online Responder', ndes: 'NDES', exchange: 'Exchange', lync: 'Skype for Business',
+  sharepoint: 'SharePoint', wac: 'Windows Admin Center'};
+var DEP_PRESET = {nginx: 'nginx', apache: 'Apache httpd', haproxy: 'HAProxy', postfix: 'Postfix', dovecot: 'Dovecot',
+  exim: 'Exim', proxmox: 'Proxmox VE', pbs: 'Proxmox Backup Server', tomcat: 'Tomcat', docker: 'Docker',
+  kubernetes: 'Kubernetes', webmin: 'Webmin', cockpit: 'Cockpit', vsftpd: 'vsftpd', openldap: 'OpenLDAP',
+  grafana: 'Grafana', plex: 'Plex', mariadb: 'MySQL / MariaDB', unifi: 'UniFi Network'};
 function depOptWords(d) {
   var opt = obj(d && d.options);
+  var on = function (v) { return v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'yes'; };
+  var w = [];
+  var iis = String(opt.iis || '').split(/\n/).map(function (l) { return l.split('|')[0].trim(); }).filter(Boolean);
+  if (iis.length) w.push('IIS ' + iis.slice(0, 2).join(', ') + (iis.length > 2 ? ' +' + (iis.length - 2) : ''));
+  if (on(opt.rdp)) w.push(tr('Remote Desktop'));
+  if (String(opt.exchange || '').trim()) w.push('Exchange ' + String(opt.exchange).trim().split(/[\s,]+/).slice(0, 3).join(','));
+  Object.keys(DEP_ROLE).forEach(function (k) { if (on(opt['role_' + k])) w.push(DEP_ROLE[k]); });
+  if (opt.preset && opt.preset !== 'custom') w.push(DEP_PRESET[opt.preset] || String(opt.preset));
+  if (typeof opt.service === 'string' && opt.service.trim()) w.push(opt.service.trim());
+  if (on(opt.admin)) w.push(tr('Admin GUI'));
+  if (on(opt.sslvpn)) w.push('SSL VPN');
+  if (!w.length && on(opt.store)) w.push(tr('certificate store'));
+  if (w.length) return w.slice(0, 4).join(' · ');
+  /* any other module: what its own deployment fields say - the switches on, the choices
+     made (their labels, as the deployment form shows them) */
+  var kind = d.target_kind || d.kind || ((typeof LISTS === 'object' && LISTS && LISTS.targets || [])
+    .filter(function (t) { return t.name === d.target; })[0] || {}).kind;
+  var pl = kind && typeof plugOf === 'function' ? plugOf('target', kind) : null;
+  var SKIPF = {variant: 1, verify: 1, verify_sni: 1, keep: 1, skip_same: 1, backup: 1, backup_format: 1,
+               pfx_password_mode: 1, script_mode: 1, script_interp: 1, exportable: 1, pfx_format: 1, mode: 1};
+  arr(pl && pl.deploy_fields).forEach(function (f) {
+    var v = opt[f.key];
+    if (!f.key || SKIPF[f.key] || /password|secret|token|key$/i.test(f.key) || v === undefined || v === null || v === '') return;
+    var lab = String(f.label || f.key).replace(/\s+certificate$/i, '');
+    if (f.type === 'bool') { if (on(v)) w.push(lab); return; }
+    if (f.type === 'select') {
+      var o = arr(f.options).filter(function (x) { return String(Array.isArray(x) ? x[0] : x) === String(v); })[0];
+      if (o && String(v) !== String(f.default)) w.push(String(Array.isArray(o) ? o[1] : o).split(' (')[0]);
+      return;
+    }
+    if ((f.type === 'text' || !f.type) && typeof v === 'string' && v.trim() && v.length < 60 && v.indexOf('\n') < 0) w.push(v.trim());
+  });
+  if (w.length) return w.slice(0, 3).join(' · ');
   var INNER = {pfx_password_mode: 1, pfx_password: 1, script_interp: 1, script_mode: 1, backup: 1, pfx_password_new: 1,
-               skip_same: 1, backup_format: 1, backup_keep: 1, verify_tries: 1, verify_wait: 1, outputs: 1};
-  var w = Object.keys(opt).filter(function (k) {
-    return !INNER[k] && opt[k] !== '' && opt[k] !== null && opt[k] !== false && typeof opt[k] !== 'object';
-  }).slice(0, 4).map(function (k) { return opt[k] === true ? k : k + ' ' + opt[k]; });
-  if (opt.outputs) w.unshift(String(Array.isArray(opt.outputs) ? opt.outputs[0] : opt.outputs).split(/\n/)[0].trim().split(/\s+/).pop());
+               skip_same: 1, backup_format: 1, backup_keep: 1, verify_tries: 1, verify_wait: 1, outputs: 1,
+               pfx_format: 1, keep: 1, exportable: 1, variant: 1, verify: 1, verify_sni: 1, preset: 1, store: 1};
+  w = Object.keys(opt).filter(function (k) {
+    var v = opt[k];
+    return !INNER[k] && !/password|secret|token|key$/i.test(k) && v !== '' && v !== null && v !== undefined &&
+      v !== false && typeof v !== 'object';
+  }).slice(0, 3).map(function (k) { return opt[k] === true ? k : k + ' ' + opt[k]; });
+  var outs = Array.isArray(opt.outputs) ? opt.outputs : String(opt.outputs || '').split(/\n/);
+  var first = outs.map(function (x) { return typeof x === 'string' ? x : (x && (x.path || x.file)) || ''; })
+    .filter(function (x) { return String(x).trim(); })[0];
+  if (first) w.unshift(String(first).trim().split(/\s+/).pop());
   return w.join(' · ');
 }
 function afterLabel(x) {

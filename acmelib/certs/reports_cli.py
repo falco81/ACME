@@ -10,6 +10,7 @@ API route here, as 'command line' (a full administrator) - the same checks, even
          [--report-every off|weekly|monthly --report-day N --report-hour H]
          [--report-recipients A,B] [--report-lang cs|en] [--report-keep N] [--report-days N]
          [--report-sections certs,deploys,targets,tests]       (inventory; a new one: every one)
+         [--report-layout map|constellation|rack|matrix]          (map: how it is drawn)
     acme --report-edit NAME [the same] [--report-name NEW]
     acme --report-del NAME [--yes]
     acme --report-run NAME [--report-send] [--report-out DIR]    made now (and mailed, saved)
@@ -44,6 +45,7 @@ WITH = {
     'report_lang': ('report_add', 'report_edit', 'report_show'),
     'report_keep': ('report_add', 'report_edit'), 'report_days': ('report_add', 'report_edit'),
     'report_sections': ('report_add', 'report_edit'),
+    'report_layout': ('report_add', 'report_edit'),
     'report_name': ('report_edit',), 'report_off': ('report_add', 'report_edit'),
     'report_send': ('report_run',), 'report_out': ('report_run', 'report_get',
                                                    'team_digest_preview'),
@@ -67,7 +69,7 @@ def add_args(p):
     g.add_argument('--report-show', dest='report_show', metavar='NAME', help='one report: its '
                    'settings, its runs kept and what it says now (--report-lang cs|en)')
     g.add_argument('--report-add', dest='report_add', metavar='NAME', help='a new report: '
-                   '--report-kind inventory|expiry|compliance|agents|access, --report-teams, '
+                   '--report-kind inventory|expiry|compliance|agents|access|map, --report-teams, '
                    '--report-formats, --report-every, --report-day, --report-hour, '
                    '--report-recipients, --report-lang, --report-keep, --report-days')
     g.add_argument('--report-edit', dest='report_edit', metavar='NAME', help='change one: the '
@@ -80,7 +82,7 @@ def add_args(p):
     g.add_argument('--report-get', dest='report_get', metavar='RUN', help='a run\'s file: '
                    '--report-format csv|pdf --report-out FILE (- : standard output)')
     g.add_argument('--report-kind', dest='report_kind', metavar='KIND',
-                   choices=('inventory', 'expiry', 'compliance', 'agents', 'access'),
+                   choices=('inventory', 'expiry', 'compliance', 'agents', 'access', 'map'),
                    help='with --report-add/-edit')
     g.add_argument('--report-teams', dest='report_teams', metavar='T1,T2', help='with '
                    '--report-add/-edit: only these teams and those below them (- : every team)')
@@ -103,6 +105,9 @@ def add_args(p):
     g.add_argument('--report-sections', dest='report_sections', metavar='S1,S2', help='with '
                    '--report-kind inventory: its parts - certs, deploys, targets, tests (a new '
                    'inventory: every one, the complete report)')
+    g.add_argument('--report-layout', dest='report_layout',
+                   choices=('map', 'constellation', 'rack', 'matrix'), help='with '
+                   '--report-kind map (where acme keeps certificates): how it is drawn [map]')
     g.add_argument('--report-name', dest='report_name', metavar='NEW', help='with --report-edit')
     g.add_argument('--report-off', dest='report_off', choices=YESNO, help='with '
                    '--report-add/-edit: yes - its schedule paused')
@@ -285,6 +290,8 @@ def _body(c, name, old=None):
     if a.report_sections is not None:
         b['options'] = dict(b.get('options') or {}, sections=[
             x.strip().lower() for x in a.report_sections.split(',') if x.strip()])
+    if a.report_layout is not None:
+        b['options'] = dict(b.get('options') or {}, layout=a.report_layout)
     if a.report_off is not None:
         b['enabled'] = a.report_off != 'yes'
     return b
@@ -296,7 +303,7 @@ def _report_add(c, name):
         raise SystemExit('acme: there is a report %s already (--report-edit)' % name)
     if not c.args.report_kind:
         raise SystemExit('acme: --report-add needs --report-kind inventory|expiry|compliance|'
-                         'agents|access')
+                         'agents|access|map')
     got = c.api('POST', '/api/reports/save', _body(c, name))
     return c.done('the report %s was added (%s)' % (got['report']['name'],
                                                    _sched_words(got['report'])), got)
@@ -586,7 +593,8 @@ def _con_report_form(con, r):
         {'key': 'kind', 'label': 'kind', 'kind': 'choice', 'value': r.get('kind') or 'inventory',
          'options': [('inventory', 'Certificate inventory'), ('expiry', 'Expiry outlook'),
                      ('compliance', 'Compliance with the CA/B rules'),
-                     ('agents', 'Agents and their health'), ('access', 'Teams and access')]},
+                     ('agents', 'Agents and their health'), ('access', 'Teams and access'),
+                     ('map', 'Where acme keeps certificates')]},
         {'key': 'teams', 'label': 'teams (comma; empty: every team)',
          'value': ', '.join(r.get('teams') or [])},
         {'key': 'formats', 'label': 'formats', 'kind': 'choice',
@@ -614,6 +622,11 @@ def _con_report_form(con, r):
          'tests)', 'value': ','.join((r.get('options') or {}).get('sections') or (
              ['certs'] if r else ['certs', 'deploys', 'targets', 'tests'])),
          'when': lambda v: v.get('kind') == 'inventory'},
+        {'key': 'layout', 'label': 'the drawing (map)', 'kind': 'choice',
+         'value': (r.get('options') or {}).get('layout') or 'map',
+         'options': [('map', 'the map'), ('constellation', 'the constellation'),
+                     ('rack', 'the rack'), ('matrix', 'the matrix')],
+         'when': lambda v: v.get('kind') == 'map'},
         {'key': 'off', 'label': 'schedule', 'kind': 'choice',
          'value': 'yes' if r and r.get('enabled') is False else 'no',
          'options': [('no', 'active'), ('yes', 'paused')]}])
@@ -629,6 +642,8 @@ def _con_report_form(con, r):
         args += ['--report-days', got['days'] or '90']
     if got['kind'] == 'inventory' and (got.get('sections') or '').strip():
         args += ['--report-sections', got['sections'].strip()]
+    if got['kind'] == 'map':
+        args += ['--report-layout', got.get('layout') or 'map']
     if r and got['name'].strip() != r['name']:
         args += ['--report-name', got['name'].strip()]
     con.act(*args)

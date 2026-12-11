@@ -180,3 +180,30 @@ iframe.rpt-frame{height:66vh;margin-top:10px}
   .rpt-empty-h{flex-direction:column}
   .rpt-bar .btn{width:100%;justify-content:center}
 }
+
+/* "Where acme keeps certificates" (1.0.181): the drawings' colours (mapdraw.svg uses them)
+   and the cards to choose a drawing with */
+.rpt-map{--rm-tx:#111827;--rm-mut:#6b7280;--rm-soft:#3d4554;--rm-panel:#f9fafb;--rm-panel2:#f3f5f8;
+  --rm-line:#d9dee6;--rm-good:#16893e;--rm-warn:#ba7d08;--rm-bad:#cc302b;--rm-dim:#8c94a1;--rm-blue:#2563eb;
+  --rm-os-w:#088c99;--rm-os-l:#2563eb;--rm-os-v:#734dd1;--rm-os-c:#0d8cd9;--rm-os-a:#d96b0f;--rm-on:#ffffff;
+  display:flex;flex-direction:column;gap:12px;margin:8px 22px 14px}
+.rpt-map > p{margin:0;color:#6b7280;font-size:13px}
+.rpt-map-part{background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;overflow:hidden}
+.rpt-map-part .rm-svg{display:block;width:100%;height:auto}
+.rpt-lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.rpt-lay{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:12px;border-radius:13px;cursor:pointer;min-width:0;
+  background:var(--panel2);border:1px solid var(--line);transition:border-color .15s,background .15s}
+.rpt-lay b{font-size:13.5px;line-height:1.3}
+.rpt-lay .small{line-height:1.4}
+.rpt-lay:hover{border-color:color-mix(in srgb,var(--violet) 50%,var(--line))}
+.rpt-lay:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.rpt-lay.on{border-color:var(--violet);background:color-mix(in srgb,var(--violet) 10%,var(--panel2))}
+.rpt-lay-pic{display:block;height:62px;border-radius:9px;background:var(--panel);border:1px solid var(--line);padding:7px 10px;margin-bottom:4px}
+.rpt-lay-pic svg{display:block;width:100%;height:100%}
+.rpt-lay-pic rect{fill:color-mix(in srgb,var(--tx-mut) 30%,transparent)}
+.rpt-lay-pic rect.t{fill:color-mix(in srgb,var(--ok) 55%,transparent)}
+.rpt-lay-pic .l{fill:none;stroke:color-mix(in srgb,var(--violet) 70%,transparent);stroke-width:1.3}
+.rpt-lay.on .rpt-lay-pic rect{fill:color-mix(in srgb,var(--violet) 45%,transparent)}
+.rpt-lay.on .rpt-lay-pic rect.t{fill:color-mix(in srgb,var(--ok) 70%,transparent)}
+@media (max-width:560px){.rpt-lays{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.rpt-map{margin-left:12px;margin-right:12px}.rpt-map-part{padding:8px;overflow-x:auto}.rpt-map-part .rm-svg{min-width:640px}}

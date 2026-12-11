@@ -34,10 +34,10 @@ from acmelib import engine as E
 from acmelib.certs import store as S
 from acmelib.certs import teams as T
 
-KINDS = ('inventory', 'expiry', 'compliance', 'agents', 'access')
+KINDS = ('inventory', 'expiry', 'compliance', 'agents', 'access', 'map')
 KIND_WORDS = {'inventory': 'Certificate inventory', 'expiry': 'Expiry outlook',
               'compliance': 'Compliance with the CA/B rules', 'agents': 'Agents and their health',
-              'access': 'Teams and access'}
+              'access': 'Teams and access', 'map': 'Where acme keeps certificates'}
 KIND_SAYS = {
     'inventory': 'Every certificate in scope: its team, names, source, key, state and end - '
                  'and, as set, where each is deployed, the targets and the tests.',
@@ -46,7 +46,9 @@ KIND_SAYS = {
                   'company\'s own, as the request profiles\' compliance check does.',
     'agents': 'The target agents of the teams: whether each answers, its version and what '
               'needs a look.',
-    'access': 'The members of each team with their roles and ends, and the last access review.'}
+    'access': 'The members of each team with their roles and ends, and the last access review.',
+    'map': 'A picture of the servers acme deploys to, the services on each and the certificate '
+           'each serves - drawn as the map, the constellation, the rack or the matrix.'}
 # The parts of the certificate inventory (1.0.151): each on or off in its settings; a new
 # report has every one (the complete report), one defined before 1.0.151 the certificates only
 INV_SECTIONS = ('certs', 'deploys', 'targets', 'tests')
@@ -251,6 +253,12 @@ def clean(store, b, old=None):
     o = {}
     if kind == 'expiry':
         o['days'] = _int(opts.get('days'), 'the days ahead', 1, 3650, 90)
+    if kind == 'map':
+        from acmelib.certs import mapdraw as MD
+        lay = str(opts.get('layout') or 'map')
+        if lay not in MD.LAYOUTS:
+            raise ValueError('the drawing is one of %s' % ', '.join(MD.LAYOUTS))
+        o['layout'] = lay
     if kind == 'inventory':
         o['expired'] = bool(opts.get('expired', True))
         if 'sections' in opts:
@@ -1009,8 +1017,102 @@ def _access(store, p, lang, sc, tr, now):
                           'rows': teams_rows}]}
 
 
+def _map(store, p, lang, sc, tr, now):
+    """Where acme keeps certificates (1.0.181): the servers (targets) the certificates in scope
+    are deployed to, the services on each, the certificate each serves - a drawing (mapdraw)
+    and its rows (the CSV)."""
+    from acmelib.certs import mapdraw as MD
+    from acmelib.certs import store as ST
+    lay = (p.get('options') or {}).get('layout') or 'map'
+    certs = [c for c in _certs(store, sc) if _state(c, now) not in ('revoked', 'disabled')]
+    by_id = {c['id']: c for c in certs}
+    tg = {t['name']: t for t in store.db.rows('SELECT name, kind, config, enabled FROM '
+                                               'cert_targets')}
+    reg = ST.registry()
+    say = lambda w: L(lang, w)                          # noqa: E731
+    words = {'30': L(lang, '30 days and more'), 'under 30': L(lang, 'under 30 days'),
+             'under 14': L(lang, 'under 14 days or expired'), 'expired': L(lang, 'expired'),
+             'not issued': L(lang, 'not issued yet'), '{0} d': L(lang, '{0} d'),
+             '1 service': L(lang, '1 service'), '{0} services': L(lang, '{0} services'),
+             'ends': L(lang, 'ends')}
+    servers, cert_n, rows_, tones = {}, {}, [], {}
+    for d in store.db.rows('SELECT id, cert_id, target, options, enabled, state FROM '
+                           'cert_deploys ORDER BY target, position, id'):
+        c = by_id.get(d['cert_id'])
+        t = tg.get(d['target'])
+        if not c or not t:
+            continue
+        if d.get('enabled') is not None and not int(d.get('enabled') or 0):
+            continue
+        if t.get('enabled') is not None and not int(t.get('enabled') or 0):
+            continue
+        cls = reg.get('target', t.get('kind'))
+        title = str(getattr(cls, 'title', '') or t.get('kind') or '-')
+        try:
+            fields = cls.describe().get('deploy_fields') if cls else []
+        except Exception:                               # noqa: BLE001
+            fields = []
+        fam, letter = MD.family(t.get('kind'))
+        sv = servers.get(t['name'])
+        if sv is None:
+            sv = servers[t['name']] = {
+                'name': t['name'], 'kind': title.split(' (')[0][:40], 'fam': fam,
+                'letter': letter, 'where': _where(t.get('config')).split('/')[0][:60],
+                'services': []}
+        left = _left(c, now)
+        for w, code in MD.services_of(S.jload(d.get('options'), {}) or {}, title, say, fields):
+            if len(sv['services']) >= 8:
+                break
+            sv['services'].append({'svc': w, 'code': code, 'cert': c['name'], 'left': left,
+                                   'tone': MD.tone(left)})
+            cert_n[c['name']] = cert_n.get(c['name'], 0) + 1
+            i = len(rows_)
+            rows_.append({'target': t['name'], 'kind': sv['kind'], 'where': sv['where'] or '-',
+                          'service': w, 'cert': c['name'], 'ends': day(c.get('not_after'), lang),
+                          'left': '' if left is None else str(left),
+                          'deployed': L(lang, DEPLOY_WORDS.get(str(d.get('state') or ''),
+                                                               str(d.get('state') or '')))})
+            tones[(i, 6)] = MD.tone(left)
+            if str(d.get('state') or '') == 'failed':
+                tones[(i, 7)] = 'bad'
+    slist = sorted(servers.values(), key=lambda x: (x['fam'] != 'w', x['fam'], _low(x['name'])))
+    clist = []
+    for c in certs:
+        if c['name'] in cert_n:
+            left = _left(c, now)
+            clist.append({'name': c['name'], 'left': left, 'tone': MD.tone(left),
+                          'days': MD._days(left, words), 'n': cert_n[c['name']]})
+    soon = len([c for c in clist if c['left'] is not None and c['left'] < 30])
+    ok = bad = 0
+    ids = set(by_id[k]['id'] for k in by_id)
+    for k in store.db.rows('SELECT cert_id, enabled, last_state FROM cert_checks'):
+        if k['cert_id'] not in ids or (k.get('enabled') is not None and
+                                       not int(k.get('enabled') or 0)):
+            continue
+        st = str(k.get('last_state') or '')
+        if st in ('ok', 'warn'):
+            ok += 1
+        elif st:
+            bad += 1
+    n_svc = sum(len(x['services']) for x in slist)
+    tiles = [(L(lang, 'servers'), len(slist), 'info'), (L(lang, 'services'), n_svc, 'info'),
+             (L(lang, 'certificates'), len(clist), 'info'),
+             (L(lang, 'ending within 30 days'), soon, 'warn' if soon else 'good'),
+             (L(lang, 'tests passing'), '%d / %d' % (ok, ok + bad) if ok + bad else '-',
+              'bad' if bad else 'good' if ok else 'dim')]
+    cols = [('target', 'Server'), ('kind', 'Kind'), ('where', 'Where'), ('service', 'Service'),
+            ('cert', 'Certificate'), ('ends', 'Ends'), ('#left', '#Days left'),
+            ('deployed', 'Deployment')]
+    cols = [(k.lstrip('#'), h) for k, h in cols]
+    return {'tiles': tiles, 'columns': cols, 'rows': rows_, 'tones': tones,
+            'heading': L(lang, 'Every service and its certificate'),
+            'diagram': {'servers': slist, 'certs': clist, 'words': words, 'layout': lay,
+                        'layout_words': L(lang, MD.LAYOUT_WORDS[lay]),
+                        'empty': L(lang, 'Nothing is deployed yet.')}}
+
+
 BUILDERS = {'inventory': _inventory, 'expiry': _expiry, 'compliance': _compliance,
-            'agents': _agents, 'access': _access}
+            'agents': _agents, 'access': _access, 'map': _map}
 
 
 def build(store, rep, lang=None, now=None):
@@ -1074,6 +1176,16 @@ def render_pdf(data):
     doc.tiles([(lab, str(val), tone) for lab, val, tone in data['tiles']])
     if data.get('note'):
         doc.para(data['note'])
+    dg = data.get('diagram')
+    if dg:
+        from acmelib.certs import mapdraw as MD
+        got = MD.parts(dg, dg['layout'], 1100.0, 640.0)
+        if not got:
+            doc.heading(dg['layout_words'])
+            doc.para(dg['empty'])
+        for i, part in enumerate(got):
+            doc.drawing(part, MD.pdf, dg['layout_words'] if i == 0 else '')
+        doc._new_page()
     heads = [h for _k, h in data['columns']]
     rows = data['rows']
     shown = rows[:PDF_ROWS]
@@ -1105,6 +1217,15 @@ def filename(rep_name, made, fmt):
 MIMES = {'csv': 'text/csv', 'pdf': 'application/pdf'}
 
 
+def _drawing(dg):
+    """The drawing for the page: [svg], its layout's words - or None (another kind)."""
+    if not dg:
+        return None
+    from acmelib.certs import mapdraw as MD
+    return {'layout': dg['layout'], 'words': dg['layout_words'], 'empty': dg['empty'],
+            'svgs': [MD.svg(sk, w, h) for sk, w, h in MD.parts(dg, dg['layout'], 1200.0)]}
+
+
 def preview(data):
     """What the page draws of a report: its tiles, the first rows, the sections."""
     tones = data.get('tones') or {}
@@ -1119,6 +1240,7 @@ def preview(data):
             'tones': [[tones.get((i, j)) or '' for j in range(len(keys))]
                       for i in range(min(len(data['rows']), PREVIEW_ROWS))],
             'total': len(data['rows']), 'heading': data.get('heading') or '',
+            'drawing': _drawing(data.get('diagram')),
             'sections': [{'heading': s['heading'], 'total': len(s['rows']),
                           'tones': [[(s.get('tones') or {}).get((i, j)) or ''
                                      for j in range(len(s['columns']))]
