@@ -82991,6 +82991,18 @@
   "z_4445": {
    "source": "the server did not finish its answer in time",
    "text": "server nedokončil odpověď včas"
+  },
+  "z_4446": {
+   "source": "Type another common name, e.g. OCSP, and switch \"the CN is also a SAN\" off",
+   "text": "Napište jiné běžné jméno, např. OCSP, a vypněte „CN je i v SAN“"
+  },
+  "z_4447": {
+   "source": "it is signed with SHA-1, which the OpenSSL of this server does not check (its crypto policy) - nor do clients with such a policy; sign the answers with SHA-256",
+   "text": "je podepsaná SHA-1, kterou OpenSSL tohoto serveru neověří (jeho kryptografická politika) – a stejně tak klienti s takovou politikou; odpovědi podepisujte SHA-256"
+  },
+  "z_4448": {
+   "source": "it is signed with SHA-1, which the OpenSSL of this server does not check (its crypto policy) - nor do clients with such a policy; sign the answers with SHA-256 (Online Responder Management -> Revocation Configuration -> Edit Properties -> Signing -> Hash algorithm: SHA256)",
+   "text": "je podepsaná SHA-1, kterou OpenSSL tohoto serveru neověří (jeho kryptografická politika) – a stejně tak klienti s takovou politikou; odpovědi podepisujte SHA-256 (Online Responder Management -> Revocation Configuration -> Edit Properties -> Signing -> Hash algorithm: SHA256)"
   }
  },
  "patterns": {
@@ -115469,6 +115481,10 @@
   "pz_1583": {
    "source": "the request's common name is {0} - the name of the CA {1} itself, which AD CS does not issue (0x80094001). Give the certificate another common name: the certificate -> Edit -> Names -> Common name (CN), e.g. OCSP for an OCSP signing certificate; its names may stay",
    "text": "běžné jméno žádosti je {0} – jméno samotné CA {1}, takový certifikát AD CS nevydá (0x80094001). Dejte certifikátu jiné běžné jméno: certifikát -> Upravit -> Jména -> Běžné jméno (CN), např. OCSP pro podpisový certifikát OCSP; jeho jména mohou zůstat"
+  },
+  "pz_1584": {
+   "source": "{0} - signed with {1} (clients that refuse it fail)",
+   "text": "{0} – podepsáno {1} (klienti, kteří ho odmítají, selžou)"
   }
  },
  "rich": {

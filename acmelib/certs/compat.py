@@ -352,6 +352,17 @@ def _evaluate(store, names, issuer, challenge, challenge_map, key_type, key_type
             P.append(_problem('names', 'names', out['cn']['why'],
                               'Make the common name one of the names (the CN is also a SAN), or '
                               'leave it empty: the first name is taken', name=cn))
+    # 1.0.177: a common name the source refuses for sure (an AD CS CA's own name) - the
+    # first name when none is given
+    if icls is not None and not out['cn']['why']:
+        try:
+            why = icls.subject_refused_for(iconf or {}, cn or (names[0] if names else ''))
+        except Exception:                               # noqa: BLE001
+            why = ''
+        if why:
+            out['cn']['why'] = why
+            P.append(_problem('names', 'names', why, 'Type another common name, e.g. OCSP, '
+                              'and switch "the CN is also a SAN" off', name=cn or names[0]))
     if info and info.get('ip_profile') and any(kind_of(n) == 'ip' for n in names):
         want = info['ip_profile']
         have = str(profile.get('acme_profile') or (iconf or {}).get('profile') or '').strip()

@@ -111,6 +111,35 @@ class Ocsp(unittest.TestCase):
     def setUpClass(cls):
         cls.w = World()
 
+    def test_a_sha1_answer_checked_by_itself(self):
+        from cryptography.x509 import ocsp as XO
+        w = self.w
+        now = datetime.datetime.now(datetime.timezone.utc)
+        for alg in (HH.SHA1(), HH.SHA256()):
+            try:
+                XO.OCSPResponseBuilder().add_response(
+                    cert=w.signer, issuer=w.ca, algorithm=HH.SHA1(),
+                    cert_status=XO.OCSPCertStatus.GOOD, this_update=now, next_update=None,
+                    revocation_time=None, revocation_reason=None).responder_id(
+                    XO.OCSPResponderEncoding.HASH, w.signer).sign(w.sk, alg)
+            except Exception:                           # noqa: BLE001
+                continue                                # SHA-1 signing refused here
+            r = (XO.OCSPResponseBuilder()
+                 .add_response(cert=w.signer, issuer=w.ca, algorithm=HH.SHA1(),
+                               cert_status=XO.OCSPCertStatus.GOOD, this_update=now,
+                               next_update=now + datetime.timedelta(hours=1),
+                               revocation_time=None, revocation_reason=None)
+                 .responder_id(XO.OCSPResponderEncoding.HASH, w.signer)
+                 .certificates([w.signer]).sign(w.sk, alg))
+            body = r.public_bytes(SS.Encoding.DER)
+            ok, name = O.own_verify(body, w.signer.public_bytes(SS.Encoding.DER), pem(w.ca))
+            self.assertIs(ok, True, ok)
+            self.assertEqual(name, alg.name)
+            other = EC.generate_private_key(EC.SECP256R1())
+            stranger = mk('Other CA', other.public_key(), other, 'Other CA', True)
+            ok, _ = O.own_verify(body, w.signer.public_bytes(SS.Encoding.DER), pem(stranger))
+            self.assertIsNot(ok, True)
+
     def run_check(self, port, exp, **cfg):
         mod = O.OcspCheck(dict({'port': port, 'path': '/'}, **cfg), None)
         return C._one_served(mod, '127.0.0.1', port, '127.0.0.1', exp)
@@ -280,6 +309,22 @@ class Kept(unittest.TestCase):
         SCm.cn_not_the_cas(own[0] if isinstance(own, (tuple, list)) else own,
                            'CA2\\ca2.example.test')
         SCm.cn_not_the_cas(csr, 'CA2\\Other CA')
+
+    def test_the_sources_say_it_before_a_key_is_made(self):
+        from acmelib.plugins.issuers import ms_adcs_agent as MA, ms_adcs_rpc as MR
+        a = MA.MsAdcsAgentIssuer.__new__(MA.MsAdcsAgentIssuer)
+        a.c = lambda k, d=None: {'ca': 'CA2\\ca2.example.test'}.get(k, d)
+        with self.assertRaises(PluginError):
+            a.subject_refused('CA2.example.test.')
+        a.subject_refused('OSCP')
+        r = MR.MsAdcsRpcIssuer.__new__(MR.MsAdcsRpcIssuer)
+        r.c = lambda k, d=None: {'ca_name': 'ca2.example.test'}.get(k, d)
+        with self.assertRaises(PluginError):
+            r.subject_refused('ca2.example.test')
+        r.subject_refused('OSCP')
+        src = open(os.path.join(ROOT, 'acmelib/certs/renewer.py')).read()
+        self.assertLess(src.index("getattr(issuer, 'subject_refused'"),
+                        src.index('devicekey.csr_for('))
 
     def test_a_csr_kept_is_asked_again(self):
         from acmelib.certs import devicekey as D

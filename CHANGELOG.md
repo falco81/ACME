@@ -4,7 +4,15 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.177 - not released
+## 1.0.177 - 2026-12-11
+
+- OCSP test: an answer the server's OpenSSL refuses to check ("invalid digest", e.g. SHA-1
+  under a crypto policy) is checked by acme itself; SHA-1 said in words, not called a bad
+  signature.
+
+- Microsoft AD CS (acme-agent, RPC): a common name that is the CA's own name is said on the
+  certificate's Names step (red, saving says why) and before a key is made - a device no
+  longer makes a key and CSR at every try for a request acme does not send.
 
 ## 1.0.176 - 2026-12-11
 

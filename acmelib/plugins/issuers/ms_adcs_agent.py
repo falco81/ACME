@@ -262,6 +262,13 @@ class MsAdcsAgentIssuer(Issuer):
         raise PluginError('there is no list called %s here' % key, retry=False)
 
     # -- a certificate -----------------------------------------------------------------
+    def subject_refused(self, cn):
+        sc.cn_not_the_cas_name(cn, self._ca())
+
+    @classmethod
+    def subject_refused_for(cls, config, cn):
+        return sc.cn_the_cas_words(cn, str((config or {}).get('ca') or ''))
+
     def issue(self, req):
         if not req.csr_pem:
             raise PluginError('there is no request (CSR) to send to the CA', retry=False)

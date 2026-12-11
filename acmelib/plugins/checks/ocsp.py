@@ -138,12 +138,26 @@ class OcspCheck(Check):
             base = ['ocsp', '-respin', os.path.join(d, 'resp.der'), '-issuer',
                     os.path.join(d, 'ca.pem'), '-cert', os.path.join(d, 'leaf.pem'),
                     '-no_nonce', '-resp_text']
-            fault = ''
+            fault = weak = ''
             try:
                 text = pki.openssl(base + ['-CAfile', os.path.join(d, 'ca.pem')])
                 text = text.decode('utf-8', 'replace')
             except pki.PkiError as e:
-                fault = 'its signature is not good or not of the CA\'s certificate (%s)' % str(e)[:160]
+                # 1.0.177: an answer signed with SHA-1 (Windows' Online Responder can) is
+                # refused by an OpenSSL whose crypto policy forbids SHA-1 ("invalid digest"):
+                # checked here by itself, then said, not called a bad signature
+                own, alg = own_verify(ans['body'], certs[0], issuer)
+                if own is True:
+                    weak = alg
+                elif alg == 'sha1':
+                    fault = ('it is signed with SHA-1, which the OpenSSL of this server does '
+                             'not check (its crypto policy) - nor do clients with such a policy; '
+                             'sign the answers with SHA-256 (Online Responder Management -> '
+                             'Revocation Configuration -> Edit Properties -> Signing -> Hash '
+                             'algorithm: SHA256)')
+                else:
+                    fault = 'its signature is not good or not of the CA\'s certificate (%s)' \
+                        % (own or str(e)[:160])
                 text = pki.openssl(base + ['-noverify']).decode('utf-8', 'replace')
         status, left = judge_text(text)
         if not fault:
@@ -160,9 +174,40 @@ class OcspCheck(Check):
                'whole_chain': False, 'name_free': True,
                'said': 'OCSP: %s%s' % (status or '?', (', next update in %s' % _ago(left))
                                        if left and left > 0 else '')}
+        if weak:
+            out['said'] += ' - signed with %s (clients that refuse it fail)' % weak.upper()
         if fault:
             out['fault'] = fault
         return out
+
+
+def own_verify(body, signer_der, issuer_pem):
+    """The answer's signature and its signer checked with cryptography: (True, alg) or
+    (words why not, alg)."""
+    alg = ''
+    try:
+        from cryptography import x509
+        from cryptography.x509 import ocsp
+        from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+        r = ocsp.load_der_ocsp_response(body)
+        h = r.signature_hash_algorithm
+        alg = str(getattr(h, 'name', '') or '').lower()
+        signer = x509.load_der_x509_certificate(signer_der)
+        ca = x509.load_pem_x509_certificate(issuer_pem.encode() if isinstance(issuer_pem, str)
+                                            else issuer_pem)
+        pub = signer.public_key()
+        if isinstance(pub, rsa.RSAPublicKey):
+            pub.verify(r.signature, r.tbs_response_bytes, padding.PKCS1v15(), h)
+        elif isinstance(pub, ec.EllipticCurvePublicKey):
+            pub.verify(r.signature, r.tbs_response_bytes, ec.ECDSA(h))
+        else:
+            return 'its key type is not checked here', alg
+        if signer.fingerprint(signer.signature_hash_algorithm or h) != \
+                ca.fingerprint(signer.signature_hash_algorithm or h):
+            signer.verify_directly_issued_by(ca)
+        return True, alg
+    except Exception as e:                              # noqa: BLE001
+        return (str(e) or e.__class__.__name__)[:160], alg
 
 
 def _ago(s):

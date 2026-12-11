@@ -766,6 +766,21 @@ class Issuer(Plugin):
         """-> Issued. Raise PluginError when it does not."""
         raise NotImplementedError
 
+    def subject_refused(self, cn):
+        """1.0.177: raise PluginError when this source refuses a request with the common
+        name `cn` for sure - asked before a key or CSR is made (one made by a device left
+        there at every try otherwise). None: no such check."""
+        why = self.subject_refused_for(getattr(self, 'config', None) or {}, cn)
+        if why:
+            raise PluginError(why, retry=False)
+        return None
+
+    @classmethod
+    def subject_refused_for(cls, config, cn):
+        """The same from a source's config (the certificate's pages, compat.py): the words
+        why, or ''."""
+        return ''
+
     # -- the certificates the account has already (Certificates → Import from a source) --
     # A source whose API lists the account's certificates sets lists_existing and
     # gives both of these. Both only READ - nothing is ordered, reissued or changed.

@@ -724,6 +724,12 @@ def _issue_one(store, job, cert, irow, issuer, names, profile, challenges, key_t
         taken = _unsaved_take(store, job, cert, sans, key_type, given, what)
         if taken:
             return taken
+    if not given:
+        # 1.0.177: a common name the source refuses for sure (an AD CS CA's own name) said
+        # before a key is made - on a device it stayed there at every try
+        check = getattr(issuer, 'subject_refused', None)
+        if callable(check):
+            check(str(subject.get('CN') or cert.get('cn') or names[0]))
     if device and not given:
         # The key made by the device (certs.csr_from, devicekey.py): a fresh CSR from the
         # target's device at every issue - then used as one sent in; the key never here.

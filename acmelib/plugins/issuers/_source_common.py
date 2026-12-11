@@ -704,17 +704,30 @@ def cn_not_the_cas(csr_pem, ca_config):
     (0x80094001 CERTSRV_E_BAD_REQUESTSUBJECT, "Error Constructing or Publishing Certificate") -
     said before it is sent, with what to change, not a failed request at the CA each try.
     `ca_config`: HOST\\CA Name."""
-    ca_name = str(ca_config or '').split('\\', 1)[-1].strip().lower().rstrip('.')
-    if not ca_name or not csr_pem:
+    if not csr_pem:
         return
     try:
         from acmelib.certs import pki
         cn = str(pki.csr_info(csr_pem, msext_ok=True).get('cn') or '').strip()
     except Exception:                                   # noqa: BLE001
         return
-    if cn.lower().rstrip('.') == ca_name:
-        raise PluginError('the request\'s common name is %s - the name of the CA %s itself, '
+    cn_not_the_cas_name(cn, ca_config)
+
+
+def cn_not_the_cas_name(cn, ca_config):
+    """The same for a common name not yet in a CSR (Issuer.subject_refused, 1.0.177)."""
+    why = cn_the_cas_words(cn, ca_config)
+    if why:
+        raise PluginError(why, retry=False)
+
+
+def cn_the_cas_words(cn, ca_config):
+    ca_name = str(ca_config or '').split('\\', 1)[-1].strip().lower().rstrip('.')
+    cn = str(cn or '').strip()
+    if ca_name and cn.lower().rstrip('.') == ca_name:
+        return ('the request\'s common name is %s - the name of the CA %s itself, '
                           'which AD CS does not issue (0x80094001). Give the certificate '
                           'another common name: the certificate -> Edit -> Names -> Common '
                           'name (CN), e.g. OCSP for an OCSP signing certificate; its names '
-                          'may stay' % (cn, ca_config), retry=False)
+                          'may stay' % (cn, ca_config))
+    return ''

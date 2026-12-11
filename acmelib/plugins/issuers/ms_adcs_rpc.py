@@ -445,6 +445,13 @@ class MsAdcsRpcIssuer(Issuer):
     def _slot(self, req):
         return sc.pending_slot('ms_adcs_rpc', '%s\\%s' % (self._host().lower(), self._ca()), req)
 
+    def subject_refused(self, cn):
+        sc.cn_not_the_cas_name(cn, self._ca())
+
+    @classmethod
+    def subject_refused_for(cls, config, cn):
+        return sc.cn_the_cas_words(cn, str((config or {}).get('ca_name') or ''))
+
     def issue(self, req):
         if not req.csr_pem and not req.csr_der:
             raise PluginError('there is no request (CSR) to send to the CA', retry=False)
