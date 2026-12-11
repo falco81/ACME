@@ -1572,8 +1572,8 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
 }
 
 /* ---- Where from (1.0.171): the administration, or the portal by team and person ---- */
-.ct-orig-btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:9px;
-  border:1px solid var(--line);background:var(--panel2);color:var(--tx-dim);font:inherit;font-size:12.5px;
+.ct-orig-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 13px;border-radius:10px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--tx-dim);font:inherit;font-size:13.5px;font-weight:600;
   cursor:pointer;transition:border-color .15s,color .15s,background .15s}
 .ct-orig-btn:hover{border-color:var(--accent);color:var(--tx)}
 .ct-orig-btn[aria-expanded="true"]{border-color:var(--accent);color:var(--tx);background:var(--info-bg)}

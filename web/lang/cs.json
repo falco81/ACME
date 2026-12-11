@@ -82887,6 +82887,30 @@
   "z_4419": {
    "source": "Tick what it is used for - asked for in the CSR; the authority decides (usually its template).",
    "text": "Zaškrtněte, k čemu se používá – žádá se v CSR; rozhodne autorita (obvykle šablona)."
+  },
+  "z_4420": {
+   "source": "Drop files here, or click to pick them",
+   "text": "Přetáhněte sem soubory, nebo je klikem vyberte"
+  },
+  "z_4421": {
+   "source": "Several at once too - the certificate, its key and its CA each in its own file are read as one.",
+   "text": "I několik naráz – certifikát, jeho klíč a jeho CA, každý ve vlastním souboru, se načtou jako jeden."
+  },
+  "z_4422": {
+   "source": "12 files at most at once",
+   "text": "nejvýš 12 souborů naráz"
+  },
+  "z_4423": {
+   "source": "6 MB at most together",
+   "text": "dohromady nejvýš 6 MB"
+  },
+  "z_4424": {
+   "source": "files is a list of 12 files at most",
+   "text": "files je seznam nejvýš 12 souborů"
+  },
+  "z_4425": {
+   "source": "files is a list of {data_b64, filename}",
+   "text": "files je seznam {data_b64, filename}"
   }
  },
  "patterns": {
@@ -115313,6 +115337,22 @@
   "pz_1570": {
    "source": "a file of {0} MB at most is converted",
    "text": "převede se soubor o nejvýš {0} MB"
+  },
+  "pz_1571": {
+   "source": "files of {0} MB at most together are converted",
+   "text": "převádějí se soubory dohromady nejvýš {0} MB"
+  },
+  "pz_1572": {
+   "source": "{0} is empty",
+   "text": "{0} je prázdný"
+  },
+  "pz_1573": {
+   "source": "{0} holds nothing acme can read",
+   "text": "{0} neobsahuje nic, co acme umí přečíst"
+  },
+  "pz_1574": {
+   "source": "these files hold no certificate, key or keystore acme can read{0}",
+   "text": "tyto soubory neobsahují certifikát, klíč ani úložiště klíčů, které acme umí přečíst{0}"
   }
  },
  "rich": {

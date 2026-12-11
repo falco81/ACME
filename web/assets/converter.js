@@ -89,7 +89,7 @@
 
   V.open = function (o) {
     o = o || {};
-    var held = {b64: '', name: '', text: ''};
+    var held = {b64: '', name: '', text: '', many: null};
     var f = {};
     modal('Convert', function (body) {
       body.classList.add('cg', 'cvt');
@@ -109,13 +109,15 @@
       var drop = el('label', 'cvt-drop');
       var inp = document.createElement('input');
       inp.type = 'file';
+      inp.multiple = true;
       inp.hidden = true;
       drop.appendChild(inp);
       drop.appendChild(icon('upload', 22, 'cvt-drop-ic'));
       var dw = el('div', 'cvt-drop-w');
-      f.dropWords = el('b', '', 'Drop a file here, or click to pick one');
+      f.dropWords = el('b', '', 'Drop files here, or click to pick them');
       dw.appendChild(f.dropWords);
       dw.appendChild(el('span', 'cg-s', '.pem .crt .cer .der .key .p7b .pfx .p12 .jks .zip - 6 MB at most'));
+      dw.appendChild(el('span', 'cg-s', 'Several at once too - the certificate, its key and its CA each in its own file are read as one.'));
       drop.appendChild(dw);
       step1.appendChild(drop);
       var or = el('div', 'cvt-or');
@@ -144,35 +146,45 @@
       f.out = el('section', 'cv-card cvt-step');
       f.out.hidden = true;
       body.appendChild(f.out);
-      function take(file) {
-        if (!file) return;
-        if (file.size > 6 * 1024 * 1024) { toast('a file of 6 MB at most', 'bad'); return; }
-        var r = new FileReader();
-        r.onload = function () {
-          held.b64 = String(r.result).replace(/^data:[^,]*,/, '');
-          held.name = file.name;
-          f.text.value = '';
-          f.dropWords.textContent = file.name;
-          noI18n(f.dropWords);
-          drop.classList.add('has');
-          read();
-        };
-        r.readAsDataURL(file);
+      function take(list) {
+        var files = Array.prototype.slice.call(list || []);
+        if (!files.length) return;
+        if (files.length > 12) { toast('12 files at most at once', 'bad'); return; }
+        var size = files.reduce(function (a, x) { return a + x.size; }, 0);
+        if (size > 6 * 1024 * 1024) { toast('6 MB at most together', 'bad'); return; }
+        var got = new Array(files.length), left = files.length;
+        files.forEach(function (file, i) {
+          var r = new FileReader();
+          r.onload = function () {
+            got[i] = {data_b64: String(r.result).replace(/^data:[^,]*,/, ''), filename: file.name};
+            if (--left) return;
+            held.b64 = got.length === 1 ? got[0].data_b64 : '';
+            held.name = got.length === 1 ? got[0].filename : '';
+            held.many = got.length > 1 ? got : null;
+            f.text.value = '';
+            f.dropWords.textContent = got.length === 1 ? got[0].filename
+              : got.map(function (x) { return x.filename; }).join(' + ');
+            noI18n(f.dropWords);
+            drop.classList.add('has');
+            read();
+          };
+          r.readAsDataURL(file);
+        });
       }
-      inp.addEventListener('change', function () { take(inp.files && inp.files[0]); });
+      inp.addEventListener('change', function () { take(inp.files); inp.value = ''; });
       ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
       ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
-      drop.addEventListener('drop', function (e) { take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); });
+      drop.addEventListener('drop', function (e) { take(e.dataTransfer && e.dataTransfer.files); });
       f.text.addEventListener('input', function () {
-        if (f.text.value.trim()) { held.b64 = ''; held.name = ''; drop.classList.remove('has'); f.dropWords.textContent = tr('Drop a file here, or click to pick one'); }
+        if (f.text.value.trim()) { held.b64 = ''; held.name = ''; held.many = null; drop.classList.remove('has'); f.dropWords.textContent = tr('Drop files here, or click to pick them'); }
       });
       function source() {
-        var b = held.b64 ? {data_b64: held.b64, filename: held.name} : {text: f.text.value};
+        var b = held.many ? {files: held.many} : held.b64 ? {data_b64: held.b64, filename: held.name} : {text: f.text.value};
         if (f.inPw.value) b.password = f.inPw.value;
         return b;
       }
       function read() {
-        if (!held.b64 && !f.text.value.trim()) { toast('drop a file or paste its text', 'bad'); return; }
+        if (!held.many && !held.b64 && !f.text.value.trim()) { toast('drop a file or paste its text', 'bad'); return; }
         busy(readB, true);
         o.call(source()).then(function (d) { found(d); }).catch(function (e) { toast(String(e.message || e), 'bad'); })
           .then(function () { busy(readB, false); });
@@ -193,6 +205,7 @@
           tags.appendChild(x);
         }
         tag('info', 'Format', FMT[d.format] || String(d.format || '').toUpperCase(), true);
+        if (d.files > 1) tag('info', 'Files', String(d.files), true);
         if (d.certs) tag('dim', 'Certificates', String(d.certs), true);
         if (d.key) tag('warn', 'Key', String(d.key_type || '').toUpperCase(), true);
         if (d.csrs) tag('ok', '', 'request');

@@ -220,6 +220,14 @@ names in the SAN by kind (DNS, IP, e-mail, URI, UPN), the key, the subject, what
 hands both over; nothing is kept. *Convert* reads any certificate, chain, key or keystore and
 writes it as another format; a PFX may be written without a password, a JKS needs one.
 
+Convert takes several files at once (pick them together in the file dialog, or drop them
+together): a certificate, its key, its intermediate and its root each in its own file - PEM or
+DER, in any order - are read as one, as if they were one file. The key is matched to its
+certificate and the chain is put in order, so `cert.pem` + `key.pem` + `inter.pem` + `ca.pem`
+becomes one PFX with the whole chain. Up to 12 files, 6 MB together; a file that holds nothing
+readable is said and left out. API: `POST /api/certs/convert` (and `/api/portal/convert`) with
+`files: [{data_b64, filename}]` in place of `data_b64`.
+
 ## Secrets
 
 A module's setting of type `secret` (a password, an API token, a key) is

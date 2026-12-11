@@ -105,6 +105,38 @@ def read_any(data, filename='', password=''):
     return _finish(got)
 
 
+def read_many(files, password=''):
+    """Several files read as one: a certificate, its key and its CA in separate files
+    (cert.pem, key.pem, ca.pem, intermediate.pem) -> one result, as if they were one file.
+    files: [(data, filename)]."""
+    got = _Got()
+    for data, filename in files:
+        if isinstance(data, str):
+            data = data.encode('utf-8')
+        data = bytes(data or b'')
+        if data[:2] in (b'\xff\xfe', b'\xfe\xff'):
+            try:
+                data = data.decode('utf-16').encode('utf-8')
+            except UnicodeError:
+                pass
+        if not data.strip():
+            got.notes.append('%s is empty' % (filename or 'a file'))
+            continue
+        n = len(got.certs) + len(got.keys) + len(got.csrs) + len(got.crls)
+        try:
+            _read(data, filename or '', password or '', got, 0)
+        except PkiError as e:
+            got.notes.append('%s: %s' % (filename or 'a file', e))
+            continue
+        if len(got.certs) + len(got.keys) + len(got.csrs) + len(got.crls) == n and \
+                not got.needs_password:
+            got.notes.append('%s holds nothing acme can read' % (filename or 'a file'))
+    if not (got.certs or got.keys or got.csrs or got.crls) and not got.needs_password:
+        raise PkiError('these files hold no certificate, key or keystore acme can read%s'
+                       % ((': ' + '; '.join(got.notes)) if got.notes else ''))
+    return _finish(got)
+
+
 def _read(data, filename, password, got, depth):
     low = filename.lower()
     if data[:4] == b'PK\x03\x04' and depth < 2:

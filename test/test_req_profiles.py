@@ -452,6 +452,51 @@ class Portal(unittest.TestCase):
             'text': key + crt, 'to': 'pfx', 'out_password': 'ab'}), 400)
         self.assertEqual(portal_status(EVA, 'POST', '/api/portal/convert', {
             'text': key + crt, 'to': 'jks', 'out_password': ''}), 400)
+        # several files read as one (1.0.172): the key, the certificate (DER), its intermediate
+        # and its root each in its own file -> a PFX with the whole chain
+        from cryptography import x509 as X
+        from cryptography.x509.oid import NameOID as NO
+        from cryptography.hazmat.primitives import hashes as HH, serialization as SS
+        from cryptography.hazmat.primitives.asymmetric import ec as EC
+        import datetime as DT
+
+        def mk(cn, pub, signer, issuer, ca):
+            b = (X.CertificateBuilder()
+                 .subject_name(X.Name([X.NameAttribute(NO.COMMON_NAME, cn)]))
+                 .issuer_name(X.Name([X.NameAttribute(NO.COMMON_NAME, issuer)]))
+                 .public_key(pub).serial_number(X.random_serial_number())
+                 .not_valid_before(DT.datetime(2026, 1, 1)).not_valid_after(DT.datetime(2028, 1, 1))
+                 .add_extension(X.BasicConstraints(ca=ca, path_length=None), critical=True))
+            if not ca:
+                b = b.add_extension(X.SubjectAlternativeName([X.DNSName(cn)]), critical=False)
+            return b.sign(signer, HH.SHA256())
+        rk, ik, lk = (EC.generate_private_key(EC.SECP256R1()) for _ in range(3))
+        root = mk('Multi Root', rk.public_key(), rk, 'Multi Root', True)
+        inter = mk('Multi Inter', ik.public_key(), rk, 'Multi Root', True)
+        leaf = mk('multi.example.test', lk.public_key(), ik, 'Multi Inter', False)
+
+        def f64(x):
+            return base64.b64encode(x).decode()
+        files = [{'data_b64': f64(leaf.public_bytes(SS.Encoding.DER)), 'filename': 'cert.cer'},
+                 {'data_b64': f64(lk.private_bytes(SS.Encoding.PEM, SS.PrivateFormat.PKCS8,
+                                                   SS.NoEncryption())), 'filename': 'key.pem'},
+                 {'data_b64': f64(inter.public_bytes(SS.Encoding.PEM)), 'filename': 'inter.pem'},
+                 {'data_b64': f64(root.public_bytes(SS.Encoding.PEM)), 'filename': 'ca.pem'}]
+        seen = portal(EVA, 'POST', '/api/portal/convert', {'files': files})
+        self.assertEqual((seen['files'], seen['cn'], seen['key'], seen['chain']),
+                         (4, 'multi.example.test', True, 2), seen)
+        out = portal(EVA, 'POST', '/api/portal/convert', {'files': files, 'to': 'pfx',
+                                                          'out_password': ''})
+        from cryptography.hazmat.primitives.serialization import pkcs12 as P12
+        k2, c2, more = P12.load_key_and_certificates(base64.b64decode(out['data_b64']), None)
+        self.assertEqual(c2.subject, leaf.subject)
+        self.assertEqual(len(more), 2)
+        # a file that holds nothing is said, the rest still read; too many files are refused
+        seen = portal(EVA, 'POST', '/api/portal/convert', {'files': files[:2] + [
+            {'data_b64': f64(b'hello'), 'filename': 'notes.txt'}]})
+        self.assertTrue(seen['key'] and any('notes.txt' in n for n in seen['notes']), seen)
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/convert',
+                                       {'files': files * 4}), 400)
         # the tools are a role's (tools.use): somebody of no team has none
         stranger = person('olga', groups=[], mail='olga@corp.test')
         self.assertEqual(portal_status(stranger, 'POST', '/api/portal/convert',

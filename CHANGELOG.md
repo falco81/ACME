@@ -4,7 +4,12 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.172 - not released
+## 1.0.172 - 2026-12-11
+
+- Convert reads several files at once: the certificate, its key, its intermediate and its root
+  each in its own file (PEM or DER, any order) are picked or dropped together and read as one -
+  e.g. into one PFX with the whole chain. Up to 12 files, 6 MB together.
+- The Certificates list: *Where from* and *Views* are as tall as the selects next to them.
 
 ## 1.0.171 - 2026-12-11
 

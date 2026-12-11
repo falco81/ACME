@@ -49,6 +49,27 @@ FILES.update({'p7b-pem': ('.p7b.pem', 'application/x-pem-file'),
               'csr-der': ('.csr.der', 'application/pkcs10')})
 
 
+def _many(b):
+    """files: [{data_b64, filename}] - several files read as one, or None."""
+    fs = b.get('files')
+    if not fs:
+        return None
+    if not isinstance(fs, list) or len(fs) > 12:
+        raise ValueError('files is a list of 12 files at most')
+    out, total = [], 0
+    for one in fs:
+        if not isinstance(one, dict):
+            raise ValueError('files is a list of {data_b64, filename}')
+        data = _data({'data_b64': one.get('data_b64') or '', 'text': 'x'}) if one.get('data_b64') \
+            else b''
+        total += len(data)
+        if total > MOST:
+            raise E.ApiError(413, 'files of %d MB at most together are converted'
+                             % (MOST // 1024 // 1024))
+        out.append((data, A._text(one, 'filename', 300)))
+    return out
+
+
 def _data(b):
     raw = b.get('data_b64')
     if raw:
@@ -112,13 +133,15 @@ def _issuer_words(info):
 
 
 def convert(b):
-    data = _data(b)
-    fn = A._text(b, 'filename', 300)
+    many = _many(b)
+    data = None if many else _data(b)
+    fn = (many[0][1] if len(many) == 1 else '') if many else A._text(b, 'filename', 300)
     if not BUSY.acquire(timeout=30):
         raise E.ApiError(503, 'too many files are being converted at once: try again')
     try:
         try:
-            got = F.read_any(data, fn, A._text(b, 'password', 1000))
+            got = F.read_many(many, A._text(b, 'password', 1000)) if many else \
+                F.read_any(data, fn, A._text(b, 'password', 1000))
         except pki.PkiError as e:
             raise ValueError(str(e))
         leaf, key = got.get('leaf'), got.get('key')
@@ -133,7 +156,8 @@ def convert(b):
                 'csrs': len(got.get('csrs') or []), 'aliases': got.get('aliases') or [],
                 'cn': info.get('cn') or '', 'names': info.get('names') or [],
                 'issuer': _issuer_words(info),
-                'not_after': info.get('not_after'), 'offer': _offer(got)}
+                'not_after': info.get('not_after'), 'offer': _offer(got),
+                'files': len(many) if many else 1}
         to = str(b.get('to') or '')
         if not to:
             return said
