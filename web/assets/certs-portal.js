@@ -1313,7 +1313,8 @@ function profileChips(p) {
   var w = el('div', 'cp-prof-c');
   var add = function (cls, words, mono) { var t = (mono ? data : el)('span', 'tag ' + cls, words); w.appendChild(t); return t; };
   add('info', p.issuer, true);
-  p.suffixes.slice(0, 3).forEach(function (sx) { add('dim', (p.wildcards ? '*.' : '') + sx, true); });
+  if (p.any_domain) add('warn', 'any domain');
+  arr(p.suffixes).slice(0, 3).forEach(function (sx) { add('dim', (p.wildcards ? '*.' : '') + sx, true); });
   if (p.make_key) add('dim', 'key made for you');
   if (p.csr) add('violet', 'your CSR');
   if (p.days) add('dim', p.days + ' days');
@@ -1333,7 +1334,7 @@ function profileFacts(p) {
   });
   if (!subj.childNodes.length) subj.appendChild(el('span', 'muted', 'nothing beside the names'));
   var names = el('span', '');
-  names.appendChild(data('span', 'mono', p.suffixes.join(', ')));
+  names.appendChild(p.any_domain ? el('span', '', 'any domain') : data('span', 'mono', arr(p.suffixes).join(', ')));
   names.appendChild(document.createTextNode(' · '));
   names.appendChild(el('span', 'muted', p.wildcards ? 'wildcards too' : 'no wildcards'));
   names.appendChild(document.createTextNode(' · '));
@@ -1362,10 +1363,12 @@ function profileDialog(p, fromPicker) {
   var d = CP.d || {};
   var how = p.make_key ? 'key' : 'csr';
   var f = {subject: {}}, said = null, keyHost = null, csrHost = null, review = null, reviewKey = '';
+  /* any domain (1.0.166): every name is the profile's - the source decides the rest */
+  var under = function (n) { return !!p.any_domain || underSuffix(n, arr(p.suffixes)); };
   var namesOk = function (names) {
     return names.filter(function (n) {
       var wild = n.indexOf('*.') === 0;
-      return !isHost(wild ? n.slice(2) : n) || !underSuffix(n, p.suffixes) || (wild && !p.wildcards);
+      return !isHost(wild ? n.slice(2) : n) || !under(n) || (wild && !p.wildcards);
     });
   };
   var drawChips = function () {
@@ -1375,7 +1378,7 @@ function profileDialog(p, fromPicker) {
       var box = el('div', 'ct-names');
       names.forEach(function (n, i) {
         var wild = n.indexOf('*.') === 0;
-        var why = !isHost(wild ? n.slice(2) : n) ? 'not a name' : (!underSuffix(n, p.suffixes) ? 'not yours to ask'
+        var why = !isHost(wild ? n.slice(2) : n) ? 'not a name' : (!under(n) ? 'not yours to ask'
           : (wild && !p.wildcards ? 'no wildcards here' : (i >= p.max_names ? 'one too many' : '')));
         var c = el('span', 'ct-name ' + (why ? 'refused' : (wild ? 'wild' : 'dns')));
         c.appendChild(okMark(!why));
@@ -1444,16 +1447,19 @@ function profileDialog(p, fromPicker) {
     f.names.spellcheck = false;
     /* a client's certificate (VPN, a device) is named after it, not after a web site (1.0.96) */
     var clientOnly = arr(p.eku).length && arr(p.eku).indexOf('serverAuth') < 0;
-    f.names.placeholder = (clientOnly ? 'device1.' : 'www.') + (p.suffixes[0] || 'example.com') +
-      (p.max_names > 1 ? '\n' + (clientOnly ? 'device2.' : 'app.') + (p.suffixes[0] || 'example.com') : '');
+    f.names.placeholder = (clientOnly ? 'device1.' : 'www.') + (arr(p.suffixes)[0] || 'example.com') +
+      (p.max_names > 1 ? '\n' + (clientOnly ? 'device2.' : 'app.') + (arr(p.suffixes)[0] || 'example.com') : '');
     f.names.oninput = drawChips;
     keyHost.appendChild(formField(p.max_names > 1 ? 'Its names' : 'Its name', f.names, ''));
     var hint = el('div', 'says small muted');
     hint.appendChild(el('span', '', p.max_names > 1 ? 'One name a line - the first is the one it is called by.' : 'The name it is called by (CN).'));
     hint.appendChild(document.createTextNode(' '));
-    hint.appendChild(el('span', '', 'Names under:'));
-    hint.appendChild(document.createTextNode(' '));
-    hint.appendChild(data('b', 'mono', p.suffixes.join(', ')));
+    if (p.any_domain) hint.appendChild(el('span', '', 'Any domain.'));
+    else {
+      hint.appendChild(el('span', '', 'Names under:'));
+      hint.appendChild(document.createTextNode(' '));
+      hint.appendChild(data('b', 'mono', arr(p.suffixes).join(', ')));
+    }
     keyHost.lastChild.appendChild(hint);
     f.chips = el('div', 'cp-chips');
     keyHost.lastChild.appendChild(f.chips);
@@ -1470,6 +1476,25 @@ function profileDialog(p, fromPicker) {
       g.appendChild(formField(RDN_WORDS[x.field] || x.field, b, x.value ? 'Filled in for you - change it if it is not right.' : ''));
     });
     if (g.childNodes.length) keyHost.appendChild(g);
+    /* 1.0.166: the common name of their own, e-mail / URI names in the SAN */
+    var g3 = el('div', 'formgrid');
+    if (p.cn_own) {
+      f.cn = textBox('', 'the first name', '');
+      f.cn.id = 'cp-f-cn';
+      noI18n(f.cn);
+      g3.appendChild(formField('Common name (CN)', f.cn, 'Empty: the first name. The names above are its SAN (subjectAltName).'));
+    }
+    if (p.san_more) {
+      f.sans = el('textarea', 'mono');
+      f.sans.id = 'cp-f-sans';
+      f.sans.rows = 2;
+      f.sans.spellcheck = false;
+      f.sans.placeholder = 'email:jan.novak@example.cz\nuri:https://example.cz/id';
+      var sf = formField('More names in the SAN', f.sans, 'E-mail addresses and URIs, one a line (email:..., uri:...).');
+      sf.classList.add('wide');
+      g3.appendChild(sf);
+    }
+    if (g3.childNodes.length) keyHost.appendChild(g3);
     body.appendChild(keyHost);
     /* -- a CSR of theirs: pasted or a file, decoded and checked first -- */
     csrHost = el('div', 'cp-how-csr');
@@ -1485,6 +1510,24 @@ function profileDialog(p, fromPicker) {
     csrHost.appendChild(review);
     csrHost.appendChild(el('p', 'note small', 'Renewed with the same CSR - so the same key. To change the key later, send a new CSR from the certificate.'));
     body.appendChild(csrHost);
+    /* -- what it is for (1.0.166): the person ticks which of the profile's uses -- */
+    if (p.eku_pick && arr(p.eku).length > 1) {
+      f.eku = {};
+      var ek = el('div', 'cp-ekpick');
+      ek.setAttribute('role', 'group');
+      arr(p.eku).forEach(function (e) {
+        var lab = el('label', 'cp-eku');
+        var cb = el('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        cb.dataset.eku = e;
+        lab.appendChild(cb);
+        lab.appendChild(el('span', '', EKU_WORDS[e] || e));
+        f.eku[e] = cb;
+        ek.appendChild(lab);
+      });
+      body.appendChild(formField('What it is for', ek, 'Tick what it is used for - a web server: TLS server; a person: TLS client and e-mail.'));
+    }
     /* -- whose it is, a note -- */
     var g2 = el('div', 'formgrid');
     if (p.owner === 'team') {
@@ -1521,6 +1564,10 @@ function profileDialog(p, fromPicker) {
       }).then(function () { busy(b, false); });
     };
     if (p.owner === 'team' && !bodyOut.team) { sayBad(said, 'Choose the team it belongs to.'); return; }
+    if (f.eku) {
+      bodyOut.eku = Object.keys(f.eku).filter(function (e) { return f.eku[e].checked; });
+      if (!bodyOut.eku.length) { sayBad(said, 'Tick at least one use.'); return; }
+    }
     if (how === 'csr') {
       var got = f.csr._read();
       if (!got) { sayBad(said, 'Paste the CSR, or choose its file.'); return; }
@@ -1539,12 +1586,14 @@ function profileDialog(p, fromPicker) {
     }
     var names = drawChips();
     if (!names.length) { sayBad(said, 'Which names? One a line.'); f.names.focus(); return; }
-    if (namesOk(names).length) { sayBad(said, 'Only names under ' + p.suffixes.join(', ') + ' may be asked for here.'); f.names.focus(); return; }
+    if (namesOk(names).length) { sayBad(said, p.any_domain ? 'A name marked above may not be asked for here.' : 'Only names under ' + arr(p.suffixes).join(', ') + ' may be asked for here.'); f.names.focus(); return; }
     if (names.length > p.max_names) { sayBad(said, 'At most ' + p.max_names + ' name(s) in one certificate of this profile.'); return; }
     bodyOut.names = names;
     bodyOut.key_type = f.key.value;
     bodyOut.subject = {};
     Object.keys(f.subject).forEach(function (k) { bodyOut.subject[k] = f.subject[k].value.trim(); });
+    if (f.cn && f.cn.value.trim()) bodyOut.cn = f.cn.value.trim();
+    if (f.sans && f.sans.value.trim()) bodyOut.san_other = f.sans.value.split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
     go();
   }}], 'large');
   drawChips();

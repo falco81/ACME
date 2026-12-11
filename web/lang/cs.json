@@ -81823,6 +81823,70 @@
   "z_4152": {
    "source": "no domain can be reached (a standalone CA, not in Active Directory, has no templates - set the source to a standalone CA)",
    "text": "žádná doména není dostupná (standalone CA mimo Active Directory nemá šablony - nastavte zdroj na standalone CA)"
+  },
+  "z_4153": {
+   "source": "any domain",
+   "text": "jakákoli doména"
+  },
+  "z_4154": {
+   "source": "Any domain",
+   "text": "Jakákoli doména"
+  },
+  "z_4155": {
+   "source": "Any domain.",
+   "text": "Jakákoli doména."
+  },
+  "z_4156": {
+   "source": "People may ask for any name, not only under the domains above. The source and how its names are proved still decide what is given; the teams' limits still apply.",
+   "text": "Lidé mohou žádat o jakékoli jméno, nejen pod doménami níže. Co se vydá, dál rozhoduje zdroj a způsob ověření jmen; omezení týmů platí i nadále."
+  },
+  "z_4157": {
+   "source": "The person picks what it is for",
+   "text": "Účel vybírá žadatel"
+  },
+  "z_4158": {
+   "source": "Off: every use ticked above. On: the person ticks which of them, when asking - at least one.",
+   "text": "Vypnuto: všechna použití zaškrtnutá výše. Zapnuto: žadatel při žádosti zaškrtne, která z nich - aspoň jedno."
+  },
+  "z_4159": {
+   "source": "The person types the common name (CN)",
+   "text": "Jméno subjektu (CN) zadává žadatel"
+  },
+  "z_4160": {
+   "source": "Off: the first name is the CN. On: they may type another - a public CA takes only one of the names (they are the SAN), an authority of your own anything.",
+   "text": "Vypnuto: CN je první jméno. Zapnuto: může zadat jiné - veřejná CA přijme jen jedno ze jmen (ta jsou v SAN), vlastní autorita cokoli."
+  },
+  "z_4161": {
+   "source": "E-mail and URI names in the SAN",
+   "text": "E-mail a URI v SAN"
+  },
+  "z_4162": {
+   "source": "The person may add e-mail addresses and URIs beside the DNS names - for a person's certificate (S/MIME, signing in). Only where the source puts them in.",
+   "text": "Žadatel může k DNS jménům přidat e-mailové adresy a URI - pro certifikát osoby (S/MIME, přihlašování). Jen kde je zdroj do certifikátu dává."
+  },
+  "z_4163": {
+   "source": "Empty: the first name. The names above are its SAN (subjectAltName).",
+   "text": "Prázdné: první jméno. Jména výše jsou jeho SAN (subjectAltName)."
+  },
+  "z_4164": {
+   "source": "More names in the SAN",
+   "text": "Další jména v SAN"
+  },
+  "z_4165": {
+   "source": "E-mail addresses and URIs, one a line (email:..., uri:...).",
+   "text": "E-mailové adresy a URI, jedno na řádek (email:..., uri:...)."
+  },
+  "z_4166": {
+   "source": "Tick what it is used for - a web server: TLS server; a person: TLS client and e-mail.",
+   "text": "Zaškrtněte, k čemu se použije - webový server: TLS server; osoba: TLS client a e-mail."
+  },
+  "z_4167": {
+   "source": "Tick at least one use.",
+   "text": "Zaškrtněte aspoň jedno použití."
+  },
+  "z_4168": {
+   "source": "A name marked above may not be asked for here.",
+   "text": "O jméno označené výše zde nelze žádat."
   }
  },
  "patterns": {
@@ -114193,6 +114257,10 @@
   "pz_1556": {
    "source": "{0} - the agent of {1} is older than 1.0.165, which asks a standalone CA: update it",
    "text": "{0} - agent na {1} je starší než 1.0.165, která umí standalone CA: aktualizujte ho"
+  },
+  "pz_1557": {
+   "source": "At most {0}, any domain",
+   "text": "Nejvýše {0}, jakákoli doména"
   }
  },
  "rich": {

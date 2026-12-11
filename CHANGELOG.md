@@ -4,7 +4,18 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.166 - not released
+## 1.0.166 - 2026-12-11
+
+- Request profiles: a profile may be for **any domain** (Names → *Any domain*). People may then ask
+  for any name, not only under the profile's domains; the source and its validation still decide
+  what is given, the teams' limits still apply. Off by default - existing profiles unchanged.
+  Shown on the portal, in the profile's card, list, versions and `acme --profile-from-template`.
+- Request profiles, three new switches (all off by default - existing profiles unchanged):
+  *The person picks what it is for* (the portal shows the profile's uses to tick - a web server,
+  a person, ...), *The person types the common name (CN)* (empty: the first name, the names are
+  the SAN) and *E-mail and URI names in the SAN* (for a person's certificate). Checked on the
+  server as well; a public CA still takes only one of the names as the CN.
+- docs/request-profiles.md: when a certificate is issued without any approval.
 
 ## 1.0.165 - 2026-12-11
 

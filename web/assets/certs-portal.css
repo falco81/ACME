@@ -154,3 +154,5 @@ td.cp-changed{color:var(--warn);font-weight:600}
   .cp-table td.rowtools .btn + .btn{margin-left:0}
 }
 .cp-may .tag{text-transform:none;letter-spacing:0;font-weight:600;margin:1px 0}
+.cp-ekpick{display:flex;flex-wrap:wrap;gap:6px 16px;padding:4px 0}
+.cp-eku{display:inline-flex;align-items:center;gap:6px;cursor:pointer}

@@ -22,6 +22,10 @@ the domains.
 | Name, what it is for, offered | shown to people on the portal; off: kept, not shown |
 | Source, names proved by | a source of Certificates → Sources; the validation only for one that proves names (ACME) |
 | Under these domains, wildcards, names in one certificate | a name must be one of the domains or under it; `*.` only when wildcards are on (and the source gives them); at most this many names |
+| Any domain (1.0.166) | instead of the list: any name may be asked for. The source and how its names are proved still decide what is given (an ACME CA proves each name, a Microsoft CA issues what its policy allows), the teams' limits (*names under*) still apply, and a certificate waits when *Approved first* is on. Off by default - every profile as before |
+| The person types the common name (CN) (1.0.166) | off: the CN is the first name (as before). On: the portal shows *Common name (CN)* - empty takes the first name. The names are the SAN; a public CA takes as the CN only one of them, an authority of your own (or a Microsoft CA) any text, e.g. a person's name |
+| E-mail and URI names in the SAN (1.0.166) | the person may add `email:...` and `uri:...` names beside the DNS names - for a person's certificate (S/MIME, signing in), where the source puts them in |
+| The person picks what it is for (1.0.166) | off: every use the profile gives (as before). On (with two or more uses): the portal shows *What it is for* with each ticked - the person leaves on what they need (a web server: TLS server; a person: TLS client and e-mail), at least one |
 | acme makes the key / the person may send a CSR | either or both. A CSR is not offered by a source that signs only a key acme holds: self-signed, CMP, SCEP |
 | Key types allowed, offered first | of a key made here, and of a CSR sent in; only those the source signs |
 | The subject: O, OU, L, ST, C, e-mail | each *not used*, *fixed by the profile* (its value, whatever a CSR says) or *filled by the person* (what they type or what their CSR says, the value as the default). The common name is the first name |
@@ -306,3 +310,13 @@ compliance, dry run, ending - and `migrate_on_renew`, called by
 `renewer.renew_cert`), `api_reqprofiles.py`, `web/assets/reqprofiles.js` (the
 pane), `reqprofiles-more.js` (its history, compliance, dry run and ending
 dialogs), `web/assets/certs-portal.js` (the portal).
+
+## Issued without any approval
+
+A certificate asked for from a profile is issued at once when all of these hold:
+
+- the profile's *When asked for* is *issued at once* (Approval and owner);
+- the team that will own it has no approval rule, or its rule is *none* (Owners and teams → the team → its limits → approval). A rule *always* makes every request wait, *outside* those outside its limits, *profile* does as the profile says;
+- none of its names belongs to a certificate of another owner (such a request waits for that owner's approval, so that nobody takes over another's names).
+
+Who approves is a membership's role *Approver* - it is not needed when nothing waits.

@@ -21,11 +21,11 @@
   /* the fields of a version, as the diff names them */
   var LABELS = {name: 'Name', description: 'What it is for', enabled: 'Offered', base: 'Based on',
                 inherit: 'Inherited from the base', issuer: 'Source', challenge: 'Names proved by',
-                suffixes: 'Under these domains', wildcards: 'Wildcards', max_names: 'Names in one certificate',
+                suffixes: 'Under these domains', any_domain: 'Any domain', wildcards: 'Wildcards', max_names: 'Names in one certificate',
                 make_key: 'acme makes the key', csr: 'The person may send a CSR', key_types: 'Key types allowed',
                 key_default: 'Offered first', auto_renew: 'Renew by itself', renew_days: 'Days before the end',
                 days: 'Valid for (days)', eku: 'Used for', approval: 'Approved first', owner: 'Whose it is',
-                owner_team: 'The team', tags: 'Tags', teams: 'Who may use it', pfx: 'PFX with the key',
+                owner_team: 'The team', tags: 'Tags', teams: 'Who may use it', pfx: 'PFX with the key', eku_pick: 'The person picks what it is for', cn_own: 'The person types the common name (CN)', san_more: 'E-mail and URI names in the SAN',
                 ends: 'Ends - its successor', source: 'Source'};
   var OWNER_WORDS = {person: 'the person who asks', team: 'a team they pick', fixed: 'this team'};
   var MODE_WORDS = {off: 'not used', fixed: 'fixed', person: 'filled by the person'};
@@ -437,7 +437,8 @@
       f.names = textBox('', 'www.' + ((p.suffixes || [])[0] || 'example.com'), 'mono');
       f.names.id = 'rpm-dr-names';
       noI18n(f.names);
-      f.namesRow = field('Names', f.names, tr('At most {0}, under: ').replace('{0}', p.max_names || 1) + (p.suffixes || []).join(', '));
+      f.namesRow = field('Names', f.names, p.any_domain ? tr('At most {0}, any domain').replace('{0}', p.max_names || 1)
+        : tr('At most {0}, under: ').replace('{0}', p.max_names || 1) + (p.suffixes || []).join(', '));
       form.appendChild(f.namesRow);
       f.csr = el('textarea', 'mono rpm-csr');
       f.csr.rows = 5;

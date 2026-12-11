@@ -93,14 +93,14 @@ def rows(store):
 # What a profile may take from its base, by the groups the editor overrides or inherits:
 # a group's keys go together (the source and its validation, the key types and the one
 # offered first, whose it is and the team).
-INHERIT_GROUPS = (('source', ('issuer', 'challenge')), ('suffixes', ('suffixes',)),
+INHERIT_GROUPS = (('source', ('issuer', 'challenge')), ('suffixes', ('suffixes', 'any_domain')),
                   ('wildcards', ('wildcards',)), ('max_names', ('max_names',)),
                   ('make_key', ('make_key',)), ('csr', ('csr',)),
                   ('key_types', ('key_types', 'key_default')),
                   ('auto_renew', ('auto_renew',)), ('renew_days', ('renew_days',)),
-                  ('days', ('days',)), ('eku', ('eku',)), ('approval', ('approval',)),
+                  ('days', ('days',)), ('eku', ('eku', 'eku_pick')), ('approval', ('approval',)),
                   ('owner', ('owner', 'owner_team')), ('tags', ('tags',)), ('teams', ('teams',)),
-                  ('pfx', ('pfx',))) + tuple(('subject.' + k, ()) for k, _w in SUBJECT_FIELDS)
+                  ('pfx', ('pfx',)), ('cn_own', ('cn_own',)), ('san_more', ('san_more',))) + tuple(('subject.' + k, ()) for k, _w in SUBJECT_FIELDS)
 INHERIT_KEYS = dict(INHERIT_GROUPS)
 BASE_DEPTH = 8
 
@@ -454,8 +454,11 @@ def build_cfg(store, b):
             raise ValueError('%s proves names: choose how (Certificates → Validation)'
                              % irow['name'])
         cfg['challenge'] = crow['name']
-    cfg['suffixes'] = clean_suffixes(b.get('suffixes'))
-    if not cfg['suffixes']:
+    # any_domain (1.0.166): any name may be asked for - the source and its validation
+    # still decide what is given; the domains are then not kept.
+    cfg['any_domain'] = _flag(b.get('any_domain'))
+    cfg['suffixes'] = [] if cfg['any_domain'] else clean_suffixes(b.get('suffixes'))
+    if not cfg['suffixes'] and not cfg['any_domain']:
         raise ValueError('say under which domains names may be asked for')
     cfg['wildcards'] = _flag(b.get('wildcards'))
     if cfg['wildcards'] and not info['wildcards']:
@@ -490,6 +493,11 @@ def build_cfg(store, b):
         if e not in EKUS:
             raise ValueError('an extended key usage is one of %s' % ', '.join(EKUS))
     cfg['eku'] = [e for e in EKUS if e in eku]
+    # 1.0.166 (all off by default - as before): the person picks which of these uses, types
+    # the common name (else the first name), adds e-mail / URI subjectAltNames
+    cfg['eku_pick'] = _flag(b.get('eku_pick')) and len(cfg['eku']) > 1
+    cfg['cn_own'] = _flag(b.get('cn_own'))
+    cfg['san_more'] = _flag(b.get('san_more'))
     cfg['approval'] = _flag(b.get('approval'))
     mode = str(b.get('owner') or 'person')
     if mode not in OWNER_MODES:
@@ -519,7 +527,8 @@ def build_cfg(store, b):
     cfg['teams'] = who
     cfg['pfx'] = _flag(b.get('pfx')) and cfg['make_key']
     # What fits (compat.py): a name under each domain, a wildcard, every key type.
-    samples = ['www.' + cfg['suffixes'][0]] + (['*.' + cfg['suffixes'][0]]
+    one = cfg['suffixes'][0] if cfg['suffixes'] else 'example.com'
+    samples = ['www.' + one] + (['*.' + one]
                                               if cfg['wildcards'] else [])
     probs = []
     for k in cfg['key_types']:
@@ -774,6 +783,7 @@ def portal_view(store, r, mine):
     return {'name': r['name'], 'description': r.get('description') or '',
             'issuer': cfg.get('issuer'), 'issuer_title': (info or {}).get('title') or '',
             'challenge': cfg.get('challenge') or '', 'suffixes': cfg.get('suffixes') or [],
+            'any_domain': bool(cfg.get('any_domain')),
             'wildcards': bool(cfg.get('wildcards')), 'max_names': cfg.get('max_names') or 1,
             'make_key': bool(cfg.get('make_key', True)), 'csr': bool(cfg.get('csr')),
             'key_types': cfg.get('key_types') or [], 'key_default': cfg.get('key_default'),
@@ -787,6 +797,8 @@ def portal_view(store, r, mine):
             'owner_team': cfg.get('owner_team') or '',
             'owner_choices': pickable(cfg, mine) if cfg.get('owner') == 'team' else [],
             'tags': cfg.get('tags') or [], 'pfx': bool(cfg.get('pfx')),
+            'eku_pick': bool(cfg.get('eku_pick')), 'cn_own': bool(cfg.get('cn_own')),
+            'san_more': bool(cfg.get('san_more')),
             'acme': bool((info or {}).get('needs_validation'))}
 
 
@@ -837,6 +849,8 @@ def name_why(n, cfg):
     bare = n[2:] if wild else n
     if wild and not cfg.get('wildcards'):
         return 'no wildcards in this profile'
+    if cfg.get('any_domain'):
+        return ''
     if not any(bare == suf or bare.endswith('.' + suf) for suf in cfg.get('suffixes') or []):
         return 'not under the domains of the profile: %s' % ', '.join(cfg.get('suffixes') or [])
     return ''
@@ -1088,9 +1102,38 @@ def request(h, s, b):
         except ValueError as e:
             raise E.ApiError(400, str(e))
         cn = names[0]
+        own_cn = str(b.get('cn') or '').strip()
+        if own_cn and not cfg.get('cn_own'):
+            raise E.ApiError(400, 'this profile takes the first name as the common name')
+        if own_cn:
+            if len(own_cn) > 64 or any(ord(ch) < 32 for ch in own_cn):
+                raise E.ApiError(400, 'the common name is 64 characters at most')
+            cn = own_cn
+            subject = dict(subject, CN=own_cn)
+    # what it is used for: the profile's, or those of them the person picked (1.0.166)
+    eku = list(cfg.get('eku') or [])
+    if b.get('eku') not in (None, '', []):
+        want = b.get('eku') if isinstance(b.get('eku'), list) else \
+            [w for w in re.split(r'[\s,;]+', str(b.get('eku'))) if w]
+        if sorted(set(want)) != sorted(eku):
+            if not cfg.get('eku_pick'):
+                raise E.ApiError(400, 'this profile says what it is used for')
+            bad = [w for w in want if w not in eku]
+            if bad:
+                raise E.ApiError(400, 'used for one or more of %s' % ', '.join(eku))
+            eku = [e for e in eku if e in want]
+    san_other = []
+    if b.get('san_other') not in (None, '', []):
+        if not cfg.get('san_more'):
+            raise E.ApiError(400, 'this profile takes no e-mail or URI names')
+        try:
+            san_other = S.clean_sans(b.get('san_other'))
+        except ValueError as e:
+            raise E.ApiError(400, str(e))
     irow = S.plugin_row(store, 'issuer', cfg.get('issuer'))
     probs = compat.check(store, names, irow, cfg.get('challenge') or None, {}, kt, '',
-                         profile={'subject': subject})
+                         profile=dict({'subject': subject},
+                                      **({'san_other': san_other} if san_other else {})))
     if probs:
         raise E.ApiError(400, compat.words(probs))
     # Whose it is: the person, a team they pick (their right request), the profile's team.
@@ -1131,8 +1174,10 @@ def request(h, s, b):
     prof = {}
     if subject:
         prof['subject'] = subject
-    if cfg.get('eku'):
-        prof['eku'] = list(cfg['eku'])
+    if eku:
+        prof['eku'] = eku
+    if san_other:
+        prof['san_other'] = san_other
     if cfg.get('days'):
         prof['days'] = int(cfg['days'])
     t = time.time()

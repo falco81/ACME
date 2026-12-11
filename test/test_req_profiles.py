@@ -257,6 +257,68 @@ class Portal(unittest.TestCase):
         self.assertIn('pfx', one['formats'])
         self.assertEqual(one['req_profile'], 'Web servers')
 
+    def test_any_domain(self):
+        # 1.0.166: a profile for any domain - no list kept, any name taken, wildcards as set
+        got = call('POST', '/api/reqprofiles/save', base_profile(
+            name='Any', any_domain=True, suffixes=['kept.test']))['profile']
+        self.assertEqual((got['any_domain'], got['suffixes']), (True, []))
+        cfg = R.config_of(R.profile_get(STORE, 'Any'))
+        self.assertEqual(R.name_why('app.other.test', cfg), '')
+        self.assertIn('no wildcards', R.name_why('*.other.test', cfg))
+        self.assertIn('not under', R.name_why('app.other.test',
+                                              R.config_of(R.profile_get(STORE, 'Web servers'))))
+        seen = [p for p in portal(EVA, 'GET', '/api/portal/certs')['profiles']
+                if p['name'] == 'Any'][0]
+        self.assertTrue(seen['any_domain'])
+        r = {'profile': 'Any', 'names': ['app.other.test'], 'team': 'Web', 'key_type': 'ec-256'}
+        row = wait_cert(portal(EVA, 'POST', '/api/portal/cert_request', r)['id'])
+        self.assertIn('app.other.test', pki.cert_info(row['cert_pem'])['names'])
+        # the teams' limits still hold
+        T.save_team(STORE, {'old_name': 'Web', 'name': 'Web',
+                            'policy': {'suffixes': ['example.test']}}, 'x')
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                       dict(r, names=['b.other.test'])), 403)
+        # without it a profile still needs its domains; as before by default
+        self.assertFalse(R.config_of(R.profile_get(STORE, 'Web servers')).get('any_domain'))
+        with self.assertRaises(ValueError):
+            R.save_profile(STORE, base_profile(name='Bad', suffixes=[], any_domain=False), 'x')
+
+    def test_use_cn_and_more_sans_picked(self):
+        # 1.0.166: what it is for, the common name and e-mail names - by the person when the
+        # profile lets them; refused when it does not (as before)
+        r = {'profile': 'Web servers', 'names': ['p.example.test'], 'team': 'Web',
+             'key_type': 'ec-256'}
+        for bad in ({'cn': 'Jan Novak'}, {'eku': ['clientAuth']},
+                    {'san_other': ['email:jan@example.test']}):
+            self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                           dict(r, **bad)), 400, bad)
+        R.save_profile(STORE, base_profile(name='People', eku=['serverAuth', 'clientAuth',
+                                                                'emailProtection'],
+                                           eku_pick=True, cn_own=True, san_more=True), 'x')
+        seen = [p for p in portal(EVA, 'GET', '/api/portal/certs')['profiles']
+                if p['name'] == 'People'][0]
+        self.assertEqual((seen['eku_pick'], seen['cn_own'], seen['san_more']),
+                         (True, True, True))
+        r = dict(r, profile='People')
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                       dict(r, eku=['codeSigning'])), 400)
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                       dict(r, san_other=['dns:x.example.test'])), 400)
+        got = portal(EVA, 'POST', '/api/portal/cert_request', dict(
+            r, cn='Jan Novak', eku=['clientAuth', 'emailProtection'],
+            san_other=['email:jan@example.test']))
+        row = wait_cert(got['id'])
+        info = pki.cert_info(row['cert_pem'])
+        self.assertEqual(info['subject'].get('CN'), 'Jan Novak')
+        self.assertEqual(row['cn'], 'Jan Novak')
+        prof = json.loads(row['profile'])
+        self.assertEqual((prof['eku'], prof['san_other']),
+                         (['clientAuth', 'emailProtection'], ['email:jan@example.test']))
+        self.assertIn('p.example.test', info['names'])
+        # one use only: eku_pick is kept off
+        R.save_profile(STORE, base_profile(name='One', eku=['serverAuth'], eku_pick=True), 'x')
+        self.assertFalse(R.config_of(R.profile_get(STORE, 'One'))['eku_pick'])
+
     def test_renamed_profile_keeps_what_was_asked(self):
         """A profile renamed: what was asked for from it says the new name, counts in
         it, and a new CSR for it is checked against it still (1.0.19)."""

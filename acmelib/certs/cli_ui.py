@@ -267,7 +267,7 @@ def profile_from_template(c, tid):
     p = got['profile']
     print(c.pal.ok_line(got['message']))
     c.kv([('source', p.get('issuer')), ('validation', p.get('challenge')),
-          ('domains', ', '.join(p.get('suffixes') or [])),
+          ('domains', 'any' if p.get('any_domain') else ', '.join(p.get('suffixes') or [])),
           ('keys', ', '.join(p.get('key_types') or [])), ('used for', ', '.join(p.get('eku') or [])),
           ('validity', '%s days' % p['days'] if p.get('days') else 'the CA\'s'),
           ('approval', 'waits' if p.get('approval') else 'at once'),

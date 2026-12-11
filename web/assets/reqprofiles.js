@@ -230,6 +230,7 @@
     if (!q) return true;
     /* the domains as the card and the table show them too: *.example.com with wildcards */
     var sufs = (p.suffixes || []).map(function (s) { return p.wildcards ? '*.' + s : s; });
+    if (p.any_domain) sufs.push(tr('any domain'));
     var hay = [p.name, p.description, p.issuer, p.challenge, p.owner_team, p.base, p.ends && p.ends.successor].concat(sufs, p.teams || [], p.tags || [],
       (p.key_types || []).map(function (k) { return KEY_WORDS[k] || k; }), RP.limits[low(p.name)] || []);
     hay = fold(hay.join(' \u0001 '));
@@ -322,6 +323,7 @@
     facts.appendChild(fact('Gives', 'in', [dataChip(p.issuer, 'info', 'in'), p.challenge ? dataChip(p.challenge, 'violet', 'shield') : null]));
     var names = [];
     (p.suffixes || []).forEach(function (s) { names.push(dataChip((p.wildcards ? '*.' : '') + s, 'dim mono rpx-dom')); });
+    if (p.any_domain) names.push(chip('any domain', 'warn', 'globe'));
     names.push(chip(p.wildcards ? 'wildcards too' : 'no wildcards', p.wildcards ? 'violet' : 'dim'));
     facts.appendChild(fact('Names', 'globe', names));
     var how = [];
@@ -370,6 +372,7 @@
         gives.appendChild(src);
         var sx = el('div', 'rp-sufs');
         (p.suffixes || []).forEach(function (s) { sx.appendChild(data('span', 'ct-name dns', (p.wildcards ? '*.' : '') + s)); });
+        if (p.any_domain) sx.appendChild(el('span', 'tag warn', 'any domain'));
         gives.appendChild(sx);
         row.appendChild(gives);
         var how = cell('small', '');
@@ -578,11 +581,12 @@
 
   /* ---- a base profile (1.0.138, docs/request-profiles.md "A base profile") ------------
      The groups of fields a profile may take from its base - reqprofiles.py's INHERIT_GROUPS. */
-  var INHERIT = [['source', ['issuer', 'challenge']], ['suffixes', ['suffixes']], ['wildcards', ['wildcards']],
+  var INHERIT = [['source', ['issuer', 'challenge']], ['suffixes', ['suffixes', 'any_domain']], ['wildcards', ['wildcards']],
                  ['max_names', ['max_names']], ['make_key', ['make_key']], ['csr', ['csr']],
                  ['key_types', ['key_types', 'key_default']], ['auto_renew', ['auto_renew']],
-                 ['renew_days', ['renew_days']], ['days', ['days']], ['eku', ['eku']], ['approval', ['approval']],
-                 ['owner', ['owner', 'owner_team']], ['tags', ['tags']], ['teams', ['teams']], ['pfx', ['pfx']]];
+                 ['renew_days', ['renew_days']], ['days', ['days']], ['eku', ['eku', 'eku_pick']], ['approval', ['approval']],
+                 ['owner', ['owner', 'owner_team']], ['tags', ['tags']], ['teams', ['teams']], ['pfx', ['pfx']],
+                 ['cn_own', ['cn_own']], ['san_more', ['san_more']]];
   var SUBJ_KEYS = ['O', 'OU', 'L', 'ST', 'C', 'emailAddress'];
   /* chosen as a base the first time: everything inherited but the domains and the teams */
   function inheritAll() {
@@ -638,10 +642,10 @@
     var o = (RP.d || {}).options || {};
     var iss = o.issuers || [];
     p = again ? again.values : p || copy || {name: '', description: '', enabled: true, issuer: (iss.filter(function (i) { return i.enabled; })[0] || iss[0] || {}).name || '',
-              challenge: '', suffixes: [], wildcards: false, max_names: 5, make_key: true, csr: false,
+              challenge: '', suffixes: [], any_domain: false, wildcards: false, max_names: 5, make_key: true, csr: false,
               key_types: ['ec-256', 'rsa-2048'], key_default: 'ec-256', subject: {}, auto_renew: true,
               renew_days: null, days: null, eku: ['serverAuth'], approval: false, owner: 'person',
-              owner_team: '', tags: [], teams: [], pfx: false};
+              owner_team: '', tags: [], teams: [], pfx: false, eku_pick: false, cn_own: false, san_more: false};
     var st = again ? {base: again.base || '', inherit: (again.inherit || []).slice()}
       : {base: p.base || '', inherit: (p.inherit || []).slice()};
     var baseP = st.base ? profileOf(st.base) : null;
@@ -795,11 +799,27 @@
         });
       }
       f.suffixes = domainEditor(p.suffixes || [], Object.keys(doms).sort(), function () { preview(); });
-      sn.appendChild(reg('suffixes', row('Under these domains', f.suffixes, 'A name is the domain itself or under it. Enter, a comma or a space adds the one typed.', 'rpx-wide')));
+      /* any domain (1.0.166): no list - any name, as far as the source and its validation give it */
+      f.anyDom = switchBox(p.any_domain);
+      f.anyDom._input.id = 'rp-f-any-domain';
+      f.sufRow = reg('suffixes', row('Under these domains', f.suffixes, 'A name is the domain itself or under it. Enter, a comma or a space adds the one typed.', 'rpx-wide'));
+      sn.appendChild(f.sufRow);
+      var anyShown = function () { f.sufRow.hidden = !!f.anyDom._get(); preview(); };
+      f.anyDom._input.addEventListener('change', anyShown);
+      f.sufRow.hidden = !!f.anyDom._get();
       f.wild = switchBox(p.wildcards);
       sn.appendChild(reg('wildcards', row('Wildcards', f.wild, 'A name like *.example.com - only where the source gives them, proved by DNS.')));
       f.most = numBox(p.max_names || 1, '5', 1, 50);
       sn.appendChild(reg('max_names', row('Names in one certificate', f.most, 'At most.')));
+      sn.appendChild(reg('suffixes', row('Any domain', f.anyDom, 'People may ask for any name, not only under the domains above. The source and how its names are proved still decide what is given; the teams\' limits still apply.')));
+
+      /* 1.0.166: the common name and the other subjectAltNames, typed by the person */
+      f.cnOwn = switchBox(p.cn_own);
+      f.cnOwn._input.id = 'rp-f-cn-own';
+      sn.appendChild(reg('cn_own', row('The person types the common name (CN)', f.cnOwn, 'Off: the first name is the CN. On: they may type another - a public CA takes only one of the names (they are the SAN), an authority of your own anything.')));
+      f.sanMore = switchBox(p.san_more);
+      f.sanMore._input.id = 'rp-f-san-more';
+      sn.appendChild(reg('san_more', row('E-mail and URI names in the SAN', f.sanMore, 'The person may add e-mail addresses and URIs beside the DNS names - for a person\'s certificate (S/MIME, signing in). Only where the source puts them in.')));
 
       /* -- the key -- */
       var sk = add(section('key', 'The key', 'key'));
@@ -893,6 +913,10 @@
         ek.appendChild(lab);
       });
       sr.appendChild(reg('eku', row('Used for', ek, 'A public CA puts in what it puts in; an authority of your own what is asked.', 'rpx-wide')));
+      /* 1.0.166: the person picks which of them (a web server, a person, ...) */
+      f.ekuPick = switchBox(p.eku_pick);
+      f.ekuPick._input.id = 'rp-f-eku-pick';
+      sr.appendChild(reg('eku', row('The person picks what it is for', f.ekuPick, 'Off: every use ticked above. On: the person ticks which of them, when asking - at least one.')));
 
       /* -- approval, owner, tags -- */
       var sa = add(section('approval', 'Approval and owner', 'check'));
@@ -953,7 +977,8 @@
         if (desc) card.appendChild(data('div', 'rpx-pc-d', desc));
         var cs = el('div', 'rpx-pc-c');
         if (f.issuer.value) cs.appendChild(dataChip(f.issuer.value, 'info'));
-        var sx = f.suffixes._get();
+        var sx = f.anyDom._get() ? [] : f.suffixes._get();
+        if (f.anyDom._get()) cs.appendChild(chip('any domain', 'warn'));
         sx.slice(0, 3).forEach(function (s) { cs.appendChild(dataChip((f.wild._get() ? '*.' : '') + s, 'dim mono')); });
         if (sx.length > 3) cs.appendChild(data('span', 'muted small', '+' + (sx.length - 3)));
         var make = !!f.make._get();
@@ -1086,13 +1111,14 @@
         });
         return {name: f.name.value.trim(), description: f.desc.value.trim(), enabled: f.enabled._get(),
                 issuer: f.issuer.value, challenge: f.challengeField.hidden ? '' : f.challenge.value,
-                suffixes: f.suffixes._get(), wildcards: f.wild._get(),
+                suffixes: f.suffixes._get(), any_domain: !!f.anyDom._get(), wildcards: f.wild._get(),
                 max_names: Number(f.most.value || 1), make_key: f.make._get(), csr: f.csr._get(),
                 key_types: Object.keys(f.kts).filter(function (k) { return f.kts[k].checked; }),
                 key_default: f.kdef.value, subject: subject, auto_renew: f.auto._get(),
                 renew_days: f.rdays.value ? Number(f.rdays.value) : null,
                 days: !f.daysField.hidden && f.days.value ? Number(f.days.value) : null,
                 eku: Object.keys(f.eku).filter(function (k) { return f.eku[k].checked; }),
+                eku_pick: f.ekuPick._get(), cn_own: f.cnOwn._get(), san_more: f.sanMore._get(),
                 approval: f.approval.value === '1', owner: f.owner.value, owner_team: f.oteam.value,
                 tags: f.tags ? f.tags._get() : [], pfx: f.make._get() ? f.pfx._get() : 0,
                 teams: f.teams._get(), base: st.base, inherit: st.base ? st.inherit.slice() : []};
