@@ -281,6 +281,7 @@ class MsAdcsAgentIssuer(Issuer):
                 name))
             a = self._call({'action': 'retrieve', 'ca': ca, 'template': template, 'req_id': rid})
         else:
+            sc.cn_not_the_cas(req.csr_pem, ca)
             if template == NO_TEMPLATE:
                 if str((req.profile or {}).get('template') or '').strip():
                     self._say('the certificate\'s template %s is not used: %s is a standalone CA'

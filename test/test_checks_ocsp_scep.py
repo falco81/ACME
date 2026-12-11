@@ -266,6 +266,21 @@ class Watch(unittest.TestCase):
 
 
 class Kept(unittest.TestCase):
+    def test_the_cas_own_name_refused_before_it_is_sent(self):
+        from acmelib.certs import pki
+        from acmelib.plugins.issuers import _source_common as SCm
+        key = pki.make_key('ec-256')
+        csr = pki.make_csr(key, ['ca2.example.test'])
+        csr = csr[0] if isinstance(csr, (tuple, list)) else csr
+        with self.assertRaises(PluginError) as e:
+            SCm.cn_not_the_cas(csr, 'CA2\\ca2.example.test')
+        self.assertIn('Common name', str(e.exception))
+        self.assertFalse(e.exception.retry)
+        own = pki.make_csr(key, ['ca2.example.test'], subject={'CN': 'OSCP'})
+        SCm.cn_not_the_cas(own[0] if isinstance(own, (tuple, list)) else own,
+                           'CA2\\ca2.example.test')
+        SCm.cn_not_the_cas(csr, 'CA2\\Other CA')
+
     def test_a_csr_kept_is_asked_again(self):
         from acmelib.certs import devicekey as D
         D.check_asked({'cn': 'OSCP', 'eku': ['OCSPSigning']}, {'CN': 'OSCP'},

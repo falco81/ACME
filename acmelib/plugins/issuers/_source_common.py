@@ -697,3 +697,24 @@ class assumed(object):
         self.plugin.config.clear()
         self.plugin.config.update(self.saved)
         return False
+
+
+def cn_not_the_cas(csr_pem, ca_config):
+    """1.0.176: a request whose common name is the CA's own name is refused by AD CS
+    (0x80094001 CERTSRV_E_BAD_REQUESTSUBJECT, "Error Constructing or Publishing Certificate") -
+    said before it is sent, with what to change, not a failed request at the CA each try.
+    `ca_config`: HOST\\CA Name."""
+    ca_name = str(ca_config or '').split('\\', 1)[-1].strip().lower().rstrip('.')
+    if not ca_name or not csr_pem:
+        return
+    try:
+        from acmelib.certs import pki
+        cn = str(pki.csr_info(csr_pem, msext_ok=True).get('cn') or '').strip()
+    except Exception:                                   # noqa: BLE001
+        return
+    if cn.lower().rstrip('.') == ca_name:
+        raise PluginError('the request\'s common name is %s - the name of the CA %s itself, '
+                          'which AD CS does not issue (0x80094001). Give the certificate '
+                          'another common name: the certificate -> Edit -> Names -> Common '
+                          'name (CN), e.g. OCSP for an OCSP signing certificate; its names '
+                          'may stay' % (cn, ca_config), retry=False)

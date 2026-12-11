@@ -470,6 +470,7 @@ class MsAdcsRpcIssuer(Issuer):
                     req_id, time.strftime('%Y-%m-%d %H:%M', time.gmtime(held.get('at') or 0))))
                 res = self._call(c, 0, ca, req_id, [], b'')
             else:
+                sc.cn_not_the_cas(r.csr_pem or req.csr_pem, ca)
                 csr = sc.csr_der(req)
                 self._say('the request goes to the CA %s (template %s)' % (ca, template)
                           if template else 'the request goes to the CA %s (a standalone CA, no '

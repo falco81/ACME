@@ -115465,6 +115465,10 @@
   "pz_1582": {
    "source": "it has not the usage {0} asked for now",
    "text": "nemá účel {0}, který se teď žádá"
+  },
+  "pz_1583": {
+   "source": "the request's common name is {0} - the name of the CA {1} itself, which AD CS does not issue (0x80094001). Give the certificate another common name: the certificate -> Edit -> Names -> Common name (CN), e.g. OCSP for an OCSP signing certificate; its names may stay",
+   "text": "běžné jméno žádosti je {0} – jméno samotné CA {1}, takový certifikát AD CS nevydá (0x80094001). Dejte certifikátu jiné běžné jméno: certifikát -> Upravit -> Jména -> Běžné jméno (CN), např. OCSP pro podpisový certifikát OCSP; jeho jména mohou zůstat"
   }
  },
  "rich": {
