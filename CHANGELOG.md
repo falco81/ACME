@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.169 - not released
+
 ## 1.0.168 - 2026-12-11
 
 - Microsoft AD CS through acme-agent: a request the CA holds for a certificate manager (a
