@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-##  - not released
+## 1.0.167 - not released
 
 ## 1.0.166 - 2026-12-11
 
