@@ -3015,6 +3015,9 @@ function deployTable(rows, o) {
       var tg = (LISTS.targets || []).filter(function (t) { return t.name === d.target; })[0];
       if (tg) nc.appendChild(el('div', 'muted small', plugTitle('target', tg.kind)));
     }
+    /* what it does there (1.0.182): IIS, Remote Desktop, Online Responder, nginx ... */
+    var dch = depChip(d, 'block');
+    if (dch) nc.appendChild(dch);
     tr.appendChild(nc);
     var stc = td('', deployTag(d, (o.cert && o.cert.version) || d.cert_version));
     /* Its target switched off (1.0.23): kept, and not put there until it is on again. */
@@ -10849,7 +10852,9 @@ function certTests(c, back, deploys, sec) {
       have.forEach(function (t, i) {
         var l = el('div', 'ck-after-l');
         l.appendChild(data('span', '', afterTgt(t)));
-        if (String(t).indexOf('#') >= 0) l.appendChild(data('span', 'muted small', ' · ' + afterLabel(t).split(' · ').slice(1).join(' · ')));
+        var ch = depChip(depOf(t));
+        if (ch) { l.appendChild(document.createTextNode(' ')); l.appendChild(ch); }
+        else if (String(t).indexOf('#') >= 0) l.appendChild(data('span', 'muted small', ' · #' + String(t).split('#')[1]));
         cell.appendChild(l);
       });
       if (have.some(function (t) { return !afterKnown(t, targets); })) cell.appendChild(el('div', 'ct-rowerr', 'not deployed there any more'));
@@ -11071,21 +11076,43 @@ var DEP_PRESET = {nginx: 'nginx', apache: 'Apache httpd', haproxy: 'HAProxy', po
   exim: 'Exim', proxmox: 'Proxmox VE', pbs: 'Proxmox Backup Server', tomcat: 'Tomcat', docker: 'Docker',
   kubernetes: 'Kubernetes', webmin: 'Webmin', cockpit: 'Cockpit', vsftpd: 'vsftpd', openldap: 'OpenLDAP',
   grafana: 'Grafana', plex: 'Plex', mariadb: 'MySQL / MariaDB', unifi: 'UniFi Network'};
+/* the service a custom SSH deployment reloads (1.0.182): "systemctl reload X", "service X
+   restart", "docker restart X" - else a known service in its files' paths */
+function depUnit(opt) {
+  var flat = function (v) { return (Array.isArray(v) ? v : String(v || '').split(/\n/)).map(function (x) {
+    return typeof x === 'string' ? x : (x && (x.path || x.file || x.cmd)) || ''; }).join('\n'); };
+  var cmds = flat(opt.reload_cmd) + '\n' + flat(opt.post_cmd) + '\n' + flat(opt.test_cmd);
+  var m = /systemctl\s+(?:--\S+\s+)*(?:reload-or-restart|try-reload-or-restart|reload|restart)\s+([\w@.\-]+)/.exec(cmds) ||
+          /\bservice\s+([\w@.\-]+)\s+(?:reload|restart)/.exec(cmds) ||
+          /\b(?:docker|podman)\s+(?:container\s+)?(?:restart|kill\s+-s\s+\w+)\s+([\w.\-]+)/.exec(cmds);
+  var u = m ? m[1].replace(/\.service$/, '') : '';
+  var known = Object.keys(DEP_PRESET).filter(function (k) { return k !== 'custom'; });
+  var hit = known.filter(function (k) { return u && u.toLowerCase().indexOf(k) === 0; })[0];
+  if (hit) return DEP_PRESET[hit];
+  if (u) return u;
+  var paths = flat(opt.outputs).toLowerCase();
+  hit = known.filter(function (k) { return new RegExp('[/\\-_.]' + k + '([/\\-_.]|$)', 'm').test(paths); })[0];
+  return hit ? DEP_PRESET[hit] : '';
+}
 function depOptWords(d) {
   var opt = obj(d && d.options);
   var on = function (v) { return v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'yes'; };
   var w = [];
-  var iis = String(opt.iis || '').split(/\n/).map(function (l) { return l.split('|')[0].trim(); }).filter(Boolean);
-  if (iis.length) w.push('IIS ' + iis.slice(0, 2).join(', ') + (iis.length > 2 ? ' +' + (iis.length - 2) : ''));
+  /* the IIS sites: lines "site|binding", or a list of them (1.0.182: a list showed as ['...) */
+  var iis = (Array.isArray(opt.iis) ? opt.iis : String(opt.iis || '').split(/\n/)).map(function (l) {
+    return String(l && typeof l === 'object' ? (l.site || l.name || '') : l).split('|')[0].trim();
+  }).filter(Boolean);
+  if (iis.length) w.push('IIS ' + iis.join(', '));
   if (on(opt.rdp)) w.push(tr('Remote Desktop'));
   if (String(opt.exchange || '').trim()) w.push('Exchange ' + String(opt.exchange).trim().split(/[\s,]+/).slice(0, 3).join(','));
   Object.keys(DEP_ROLE).forEach(function (k) { if (on(opt['role_' + k])) w.push(DEP_ROLE[k]); });
   if (opt.preset && opt.preset !== 'custom') w.push(DEP_PRESET[opt.preset] || String(opt.preset));
+  else if (opt.preset === 'custom') { var unit = depUnit(opt); if (unit) w.push(unit); }
   if (typeof opt.service === 'string' && opt.service.trim()) w.push(opt.service.trim());
   if (on(opt.admin)) w.push(tr('Admin GUI'));
   if (on(opt.sslvpn)) w.push('SSL VPN');
   if (!w.length && on(opt.store)) w.push(tr('certificate store'));
-  if (w.length) return w.slice(0, 4).join(' · ');
+  if (w.length) return w.join(' · ');
   /* any other module: what its own deployment fields say - the switches on, the choices
      made (their labels, as the deployment form shows them) */
   var kind = d.target_kind || d.kind || ((typeof LISTS === 'object' && LISTS && LISTS.targets || [])
@@ -11095,9 +11122,9 @@ function depOptWords(d) {
                pfx_password_mode: 1, script_mode: 1, script_interp: 1, exportable: 1, pfx_format: 1, mode: 1};
   arr(pl && pl.deploy_fields).forEach(function (f) {
     var v = opt[f.key];
-    if (!f.key || SKIPF[f.key] || /password|secret|token|key$/i.test(f.key) || v === undefined || v === null || v === '') return;
+    if (!f.key || SKIPF[f.key] || /^(check|verify)/.test(f.key) || /password|secret|token|key$/i.test(f.key) || v === undefined || v === null || v === '') return;
     var lab = String(f.label || f.key).replace(/\s+certificate$/i, '');
-    if (f.type === 'bool') { if (on(v)) w.push(lab); return; }
+    if (f.type === 'bool') { if (on(v) && lab.split(' ').length <= 5) w.push(lab); return; }
     if (f.type === 'select') {
       var o = arr(f.options).filter(function (x) { return String(Array.isArray(x) ? x[0] : x) === String(v); })[0];
       if (o && String(v) !== String(f.default)) w.push(String(Array.isArray(o) ? o[1] : o).split(' (')[0]);
@@ -11105,7 +11132,7 @@ function depOptWords(d) {
     }
     if ((f.type === 'text' || !f.type) && typeof v === 'string' && v.trim() && v.length < 60 && v.indexOf('\n') < 0) w.push(v.trim());
   });
-  if (w.length) return w.slice(0, 3).join(' · ');
+  if (w.length) return w.join(' · ');
   var INNER = {pfx_password_mode: 1, pfx_password: 1, script_interp: 1, script_mode: 1, backup: 1, pfx_password_new: 1,
                skip_same: 1, backup_format: 1, backup_keep: 1, verify_tries: 1, verify_wait: 1, outputs: 1,
                pfx_format: 1, keep: 1, exportable: 1, variant: 1, verify: 1, verify_sni: 1, preset: 1, store: 1};
@@ -11127,12 +11154,24 @@ function afterLabel(x) {
 }
 /* every deployment of the certificate as a test may be tied to it: a target with one, by its
    name (as before); one with several, each of them */
+/* the one deployment of a target that has one (1.0.182): its words shown too */
+var DEP_ONE = {};
+function depOf(t) { return DEP_OF[t] || DEP_ONE[t] || null; }
+/* what a deployment does, as a blue tag (1.0.182) - everywhere a deployment is shown */
+function depChip(d, cls) {
+  var w = d ? depOptWords(d) : '';
+  if (!w) return null;
+  var c = data('span', 'dep-chip' + (cls ? ' ' + cls : ''), w);
+  c.title = w;
+  return c;
+}
 function afterTokens(deploys) {
   var by = {};
+  DEP_ONE = {};
   arr(deploys).forEach(function (dp) { if (dp && dp.target) (by[dp.target] = by[dp.target] || []).push(dp); });
   var out = [];
   Object.keys(by).forEach(function (tg) {
-    if (by[tg].length < 2) { out.push(tg); return; }
+    if (by[tg].length < 2) { DEP_ONE[tg] = by[tg][0]; out.push(tg); return; }
     by[tg].forEach(function (dp) { var k = tg + '#' + dp.id; DEP_OF[k] = dp; out.push(k); });
   });
   return out;
@@ -11201,11 +11240,9 @@ function testAfterPick(targets, have, guess) {
     b.appendChild(mark);
     var w = el('span', 'ta-target-w');
     w.appendChild(data('b', '', afterTgt(t)));
-    if (String(t).indexOf('#') >= 0) {
-      /* one deployment of several there (1.0.180): what it does */
-      var dw = DEP_OF[t] ? depOptWords(DEP_OF[t]) : '';
-      w.appendChild(data('span', 'ta-dep', (dw || '#' + String(t).split('#')[1])));
-    }
+    /* what the deployment there does (1.0.180: one of several; 1.0.182: the only one too) */
+    var dw = depOf(t) ? depOptWords(depOf(t)) : '';
+    if (dw || String(t).indexOf('#') >= 0) w.appendChild(data('span', 'ta-dep', (dw || '#' + String(t).split('#')[1])));
     if (!afterKnown(t, targets)) w.appendChild(el('span', 'ct-badtext', 'not deployed there any more'));
     else if (targets.indexOf(t) < 0) w.appendChild(el('span', '', 'every deployment there'));
     else if (row) w.appendChild(el('span', '', plugTitle('target', row.kind)));

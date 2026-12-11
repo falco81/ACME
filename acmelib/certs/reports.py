@@ -1056,31 +1056,33 @@ def _map(store, p, lang, sc, tr, now):
         sv = servers.get(t['name'])
         if sv is None:
             sv = servers[t['name']] = {
-                'name': t['name'], 'kind': title.split(' (')[0][:40], 'fam': fam,
-                'letter': letter, 'where': _where(t.get('config')).split('/')[0][:60],
+                'name': t['name'], 'kind': title.split(' (')[0], 'fam': fam,
+                'letter': letter, 'where': _where(t.get('config')).split('/')[0],
                 'services': []}
         left = _left(c, now)
         for w, code in MD.services_of(S.jload(d.get('options'), {}) or {}, title, say, fields):
-            if len(sv['services']) >= 8:
-                break
             sv['services'].append({'svc': w, 'code': code, 'cert': c['name'], 'left': left,
                                    'tone': MD.tone(left)})
             cert_n[c['name']] = cert_n.get(c['name'], 0) + 1
             i = len(rows_)
             rows_.append({'target': t['name'], 'kind': sv['kind'], 'where': sv['where'] or '-',
-                          'service': w, 'cert': c['name'], 'ends': day(c.get('not_after'), lang),
+                          'service': w, 'cert': c['name'], 'cn': c.get('cn') or '',
+                          'san': ', '.join(str(x) for x in (S.jload(c.get('names'), []) or []) if x),
+                          'ends': day(c.get('not_after'), lang),
                           'left': '' if left is None else str(left),
                           'deployed': L(lang, DEPLOY_WORDS.get(str(d.get('state') or ''),
                                                                str(d.get('state') or '')))})
-            tones[(i, 6)] = MD.tone(left)
+            tones[(i, 8)] = MD.tone(left)
             if str(d.get('state') or '') == 'failed':
-                tones[(i, 7)] = 'bad'
+                tones[(i, 9)] = 'bad'
     slist = sorted(servers.values(), key=lambda x: (x['fam'] != 'w', x['fam'], _low(x['name'])))
     clist = []
     for c in certs:
         if c['name'] in cert_n:
             left = _left(c, now)
             clist.append({'name': c['name'], 'left': left, 'tone': MD.tone(left),
+                          'cn': c.get('cn') or '',
+                          'sans': [str(x) for x in (S.jload(c.get('names'), []) or []) if x],
                           'days': MD._days(left, words), 'n': cert_n[c['name']]})
     soon = len([c for c in clist if c['left'] is not None and c['left'] < 30])
     ok = bad = 0
@@ -1101,7 +1103,8 @@ def _map(store, p, lang, sc, tr, now):
              (L(lang, 'tests passing'), '%d / %d' % (ok, ok + bad) if ok + bad else '-',
               'bad' if bad else 'good' if ok else 'dim')]
     cols = [('target', 'Server'), ('kind', 'Kind'), ('where', 'Where'), ('service', 'Service'),
-            ('cert', 'Certificate'), ('ends', 'Ends'), ('#left', '#Days left'),
+            ('cert', 'Certificate'), ('cn', 'CN'), ('san', 'SAN'), ('ends', 'Ends'),
+            ('#left', '#Days left'),
             ('deployed', 'Deployment')]
     cols = [(k.lstrip('#'), h) for k, h in cols]
     return {'tiles': tiles, 'columns': cols, 'rows': rows_, 'tones': tones,

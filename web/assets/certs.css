@@ -1623,5 +1623,10 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
 @media (max-width:760px){.ct-orig-seg{grid-template-columns:1fr}.ct-orig-row{flex-direction:column;gap:4px}.ct-orig-lab{width:auto;padding:0}}
 /* one deployment of several on a target (1.0.180): what it does, under the target's name */
 .ta-target-w .ta-dep{align-self:flex-start;max-width:100%;margin:1px 0 1px;padding:1px 7px;border-radius:6px;font-family:var(--mono,ui-monospace,monospace);
-  font-size:11px;color:#58a6ff;background:rgba(88,166,255,.12);border:1px solid rgba(88,166,255,.28);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  font-size:11px;color:#58a6ff;background:rgba(88,166,255,.12);border:1px solid rgba(88,166,255,.28);white-space:normal;overflow-wrap:anywhere}
 .ck-after-l{line-height:1.45}
+/* what a deployment does (1.0.182): the same blue tag wherever a deployment is shown */
+.dep-chip{display:inline-block;max-width:100%;vertical-align:middle;padding:1px 7px;border-radius:6px;font-family:var(--mono,ui-monospace,monospace);
+  font-size:11px;line-height:1.5;color:#58a6ff;background:rgba(88,166,255,.12);border:1px solid rgba(88,166,255,.28);
+  white-space:normal;overflow-wrap:anywhere}
+.dep-chip.block{display:table;margin-top:3px}

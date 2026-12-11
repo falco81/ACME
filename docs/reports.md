@@ -12,7 +12,7 @@ digest by mail: [teams.md](teams.md#the-digest-by-mail-t12-10140).)
 | Compliance with the CA/B rules (`compliance`) | each issued certificate checked as the request profiles' compliance check does ([request-profiles.md](request-profiles.md)): the CA/Browser Forum's longest validity for a public CA and its schedule, RSA/EC key sizes, SHA-1, the company's own rules - *complies*, *does not comply*, *complies until a rule changes* |
 | Agents and their health (`agents`) | the target agents: platform, mode, state (answers, quiet, refused, joining…), version, last heard from, when its own certificate ends, what needs a look |
 | Teams and access (`access`) | each team's members with their roles or rights and ends, the temporary roles granted now, each team's last access review |
-| Where acme keeps certificates (`map`, 1.0.181) | a picture of the servers (targets) the certificates in scope are deployed to, the services on each and the certificate each serves - drawn as one of four layouts (below); its table and CSV: a row for every service - server, kind, where, service, certificate, ends, days left, deployment |
+| Where acme keeps certificates (`map`, 1.0.181) | a picture of the servers (targets) the certificates in scope are deployed to, the services on each and the certificate each serves - drawn as one of four layouts (below); every certificate with its CN and SAN, every word whole (long ones wrap); its table and CSV: a row for every service - server, kind, where, service, certificate, CN, SAN, ends, days left, deployment |
 
 | Setting | |
 |---|---|

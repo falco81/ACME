@@ -4,7 +4,22 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.182 - not released
+## 1.0.182 - 2026-12-11
+
+- Certificates: what a deployment does (its service - *Online Responder*, *IIS Default Web
+  Site*, *nginx* ...) is a blue tag everywhere a deployment shows - the deployments table of a
+  certificate and of a target, the targets a test may follow and its *After deploying on* -
+  for a target with one deployment too (before: only where a target had several). The tag
+  wraps, it is never cut short.
+- The IIS sites of a deployment given as a list showed as `['Default Web Site`; all the sites
+  show now. A custom SSH deployment is named by the service it reloads (`systemctl reload X`,
+  `service X restart`, `docker restart X`) or a known service in its files' paths, not
+  *Linux / Unix server*. A switch that only checks something (*The certificate must hold the
+  names*) is no longer taken for a service.
+- Report *Where acme keeps certificates*: every certificate shows its CN and SAN, in all four
+  layouts; no word is cut short any more - long names, services and SANs wrap and the boxes
+  grow; the constellation sets the certificates in a tidy grid in the middle (they could lie on
+  top of each other); the CSV has CN and SAN columns.
 
 ## 1.0.181 - 2026-12-11
 

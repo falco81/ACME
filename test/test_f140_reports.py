@@ -373,6 +373,40 @@ class Units(unittest.TestCase):
                 RP.save(STORE, {'id': r['id'], 'name': RP.public(old)['name'],
                                 'options': bad}, 'test')
 
+    def test_map_words_never_cut(self):
+        """1.0.182: every word in the drawings (wrapped, never cut), the IIS sites of a list,
+        the service a custom SSH deployment reloads, no switch that is a check."""
+        from acmelib.certs import mapdraw as MD
+        self.assertEqual(MD.services_of({'iis': ['Default Web Site', 'Intranet|https']}, 'x'),
+                         [('IIS Default Web Site, Intranet', 'IIS')])
+        self.assertEqual(MD.services_of({'preset': 'custom',
+                                         'reload_cmd': ['systemctl reload nginx.service']}, 'L'),
+                         [('nginx', 'NGX')])
+        self.assertEqual(MD.services_of({'preset': 'custom', 'reload_cmd': 'service isemon restart'},
+                                        'L')[0][0], 'isemon')
+        self.assertEqual(MD.services_of({'check_names': True}, 'This acme server', fields=[
+            {'key': 'check_names', 'label': 'The certificate must hold the names', 'type': 'bool'}]),
+            [('This acme server', 'TAS')])
+        long = 'Windows server with acme-agent - ca2.example.cz and a long tail of words'
+        rows = MD.wrap(long, 12, 150, True)
+        self.assertGreater(len(rows), 1)
+        self.assertEqual(' '.join(rows), long)
+        words = {'30': 'a', 'under 30': 'b', 'under 14': 'c', 'expired': 'e', 'not issued': 'n',
+                 '{0} d': '{0} d', '1 service': '1 s', '{0} services': '{0} s', 'ends': 'ends'}
+        sv = [{'name': long, 'kind': 'Windows server', 'where': '10.0.0.1', 'fam': 'w',
+               'letter': 'W', 'services': [{'svc': 'IIS ' + ', '.join('Site %d' % i for i in range(9)),
+                                            'code': 'IIS', 'cert': 'c1', 'left': 40, 'tone': 'good'}]}]
+        cs = [{'name': 'c1', 'left': 40, 'tone': 'good', 'days': '40 d', 'n': 1, 'cn': 'OSCP',
+               'sans': ['a%d.example.cz' % i for i in range(12)]}]
+        for lay in MD.LAYOUTS:
+            got = ''.join(MD.svg(sk, w, h) for sk, w, h in
+                          MD.parts({'servers': sv, 'certs': cs, 'words': words}, lay, 1100.0))
+            self.assertNotIn('\u2026', got, lay)
+            self.assertIn('a11.example.cz', got, lay)
+            self.assertIn('CN OSCP', got, lay)
+            if lay != 'matrix':
+                self.assertIn('Site 8', got, lay)
+
     def test_map_every_layout(self):
         """1.0.181: Where acme keeps certificates - every layout a drawing on the page and in
         the PDF, the services told from the deployments' settings, its rows the CSV."""

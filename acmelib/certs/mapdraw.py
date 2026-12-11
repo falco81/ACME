@@ -22,6 +22,7 @@ The diagram (reports._map makes it):
 from __future__ import annotations
 
 import math
+import re
 
 from acmelib.certs import pdfwriter as P
 
@@ -84,14 +85,14 @@ def _from_fields(o, fields):
     for f in fields or []:
         k = str(f.get('key') or '')
         v = o.get(k)
-        if not k or k in SKIP_FIELDS or v in (None, '') or any(
+        if not k or k in SKIP_FIELDS or k.startswith(('check', 'verify')) or v in (None, '') or any(
                 x in k.lower() for x in ('password', 'secret', 'token')) or k.endswith('key'):
             continue
         lab = str(f.get('label') or k)
         if lab.lower().endswith(' certificate'):
             lab = lab[:-12]
         if f.get('type') == 'bool':
-            if _on(v):
+            if _on(v) and len(lab.split()) <= 5:
                 out.append((lab, code_of(lab)))
         elif f.get('type') == 'select':
             for opt in f.get('options') or []:
@@ -101,7 +102,36 @@ def _from_fields(o, fields):
                     out.append((w, code_of(w)))
         elif isinstance(v, str) and v.strip() and len(v) < 60 and '\n' not in v:
             out.append((v.strip(), code_of(v.strip())))
-    return out[:3]
+    return out
+
+
+def _flat(v):
+    items = v if isinstance(v, (list, tuple)) else str(v or '').splitlines()
+    return '\n'.join(x if isinstance(x, str) else str((x or {}).get('path') or (x or {}).get('file')
+                                                         or (x or {}).get('cmd') or '')
+                     for x in items)
+
+
+def unit_of(o):
+    """The service a custom SSH deployment reloads: "systemctl reload X", "service X restart",
+    "docker restart X" - else a known service in its files' paths; (words, code) or None."""
+    cmds = '\n'.join(_flat(o.get(k)) for k in ('reload_cmd', 'post_cmd', 'test_cmd'))
+    m = (re.search(r'systemctl\s+(?:--\S+\s+)*(?:reload-or-restart|try-reload-or-restart|reload|'
+                   r'restart)\s+([\w@.\-]+)', cmds) or
+         re.search(r'\bservice\s+([\w@.\-]+)\s+(?:reload|restart)', cmds) or
+         re.search(r'\b(?:docker|podman)\s+(?:container\s+)?(?:restart|kill\s+-s\s+\w+)\s+([\w.\-]+)',
+                   cmds))
+    u = re.sub(r'\.service$', '', m.group(1)) if m else ''
+    for k, wc in PRESET_WORDS.items():
+        if u and u.lower().startswith(k):
+            return wc
+    if u:
+        return u, code_of(u)
+    paths = _flat(o.get('outputs')).lower()
+    for k, wc in PRESET_WORDS.items():
+        if re.search(r'[/\\\-_.]' + re.escape(k) + r'([/\\\-_.]|$)', paths, re.M):
+            return wc
+    return None
 
 
 def services_of(options, title, say=lambda w: w, fields=None):
@@ -109,11 +139,16 @@ def services_of(options, title, say=lambda w: w, fields=None):
     they say nothing (a FortiGate, an F5 ... serve it as themselves)."""
     o = options if isinstance(options, dict) else {}
     out = []
-    iis = [ln.split('|')[0].strip() for ln in str(o.get('iis') or '').splitlines()
-           if ln.split('|')[0].strip()]
+    raw = o.get('iis')
+    items = raw if isinstance(raw, (list, tuple)) else str(raw or '').splitlines()
+    iis = []
+    for ln in items:
+        ln = (ln.get('site') or ln.get('name') or '') if isinstance(ln, dict) else ln
+        ln = str(ln or '').split('|')[0].strip()
+        if ln:
+            iis.append(ln)
     if iis:
-        out.append(('IIS ' + ', '.join(iis[:2]) + (' +%d' % (len(iis) - 2) if len(iis) > 2
-                                                     else ''), 'IIS'))
+        out.append(('IIS ' + ', '.join(iis), 'IIS'))
     if _on(o.get('rdp')):
         out.append((say('Remote Desktop'), 'RDP'))
     if str(o.get('exchange') or '').strip():
@@ -124,8 +159,12 @@ def services_of(options, title, say=lambda w: w, fields=None):
     pre = str(o.get('preset') or '')
     if pre and pre != 'custom':
         out.append(PRESET_WORDS.get(pre, (pre, code_of(pre))))
+    elif pre == 'custom':
+        u = unit_of(o)
+        if u:
+            out.append(u)
     if isinstance(o.get('service'), str) and o['service'].strip():
-        s = o['service'].strip()[:40]
+        s = o['service'].strip()
         out.append((s, code_of(s)))
     if _on(o.get('admin')):
         out.append((say('Admin GUI'), 'ADM'))
@@ -143,7 +182,7 @@ def services_of(options, title, say=lambda w: w, fields=None):
         if w not in seen:
             seen.add(w)
             got.append((w, c))
-    return got[:4]
+    return got
 
 
 WINDOWS = ('agent_windows', 'windows_ssh', 'windows_products')
@@ -192,8 +231,6 @@ class Sketch(object):
 
     def text(self, x, y, words, size, ink='tx', bold=False, align='start', room=None, rot=False):
         words = str(words if words is not None else '')
-        if room is not None and room > 4:
-            words = P.fit(words, size, room, bold)
         self.shapes.append(('text', x, y, words, size, ink, bold, align, rot))
 
     def curve(self, x1, y1, c1x, c1y, c2x, c2y, x2, y2, ink='blue', w=1.6, op=1.0):
@@ -242,62 +279,129 @@ def _certs_of(servers, certs):
     return out
 
 
+def wrap(words, size, room, bold=False):
+    """The words in lines no wider than room - never cut short (1.0.182); a word wider than
+    the room is broken where it must be."""
+    words = str(words if words is not None else '')
+    if room is None or room <= 8:
+        return [words]
+    room = room / 1.06                                  # the pages' font runs a little wider
+    out, cur = [], ''
+    for w in words.split(' '):
+        t = (cur + ' ' + w) if cur else w
+        if _tw(t, size, bold) <= room:
+            cur = t
+            continue
+        if cur:
+            out.append(cur)
+        while len(w) > 1 and _tw(w, size, bold) > room:
+            i = len(w) - 1
+            while i > 1 and _tw(w[:i], size, bold) > room:
+                i -= 1
+            out.append(w[:i])
+            w = w[i:]
+        cur = w
+    if cur or not out:
+        out.append(cur)
+    return out
+
+
+def lines(sk, x, y, rows, size, ink='tx', bold=False, align='start', lh=None):
+    """Draws wrapped lines from the baseline y; the baseline after them."""
+    lh = lh or size * 1.3
+    for i, r in enumerate(rows):
+        sk.text(x, y + i * lh, r, size, ink, bold, align)
+    return y + len(rows) * lh
+
+
+def cert_info(c, room, size=9.5):
+    """CN and SAN lines of a certificate, wrapped."""
+    out = []
+    if c.get('cn'):
+        out += wrap('CN ' + str(c['cn']), size, room)
+    sans = [x for x in (c.get('sans') or []) if x]
+    if sans:
+        out += wrap('SAN ' + ', '.join(sans), size, room)
+    return out
+
+
+def _svc_words(c, words):
+    return (words['1 service'] if c['n'] == 1 else
+            words['{0} services'].replace('{0}', str(c['n'])))
+
+
 def lay_map(servers, certs, W, words):
     sk = Sketch()
-    lw = min(300.0, W * 0.28)
-    rw = min(340.0, W * 0.32)
+    lw = min(340.0, W * 0.31)
+    rw = min(440.0, W * 0.40)
     rx = W - rw
-    slot = 48.0
-    blocks = []
+    # the certificates: name, CN, SAN, how many services - every word
+    cbox = []
+    for c in certs:
+        nm = wrap(c['name'], 12, lw - 100, True)
+        info = cert_info(c, lw - 30)
+        h = 14 + 15.0 * len(nm) + 12.5 * len(info) + 16
+        cbox.append((c, nm, info, max(42.0, h)))
+    # the servers: name, kind and where, then a row for every service
+    sbox = []
     for s in servers:
-        blocks.append(46.0 + 24.0 * len(s['services']))
-    tot_s = sum(blocks) + 12.0 * max(0, len(blocks) - 1)
-    tot_c = slot * len(certs)
+        nm = wrap(s['name'], 12, rw - 56, True)
+        side = wrap(' · '.join(x for x in (s['kind'], s['where']) if x), 9, rw - 56)
+        hh = 12 + 15.0 * len(nm) + 11.5 * len(side)
+        rows, y = [], hh + 8
+        for v in s['services']:
+            sv = wrap(v['svc'], 11, rw * 0.54 - 16, False)
+            ce = wrap(v['cert'], 9.5, rw * 0.40 - 30, False)
+            rh = max(13.5 * len(sv), 12.0 * len(ce)) + 10
+            rows.append((v, sv, ce, y))
+            y += rh
+        sbox.append((s, nm, side, hh, rows, y + 4))
+    tot_s = sum(b[5] for b in sbox) + 12.0 * max(0, len(sbox) - 1)
+    tot_c = sum(b[3] for b in cbox) + 10.0 * max(0, len(cbox) - 1)
     H = max(tot_s, tot_c) + 34.0
     top_s = (H - 34.0 - tot_s) / 2.0
-    top_c = (H - 34.0 - tot_c) / 2.0
+    y = (H - 34.0 - tot_c) / 2.0
     cy = {}
-    for i, c in enumerate(certs):
-        cy[c['name']] = top_c + slot * i + slot / 2.0
-    pos = []
+    cpos = []
+    for b in cbox:
+        cpos.append(y)
+        cy[b[0]['name']] = y + b[3] / 2.0
+        y += b[3] + 10.0
+    spos = []
     y = top_s
-    for s, h in zip(servers, blocks):
-        pos.append(y)
-        y += h + 12.0
+    for b in sbox:
+        spos.append(y)
+        y += b[5] + 12.0
     x1, x2 = lw, rx
     bend = (x2 - x1) * 0.45
-    # the links first: under the boxes
-    for s, sy in zip(servers, pos):
-        for k, v in enumerate(s['services']):
+    for b, sy in zip(sbox, spos):
+        for v, sv, ce, ry in b[4]:
             if v['cert'] not in cy:
                 continue
-            ty = sy + 50.0 + 24.0 * k
+            ty = sy + ry + 6
             y1 = cy[v['cert']]
             sk.curve(x1, y1, x1 + bend, y1, x2 - bend, ty, x2, ty, v['tone'], 1.8, 0.55)
             sk.circle(x2, ty, 3.4, 'blue')
-    for c in certs:
-        y = cy[c['name']]
-        sk.rect(0, y - 19, lw, 38, 'panel2', 10, 'line')
-        sk.rect(0, y - 19, 4, 38, c['tone'], 2)
-        sk.text(16, y - 3, c['name'], 12, 'tx', True, room=lw - 90)
-        n = c['n']
-        sk.text(16, y + 12, (words['1 service'] if n == 1 else
-                             words['{0} services'].replace('{0}', str(n))), 9.5, 'mut')
-        sk.text(lw - 12, y + 4, c['days'], 11, c['tone'], True, 'end')
-        sk.circle(lw, y, 4, c['tone'])
-    for s, sy, h in zip(servers, pos, blocks):
+    for (c, nm, info, h), y in zip(cbox, cpos):
+        sk.rect(0, y, lw, h, 'panel2', 10, 'line')
+        sk.rect(0, y, 4, h, c['tone'], 2)
+        yy = lines(sk, 16, y + 18, nm, 12, 'tx', True, lh=15)
+        yy = lines(sk, 16, yy - 1, info, 9.5, 'soft', lh=12.5)
+        sk.text(16, yy + 2, _svc_words(c, words), 9.5, 'mut')
+        sk.text(lw - 12, y + 18, c['days'], 11, c['tone'], True, 'end')
+        sk.circle(lw, y + h / 2.0, 4, c['tone'])
+    for (s, nm, side, hh, rows, h), sy in zip(sbox, spos):
         sk.rect(rx, sy, rw, h, 'panel2', 12, 'line')
         sk.rect(rx + 10, sy + 9, 24, 22, 'os-' + s['fam'], 6, op=0.18)
         sk.text(rx + 22, sy + 24, s['letter'], 10.5, 'os-' + s['fam'], True, 'middle')
-        side = ' · '.join(x for x in (s['kind'], s['where']) if x)
-        sk.text(rx + 44, sy + 19, s['name'], 12, 'tx', True, room=rw - 56)
-        sk.text(rx + 44, sy + 32, side, 9, 'mut', room=rw - 56)
-        sk.rect(rx + 10, sy + 38, rw - 20, 0.8, 'line')
-        for k, v in enumerate(s['services']):
-            yy = sy + 50.0 + 24.0 * k
-            sk.text(rx + 16, yy + 4, v['svc'], 11, 'soft', room=rw * 0.48)
-            sk.text(rx + rw - 26, yy + 3.5, v['cert'], 9.5, 'mut', align='end', room=rw * 0.40)
-            sk.circle(rx + rw - 14, yy, 4, v['tone'])
+        yy = lines(sk, rx + 44, sy + 19, nm, 12, 'tx', True, lh=15)
+        lines(sk, rx + 44, yy - 2, side, 9, 'mut', lh=11.5)
+        sk.rect(rx + 10, sy + hh + 1, rw - 20, 0.8, 'line')
+        for v, sv, ce, ry in rows:
+            yy = sy + ry
+            lines(sk, rx + 16, yy + 10, sv, 11, 'soft', lh=13.5)
+            lines(sk, rx + rw - 26, yy + 9.5, ce, 9.5, 'mut', align='end', lh=12)
+            sk.circle(rx + rw - 14, yy + 6, 4, v['tone'])
     legend(sk, 0, H - 6, words)
     return sk, H
 
@@ -305,11 +409,27 @@ def lay_map(servers, certs, W, words):
 def lay_constellation(servers, certs, W, words):
     sk = Sketch()
     n = max(1, len(servers))
-    H = max(560.0, 420.0 + 26.0 * max(len(s['services']) for s in servers)) if servers else 300.0
-    H = max(H, 300.0 + 22.0 * len(certs))
+    bw = 220.0
+    sbox = {}
+    for s in servers:
+        nm = wrap(s['name'], 11.5, bw - 48, True)
+        kd = wrap(s['kind'], 8.5, bw - 48, True)
+        sv = [wrap(v['svc'], 10.5, bw - 36) for v in s['services']]
+        h = 14 + 14.0 * len(nm) + 11.0 * len(kd) + 6 + sum(13.5 * len(x) + 3.5 for x in sv) + 6
+        sbox[s['name']] = (nm, kd, sv, max(44.0, h))
+    cw = 240.0
+    cbox = {}
+    for c in certs:
+        nm = wrap(c['name'], 11, cw - 50, True)
+        info = cert_info(c, cw - 24, 8.5)
+        cbox[c['name']] = (nm, info, 14 + 14.0 * len(nm) + 11.0 * len(info) + 10)
+    tallest = max([b[3] for b in sbox.values()] or [44.0])
+    gcols = 1 if len(certs) <= 3 else 2 if len(certs) <= 10 or W < 1000 else 3
+    grow = [certs[i:i + gcols] for i in range(0, len(certs), gcols)]
+    rows_h = [max(cbox[c['name']][2] for c in r) for r in grow]
+    grid_h = sum(rows_h) + 12.0 * max(0, len(grow) - 1)
+    H = max(560.0, 2 * tallest + 300.0, grid_h + 2 * tallest + 200.0)
     cx, cy = W / 2.0, (H - 30) / 2.0
-    bw = 200.0
-    tallest = 44.0 + 17.0 * max([len(s['services']) for s in servers] or [1])
     rx_s, ry_s = W / 2.0 - bw / 2.0 - 8, cy - tallest / 2.0 - 4
     sk.circle(cx, cy, min(rx_s, ry_s) * 0.95, 'blue', op=0.06)
     for f in (0.42, 0.7, 0.95):
@@ -319,13 +439,12 @@ def lay_constellation(servers, certs, W, words):
         a = -math.pi / 2 + i * 2 * math.pi / n
         pos[s['name']] = (cx + math.cos(a) * rx_s, cy + math.sin(a) * ry_s)
     cpos = {}
-    m = max(1, len(certs))
-    rings = 1 if m <= 6 else 2 if m <= 14 else 3
-    for i, c in enumerate(certs):
-        a = -math.pi / 2 + i * 2 * math.pi / m + 0.3
-        ring = i % rings
-        f = (0.0, 0.0, 0.0)[ring] if m == 1 else (0.30 + 0.22 * ring)
-        cpos[c['name']] = (cx + math.cos(a) * rx_s * f, cy + math.sin(a) * ry_s * (f + 0.05))
+    gw = gcols * cw + 14.0 * (gcols - 1)
+    y = cy - grid_h / 2.0
+    for r, rh in zip(grow, rows_h):
+        for k, c in enumerate(r):
+            cpos[c['name']] = (cx - gw / 2.0 + k * (cw + 14.0) + cw / 2.0, y + rh / 2.0)
+        y += rh + 12.0
     by = {c['name']: c for c in certs}
     for s in servers:
         p = pos[s['name']]
@@ -336,25 +455,27 @@ def lay_constellation(servers, certs, W, words):
                          (p[1] + cy) / 2, p[0], p[1], v['tone'], 1.6, 0.45)
     for s in servers:
         p = pos[s['name']]
-        h = 44.0 + 17.0 * len(s['services'])
+        nm, kd, sv, h = sbox[s['name']]
         x, y = p[0] - bw / 2, p[1] - h / 2
         sk.rect(x, y, bw, h, 'panel', 12, 'os-' + s['fam'], sw=1.2)
         sk.rect(x + 10, y + 9, 20, 20, 'os-' + s['fam'], 6, op=0.18)
         sk.text(x + 20, y + 23, s['letter'], 9.5, 'os-' + s['fam'], True, 'middle')
-        sk.text(x + 38, y + 18, s['name'], 11.5, 'tx', True, room=bw - 48)
-        sk.text(x + 38, y + 30, s['kind'], 8.5, 'os-' + s['fam'], True, room=bw - 48)
-        for k, v in enumerate(s['services']):
-            yy = y + 46 + 17 * k
-            sk.circle(x + 16, yy, 3, v['tone'])
-            sk.text(x + 26, yy + 4, v['svc'], 10.5, 'soft', room=bw - 36)
+        yy = lines(sk, x + 38, y + 18, nm, 11.5, 'tx', True, lh=14)
+        yy = lines(sk, x + 38, yy - 2, kd, 8.5, 'os-' + s['fam'], True, lh=11)
+        yy += 6
+        for v, rows in zip(s['services'], sv):
+            sk.circle(x + 16, yy - 4, 3, v['tone'])
+            yy = lines(sk, x + 26, yy, rows, 10.5, 'soft', lh=13.5) + 3.5
     for c in certs:
         q = cpos[c['name']]
-        name = P.fit(c['name'], 11, 210, True)
-        w = _tw(name, 11, True) + 34
-        sk.rect(q[0] - w / 2, q[1] - 15, w, 30, 'panel2', 15, c['tone'], sw=1.4)
-        sk.text(q[0], q[1] + 4, name, 11, 'tx', True, 'middle')
-        sk.circle(q[0] + w / 2 - 2, q[1] - 13, 9, c['tone'])
-        sk.text(q[0] + w / 2 - 2, q[1] - 9.5, str(by[c['name']]['n']), 8.5, 'on', True, 'middle')
+        nm, info, h = cbox[c['name']]
+        w = cw
+        x, y = q[0] - w / 2, q[1] - h / 2
+        sk.rect(x, y, w, h, 'panel2', 12, c['tone'], sw=1.4)
+        yy = lines(sk, x + 12, y + 17, nm, 11, 'tx', True, lh=14)
+        lines(sk, x + 12, yy - 2, info, 8.5, 'mut', lh=11)
+        sk.circle(x + w - 14, y + 13, 9, c['tone'])
+        sk.text(x + w - 14, y + 16.5, str(by[c['name']]['n']), 8.5, 'on', True, 'middle')
     legend(sk, 0, H - 6, words)
     return sk, H
 
@@ -364,45 +485,57 @@ def lay_rack(servers, certs, W, words):
     cols = 4 if W >= 980 else 3 if W >= 700 else 2
     gap = 14.0
     cw = (W - gap * (cols - 1)) / cols
+    by = {c['name']: c for c in certs}
+    cards = []
+    for s in servers:
+        worst = min([v['left'] for v in s['services'] if v['left'] is not None] or [None]) \
+            if any(v['left'] is not None for v in s['services']) else None
+        dw = _days(worst, words)
+        tw = _tw(dw, 10, True) + 18
+        nm = wrap(s['name'], 12, cw - 80 - tw, True)
+        side = wrap(' · '.join(z for z in (s['kind'], s['where']) if z), 9.5, cw - 70)
+        top = 22 + 15.0 * len(nm) + 12.0 * len(side) + 8
+        top = max(top, 58.0)
+        rows, y = [], top
+        for v in s['services']:
+            cwid = max(26.0, _tw(v['code'], 8.5, True) + 10)
+            d = _days(v['left'], words)
+            room = cw - 24 - cwid - _tw(d, 9.5, True) - 26
+            sv = wrap(v['svc'], 10.5, room)
+            c = by.get(v['cert']) or {}
+            ce = wrap(' · '.join([v['cert']] + cert_info(c, 10 ** 6, 9)), 9, cw - 48)
+            rh = 9 + 13.0 * len(sv) + 11.5 * len(ce) + 5
+            rows.append((v, cwid, d, sv, ce, y, rh))
+            y += rh + 5
+        cards.append((s, worst, dw, tw, nm, side, rows, y + 12))
     y = 0.0
-    for r0 in range(0, len(servers), cols):
-        row = servers[r0:r0 + cols]
-        h = max(70.0 + 30.0 * len(s['services']) for s in row)
-        for i, s in enumerate(row):
+    for r0 in range(0, len(cards), cols):
+        row = cards[r0:r0 + cols]
+        h = max(c[7] for c in row)
+        for i, (s, worst, dw, tw, nm, side, rows, _h) in enumerate(row):
             x = i * (cw + gap)
             sk.rect(x, y, cw, h, 'panel', 14, 'line')
             sk.rect(x + 1, y + 1, cw - 2, 3, 'os-' + s['fam'], 1.5)
             sk.rect(x + 14, y + 16, 32, 32, 'os-' + s['fam'], 9, 'os-' + s['fam'], op=0.16,
                     sw=0.8)
             sk.text(x + 30, y + 36, s['letter'], 11, 'os-' + s['fam'], True, 'middle')
-            worst = min([v['left'] for v in s['services'] if v['left'] is not None] or [None]) \
-                if any(v['left'] is not None for v in s['services']) else None
             wt = tone(worst)
-            dw = _days(worst, words)
-            tw = _tw(dw, 10, True) + 18
             sk.rect(x + cw - 14 - tw, y + 20, tw, 20, wt, 10, wt, op=0.14, sw=0.8)
             sk.text(x + cw - 14 - tw / 2, y + 34, dw, 10, wt, True, 'middle')
-            sk.text(x + 56, y + 29, s['name'], 12, 'tx', True, room=cw - 80 - tw)
-            sk.text(x + 56, y + 43, ' · '.join(z for z in (s['kind'], s['where']) if z), 9.5,
-                    'mut', room=cw - 70)
-            for k, v in enumerate(s['services']):
-                yy = y + 58 + 30 * k
-                sk.rect(x + 12, yy, cw - 24, 25, 'panel2', 8, 'line')
-                cwid = max(26.0, _tw(v['code'], 8.5, True) + 10)
+            yy = lines(sk, x + 56, y + 29, nm, 12, 'tx', True, lh=15)
+            lines(sk, x + 56, yy - 1, side, 9.5, 'mut', lh=12)
+            for v, cwid, d, sv, ce, ry, rh in rows:
+                yy = y + ry
+                sk.rect(x + 12, yy, cw - 24, rh, 'panel2', 8, 'line')
                 sk.rect(x + 18, yy + 6, cwid, 13, 'blue', 4, op=0.14)
                 sk.text(x + 18 + cwid / 2, yy + 15.5, v['code'], 8.5, 'blue', True, 'middle')
-                d = _days(v['left'], words)
-                dwid = _tw(d, 9.5, True)
                 sk.text(x + cw - 20, yy + 16.5, d, 9.5, v['tone'], True, 'end')
-                room = cw - 24 - cwid - dwid - 26
-                svc = P.fit(v['svc'], 10.5, room * 0.55)
-                sk.text(x + 24 + cwid, yy + 16.5, svc, 10.5, 'tx')
-                sk.text(x + 32 + cwid + _tw(svc, 10.5), yy + 16.5, '· ' + v['cert'], 10, 'mut',
-                        room=room - _tw(svc, 10.5) - 8)
+                b = lines(sk, x + 24 + cwid, yy + 16.5, sv, 10.5, 'tx', lh=13)
+                lines(sk, x + 24, b, ce, 9, 'mut', lh=11.5)
             n = max(1, len(s['services']))
             seg = (cw - 28 - 2 * (n - 1)) / n
             for k, v in enumerate(s['services']):
-                sk.rect(x + 14 + k * (seg + 2), y + h - 12, seg, 4, v['tone'], 2)
+                sk.rect(x + 14 + k * (seg + 2), y + h - 10, seg, 4, v['tone'], 2)
         y += h + gap
     H = y + 18
     legend(sk, 0, H - 6, words)
@@ -411,37 +544,41 @@ def lay_rack(servers, certs, W, words):
 
 def lay_matrix(servers, certs, W, words):
     sk = Sketch()
-    nw = 230.0
+    nw = 280.0
     ew = 86.0
     cell = 44.0
     for s in servers:
         for c in certs:
             here = ' '.join(v['code'] for v in s['services'] if v['cert'] == c['name'])
             cell = max(cell, min(84.0, _tw(here, 8.5, True) + 16))
-    head = 130.0
-    rh = 38.0
+    head = max([130.0] + [_tw(s['name'], 10.5, True) + 30 for s in servers])
     x0 = nw
     for j, s in enumerate(servers):
         cx = x0 + j * cell + cell / 2
         sk.circle(cx, head - 6, 3.5, 'os-' + s['fam'])
-        sk.text(cx + 4, head - 14, s['name'], 10.5, 'mut', True, rot=True, room=head - 20)
+        sk.text(cx + 4, head - 14, s['name'], 10.5, 'mut', True, rot=True)
     sk.text(x0 + len(servers) * cell + 10, head - 8, words['ends'], 10.5, 'mut', True)
+    y = head
     for i, c in enumerate(certs):
-        y = head + i * rh
+        nm = wrap(c['name'], 11.5, nw - 16, True)
+        info = cert_info(c, nw - 16, 9)
+        cells = []
+        for s in servers:
+            here = [v['code'] for v in s['services'] if v['cert'] == c['name']]
+            cells.append(wrap(' '.join(here), 8.5, cell - 12, True) if here else None)
+        rh = max(38.0, 14 + 14.0 * len(nm) + 11.5 * len(info) + 16,
+                 max([11.0 * len(x) + 16 for x in cells if x] or [0]))
         if i % 2 == 0:
             sk.rect(0, y, x0 + len(servers) * cell + ew + 6, rh, 'panel2', 8, op=0.5)
-        sk.text(8, y + 17, c['name'], 11.5, 'tx', True, room=nw - 16)
-        sk.text(8, y + 30, (words['1 service'] if c['n'] == 1 else
-                            words['{0} services'].replace('{0}', str(c['n']))), 9, 'mut')
-        for j, s in enumerate(servers):
-            here = [v['code'] for v in s['services'] if v['cert'] == c['name']]
+        yy = lines(sk, 8, y + 16, nm, 11.5, 'tx', True, lh=14)
+        yy = lines(sk, 8, yy - 1, info, 9, 'soft', lh=11.5)
+        sk.text(8, yy + 2, _svc_words(c, words), 9, 'mut')
+        for j, lab in enumerate(cells):
             x = x0 + j * cell + 3
-            if here:
+            if lab:
                 sk.rect(x, y + 4, cell - 6, rh - 8, c['tone'], 8, c['tone'], op=0.2, sw=0.8)
-                label = ' '.join(here)
-                size = 8.5 if _tw(label, 8.5, True) <= cell - 12 else 7
-                sk.text(x + (cell - 6) / 2, y + rh / 2 + 3, label, size, c['tone'], True,
-                        'middle', room=cell - 8)
+                t = y + rh / 2 - (len(lab) - 1) * 5.5 + 3
+                lines(sk, x + (cell - 6) / 2, t, lab, 8.5, c['tone'], True, 'middle', lh=11)
             else:
                 sk.rect(x, y + 4, cell - 6, rh - 8, None, 8, 'line', dash=True)
         ex = x0 + len(servers) * cell + 8
@@ -449,7 +586,8 @@ def lay_matrix(servers, certs, W, words):
         tw = _tw(d, 10, True) + 18
         sk.rect(ex, y + 9, tw, 20, c['tone'], 10, c['tone'], op=0.14, sw=0.8)
         sk.text(ex + tw / 2, y + 23, d, 10, c['tone'], True, 'middle')
-    H = head + len(certs) * rh + 34
+        y += rh
+    H = y + 34
     legend(sk, 0, H - 6, words)
     return sk, H
 
@@ -473,14 +611,19 @@ def parts(diagram, layout, W, Hmax=None):
         groups = [servers[i:i + per] for i in range(0, len(servers), per)]
         return [_one(fn, g, _certs_of(g, certs), W, words) for g in groups]
     if layout == 'matrix':
-        cols = max(1, int((W - 230 - 100) // 52))
+        cols = max(1, int((W - 280 - 100) // 52))
         out = []
         for i in range(0, len(servers), cols):
             g = servers[i:i + cols]
-            cs = _certs_of(g, certs)
-            per = len(cs) if not Hmax else max(1, int((Hmax - 170) // 38))
-            for k in range(0, len(cs), per):
-                out.append(_one(fn, g, cs[k:k + per], W, words))
+            cur = []
+            for c in _certs_of(g, certs):
+                trial = cur + [c]
+                if Hmax and cur and fn(g, trial, W, words)[1] > Hmax:
+                    out.append(_one(fn, g, cur, W, words))
+                    trial = [c]
+                cur = trial
+            if cur:
+                out.append(_one(fn, g, cur, W, words))
         return out
     if not Hmax:
         return [_one(fn, servers, _certs_of(servers, certs), W, words)]
