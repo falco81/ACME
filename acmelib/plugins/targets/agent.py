@@ -103,6 +103,26 @@ def cmd_ops(line):
     return ops
 
 
+
+def csr_asked_said(ctx, args, csr):
+    """1.0.175: an agent older than that leaves out the common name and the usages asked for -
+    said in the job, so the CA's refusal that may follow is understood."""
+    if not csr or not (args.get('cn') or args.get('eku')):
+        return
+    try:
+        from acmelib.certs import pki
+        info = pki.csr_info(csr, msext_ok=True)
+    except Exception:                                   # noqa: BLE001
+        return
+    lost = []
+    if args.get('cn') and str(info.get('cn') or '') != args['cn']:
+        lost.append('the common name %s' % args['cn'])
+    if args.get('eku') and not info.get('eku'):
+        lost.append('the usages %s' % ', '.join(args['eku']))
+    if lost:
+        ctx.step('the agent left out %s - it is older than 1.0.175: update it' % ' and '.join(lost),
+                 'warn')
+
 class _ReqBundle(object):
     """The certificate asked for (device_csr), as far as the deployment's files need it: its
     names - no certificate, no key yet."""
@@ -269,6 +289,16 @@ class AgentTarget(Base):
                 'keep': bool(getattr(req, 'reuse_key', False)),
                 'files': [{'path': f['path'], 'mode': f['mode'], 'owner': f['owner'] or '',
                            'format': f['format']} for f in files]}
+        # 1.0.175: the common name and the usages the certificate asks for (an OCSP signing
+        # certificate called "OCSP", OCSPSigning) - an agent older than that puts the first name
+        cn = str((req.subject or {}).get('CN') or '').strip()
+        if cn and cn.lower().rstrip('.') not in [str(n).lower().rstrip('.') for n in req.names]:
+            args['cn'] = cn
+        eku = (req.profile or {}).get('eku')
+        if isinstance(eku, str):
+            eku = [e for e in eku.replace(',', ' ').split() if e]
+        if eku:
+            args['eku'] = [str(e) for e in eku][:12]
         got = self._call('keygen', args, timeout=240)
         if not got.get('ok'):
             needs = got.get('needs') or []
@@ -287,6 +317,7 @@ class AgentTarget(Base):
                           or self.c('host') or 'the server',
                           ' (its key %s…)' % fp[:16] if fp else '',
                           ', '.join(f['path'] for f in files)), 'ok')
+        csr_asked_said(self.ctx, args, got.get('csr') or '')
         return got.get('csr') or ''
 
     def render(self, bundle, r, agent_key=False):

@@ -724,7 +724,9 @@ def expected(store, cert):
             'chain': chain, 'not_after': cert.get('not_after'), 'cert': cert.get('name'),
             'infos': infos,
             'key_type': _key_type_of(cert),
-            'twin': bool(cert.get('alt_fingerprint'))}
+            'twin': bool(cert.get('alt_fingerprint')),
+            # what a test asks about (1.0.175: OCSP - the certificate and its issuer)
+            'cert_pem': cert.get('cert_pem') or '', 'chain_pem': cert.get('chain_pem') or ''}
 
 
 def _key_words(info):
@@ -924,6 +926,10 @@ def judge(exp, served, host, sni, require_trusted=False, trusted=None, why_untru
                          theirs, (leaf.get('issuer') or {}).get('CN') or '?', mine, theirs, mine))
     if state == 'ok':
         name = check_name or (sni if sni != '-' else '') or host
+        # a signing certificate (OCSP) or an RA one (SCEP) holds no name of the place: not
+        # looked for there unless set (1.0.175)
+        if served.get('name_free') and not check_name:
+            name = ''
         if name and not _covers(said_names, name):
             warns.append('%s is not one of its names' % name)
         days = int(E.CONFIG.get('certs_checks_warn_days') or 0)
@@ -951,6 +957,14 @@ def judge(exp, served, host, sni, require_trusted=False, trusted=None, why_untru
         if warns and state == 'ok':
             state = 'warn'
             words += ' - but ' + '; '.join(warns)
+    # what the service answered besides its certificate is wrong (1.0.175: an OCSP answer
+    # stale, unsigned, "unknown"; an RA certificate missing): the certificate right, the answer
+    # not - as an HTTP fault
+    if served.get('fault'):
+        detail['fault'] = str(served['fault'])[:400]
+        if state in ('ok', 'warn'):
+            state = 'answer'
+            words += ' - but %s' % str(served['fault'])[:400]
     http = served.get('http')
     if http:
         detail['http'] = http
@@ -1099,6 +1113,17 @@ def _through_agent(store, arow, mod, host, port, sni, exp):
     from acmelib.certs import agents
     from acmelib.plugins.targets import agent as AT
     kind = getattr(mod, 'kind', '') or ''
+    if getattr(mod, 'over_http', False):
+        # 1.0.175: an HTTP test (OCSP, SCEP): the agent asks over HTTP, acme does the rest
+        from acmelib.plugins.checks import _http
+        if arow.get('enabled') == 0:
+            raise PluginError('the target %s is switched off' % arow['name'], retry=False)
+        _http.VIA.fn = lambda h, p, m, path, body, ct, tls, t, hh: agents.http_probe(
+            store, arow, h, p, m, path, body, ct, tls, t, hh)
+        try:
+            return _one_served(mod, host, port, sni, exp)
+        finally:
+            _http.VIA.fn = None
     how = AT.probe_how(kind)
     if how is None:
         raise PluginError('the agent cannot speak %s - test it directly or through a connector '
@@ -1162,6 +1187,7 @@ def _served_judged(mod, host, port, sni, exp):
     from acmelib.plugins.checks import _tls
     trusted, why = None, ''
     _tls.CURRENT.cfg = dict(mod.config)
+    _tls.CURRENT.exp = exp
     try:
         try:
             served = mod.served(host, port, sni, verify=True)
@@ -1171,6 +1197,7 @@ def _served_judged(mod, host, port, sni, exp):
             served = mod.served(host, port, sni, verify=False)
     finally:
         _tls.CURRENT.cfg = None
+        _tls.CURRENT.exp = None
     req = str(mod.config.get('require_trusted', '')).lower() in ('1', 'true', 'yes', 'on')
     expect = str(mod.config.get('expect') or 'current')
     chain_on = str(mod.config.get('check_chain', True)).lower() not in ('0', 'false', 'no', 'off')

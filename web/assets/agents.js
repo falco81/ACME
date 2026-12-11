@@ -2441,7 +2441,9 @@ function discCard(row, a, f, v, opts) {
   return c;
 }
 function watch(row, w, opts) {
-  H.newTest(w.kind, {config: {host: w.host, port: w.port, sni: w.sni || ''}, name: ('watch-' + (w.sni || w.host || row.name) + '-' + w.port).replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60),
+  var cfg = {host: w.host, port: w.port, sni: w.sni || ''};
+  if (w.path) cfg.path = w.path;          /* 1.0.175: OCSP, SCEP - the service's path */
+  H.newTest(w.kind, {config: cfg, name: ('watch-' + (w.sni || w.host || row.name) + '-' + w.port).replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60),
     note: tr('What the server serves - found by the discovery on') + ' ' + row.name}, opts.reopen);
 }
 /** The certificates found that acme does not manage: watched (a test), imported. */

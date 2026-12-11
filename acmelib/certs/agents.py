@@ -2213,6 +2213,37 @@ def probe(store, row, host, port, sni='', starttls='', key_want='', timeout=15):
             'cipher': got.get('cipher') or '', 'whole_chain': True, 'alpn': ''}
 
 
+def http_probe(store, row, host, port, method, path, body, ctype, tls, timeout, host_header):
+    """1.0.175: one HTTP request of a test (OCSP, SCEP) asked by the agent's server - the place
+    allowed as a test's is (allow probe HOST:PORT) -> {'status', 'ctype', 'body'}."""
+    import base64 as _b64
+    to = ('[%s]:%d' % (host, int(port))) if ':' in str(host) else '%s:%d' % (host, int(port))
+    got = call(store, row, 'probe', {
+        'to': to, 'timeout': int(timeout or 15),
+        'http': {'method': method, 'path': path, 'ctype': ctype or '', 'tls': bool(tls),
+                 'host': host_header, 'body': _b64.b64encode(body or b'').decode('ascii')}},
+        timeout=max(30, int(timeout or 15) + 15))
+    if not got.get('ok'):
+        needs = got.get('needs') or []
+        raise PluginError('%s%s' % (got.get('said') or 'the agent refused the test',
+                                    (' - on the server: ' + needs[0]['allow']) if needs else ''),
+                          detail='\n'.join(n['allow'] for n in needs) or None,
+                          retry=not needs and not got.get('refused'))
+    h = got.get('http')
+    if not isinstance(h, dict):
+        raise PluginError('the agent of %s is older than 1.0.175: it cannot ask over HTTP - '
+                          'update it' % row['name'], retry=False)
+    try:
+        data = _b64.b64decode(str(h.get('body') or ''))
+    except ValueError:
+        raise PluginError('the agent sent an answer that cannot be read')
+    if h.get('chunked'):
+        from acmelib.plugins.checks import _http
+        data = _http.unchunk(data)
+    return {'status': int(h.get('status') or 0), 'ctype': str(h.get('ctype') or '')[:100],
+            'body': data}
+
+
 def tunnel(store, row, host, port, timeout=20):
     """A socket to host:port opened by the agent's server (allow connect ... in its policy) -
     a passive agent only: acme opens a TLS connection to it (its certificate pinned), the signed

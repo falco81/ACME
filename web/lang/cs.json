@@ -82915,6 +82915,82 @@
   "z_4426": {
    "source": "the CA refused the request's subject (its name is not good, too long - or it is the CA's own name: a certificate called as the CA itself, CN=the CA, is not issued; give it another first name)",
    "text": "CA odmítla subjekt žádosti (jméno není platné, je příliš dlouhé – nebo je to jméno samotné CA: certifikát pojmenovaný stejně jako CA, CN=jméno CA, se nevydá; dejte mu jiné první jméno)"
+  },
+  "z_4427": {
+   "source": "OCSP (HTTP)",
+   "text": "OCSP (HTTP)"
+  },
+  "z_4428": {
+   "source": "SCEP (NDES)",
+   "text": "SCEP (NDES)"
+  },
+  "z_4429": {
+   "source": "SCEP (HTTP)",
+   "text": "SCEP (HTTP)"
+  },
+  "z_4430": {
+   "source": "An OCSP responder - the Online Responder of Windows, say: asked about the certificate tested, its answer's signing certificate compared with the one acme keeps, the answer checked (signed, the CA's, good, not stale).",
+   "text": "OCSP responder – třeba Online Responder ve Windows: zeptá se na testovaný certifikát, podpisový certifikát odpovědi porovná s tím, který acme spravuje, a ověří odpověď (podepsaná, od CA, stav good, není zastaralá)."
+  },
+  "z_4431": {
+   "source": "A SCEP service - NDES of Windows, say: GetCACert asked as a device asks, its RA certificate (Exchange Enrollment Agent, CEP Encryption) compared with the one acme keeps.",
+   "text": "Služba SCEP – třeba NDES ve Windows: zeptá se na GetCACert jako zařízení a jeho RA certifikát (Exchange Enrollment Agent, CEP Encryption) porovná s tím, který acme spravuje."
+  },
+  "z_4432": {
+   "source": "Where the service answers - the Online Responder of Windows: /ocsp; NDES: /certsrv/mscep/mscep.dll/pkiclient.exe.",
+   "text": "Kde služba odpovídá – Online Responder ve Windows: /ocsp; NDES: /certsrv/mscep/mscep.dll/pkiclient.exe."
+  },
+  "z_4433": {
+   "source": "HTTPS only as the way there - its own certificate is not the one tested.",
+   "text": "HTTPS jen jako cesta – jeho vlastní certifikát se netestuje."
+  },
+  "z_4434": {
+   "source": "attach the test to a certificate: the responder is asked about it",
+   "text": "připojte test k certifikátu: na ten se responder zeptá"
+  },
+  "z_4435": {
+   "source": "the responder is asked about the certificate tested - attach the test to the certificate the responder signs with, then run it there",
+   "text": "responder se ptá na testovaný certifikát – připojte test k certifikátu, kterým responder podepisuje, a spusťte ho tam"
+  },
+  "z_4436": {
+   "source": "the certificate has no chain kept: its issuer (the CA) is needed to ask the responder",
+   "text": "certifikát nemá uložený řetěz: k dotazu na responder je potřeba jeho vydavatel (CA)"
+  },
+  "z_4437": {
+   "source": "the answer is not an OCSP response",
+   "text": "odpověď není odpověď OCSP"
+  },
+  "z_4438": {
+   "source": "the answer holds no signing certificate - the responder does not send it (it is signed by the CA itself, or the responder leaves it out): nothing to compare",
+   "text": "odpověď neobsahuje podpisový certifikát – responder ho neposílá (podepisuje sama CA, nebo ho responder vynechává): není co porovnat"
+  },
+  "z_4439": {
+   "source": "it says the certificate asked about is revoked",
+   "text": "říká, že certifikát, na který se ptal, je odvolaný"
+  },
+  "z_4440": {
+   "source": "it does not know the certificate asked about (its revocation configuration: the CA, its CRL)",
+   "text": "certifikát, na který se ptal, nezná (jeho konfigurace odvolání: CA, její CRL)"
+  },
+  "z_4441": {
+   "source": "GetCACert gave no certificate",
+   "text": "GetCACert nevrátil žádný certifikát"
+  },
+  "z_4442": {
+   "source": "it hands out no RA certificate - NDES without its Exchange Enrollment Agent and CEP Encryption certificates",
+   "text": "nevydává žádný RA certifikát – NDES bez certifikátů Exchange Enrollment Agent a CEP Encryption"
+  },
+  "z_4443": {
+   "source": "nothing to connect to yet: \"Connect to\" is empty",
+   "text": "zatím není kam se připojit: pole „Připojit k“ je prázdné"
+  },
+  "z_4444": {
+   "source": "not an HTTP request a test sends (GET or POST, a path, an OCSP request)",
+   "text": "to není HTTP požadavek, který test posílá (GET nebo POST, cesta, požadavek OCSP)"
+  },
+  "z_4445": {
+   "source": "the server did not finish its answer in time",
+   "text": "server nedokončil odpověď včas"
   }
  },
  "patterns": {
@@ -115361,6 +115437,34 @@
   "pz_1575": {
    "source": "{0} - the CA refused the request's subject: its name is not good, or it is the CA's own name (a certificate called as the CA itself is not issued: give it another first name)",
    "text": "{0} – CA odmítla subjekt žádosti: jméno není platné, nebo je to jméno samotné CA (certifikát pojmenovaný stejně jako CA se nevydá: dejte mu jiné první jméno)"
+  },
+  "pz_1576": {
+   "source": "the responder refused: {0}",
+   "text": "responder odmítl: {0}"
+  },
+  "pz_1577": {
+   "source": "the agent of {0} is older than 1.0.175: it cannot ask over HTTP - update it",
+   "text": "agent na {0} je starší než 1.0.175: neumí se ptát přes HTTP – aktualizujte ho"
+  },
+  "pz_1578": {
+   "source": "the agent left out {0} - it is older than 1.0.175: update it",
+   "text": "agent vynechal {0} – je starší než 1.0.175: aktualizujte ho"
+  },
+  "pz_1579": {
+   "source": "the CA refused this request: the next try asks the device of {0} for a new key and CSR",
+   "text": "CA tuto žádost odmítla: další pokus si vyžádá od zařízení {0} nový klíč a CSR"
+  },
+  "pz_1580": {
+   "source": "{0}the CA refused this request: the next try asks the device of {1} for a new key and CSR",
+   "text": "{0}CA tuto žádost odmítla: další pokus si vyžádá od zařízení {1} nový klíč a CSR"
+  },
+  "pz_1581": {
+   "source": "its common name is {0}, now {1} is asked for",
+   "text": "jeho běžné jméno je {0}, teď se žádá {1}"
+  },
+  "pz_1582": {
+   "source": "it has not the usage {0} asked for now",
+   "text": "nemá účel {0}, který se teď žádá"
   }
  },
  "rich": {

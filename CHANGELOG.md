@@ -4,7 +4,26 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.175 - not released
+## 1.0.175 - 2026-12-11
+
+- New tests: **OCSP** (an OCSP responder - the Online Responder of Windows: asked about the
+  certificate tested, the answer's signing certificate compared with the one acme keeps, the
+  answer judged: signed, the CA's, good, not stale) and **SCEP** (NDES: GetCACert, its RA
+  certificate compared). Both run from acme, through a connector over SSH, or through the agent
+  of a server with acme-agent (its policy: `allow probe HOST:PORT`) - the agent makes the HTTP
+  request (agent 1.0.175). See docs/checks.md.
+- *Watch it* on a server's discovery picks the right test and port for everything found: an
+  Online Responder OCSP, NDES SCEP, Dovecot IMAPS 993, OpenLDAP LDAP StartTLS 389, LDAPS 636,
+  WinRM 5986, Skype for Business SIP over TLS 5061, the web consoles their ports (Proxmox,
+  PBS, Cockpit, Webmin, Grafana, Tomcat); not a TLS test on 443 for each.
+- A key made by acme-agent: its CSR takes the certificate's common name and its usages (Used
+  for) - an OCSP signing certificate called "OSCP" with *OCSP Signing*, as an Online Responder
+  needs. Before, the CSR was always called by the first name and had no usages - a standalone
+  CA refused a certificate called as the CA itself (0x80094001). Agent 1.0.175; an older agent
+  is said in the job.
+- A CSR the device made for an issue not finished is asked for again when the common name or
+  the usages changed since, and after the CA refused the request for good - it was sent again
+  at every try ("is used again") and refused again.
 
 ## 1.0.174 - 2026-12-11
 

@@ -3325,13 +3325,14 @@ def _stage_file(data):
     return fn
 
 
-def make_key_csr(key_pem, names):
+def make_key_csr(key_pem, names, cn=None, eku=None):
     pairs = A.check_names(names)
     san = ','.join('%s:%s' % p for p in pairs)
+    own, extra = A.csr_extra(cn, eku)
     fn = _stage_file(key_pem)
     try:
-        return A._openssl(['req', '-new', '-key', fn, '-subj', '/CN=%s' % pairs[0][1],
-                           '-addext', 'subjectAltName=%s' % san])
+        return A._openssl(['req', '-new', '-key', fn, '-subj', '/CN=%s' % (own or pairs[0][1]),
+                           '-addext', 'subjectAltName=%s' % san] + extra)
     finally:
         os.unlink(fn)
 

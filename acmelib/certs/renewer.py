@@ -769,7 +769,20 @@ def _issue_one(store, job, cert, irow, issuer, names, profile, challenges, key_t
         job.step('%sthe source\'s own certificate %s is renewed (imported from %s)'
                  % (what, ref, irow['name']))
     job.check()
-    issued = issuer.issue(req)
+    try:
+        issued = issuer.issue(req)
+    except base.PluginError as e:
+        # 1.0.175: the CA refused the request for good (not held, not to try again as it is):
+        # the CSR the device made is not used again - the next try asks the device for a new
+        # one (a CA that refused its subject refused it again at every try, 0x80094001)
+        if device and profile.get('device_key') and not getattr(e, 'retry', True):
+            try:
+                store.db.update('certs', cert['id'], {'csr_pending': None})
+                job.step('%sthe CA refused this request: the next try asks the device of %s for '
+                         'a new key and CSR' % (what, device), 'warn')
+            except Exception:                           # noqa: BLE001
+                pass
+        raise
     # no stop asked between the CA's answer and the version saved (1.0.51): stopped there, the
     # certificate issued was thrown away
     if not issued or not getattr(issued, 'cert_pem', None):

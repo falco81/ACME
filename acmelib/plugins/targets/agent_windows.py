@@ -571,6 +571,16 @@ class AgentWindowsTarget(AG.AgentTarget):
                 'files': [{'path': f['path'], 'format': f['format']} for f in files]}
         if r['store']:
             args['store'] = True
+        # 1.0.175: the common name and the usages the certificate asks for (an OCSP signing
+        # certificate called "OCSP", OCSPSigning) - an agent older than that puts the first name
+        cn = str((req.subject or {}).get('CN') or '').strip()
+        if cn and cn.lower().rstrip('.') not in [str(n).lower().rstrip('.') for n in req.names]:
+            args['cn'] = cn
+        eku = (req.profile or {}).get('eku')
+        if isinstance(eku, str):
+            eku = [e for e in eku.replace(',', ' ').split() if e]
+        if eku:
+            args['eku'] = [str(e) for e in eku][:12]
         got = self._call('keygen', args, timeout=240)
         if not got.get('ok'):
             needs = got.get('needs') or []
@@ -587,6 +597,7 @@ class AgentWindowsTarget(AG.AgentTarget):
             ' (its key %s…)' % fp[:16] if fp else '',
             ', '.join(['the machine store'] * bool(r['store']) + [f['path'] for f in files])),
             'ok')
+        AG.csr_asked_said(self.ctx, args, got.get('csr') or '')
         return got.get('csr') or ''
 
     def render(self, bundle, r, agent_key=False):

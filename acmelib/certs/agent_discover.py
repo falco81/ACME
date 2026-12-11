@@ -65,7 +65,21 @@ FORMATS = ('cert-pem', 'fullchain-pem', 'chain-pem', 'key-pem', 'combined-pem', 
 ROLES = ('cert', 'key', 'chain', 'combined', 'keystore')
 # the test of what a service serves (the check modules, family 'check'): kind -> (check, port)
 WATCH = {'postfix': ('smtp', 25), 'exim': ('smtp', 25), 'mariadb': ('mysql', 3306),
-         'vsftpd': ('ftp', 21), 'ftp': ('ftp', 21), 'rdp': ('rdp', 3389), 'sql': ('mssql', 1433)}
+         'vsftpd': ('ftp', 21), 'ftp': ('ftp', 21), 'rdp': ('rdp', 3389), 'sql': ('mssql', 1433),
+         # 1.0.175: each kind found its own test and port - Dovecot IMAP over TLS, OpenLDAP and
+         # LDAPS their LDAP, the web consoles their own ports, Skype for Business SIP over TLS,
+         # the Online Responder and NDES over HTTP (OCSP, SCEP)
+         'dovecot': ('imaps', 993), 'openldap': ('ldap', 389), 'ldaps': ('ldaps', 636),
+         'winrm': ('tls', 5986), 'proxmox': ('tls', 8006), 'pbs': ('tls', 8007),
+         'cockpit': ('tls', 9090), 'webmin': ('tls', 10000), 'grafana': ('tls', 3000),
+         'tomcat': ('tls', 8443), 'lync': ('sips', 5061), 'ocsp': ('ocsp', 80),
+         'ndes': ('scep', 80)}
+# the port found is the one tested for these (an instance, a listener of its own); the others
+# speak their protocol on its own port
+WATCH_PORT_FOUND = ('sql', 'winrm', 'ldaps', 'mariadb', 'rdp', 'proxmox', 'pbs', 'cockpit',
+                    'webmin', 'grafana', 'tomcat', 'wac')
+# the path a test of these asks (the Windows defaults)
+WATCH_PATH = {'ocsp': '/ocsp', 'ndes': '/certsrv/mscep/mscep.dll/pkiclient.exe'}
 KEPT_MOST = 1024 * 1024
 TIMEOUT = 180
 
@@ -366,7 +380,11 @@ def watch_of(f, host):
     k = f.get('kind')
     if k in ('files', 'store'):
         return None
+    if k in ('ccs',):
+        return None                         # files in a folder: nothing listens for them
     check, port = WATCH.get(k, ('tls', int(f.get('port') or 0) or 443))
+    if k in WATCH_PORT_FOUND and str(f.get('port') or '').isdigit() and int(f['port']):
+        port = int(f['port'])
     if k == 'iis' and f.get('bindings'):
         port = int(f['bindings'][0].get('port') or 443)
     for x in f.get('listen') or []:
@@ -378,7 +396,10 @@ def watch_of(f, host):
     # a name to ask for: a host name - not nginx's .example.com, example.* or ~regex forms
     sni = next((n for n in names if n and re.fullmatch(r'[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.?',
                                                           str(n))), '')
-    return {'kind': check, 'host': host or '', 'port': port, 'sni': sni}
+    out = {'kind': check, 'host': host or '', 'port': port, 'sni': sni}
+    if k in WATCH_PATH:
+        out['path'] = WATCH_PATH[k]
+    return out
 
 
 def view(store, row, got, by=''):

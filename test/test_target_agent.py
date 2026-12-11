@@ -372,6 +372,42 @@ def reloads():
 
 
 # ---------------------------------------------------------------------------------------------
+class CsrSubject(unittest.TestCase):
+    """1.0.175: the agent's own CSR takes the common name and the usages asked for - an OCSP
+    signing certificate called "OSCP" (not one of its names), its usage OCSPSigning."""
+
+    def test_cn_and_eku(self):
+        from acmelib.certs import pki
+        key = AG._openssl(['genpkey', '-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:P-256'])
+        info = pki.csr_info(AG.make_key_csr(key, ['ca2.example.test'], 'OSCP', ['OCSPSigning']),
+                            msext_ok=True)
+        self.assertEqual((info['cn'], info['names'], info['eku']),
+                         ('OSCP', ['ca2.example.test'], ['OCSPSigning']))
+        info = pki.csr_info(AG.make_key_csr(key, ['ca2.example.test']), msext_ok=True)
+        self.assertEqual((info['cn'], info['eku']), ('ca2.example.test', []))     # as before
+        for bad in ('a/b', 'x' * 65, 'CN=y', 'a\tb'):
+            with self.assertRaises(AG.Refused):
+                AG.make_key_csr(key, ['a.example.test'], bad)
+        with self.assertRaises(AG.Refused):
+            AG.make_key_csr(key, ['a.example.test'], None, ['x;rm -rf'])
+
+    def test_target_asks_for_them(self):
+        steps = []
+
+        class Ctx(object):
+            def step(self, w, *_a):
+                steps.append(w)
+        # an old agent: the CSR without them -> said in the job
+        key = AG._openssl(['genpkey', '-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:P-256'])
+        AT.csr_asked_said(Ctx(), {'cn': 'OSCP', 'eku': ['OCSPSigning']},
+                          AG.make_key_csr(key, ['ca2.example.test']))
+        self.assertTrue(steps and 'older than 1.0.175' in steps[0], steps)
+        steps[:] = []
+        AT.csr_asked_said(Ctx(), {'cn': 'OSCP', 'eku': ['OCSPSigning']},
+                          AG.make_key_csr(key, ['ca2.example.test'], 'OSCP', ['OCSPSigning']))
+        self.assertEqual(steps, [])
+
+
 class Policy(unittest.TestCase):
     def test_default_allows_nothing_and_lines(self):
         pol = AG.parse_policy('')

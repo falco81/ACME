@@ -372,6 +372,7 @@ def csr_for(store, job, cert, names, sans, subject, key_type, profile, needs_cha
             check_csr(info, names, sans, 'the device of %s' % trow['name'],
                       strict_cn=needs_challenge)
             check_key(info, key_type, trow, cls)
+            check_asked(info, subject, profile)
         except (base.PluginError, pki.PkiError, ValueError, KeyError) as e:
             jobs.step_in(job, '%sthe CSR the device of %s made for the issue before does not fit '
                          'any more (%s) - a new one is asked' % (what, trow['name'], e), 'warn',
@@ -437,6 +438,23 @@ def csr_for(store, job, cert, names, sans, subject, key_type, profile, needs_cha
         'device': trow['name'], 'csr_pem': info['pem'], 'at': time.time(),
         'key_type': key_type})})
     return info
+
+
+def check_asked(info, subject, profile):
+    """1.0.175: a CSR kept from before against the common name and the usages asked for now - a
+    certificate given another common name (the CA refused its own name) or an OCSP Signing usage
+    asks the device again. Raises PluginError in words."""
+    want = str((subject or {}).get('CN') or '').strip()
+    if want and str(info.get('cn') or '').strip().lower() != want.lower():
+        raise base.PluginError('its common name is %s, now %s is asked for'
+                               % (info.get('cn') or 'none', want))
+    eku = (profile or {}).get('eku')
+    if isinstance(eku, str):
+        eku = [e for e in eku.replace(',', ' ').split() if e]
+    have = {str(e).lower() for e in info.get('eku') or []}
+    lost = [e for e in eku or [] if str(e).lower() not in have]
+    if lost:
+        raise base.PluginError('it has not the usage %s asked for now' % ', '.join(lost))
 
 
 def held_csr(cert, target=None):

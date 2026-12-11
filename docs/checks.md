@@ -91,7 +91,42 @@ once, not at every run.
 | `mssql` | Microsoft SQL Server: PRELOGIN, TLS inside TDS | 1433 |
 | `xmpp` | XMPP STARTTLS | 5222 |
 | `mqtts`, `sips`, `dot` | MQTT, SIP, DNS over TLS | 8883, 5061, 853 |
+| `ocsp` | an OCSP responder (the Online Responder of Windows): asked about the certificate tested, the answer's signing certificate compared | 80 |
+| `scep` | a SCEP service (NDES of Windows): GetCACert, its RA certificate compared | 80 |
 | `ssh_relay` | a connector: tests of the above, run from a Linux server over SSH | 22 |
+
+### OCSP and SCEP (1.0.175)
+
+These two speak HTTP, not TLS: what is "served" is a certificate the service uses, not the one
+of its connection.
+
+- **OCSP**: attach it to the certificate the responder signs with (the *OCSP Signing* one of an
+  Online Responder). The test asks the responder about that certificate - an OCSP request
+  (POST, `application/ocsp-request`) for its serial under its issuer, so the certificate needs
+  its chain kept - and compares the signing certificate in the answer with the one acme keeps
+  (the current version: ok; an old one: the responder still signs with it). The answer is
+  judged too: signed by that certificate and it the CA's, *good*, not stale (its next update not
+  passed). Otherwise the result is "answer": the right certificate, a wrong answer (revoked,
+  unknown, a stale CRL, a bad signature). The responder refusing (`unauthorized`: no revocation
+  configuration of that CA; `internalError`: its signing key cannot be read - "Keyset does not
+  exist") is said in words. *Path*: `/ocsp` (Windows); *Over HTTPS* only as the way there.
+- **SCEP**: `GET …?operation=GetCACert&message=CA` as a device asks (NDES: path
+  `/certsrv/mscep/mscep.dll/pkiclient.exe`); among the CA and RA certificates it hands out, the
+  one acme keeps is looked for (the Exchange Enrollment Agent or CEP Encryption certificate);
+  GetCACaps is said beside it. Its *Test* lists what GetCACert gives.
+
+Neither looks for the place's name among the certificate's names (a signing or RA certificate
+holds none) unless *Name the certificate must hold* is set. Both go every way a test goes:
+from acme, through a connector over SSH, or through the agent of a server with acme-agent - the
+agent then makes the one HTTP request (GET or POST, a path, an OCSP request of 16 KiB at most;
+the answer 2 MiB at most) to a place its policy allows a test of (`allow probe HOST:PORT`), and
+acme judges the answer. An agent older than 1.0.175 cannot: it is said.
+
+*Watch it* on a server's discovery picks the test of what was found: an Online Responder an
+OCSP test (port 80, `/ocsp`), NDES a SCEP test, Dovecot IMAP over TLS (993), OpenLDAP LDAP with
+StartTLS (389), LDAPS 636, SQL Server, RDP, WinRM 5986, Skype for Business SIP over TLS (5061),
+the web consoles their own ports (Proxmox 8006, PBS 8007, Cockpit 9090, Webmin 10000, Grafana
+3000, Tomcat 8443); the IIS Central Certificate Store none (nothing listens for its files).
 
 ## Settings of every test
 

@@ -2613,13 +2613,33 @@ def check_names(names):
     return out
 
 
-def make_key_csr(key_pem, names):
-    """A CSR of `key_pem` for the names (the first its common name), by openssl."""
+CSR_CN_RE = re.compile(r'[^\x00-\x1f\x7f/\\+=,<>;"#]{1,64}\Z')
+CSR_EKU_RE = re.compile(r'(?:[A-Za-z][A-Za-z0-9]{1,40}|[0-9]+(?:\.[0-9]+){2,30})\Z')
+
+
+def csr_extra(cn=None, eku=None):
+    """The common name and the extended key usages acme asks for (1.0.175: an OCSP signing
+    certificate called "OCSP", its usage OCSPSigning) - checked, as openssl arguments."""
+    out = []
+    cn = str(cn or '').strip()
+    if cn and (not CSR_CN_RE.match(cn) or cn != cn.strip()):
+        raise Refused('%r is not a common name this agent puts in a CSR (64 characters at most, '
+                      'none of / \\ + = , < > ; " #)' % cn[:80])
+    eku = [str(e).strip() for e in (eku or []) if str(e).strip()]
+    if len(eku) > 12 or any(not CSR_EKU_RE.match(e) for e in eku):
+        raise Refused('the extended key usages are names (OCSPSigning, serverAuth ...) or OIDs')
+    if eku:
+        out += ['-addext', 'extendedKeyUsage=%s' % ','.join(eku)]
+    return cn, out
+
+
+def make_key_csr(key_pem, names, cn=None, eku=None):
+    """A CSR of `key_pem` for the names (the first its common name, or `cn`), by openssl."""
     pairs = check_names(names)
     san = ','.join('%s:%s' % p for p in pairs)
-    cn = pairs[0][1]
-    return _openssl(['req', '-new', '-key', '/dev/stdin', '-subj', '/CN=%s' % cn,
-                     '-addext', 'subjectAltName=%s' % san], key_pem)
+    own, extra = csr_extra(cn, eku)
+    return _openssl(['req', '-new', '-key', '/dev/stdin', '-subj', '/CN=%s' % (own or pairs[0][1]),
+                     '-addext', 'subjectAltName=%s' % san] + extra, key_pem)
 
 
 def _p12_env(password):
@@ -3286,7 +3306,7 @@ class Root(object):
                 key, kept = cur, True
         if key is None:
             key = _openssl(['genpkey'] + KEY_TYPES[kt])
-        csr = make_key_csr(key, names)
+        csr = make_key_csr(key, names, args.get('cn'), args.get('eku'))
         _write(pending, key, 0o600)
         return {'ok': True, 'csr': csr, 'kept': kept, 'key_fp': spki_fp(key), 'policy_hash': h,
                 'said': ('the key in use kept (%s), a CSR of it' if kept else
@@ -5543,6 +5563,88 @@ def status_write(**kw):
         pass
 
 
+HTTP_PATH_RE = re.compile(r'/[\x21-\x7e]{0,2000}\Z')
+HTTP_HOST_RE = re.compile(r'(?:\[[0-9A-Fa-f:.]{2,45}\]|[A-Za-z0-9.-]{1,253})(?::[0-9]{1,5})?\Z')
+HTTP_CTYPES = ('', 'application/ocsp-request')
+HTTP_BODY_MOST = 16 * 1024
+HTTP_MOST = 2 * 1024 * 1024
+
+
+def probe_http(host, port, h, timeout=15):
+    """1.0.175: one HTTP request of a test (OCSP, SCEP) to a place the policy allows a test of
+    (allow probe HOST:PORT) - GET or POST, a path, an OCSP request at most 16 KiB; the answer
+    (2 MiB at most) back to acme, which judges it. TLS here is only the way there (https): not
+    verified, its certificate is not the one tested."""
+    method = str(h.get('method') or 'GET').upper()
+    path, ctype, hh = str(h.get('path') or ''), str(h.get('ctype') or ''), str(h.get('host') or '')
+    if method not in ('GET', 'POST') or not HTTP_PATH_RE.match(path) or \
+            ctype not in HTTP_CTYPES or not HTTP_HOST_RE.match(hh):
+        raise Refused('not an HTTP request a test sends (GET or POST, a path, an OCSP request)')
+    try:
+        body = base64.b64decode(str(h.get('body') or ''), validate=True)
+    except (ValueError, TypeError):
+        raise Refused('the body of the request is not base64')
+    if len(body) > HTTP_BODY_MOST or (body and method != 'POST'):
+        raise Refused('the body of the request is too long')
+    try:
+        timeout = max(2, min(PROBE_S, int(timeout or 15)))
+    except (TypeError, ValueError, OverflowError):
+        timeout = 15
+    head = ['%s %s HTTP/1.0' % (method, path), 'Host: %s' % hh, 'User-Agent: acme-check',
+            'Accept: */*', 'Connection: close']
+    if method == 'POST':
+        head += ['Content-Type: %s' % (ctype or 'application/octet-stream'),
+                 'Content-Length: %d' % len(body)]
+    req = ('\r\n'.join(head) + '\r\n\r\n').encode('ascii') + body
+    t0 = time.time()
+    try:
+        sock = socket.create_connection((host, port), timeout=timeout)
+    except OSError as e:
+        return {'ok': False, 'said': '%s:%d cannot be reached from here: %s' % (
+            host, port, e.strerror or e)}
+    try:
+        if h.get('tls'):
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            sock = ctx.wrap_socket(sock, server_hostname=hh.split(':')[0].strip('[]')
+                                   if not re.match(r'^[\d.\[\]:]+$', hh) else None)
+        sock.sendall(req)
+        data, until = b'', time.monotonic() + timeout * 2
+        while len(data) <= HTTP_MOST and time.monotonic() < until:
+            chunk = sock.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+            top, sep, rest = data.partition(b'\r\n\r\n')
+            cl = re.search(rb'(?im)^content-length:\s*(\d+)\s*$', top) if sep else None
+            if cl and len(rest) >= int(cl.group(1)):
+                break
+    except (OSError, ssl.SSLError) as e:
+        return {'ok': False, 'said': '%s:%d: %s' % (host, port, getattr(e, 'strerror', None)
+                                                    or e)}
+    finally:
+        try:
+            sock.close()
+        except OSError:
+            pass
+    top, sep, rest = data.partition(b'\r\n\r\n')
+    lines = top.decode('iso-8859-1', 'replace').splitlines()
+    m = re.match(r'HTTP/\d(?:\.\d)?\s+(\d{3})', lines[0] if lines else '')
+    if not m or not sep:
+        return {'ok': False, 'said': '%s:%d does not speak HTTP there' % (host, port)}
+    hdr = {}
+    for ln in lines[1:]:
+        k, _s, v = ln.partition(':')
+        hdr[k.strip().lower()] = v.strip()
+    return {'ok': True, 'http': {'status': int(m.group(1)),
+                                 'ctype': hdr.get('content-type', '').split(';')[0].strip()[:100],
+                                 'chunked': 'chunked' in hdr.get('transfer-encoding', '').lower(),
+                                 'body': _b64(rest[:HTTP_MOST])},
+            'ms': int((time.time() - t0) * 1000),
+            'said': '%s:%d answered HTTP %s' % (host, port, m.group(1))}
+
+
 def _probe_env():
     """What openssl s_client runs with (a test of what a place serves)."""
     return {'PATH': '/usr/bin:/bin:/usr/local/bin'}
@@ -5633,6 +5735,8 @@ class Net(object):
         """What host:port serves (root checked the policy allows a test of it): the chain it
         sent, by `openssl s_client` - TLS at once or after the protocol's STARTTLS."""
         host, port = got['dest']
+        if isinstance(args.get('http'), dict):
+            return probe_http(host, port, args['http'], args.get('timeout'))
         sni = str(args.get('sni') or '').strip().lower()
         if sni not in ('', '-') and not DNS_RE.match(sni):
             raise Refused('%r is not a name to ask for (SNI)' % sni[:80])
