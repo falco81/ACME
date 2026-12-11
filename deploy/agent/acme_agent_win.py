@@ -95,7 +95,8 @@ POLICY_HEAD_WIN = """# C:\\ProgramData\\acme-agent\\etc\\policy - what acme may 
 #   allow role adfs | role sql | ... | role ccs path=\\\\fs\\ccs   a Windows role of the deployments
 #   allow key-read "NT SERVICE\\MyService"        an account given read on the private key
 #   allow adcs "HOST\\CA Name" template=A,B      certificates of those templates from that CA,
-#                                                asked as this computer (template=*: any of it)
+#                                                asked as this computer (template=*: any of it;
+#                                                template=-: none - a standalone CA, 1.0.165)
 #   allow adcs-read                              the CAs of the domain and their templates listed
 #   allow from ADDRESS[/BITS]                    passive: acme only from there
 #   allow probe HOST:PORT | allow probe local    a test of what HOST:PORT serves, from here
@@ -3041,7 +3042,7 @@ def policy_words(words):
         if what == 'adcs':
             if not rest:
                 raise SystemExit('acme-agent allow adcs "HOST\\CA Name" template=NAME,NAME '
-                                 '(or template=*)')
+                                 '(or template=*; template=- for a standalone CA)')
             return 'allow %s' % A._wincert().adcs_line(A._wincert().adcs_entry(rest, A))
         if what == 'adcs-read':
             return 'allow adcs-read'
@@ -3102,11 +3103,15 @@ def adcs_edit(add, words):
     else:
         if have is None:
             raise SystemExit('acme-agent: no such entry in the policy: adcs %s' % entry['ca'])
-        if entry['templates'] is None or entry['templates'] == ['*']:
+        if entry['templates'] is None:
             now = None
+        elif entry['templates'] == ['*']:
+            # template=- kept (1.0.165): no template is not one of "any template"
+            now = {'ca': have['ca'], 'templates': [wc.ADCS_NONE]} \
+                if wc.ADCS_NONE in have['templates'] else None
         else:
             gone = [t.lower() for t in entry['templates']]
-            if have['templates'] == ['*']:
+            if have['templates'] == ['*'] and gone != [wc.ADCS_NONE]:
                 raise SystemExit('acme-agent: %s allows any template (template=*): take the '
                                  'whole line away (acme-agent deny adcs %s) and allow the ones '
                                  'wanted' % (have['ca'], cmd_q(have['ca'])))

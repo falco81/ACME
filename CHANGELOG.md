@@ -6,6 +6,8 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.165 - not released
 
+- Microsoft AD CS: a **standalone CA** (no Active Directory, no templates - e.g. on a server outside the domain) in all three sources - Web Enrollment, RPC and through acme-agent. *Kind of CA* → *Standalone CA*: no template asked for, the request sent without the `CertificateTemplate` attribute (the other attributes still go), a waiting request fetched later as before. Through the agent its policy allows it with `acme-agent allow adcs "HOST\CA Name" template=-` (the policy designer and the agent's card know it; `*` does not include it), and *Test* asks the CA what kind it is. Enterprise CAs and every source saved before work as they did. Asking a standalone CA for its templates now says why it has none (0x8007054b).
+
 - Docs: the three Microsoft CA modules no longer ask for *Keep the key* on certificates whose template needs a certificate manager's approval - the request waiting at the CA has been kept by the certificate with its own key since 1.0.80.
 
 ## 1.0.164 - 2026-12-03

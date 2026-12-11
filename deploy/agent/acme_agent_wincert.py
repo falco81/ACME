@@ -1272,6 +1272,9 @@ def keygen_check(A, pol):
 #
 #   allow adcs "HOST\CA Name" template=WebServer,WebServer2     that CA, those templates
 #   allow adcs "HOST\CA Name" template=*                        that CA, any template it offers
+#   allow adcs "HOST\CA Name" template=-                        that CA without a template - a
+#                                                               standalone CA (1.0.165; beside
+#                                                               names or * too: template=*,-)
 #   allow adcs-read                                             list every CA and its templates
 #
 # A job names its action: submit {ca, template, csr, san_attr}, retrieve {ca, template, req_id},
@@ -1282,7 +1285,14 @@ def keygen_check(A, pol):
 # its text.
 ADCS_CA_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}\\[^\x00-\x1f\x7f"\\/:*?<>|]{1,128}\Z')
 ADCS_TEMPLATE_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _.()-]{0,63}\Z')
-ADCS_ACTIONS = ('submit', 'retrieve', 'templates', 'cas')
+ADCS_ACTIONS = ('submit', 'retrieve', 'templates', 'cas', 'ping')
+# No template (1.0.165): a standalone CA - one not in Active Directory, on a server of no domain
+# or of one - has no templates; its requests go without the CertificateTemplate attribute. In the
+# policy it is template=- (a name no template can have), asked for by acme as template "-".
+ADCS_NONE = '-'
+# the CA's types (CR_PROP_CATYPE, certsrv.h ENUM_CATYPES)
+ADCS_CATYPES = {0: 'enterprise root', 1: 'enterprise subordinate', 3: 'standalone root',
+                4: 'standalone subordinate'}
 ADCS_CSR_MOST = 16 * 1024
 ADCS_TIMEOUT = 120
 # the CA's dispositions (CR_DISP_*, certcli.h)
@@ -1304,6 +1314,8 @@ def adcs_ca(text, A=None):
 
 def adcs_template(text, A=None):
     t = str(text or '').strip()
+    if t == ADCS_NONE:
+        return t                            # no template: a standalone CA (1.0.165)
     if not ADCS_TEMPLATE_RE.match(t):
         err = '%r is not the name of a template (its name, not its display name: WebServer)' \
               % t[:80]
@@ -1327,16 +1339,22 @@ def adcs_entry(rest, A):
     """The words after `allow adcs` -> {'ca', 'templates'} (a line a CA, template= needed)."""
     kv, rest = A._kv(rest, ('template',))
     if len(rest) != 1 or not kv.get('template'):
-        raise A.Refused('allow adcs "HOST\\CA Name" template=NAME,NAME (or template=*)')
+        raise A.Refused('allow adcs "HOST\\CA Name" template=NAME,NAME (or template=*; '
+                        'template=- for a standalone CA, which has no templates)')
     ca = adcs_ca(rest[0], A)
     names = [x.strip() for x in kv['template'].split(',') if x.strip()]
     if not names:
         raise A.Refused('template= names a template or more (template=WebServer,WebServer2) or '
                         'is * (any template of the CA)')
+    none = [ADCS_NONE] if ADCS_NONE in names else []
+    names = [n for n in names if n != ADCS_NONE]
+    if not names:
+        return {'ca': ca, 'templates': none}
     if '*' in names:
         if len(names) > 1:
-            raise A.Refused('template=* is any template of the CA - no names beside it')
-        return {'ca': ca, 'templates': ['*']}
+            raise A.Refused('template=* is any template of the CA - no names beside it (only - '
+                            'for no template)')
+        return {'ca': ca, 'templates': ['*'] + none}
     out = []
     for n in names:
         n = adcs_template(n, A)
@@ -1344,7 +1362,7 @@ def adcs_entry(rest, A):
             out.append(n)
     if len(out) > 64:
         raise A.Refused('template= names 64 templates at most')
-    return {'ca': ca, 'templates': out}
+    return {'ca': ca, 'templates': out + none}
 
 
 def adcs_add(pol, entry):
@@ -1353,7 +1371,9 @@ def adcs_add(pol, entry):
     for x in have:
         if x['ca'].lower() == entry['ca'].lower():
             if '*' in x['templates'] or '*' in entry['templates']:
-                x['templates'] = ['*']
+                # no template (-) kept beside * (1.0.165): it is not one of the CA's templates
+                x['templates'] = ['*'] + ([ADCS_NONE] if ADCS_NONE in x['templates'] +
+                                          entry['templates'] else [])
             else:
                 for t in entry['templates']:
                     if t.lower() not in [y.lower() for y in x['templates']]:
@@ -1391,6 +1411,8 @@ def adcs_allowed(pol, ca, template=None):
         return False
     if template is None:
         return True
+    if str(template) in ('', ADCS_NONE):
+        return ADCS_NONE in rule['templates']   # no template: only template=- (1.0.165)
     return '*' in rule['templates'] or str(template).lower() in [
         t.lower() for t in rule['templates']]
 
@@ -1405,18 +1427,21 @@ def adcs_needs(pol, args):
             return []
         return [{'kind': 'adcs-read', 'what': 'the list of the CAs of the domain',
                  'allow': 'acme-agent allow adcs-read'}]
-    if act == 'templates':
+    if act in ('templates', 'ping'):
         if pol_adcs_read(pol) or adcs_rule(pol, ca):
             return []
-        return [{'kind': 'adcs-read', 'what': 'the templates of the CA %s' % ca,
+        return [{'kind': 'adcs-read', 'what': 'the templates of the CA %s' % ca if
+                 act == 'templates' else 'the CA %s asked whether it answers' % ca,
                  'allow': 'acme-agent allow adcs-read'}]
-    template = str((args or {}).get('template') or '')
+    template = str((args or {}).get('template') or '') or ADCS_NONE
     if adcs_allowed(pol, ca, template):
         return []
     rule = adcs_rule(pol, ca)
     want = (list(rule['templates']) + [template]) if rule else [template]
-    return [{'kind': 'adcs', 'what': 'a certificate of the template %s from the CA %s' % (
-        template, ca), 'allow': allow_adcs_words(ca, want)}]
+    return [{'kind': 'adcs', 'what': ('a certificate without a template (a standalone CA) from '
+                                      'the CA %s' % ca) if template == ADCS_NONE else
+             'a certificate of the template %s from the CA %s' % (template, ca),
+             'allow': allow_adcs_words(ca, want)}]
 
 
 ADCS_PS = r"""$ErrorActionPreference = 'Stop'
@@ -1439,6 +1464,10 @@ try {
                   server = [string]$c.GetField('Server') }
     }
     $out.cas = $list
+  } elseif ($j.action -eq 'ping') {
+    # CR_PROP_CATYPE (0x0a), PROPTYPE_LONG: 0/1 enterprise, 3/4 standalone (1.0.165)
+    $r = New-Object -ComObject CertificateAuthority.Request
+    $out.catype = [int]$r.GetCAProperty([string]$j.ca, 0x0a, 0, 1, 0)
   } elseif ($j.action -eq 'templates') {
     $r = New-Object -ComObject CertificateAuthority.Request
     # CR_PROP_TEMPLATES (0x1d), PROPTYPE_STRING: "name`noid`n" a template - a template of
@@ -1506,6 +1535,8 @@ ADCS_CODES = {
     '0x80094011': 'the CA needs a certificate manager to approve the request',
     '0x80070057': 'the CA did not take the request as it was sent',
     '0x800b0110': 'the certificate is not for that purpose',
+    '0x8007054b': 'no domain can be reached (a standalone CA, not in Active Directory, has no '
+                  'templates - set the source to a standalone CA)',
 }
 
 
@@ -1552,7 +1583,8 @@ def adcs_csr_names(A, csr):
 
 
 def adcs_attrib(A, template, csr, san_attr):
-    attrs = ['CertificateTemplate:%s' % template]
+    # no template (1.0.165): a standalone CA takes the request as it is
+    attrs = [] if template == ADCS_NONE else ['CertificateTemplate:%s' % template]
     names = adcs_csr_names(A, csr)
     if san_attr:
         if not names:
@@ -1611,7 +1643,8 @@ def adcs(A, pol, args):
     except (TypeError, ValueError):
         timeout = ADCS_TIMEOUT
     ca = adcs_ca(args.get('ca'), A) if act != 'cas' else ''
-    template = adcs_template(args.get('template'), A) if act in ('submit', 'retrieve') else ''
+    template = adcs_template(args.get('template') or (ADCS_NONE if args.get('standalone') else ''),
+                             A) if act in ('submit', 'retrieve') else ''
     needs = adcs_needs(pol, {'action': act, 'ca': ca, 'template': template})
     if needs:
         raise A.Refused('not allowed by the policy of this machine: %s' % needs[0]['what'], needs)
@@ -1635,6 +1668,16 @@ def adcs(A, pol, args):
                         'allowed': list(rule['templates']) if rule else []})
         return {'ok': True, 'adcs': {'action': 'cas', 'cas': cas},
                 'said': '%d CA%s' % (len(cas), '' if len(cas) == 1 else 's')}
+    if act == 'ping':
+        got = adcs_run(A, {'action': 'ping', 'ca': ca}, timeout)
+        if got.get('error'):
+            raise A.Refused('the CA %s does not answer: %s' % (ca, adcs_said(got)))
+        try:
+            kind = ADCS_CATYPES.get(int(got.get('catype')), 'of type %s' % got.get('catype'))
+        except (TypeError, ValueError):
+            kind = 'of an unknown type'
+        return {'ok': True, 'adcs': {'action': 'ping', 'ca': ca, 'state': kind},
+                'said': 'the CA %s answers: a %s CA' % (ca, kind)}
     if act == 'templates':
         got = adcs_run(A, {'action': 'templates', 'ca': ca}, timeout)
         if got.get('error'):

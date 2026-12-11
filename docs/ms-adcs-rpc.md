@@ -79,6 +79,26 @@ as an address, no AES key for the account, no such service name, the CA refusing
 Kerberos. A wrong password, a locked account or **a clock off by more than five
 minutes** are not hidden behind NTLM - they are said as they are.
 
+### A standalone CA (1.0.165)
+
+A CA not in Active Directory - *Standalone* in `certutil -cainfo`, often on a server of no
+domain - has no templates. Set **Kind of CA** to *Standalone CA*: the *Template* field goes
+away and the request goes without the `CertificateTemplate` attribute (the lines of *More
+attributes* are still sent).
+
+- **Signing in**: on a server of no domain there is no Kerberos - *Signing in*: **NTLM (v2)
+  only**, *User* `SERVER\acme` (an account of the CA server), *Domain* empty. The account
+  needs *Request Certificates* on the CA (CA → Properties → Security).
+- **Its requests wait for a certificate manager** unless the CA is set to issue at once
+  (CA → Properties → Policy Module → Properties: *Follow the settings in the certificate
+  template, if applicable. Otherwise, automatically issue the certificate*). Waiting ones are
+  fetched at the later tries, as with a template that needs approval.
+- **The names** come from the request: acme's CSR carries them in its subjectAltName
+  extension, which a standalone CA takes as it is. A CA set to take names only from the
+  attributes (`certutil -setreg policy\EditFlags +EDITF_ATTRIBUTESUBJECTALTNAME2`) is sent
+  them as an attribute too: a line `SAN:dns=www.example.com&dns=api.example.com` in *More attributes*.
+- A certificate's own template (its profile) is not used - the job says so.
+
 ## On the Windows side
 
 1. **A service account**, e.g. `svc-acme` - a normal domain user. For Kerberos it

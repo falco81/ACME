@@ -36,6 +36,26 @@ always encrypted (packet privacy): no IIS, no Web Enrollment, nothing installed 
    new one.
 4. The certificate is checked to be for the request's key before it is taken.
 
+## A standalone CA (1.0.165)
+
+A CA not in Active Directory - *Standalone* in `certutil -cainfo`, often on a server of no
+domain - has no templates. Set **Kind of CA** to *Standalone CA*: the *Template* field goes
+away and the request goes without the `CertificateTemplate` attribute (the lines of *More
+attributes* are still sent).
+
+- **Signing in**: an account of the CA server itself where it is in no domain -
+  *User* `SERVER\acme` (or *Domain* the server's name), NTLM or Basic over HTTPS; its rights
+  on the CA: *Request Certificates* (CA → Properties → Security).
+- **Its requests wait for a certificate manager** unless the CA is set to issue at once
+  (CA → Properties → Policy Module → Properties: *Follow the settings in the certificate
+  template, if applicable. Otherwise, automatically issue the certificate*). Waiting ones are
+  fetched at the later tries, as with a template that needs approval.
+- **The names** come from the request: acme's CSR carries them in its subjectAltName
+  extension, which a standalone CA takes as it is. A CA set to take names only from the
+  attributes (`certutil -setreg policy\EditFlags +EDITF_ATTRIBUTESUBJECTALTNAME2`) is sent
+  them as an attribute too: a line `SAN:dns=www.example.com&dns=api.example.com` in *More attributes*.
+- A certificate's own template (its profile) is not used - the job says so.
+
 ## Signing in
 
 | Way | IIS (Default Web Site → CertSrv → Authentication) |

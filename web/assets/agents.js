@@ -1516,8 +1516,11 @@ function policyView(pol, at) {
     if (x.read) return line('every CA of the domain and its templates listed (read-only)', '');
     var r = line('', String(x.ca || ''));
     var m = el('span', 'ag-pol-m');
-    if (arr(x.templates)[0] === '*') m.appendChild(el('span', 'small', 'any template'));
-    else m.appendChild(mono(arr(x.templates).join(', ')));
+    var named = arr(x.templates).filter(function (t) { return t !== '-'; });
+    if (named[0] === '*') m.appendChild(el('span', 'small', 'any template'));
+    else if (named.length) m.appendChild(mono(named.join(', ')));
+    /* template=- (1.0.165): no template - a standalone CA */
+    if (arr(x.templates).indexOf('-') >= 0) m.appendChild(el('span', 'small', (named.length ? ' · ' : '') + 'without a template (standalone CA)'));
     r.appendChild(m);
     return r;
   });

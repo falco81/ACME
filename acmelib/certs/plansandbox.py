@@ -1997,6 +1997,9 @@ class PlanContext(object):
             return {'ok': True, 'adcs': {'action': 'cas', 'cas': []}}
         if act == 'templates':
             return {'ok': True, 'adcs': {'action': 'templates', 'templates': []}}
+        if act == 'ping':
+            return {'ok': True, 'adcs': {'action': 'ping', 'ca': str(args.get('ca') or ''),
+                                         'state': 'standalone root'}}
         issued = getattr(self.answers, 'issued', None) or {}
         import base64
         from acmelib.certs import pki

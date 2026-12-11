@@ -831,6 +831,8 @@ class MockAdcs(object):
         self.reqs = {}             # id -> {'csr':, 'state':, 'cert':}
         self.n = 10
         self.connections = 0
+        self.standalone = False
+        self.attribs = None
         self.server = Server(self._handler())
         self.base = self.server.base
 
@@ -924,6 +926,7 @@ class MockAdcs(object):
                 form = dict(urllib.parse.parse_qsl(self.body().decode()))
                 if self.path != '/certsrv/certfnsh.asp':
                     return self.send(404, 'no', 'text/html')
+                app.attribs = form.get('CertAttrib', '')
                 tmpl = re.search(r'CertificateTemplate:(\S+)', form.get('CertAttrib', ''))
                 tmpl = tmpl.group(1) if tmpl else ''
                 app.n += 1
@@ -934,7 +937,8 @@ class MockAdcs(object):
                     app.approve(rid)
                     return self.send(200, '<html>Certificate Issued <a href="certnew.cer?ReqID=%s&amp;Enc=b64">'
                                           'Download</a></html>' % rid, 'text/html')
-                if tmpl == 'Approve':
+                if tmpl == 'Approve' or (not tmpl and app.standalone):
+                    # a standalone CA (1.0.165): no template, held for a manager by default
                     app.reqs[rid] = {'csr': csr, 'state': 'pending'}
                     return self.send(200, '<html><P>Your certificate request has been received. However, you '
                                           'must wait for an administrator to issue the certificate you '
@@ -1037,6 +1041,40 @@ class TestMsAdcs(unittest.TestCase):
                 self.issuer(ca, template='Nope').issue(self.req())
             self.assertIn('does not offer this template', str(cm.exception))
             self.assertFalse(cm.exception.retry)
+        finally:
+            ca.close()
+
+
+    def test_standalone_ca(self):
+        """A standalone CA (1.0.165): the request with no CertificateTemplate - the other
+        attributes still sent; held for a manager, fetched once approved; no template list."""
+        ca = MockAdcs('ntlm')
+        ca.standalone = True
+        try:
+            r = self.req()
+            r.profile = {'template': 'WebServer'}       # a certificate's own: not used
+            iss = self.issuer(ca, ca_kind='standalone', template='',
+                              attributes=['SAN:dns=web01.example.local'])
+            with self.assertRaises(PluginError) as cm:
+                iss.issue(r)
+            self.assertTrue(cm.exception.retry)
+            self.assertEqual(ca.attribs, 'SAN:dns=web01.example.local')
+            rid = str(ca.n)
+            ca.approve(rid)
+            got = iss.issue(r)
+            self.assertEqual(got.info['req_id'], rid)
+            self.assertEqual(ca.n, int(rid))
+            words = ' '.join(str(x) for x in self.ctx.steps)
+            self.assertIn('a standalone CA, no template', words)
+            with self.assertRaises(PluginError) as cm:
+                iss.catalog('templates')
+            self.assertIn('no templates', str(cm.exception))
+            f = [x for x in MsAdcsIssuer.fields if x['key'] == 'template'][0]
+            self.assertEqual(f['show_if'], {'ca_kind': ['enterprise', '']})
+            # an enterprise source as before: its template sent
+            ca.standalone = False
+            self.issuer(ca).issue(self.req())
+            self.assertEqual(ca.attribs, 'CertificateTemplate:WebServer')
         finally:
             ca.close()
 

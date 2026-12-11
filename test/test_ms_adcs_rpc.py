@@ -991,6 +991,37 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(got.key_pem, req.key_pem)
         self.assertFalse([k for k in ctx.kv if k.startswith('ms_adcs_rpc-pending:')])
 
+    def test_standalone_ca(self):
+        """A standalone CA (1.0.165): signed in with NTLM, the request sent with no
+        CertificateTemplate - only the attributes set; held, then retrieved."""
+        self.ca.mode = 'pending'
+        iss, ctx = self.issuer(ca_kind='standalone', template='', auth='ntlm', realm='',
+                               kdc='', attributes=['SAN:dns=www.example.local'])
+        req = make_req()
+        req.profile = {'template': 'OtherTemplate'}     # not used: a standalone CA
+        with self.assertRaises(PluginError) as e:
+            iss.issue(req)
+        self.assertTrue(e.exception.retry)
+        call = self.ca.calls[0]
+        self.assertEqual((call['flags'], call['ca'], call['attribs']),
+                         (0x100, CA_NAME, 'SAN:dns=www.example.local'))
+        self.assertEqual(self.ca.binds, [10])
+        said = ' | '.join(w for _l, w in ctx.steps)
+        self.assertIn('a standalone CA, no template', said)
+        self.assertIn('template OtherTemplate is not used', said)
+        self.ca.mode = 'issue'
+        got = M.MsAdcsRpcIssuer(iss.config, ctx).issue(make_req())
+        self.assertEqual(self.ca.calls[-1]['id'], 77)
+        self.assertEqual(got.key_pem, req.key_pem)
+        # none at all: an empty attribute block
+        self.ca.calls = []
+        iss, ctx = self.issuer(ca_kind='standalone', template='', auth='ntlm')
+        iss.issue(make_req())
+        self.assertEqual(self.ca.calls[0]['attribs'], '')
+        f = [x for x in M.MsAdcsRpcIssuer.fields if x['key'] == 'template'][0]
+        self.assertEqual(f['show_if'], {'ca_kind': ['enterprise', '']})
+        self.assertFalse(iss._shown('template'))
+
     def test_denied(self):
         self.ca.mode = 'deny'
         iss, ctx = self.issuer()
@@ -1157,6 +1188,16 @@ class EndToEnd(unittest.TestCase):
 class WhatHappens(unittest.TestCase):
     """The run plan: the conversation written down step by step, nothing connected, no
     secret in it."""
+    def test_plan_standalone(self):
+        iss = M.MsAdcsRpcIssuer({'host': 'ca01.example.local', 'ca_name': CA_NAME,
+                                 'ca_kind': 'standalone', 'auth': 'ntlm', 'user': 'CA01\\acme',
+                                 'password': PASSWORD}, Ctx())
+        last = iss._plan_steps(make_req(), '')['steps'][-1]
+        self.assertEqual(last['words'], 'Sends the request to the standalone CA {0}, without '
+                                        'a template')
+        self.assertEqual(last['args'], [CA_NAME])
+        self.assertIn(['Attributes', 'none'], last['pairs'])
+
     def test_plan(self):
         from acmelib.certs import runplan as RP
         from acmelib.certs import plansources as PS

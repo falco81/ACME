@@ -108,7 +108,16 @@ class MsAdcsRpcIssuer(Issuer):
         field('ca_name', 'CA name', 'text', required=True, placeholder='EXAMPLE-CA01-CA',
               help='The CA\'s own name: certutil -config shows "server\\CA name" - the part after '
                    'the backslash.'),
+        field('ca_kind', 'Kind of CA', 'select', default='enterprise',
+              options=[['enterprise', 'Enterprise CA (in Active Directory, with templates)'],
+                       ['standalone', 'Standalone CA (no templates - e.g. on a server outside '
+                                      'the domain)']],
+              help='Enterprise: the CA of the domain, its templates. Standalone: a CA without '
+                   'templates - the request goes as it is, its names and extensions taken from '
+                   'it. On a server of no domain sign in with NTLM as an account of that server '
+                   '(SERVER\\user) with Request Certificates on the CA.'),
         field('template', 'Template', 'text', required=True, placeholder='WebServer',
+              show_if={'ca_kind': ['enterprise', '']},
               help='The template\'s name (not its display name): WebServer, or a copy of it, '
                    'published on the CA.'),
         field('auth', 'Signing in', 'select', default='kerberos_only',
@@ -404,7 +413,16 @@ class MsAdcsRpcIssuer(Issuer):
         return 'the CA answers at %s - ICertPassage bound, no certificate asked for' % how
 
     # -- a certificate -----------------------------------------------------------------
+    def _standalone(self):
+        return str(self.c('ca_kind') or 'enterprise') == 'standalone'
+
     def _template(self, req):
+        if self._standalone():
+            # no template (1.0.165): a standalone CA takes the request as it is
+            if req is not None and str((req.profile or {}).get('template') or '').strip():
+                self._say('the certificate\'s template %s is not used: the CA is a standalone '
+                          'one' % req.profile.get('template'), 'warn')
+            return ''
         t = str((req.profile or {}).get('template') or self.c('template') or '').strip()
         if not t:
             raise PluginError('set the template', retry=False)
@@ -416,7 +434,7 @@ class MsAdcsRpcIssuer(Issuer):
         return t
 
     def _attributes(self, template):
-        attrs = ['CertificateTemplate:%s' % template]
+        attrs = ['CertificateTemplate:%s' % template] if template else []
         more = self.c('attributes') or []
         if isinstance(more, str):
             more = more.splitlines()
@@ -452,7 +470,9 @@ class MsAdcsRpcIssuer(Issuer):
                 res = self._call(c, 0, ca, req_id, [], b'')
             else:
                 csr = sc.csr_der(req)
-                self._say('the request goes to the CA %s (template %s)' % (ca, template))
+                self._say('the request goes to the CA %s (template %s)' % (ca, template)
+                          if template else 'the request goes to the CA %s (a standalone CA, no '
+                          'template)' % ca)
                 res = self._call(c, R.CR_IN_PKCS10, ca, 0, self._attributes(template), csr)
         finally:
             c.close()
@@ -621,12 +641,14 @@ class MsAdcsRpcIssuer(Issuer):
             csr = sc.csr_der(req) if req is not None else b''
             spki = der.csr_spki(csr) if csr else b''
             steps.append({'kind': 'call', 'words': 'Sends the request to the CA {0} with the '
-                                                   'template {1}',
-                          'args': [ca, template],
+                                                   'template {1}' if template else
+                          'Sends the request to the standalone CA {0}, without a template',
+                          'args': [ca, template] if template else [ca],
                           'pairs': [['Call', 'CertServerRequest (opnum 0), encrypted'],
                                     ['CA', ca],
                                     ['Flags', 'CR_IN_PKCS10 (0x100)'],
-                                    ['Attributes', '\n'.join(self._attributes(template))],
+                                    ['Attributes', '\n'.join(self._attributes(template)) or
+                                     'none'],
                                     ['Request', 'the CSR, %d bytes (DER); its key: sha256 %s' % (
                                         len(csr), hashlib.sha256(spki).hexdigest()[:16])],
                                     ['Answer', 'issued (3): the certificate and its chain '

@@ -12,7 +12,14 @@ acme holds no credential of the domain at all: no user, no password, no client c
 the agent may ask the CA for is its own policy's word (deploy/agent/acme_agent_wincert.py):
 
     allow adcs "HOST\\CA Name" template=WebServer,WebServer2     (template=* any template)
+    allow adcs "HOST\\CA Name" template=-                       no template: a standalone CA
     allow adcs-read                                             the lists, of every CA
+
+A standalone CA (1.0.165) - one not in Active Directory, without templates (Kind of CA:
+Standalone) - is sent the request with no CertificateTemplate attribute: it takes the names and
+extensions of the CSR, and holds the request for a certificate manager unless it is set to issue
+at once. Its agent is best the CA server itself (a server of no domain cannot sign in a computer
+account elsewhere).
 
 A request the template holds for a certificate manager (pending) is remembered - its request id,
 the key and the CSR, as ms_adcs keeps them - and asked for again at the next tries (retrieve);
@@ -31,6 +38,9 @@ from acmelib.plugins.issuers import _scep_pkcs7 as der
 
 CA_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}\\[^\x00-\x1f\x7f"\\/:*?<>|]{1,128}\Z')
 TEMPLATE_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _.()-]{0,63}\Z')
+NO_TEMPLATE = '-'               # a standalone CA (1.0.165): the policy's template=-
+CA_KINDS = [['enterprise', 'Enterprise CA (in Active Directory, with templates)'],
+            ['standalone', 'Standalone CA (no templates - e.g. on a server outside the domain)']]
 
 
 class MsAdcsAgentIssuer(Issuer):
@@ -52,12 +62,18 @@ class MsAdcsAgentIssuer(Issuer):
               help='A member server of the domain whose acme-agent submits the requests '
                    '(Targets: Windows server with acme-agent). Its computer account needs '
                    'Read and Enroll on the template and Request Certificates on the CA.'),
+        field('ca_kind', 'Kind of CA', 'select', default='enterprise', options=CA_KINDS,
+              help='Enterprise: the CA of the domain, its templates (certutil -cainfo says '
+                   '"Enterprise"). Standalone: a CA without templates - the request goes as it '
+                   'is, its names and extensions taken from it; the agent\'s policy allows it '
+                   'with template=- (acme-agent allow adcs "HOST\\CA Name" template=-).'),
         field('ca', 'Certification authority', 'catalog', catalog='cas', required=True,
               depends=['agent'], placeholder='ca01.example.local\\Example Issuing CA',
               help='The CA\'s config string: its server, a backslash, its name. Load the list: '
                    'the CAs of the domain the agent may name (allow adcs, allow adcs-read).'),
         field('template', 'Template', 'catalog', catalog='templates', required=True,
               depends=['agent', 'ca'], placeholder='WebServer',
+              show_if={'ca_kind': ['enterprise', '']},
               help='The template\'s name (not its display name). Load the list: the templates '
                    'the CA offers, as the agent reads them; its policy allows them by '
                    'name (allow adcs ... template=).'),
@@ -121,7 +137,12 @@ class MsAdcsAgentIssuer(Issuer):
                               retry=False)
         return ca
 
+    def _standalone(self):
+        return str(self.c('ca_kind') or 'enterprise') == 'standalone'
+
     def _template(self, req=None):
+        if self._standalone():
+            return NO_TEMPLATE                      # no template: a standalone CA (1.0.165)
         t = str(((req.profile or {}) if req is not None else {}).get('template') or
                 self.c('template') or '').strip()
         if not t:
@@ -155,6 +176,10 @@ class MsAdcsAgentIssuer(Issuer):
                 said += ' - allow it on %s (an elevated prompt): %s' % (name, '; '.join(allow))
             elif 'not an operation' in said:
                 said += ' - the agent of %s is older than 1.0.125: update it' % name
+            elif ('not an action of adcs' in said or "'-' is not the name of a template" in said) \
+                    and self._standalone():
+                said += ' - the agent of %s is older than 1.0.165, which asks a standalone CA: ' \
+                        'update it' % name
             raise PluginError(said, retry=not got.get('refused'))
         a = got.get('adcs')
         if not isinstance(a, dict):
@@ -164,6 +189,14 @@ class MsAdcsAgentIssuer(Issuer):
 
     def test(self):
         ca = self._ca()
+        if self._standalone():
+            # no templates to list (1.0.165): the CA asked what it is
+            a = self._call({'action': 'ping', 'ca': ca})
+            kind = str(a.get('state') or '')
+            words = 'the agent of %s reaches %s: a %s CA' % (self._agent(), ca, kind or '?')
+            if kind.startswith('enterprise'):
+                words += ' - set the kind of CA to Enterprise and choose its template'
+            return words
         a = self._call({'action': 'templates', 'ca': ca})
         ts = a.get('templates') or []
         mine = str(self.c('template') or '').strip()
@@ -200,6 +233,9 @@ class MsAdcsAgentIssuer(Issuer):
             return {'options': opts, 'said': '%d CA%s the agent of %s lists' % (
                 len(opts), '' if len(opts) == 1 else 's', self._agent())}
         if key == 'templates':
+            if self._standalone():
+                raise PluginError('a standalone CA has no templates - none is needed',
+                                  retry=False)
             a = self._call({'action': 'templates', 'ca': self._ca()})
             opts = []
             for t in a.get('templates') or []:
@@ -232,8 +268,15 @@ class MsAdcsAgentIssuer(Issuer):
                 name))
             a = self._call({'action': 'retrieve', 'ca': ca, 'template': template, 'req_id': rid})
         else:
-            self._say('the agent of %s submits the request to %s (template %s)' % (
-                name, ca, template))
+            if template == NO_TEMPLATE:
+                if str((req.profile or {}).get('template') or '').strip():
+                    self._say('the certificate\'s template %s is not used: %s is a standalone CA'
+                              % (req.profile.get('template'), ca), 'warn')
+                self._say('the agent of %s submits the request to %s (a standalone CA, no '
+                          'template)' % (name, ca))
+            else:
+                self._say('the agent of %s submits the request to %s (template %s)' % (
+                    name, ca, template))
             a = self._call({'action': 'submit', 'ca': ca, 'template': template,
                             'csr': req.csr_pem, 'san_attr': bool(self.c('san_attr'))})
             rid = str(a.get('req_id') or '')

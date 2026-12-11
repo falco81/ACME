@@ -300,8 +300,17 @@ class MsAdcsIssuer(Issuer):
         field('url', 'Web Enrollment address', 'text', required=True,
               placeholder='https://ca01.example.local/certsrv',
               help='The CA\'s IIS with Web Enrollment (/certsrv is added when missing).'),
+        field('ca_kind', 'Kind of CA', 'select', default='enterprise',
+              options=[['enterprise', 'Enterprise CA (in Active Directory, with templates)'],
+                       ['standalone', 'Standalone CA (no templates - e.g. on a server outside '
+                                      'the domain)']],
+              help='Enterprise: the CA of the domain, its templates. Standalone: a CA without '
+                   'templates - the request goes as it is, its names and extensions taken from '
+                   'it; sign in with an account of the CA server itself (SERVER\\user) where '
+                   'it is in no domain.'),
         field('template', 'Template', 'catalog', catalog='templates', required=True,
               placeholder='WebServer', depends=['url', 'user', 'password'],
+              show_if={'ca_kind': ['enterprise', '']},
               help='The template\'s name (not its display name): WebServer, or a copy of it. '
                    'Load the list: the templates this CA offers the user on its Web '
                    'Enrollment page; one not listed there (e.g. of schema 3) can be typed.'),
@@ -390,6 +399,9 @@ class MsAdcsIssuer(Issuer):
         except Exception:                           # noqa: BLE001
             pass
 
+    def _standalone(self):
+        return str(self.c('ca_kind') or 'enterprise') == 'standalone'
+
     def _slot(self, req):
         spki = der.csr_spki(req.csr_der)
         return 'ms_adcs-pending:%s:%s' % (hashlib.sha256(self._base().encode()).hexdigest()[:16],
@@ -429,6 +441,8 @@ class MsAdcsIssuer(Issuer):
         as Certipy reads it, github.com/ly4k/Certipy pull 143). Read-only."""
         if key != 'templates':
             raise PluginError('there is no list called %s here' % key, retry=False)
+        if self._standalone():
+            raise PluginError('a standalone CA has no templates - none is needed', retry=False)
         h = self._http()
         try:
             status, _hd, data = h.request('GET', '/certrqxt.asp')
@@ -459,9 +473,16 @@ class MsAdcsIssuer(Issuer):
     def issue(self, req):
         if not req.csr_pem:
             raise PluginError('there is no request (CSR) to send to the CA', retry=False)
-        template = str((req.profile or {}).get('template') or self.c('template') or '').strip()
-        if not template:
-            raise PluginError('set the template', retry=False)
+        if self._standalone():
+            # no template (1.0.165): a standalone CA takes the request as it is
+            if str((req.profile or {}).get('template') or '').strip():
+                self._say('the certificate\'s template %s is not used: the CA is a standalone '
+                          'one' % req.profile.get('template'), 'warn')
+            template = ''
+        else:
+            template = str((req.profile or {}).get('template') or self.c('template') or '').strip()
+            if not template:
+                raise PluginError('set the template', retry=False)
         # Kept by the certificate (and its key type), with the request's key and CSR (1.0.80):
         # kept by the key, a renewal - a new key each try - never found the request waiting
         # for approval, filed a new one each time, and an approved one was never fetched
@@ -507,7 +528,7 @@ class MsAdcsIssuer(Issuer):
             h.close()
 
     def _submit(self, h, req, template):
-        attrs = ['CertificateTemplate:%s' % template]
+        attrs = ['CertificateTemplate:%s' % template] if template else []
         more = self.c('attributes') or []
         if isinstance(more, str):                   # saved as text by the API (1.0.19)
             more = more.splitlines()
@@ -516,7 +537,8 @@ class MsAdcsIssuer(Issuer):
             'Mode': 'newreq', 'CertRequest': req.csr_pem.strip(),
             'CertAttrib': '\r\n'.join(attrs), 'FriendlyType': 'Saved-Request Certificate',
             'TargetStoreFlags': '0', 'SaveCert': 'yes'}).encode('ascii')
-        self._say('the request goes to %s (template %s)' % (self._base(), template))
+        self._say('the request goes to %s (template %s)' % (self._base(), template) if template
+                  else 'the request goes to %s (a standalone CA, no template)' % self._base())
         status, _hd, data = h.request('POST', '/certfnsh.asp', form,
                                       {'Content-Type': 'application/x-www-form-urlencoded'})
         text = data.decode('utf-8', 'replace')

@@ -81783,6 +81783,46 @@
   "z_4142": {
    "source": "the realm in other letters - not taken",
    "text": "realm jinými písmeny - nepřijme se"
+  },
+  "z_4143": {
+   "source": "Kind of CA",
+   "text": "Druh CA"
+  },
+  "z_4144": {
+   "source": "Enterprise CA (in Active Directory, with templates)",
+   "text": "Enterprise CA (v Active Directory, se šablonami)"
+  },
+  "z_4145": {
+   "source": "Standalone CA (no templates - e.g. on a server outside the domain)",
+   "text": "Standalone CA (bez šablon - např. na serveru mimo doménu)"
+  },
+  "z_4146": {
+   "source": "Enterprise: the CA of the domain, its templates (certutil -cainfo says \"Enterprise\"). Standalone: a CA without templates - the request goes as it is, its names and extensions taken from it; the agent's policy allows it with template=- (acme-agent allow adcs \"HOST\\CA Name\" template=-).",
+   "text": "Enterprise: CA domény a její šablony (certutil -cainfo říká „Enterprise“). Standalone: CA bez šablon - žádost jde tak, jak je, jména a rozšíření se berou z ní; politika agenta ji povoluje přes template=- (acme-agent allow adcs \"HOST\\CA Name\" template=-)."
+  },
+  "z_4147": {
+   "source": "Enterprise: the CA of the domain, its templates. Standalone: a CA without templates - the request goes as it is, its names and extensions taken from it; sign in with an account of the CA server itself (SERVER\\user) where it is in no domain.",
+   "text": "Enterprise: CA domény a její šablony. Standalone: CA bez šablon - žádost jde tak, jak je, jména a rozšíření se berou z ní; pokud server není v doméně, přihlaste se účtem samotného serveru CA (SERVER\\uživatel)."
+  },
+  "z_4148": {
+   "source": "Enterprise: the CA of the domain, its templates. Standalone: a CA without templates - the request goes as it is, its names and extensions taken from it. On a server of no domain sign in with NTLM as an account of that server (SERVER\\user) with Request Certificates on the CA.",
+   "text": "Enterprise: CA domény a její šablony. Standalone: CA bez šablon - žádost jde tak, jak je, jména a rozšíření se berou z ní. Na serveru mimo doménu se přihlaste přes NTLM účtem toho serveru (SERVER\\uživatel), který má na CA právo Request Certificates."
+  },
+  "z_4149": {
+   "source": "a standalone CA has no templates - none is needed",
+   "text": "standalone CA nemá šablony - žádná není potřeba"
+  },
+  "z_4150": {
+   "source": "without a template: a standalone CA",
+   "text": "bez šablony: standalone CA"
+  },
+  "z_4151": {
+   "source": "without a template (standalone CA)",
+   "text": "bez šablony (standalone CA)"
+  },
+  "z_4152": {
+   "source": "no domain can be reached (a standalone CA, not in Active Directory, has no templates - set the source to a standalone CA)",
+   "text": "žádná doména není dostupná (standalone CA mimo Active Directory nemá šablony - nastavte zdroj na standalone CA)"
   }
  },
  "patterns": {
@@ -114101,6 +114141,58 @@
   "pz_1543": {
    "source": "the keytab has {0}",
    "text": "keytab obsahuje {0}"
+  },
+  "pz_1544": {
+   "source": "the request goes to {0} (a standalone CA, no template)",
+   "text": "žádost jde na {0} (standalone CA, bez šablony)"
+  },
+  "pz_1545": {
+   "source": "the request goes to the CA {0} (a standalone CA, no template)",
+   "text": "žádost jde na CA {0} (standalone CA, bez šablony)"
+  },
+  "pz_1546": {
+   "source": "the certificate's template {0} is not used: the CA is a standalone one",
+   "text": "šablona certifikátu {0} se nepoužije: CA je standalone"
+  },
+  "pz_1547": {
+   "source": "the certificate's template {0} is not used: {1} is a standalone CA",
+   "text": "šablona certifikátu {0} se nepoužije: {1} je standalone CA"
+  },
+  "pz_1548": {
+   "source": "the agent of {0} submits the request to {1} (a standalone CA, no template)",
+   "text": "agent na {0} posílá žádost na {1} (standalone CA, bez šablony)"
+  },
+  "pz_1549": {
+   "source": "the agent of {0} reaches {1}: a {2} CA",
+   "text": "agent na {0} dosáhne na {1}: {2} CA"
+  },
+  "pz_1550": {
+   "source": "the agent of {0} reaches {1}: a {2} CA - set the kind of CA to Enterprise and choose its template",
+   "text": "agent na {0} dosáhne na {1}: {2} CA - nastavte druh CA na Enterprise a vyberte šablonu"
+  },
+  "pz_1551": {
+   "source": "Sends the request to the standalone CA {0}, without a template",
+   "text": "Pošle žádost na standalone CA {0}, bez šablony"
+  },
+  "pz_1552": {
+   "source": "a certificate without a template (a standalone CA) from the CA {0}",
+   "text": "certifikát bez šablony (standalone CA) od CA {0}"
+  },
+  "pz_1553": {
+   "source": "the CA {0} asked whether it answers",
+   "text": "dotaz, zda CA {0} odpovídá"
+  },
+  "pz_1554": {
+   "source": "the CA {0} answers: a {1} CA",
+   "text": "CA {0} odpovídá: {1} CA"
+  },
+  "pz_1555": {
+   "source": "the CA {0} does not answer: {1}",
+   "text": "CA {0} neodpovídá: {1}"
+  },
+  "pz_1556": {
+   "source": "{0} - the agent of {1} is older than 1.0.165, which asks a standalone CA: update it",
+   "text": "{0} - agent na {1} je starší než 1.0.165, která umí standalone CA: aktualizujte ho"
   }
  },
  "rich": {

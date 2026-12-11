@@ -139,6 +139,7 @@ class FakeCA(object):
         self.wrong_key = False
         self.templates = [('WebServer', 'Web Server'), ('Approve', 'Approve Me'),
                           ('Denied', 'Denied Template'), ('Other', 'Other')]
+        self.standalone_waits = True    # a standalone CA holds requests for a manager
 
     def __call__(self, script, env, timeout=300):
         assert script == W.ADCS_PS, 'a script that is not the fixed one'
@@ -155,12 +156,16 @@ class FakeCA(object):
                           {'config': CA2, 'name': 'Other CA', 'server': 'ca02.example.test'}]
         elif act == 'templates':
             out['templates'] = [{'name': n, 'display': d} for n, d in self.templates]
+        elif act == 'ping':
+            out['catype'] = 3                       # a standalone root
         elif act == 'submit':
             rid = self.next_id
             self.next_id += 1
-            tpl = v['attrib'].split('\n')[0].split(':', 1)[1]
+            first = v['attrib'].split('\n')[0]
+            tpl = first.split(':', 1)[1] if first.startswith('CertificateTemplate:') else None
             self.reqs[rid] = {'csr': v['csr'], 'template': tpl, 'state': 'pending'
-                              if tpl == 'Approve' else 'denied' if tpl == 'Denied' else 'issued'}
+                              if tpl == 'Approve' or (tpl is None and self.standalone_waits)
+                              else 'denied' if tpl == 'Denied' else 'issued'}
             out.update(self._answer(rid))
         elif act == 'retrieve':
             out.update(self._answer(int(v['req_id'])))
@@ -391,6 +396,123 @@ class Issue(Base):
         self.assertEqual(self.ca.calls, [])
 
 
+class Standalone(Base):
+    """A standalone CA (1.0.165): no template - the policy's template=-, the request sent with
+    no CertificateTemplate attribute."""
+    def test_policy_lines(self):
+        pol = AG.parse_policy('allow adcs "%s" template=-\n'
+                              'allow adcs "%s" template=WebServer,-\n'
+                              'allow adcs "ca03.example.test\\Third" template=-,*\n' % (CA, CA2))
+        self.assertEqual(pol['problems'], [])
+        self.assertEqual(pol['adcs'], [{'ca': CA, 'templates': ['-']},
+                                       {'ca': CA2, 'templates': ['WebServer', '-']},
+                                       {'ca': 'ca03.example.test\\Third',
+                                        'templates': ['*', '-']}])
+        again = AG.parse_policy('\n'.join(AG.policy_lines(pol)))
+        self.assertEqual(again['adcs'], pol['adcs'])
+        self.assertIn('allow adcs "%s" template=-' % CA, AG.policy_lines(pol))
+        # * and - said on two lines: both kept
+        pol = AG.parse_policy('allow adcs "%s" template=*\nallow adcs "%s" template=-\n'
+                              % (CA, CA))
+        self.assertEqual(pol['adcs'], [{'ca': CA, 'templates': ['*', '-']}])
+        for line in ('allow adcs "%s" template=*,X,-' % CA, 'allow adcs "%s" template=--' % CA):
+            self.assertTrue(AG.parse_policy(line)['problems'], line)
+
+    def test_any_template_is_not_no_template(self):
+        pol = AG.parse_policy('allow adcs "%s" template=*\n' % CA)
+        self.assertTrue(W.adcs_allowed(pol, CA, 'WebServer'))
+        self.assertFalse(W.adcs_allowed(pol, CA, '-'))
+        need = W.adcs_needs(pol, {'action': 'submit', 'ca': CA, 'template': '-'})
+        self.assertEqual(need[0]['allow'], 'acme-agent allow adcs "%s" template=*,-' % CA)
+        self.assertIn('without a template', need[0]['what'])
+
+    def test_issued_without_a_template(self):
+        self.pol_text = 'allow adcs "%s" template=-\n' % CA
+        self.ca.standalone_waits = False
+        req = new_req()
+        req.profile = {'template': 'WebServer'}           # not used: a standalone CA
+        got = source(self.ctx, ca_kind='standalone', template='').issue(req)
+        self.assertIn('BEGIN CERTIFICATE', got.cert_pem)
+        sub = self.ca.calls[-1]
+        self.assertEqual(sub['action'], 'submit')
+        self.assertEqual(sub['attrib'], '')
+        words = ' '.join(w for _l, w in self.ctx.steps)
+        self.assertIn('a standalone CA, no template', words)
+        self.assertIn('template WebServer is not used', words)
+
+    def test_san_attribute_alone(self):
+        self.pol_text = 'allow adcs "%s" template=-\n' % CA
+        self.ca.standalone_waits = False
+        source(self.ctx, ca_kind='standalone', san_attr=True).issue(
+            new_req(('www.example.test', 'api.example.test')))
+        self.assertEqual(self.ca.calls[-1]['attrib'],
+                         'SAN:dns=www.example.test&dns=api.example.test')
+
+    def test_pending_then_retrieved(self):
+        self.pol_text = 'allow adcs "%s" template=-\n' % CA
+        src = source(self.ctx, ca_kind='standalone')
+        req = new_req()
+        with self.assertRaises(PluginError) as e:
+            src.issue(req)
+        self.assertTrue(e.exception.retry)
+        self.assertIn('holds the request 100', str(e.exception))
+        self.ca.reqs[100]['state'] = 'issued'
+        got = src.issue(new_req())                        # a renewal: a new key, held one used
+        self.assertIn('BEGIN CERTIFICATE', got.cert_pem)
+        self.assertEqual(self.ca.calls[-1], {'action': 'retrieve', 'ca': CA, 'req_id': 100})
+        self.assertEqual(got.key_pem, req.key_pem)
+        self.assertEqual(self.ctx.kv, {})
+
+    def test_not_allowed_says_the_line(self):
+        with self.assertRaises(PluginError) as e:
+            source(self.ctx, ca_kind='standalone').issue(new_req())
+        self.assertIn('acme-agent allow adcs "%s" template=WebServer,Approve,Denied,-' % CA,
+                      str(e.exception))
+        self.assertEqual(self.ca.calls, [])
+
+    def test_test_button_and_lists(self):
+        self.pol_text = 'allow adcs "%s" template=-\n' % CA
+        words = source(self.ctx, ca_kind='standalone').test()
+        self.assertIn('a standalone root CA', words)
+        self.assertEqual(self.ca.calls[-1], {'action': 'ping', 'ca': CA})
+        with self.assertRaises(PluginError) as e:
+            source(self.ctx, ca_kind='standalone').catalog('templates')
+        self.assertIn('no templates', str(e.exception))
+        # an enterprise source of the same CA: the templates as before
+        self.pol_text = POLICY
+        self.assertIn('4 templates', source(self.ctx).test())
+
+    def test_template_field_only_for_enterprise(self):
+        f = next(x for x in MA.MsAdcsAgentIssuer.fields if x['key'] == 'template')
+        self.assertEqual(f['show_if'], {'ca_kind': ['enterprise', '']})
+        self.assertFalse(source(self.ctx, ca_kind='standalone', template='')._shown('template'))
+        self.assertTrue(source(self.ctx, template='WebServer')._shown('template'))
+        old = {'agent': 'win1', 'ca': CA, 'template': 'WebServer'}    # saved before 1.0.165
+        self.assertTrue(MA.MsAdcsAgentIssuer(old, self.ctx)._shown('template'))
+
+    def test_cli_allow_deny(self):
+        os.environ['ACME_AGENT_FAKE_WINDOWS'] = '1'
+        try:
+            if os.path.exists(AG.POLICY):
+                os.unlink(AG.POLICY)
+            with contextlib.redirect_stdout(io.StringIO()):
+                AG.main(['allow', 'adcs', CA, 'template=*'])
+                AG.main(['allow', 'adcs', CA, 'template=-'])
+            with open(AG.POLICY) as fh:
+                self.assertIn('allow adcs "%s" template=*,-\n' % CA, fh.read())
+            with contextlib.redirect_stdout(io.StringIO()):
+                AG.main(['deny', 'adcs', CA, 'template=*'])
+            with open(AG.POLICY) as fh:
+                self.assertIn('allow adcs "%s" template=-\n' % CA, fh.read())
+            with contextlib.redirect_stdout(io.StringIO()):
+                AG.main(['deny', 'adcs', CA, 'template=-'])
+            with open(AG.POLICY) as fh:
+                self.assertFalse([x for x in fh.read().splitlines()
+                                  if x.startswith('allow adcs')])
+        finally:
+            os.environ.pop('ACME_AGENT_FAKE_WINDOWS', None)
+
+
 class Linux(unittest.TestCase):
     def test_linux_agent_refuses(self):
         ctx = Ctx(LX)
@@ -595,7 +717,8 @@ class NoSecrets(unittest.TestCase):
         self.assertFalse([f for f in MA.MsAdcsAgentIssuer.fields
                           if f.get('type') in ('secret', 'pem', 'sshkey') or f.get('secret')])
         keys = {f['key'] for f in MA.MsAdcsAgentIssuer.fields}
-        self.assertEqual(keys, {'agent', 'ca', 'template', 'key_kinds', 'san_attr', 'timeout'})
+        self.assertEqual(keys, {'agent', 'ca_kind', 'ca', 'template', 'key_kinds', 'san_attr',
+                                'timeout'})
 
     def test_job_holds_no_key(self):
         ctx = Ctx(AG)
@@ -752,6 +875,29 @@ class FromAcme(unittest.TestCase):
         got = json.loads(subprocess.run(['node', '-e', js], capture_output=True, check=True,
                                         text=True).stdout)
         self.assertEqual(got, want)
+
+    def test_builder_core_standalone_as_the_agent(self):
+        """template=- (1.0.165) - alone, beside names, beside *, on two lines - written by the
+        builder as the agent writes it."""
+        import shutil as sh
+        if not sh.which('node'):
+            self.skipTest('no node')
+        C3 = 'ca03.example.test\\Third'
+        text = ('allow adcs "%s" template=-\nallow adcs "%s" template=WebServer,-\n'
+                'allow adcs "%s" template=-\nallow adcs "%s" template=*\n' % (CA, CA2, C3, C3))
+        want = AG.policy_lines(AG.parse_policy(text))
+        js = ("var C = require(%s); C.setFacts({platform: 'windows', roles: [], verbs: "
+              "['restart'], limits: {files: 20, size: 1048576, files_most: 200, size_most: "
+              "67108864}}); var s = C.empty(); s.adcs = %s; "
+              "console.log(JSON.stringify(C.check(s).lines));") % (
+            json.dumps(os.path.join(ROOT, 'web', 'assets', 'policybuilder.js')),
+            json.dumps([{'ca': CA, 'templates': ['-']},
+                        {'ca': CA2, 'templates': ['WebServer', '-']},
+                        {'ca': C3, 'templates': ['-']}, {'ca': C3, 'templates': ['*']}]))
+        got = json.loads(subprocess.run(['node', '-e', js], capture_output=True, check=True,
+                                        text=True).stdout)
+        self.assertEqual(got, want)
+        self.assertIn('allow adcs "%s" template=*,-' % C3, got)
 
 
 if __name__ == '__main__':

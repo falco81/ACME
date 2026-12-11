@@ -790,18 +790,23 @@ function checkWin(s) {
     var bad = function (w) { R.adcs.push(verdict([msg('bad', 'unread', w)])); };
     if (!ADCS_CA.test(ca) || / $/.test(ca) || ca.indexOf('\\ ') >= 0) { bad('allow adcs "HOST\\CA Name" template=NAME,NAME - the CA\'s config string: its server, a backslash, its name'); return; }
     if (!ts.length) { bad('template= names a template or more (template=WebServer,WebServer2) or is * (any template of the CA)'); return; }
-    if (ts.indexOf('*') >= 0 && ts.length > 1) { bad('template=* is any template of the CA - no names beside it'); return; }
-    var badT = ts.filter(function (t) { return t !== '*' && !ADCS_T.test(t); });
+    /* template=- (1.0.165): no template, a standalone CA - beside names or * too */
+    var none = ts.indexOf('-') >= 0, named = ts.filter(function (t) { return t !== '-'; });
+    if (named.indexOf('*') >= 0 && named.length > 1) { bad('template=* is any template of the CA - no names beside it'); return; }
+    var badT = named.filter(function (t) { return t !== '*' && !ADCS_T.test(t); });
     if (badT.length) { bad(JSON.stringify(badT[0]) + ' is not the name of a template (its name, not its display name: WebServer)'); return; }
     var mine = [];
-    ts.forEach(function (t) { if (!mine.some(function (y) { return y.toLowerCase() === t.toLowerCase(); })) mine.push(t); });
+    named.forEach(function (t) { if (!mine.some(function (y) { return y.toLowerCase() === t.toLowerCase(); })) mine.push(t); });
+    if (none) mine.push('-');                 /* as the agent keeps it: the names (or *), then - */
     var have = pol.adcs.filter(function (x) { return x.ca.toLowerCase() === ca.toLowerCase(); })[0];
     if (have) {
       m.push(msg('warn', 'twice', 'the CA ' + ca + ' is said twice: its templates are taken together'));
-      if (have.templates[0] === '*' || mine[0] === '*') have.templates = ['*'];
+      var keepNone = have.templates.indexOf('-') >= 0 || mine.indexOf('-') >= 0;
+      if (have.templates[0] === '*' || mine[0] === '*') have.templates = ['*'].concat(keepNone ? ['-'] : []);
       else mine.forEach(function (t) { if (!have.templates.some(function (y) { return y.toLowerCase() === t.toLowerCase(); })) have.templates.push(t); });
     } else pol.adcs.push({ca: ca, templates: mine});
     if (mine[0] === '*') m.push(msg('info', 'any', 'any template this CA offers'));
+    if (none) m.push(msg('info', 'none', 'without a template: a standalone CA'));
     R.adcs.push(verdict(m));
   });
   if ((pol.iis.length || pol.rdp || Object.keys(pol.roles).length || pol.key_read.length) && !pol.store) R.storeMsg = msg('warn', 'no-store', 'IIS, Remote Desktop and the roles take the certificate from the machine store: allow store too');
@@ -998,7 +1003,8 @@ function coversWin(s, R, it) {
     return ex.some(function (y) { return y.replace(/\\+$/, '').toLowerCase() === want; }) ? 'yes' : 'no';
   }
   if (it.kind === 'key-read') return R.pol.key_read.some(function (y) { return y.toLowerCase() === String(it.account).toLowerCase(); }) ? 'yes' : 'no';
-  if (it.kind === 'adcs') return R.pol.adcs.some(function (x) { return x.ca.toLowerCase() === String(it.ca).toLowerCase() && (x.templates[0] === '*' || x.templates.some(function (t) { return t.toLowerCase() === String(it.template).toLowerCase(); })); }) ? 'yes' : 'no';
+  /* template - (1.0.165): no template, a standalone CA - only template=- allows it, not * */
+  if (it.kind === 'adcs') return R.pol.adcs.some(function (x) { return x.ca.toLowerCase() === String(it.ca).toLowerCase() && ((x.templates[0] === '*' && it.template !== '-') || x.templates.some(function (t) { return t.toLowerCase() === String(it.template).toLowerCase(); })); }) ? 'yes' : 'no';
   if (it.kind === 'file') {
     var path;
     try { path = normWin(it.path); } catch (e) { return e.words || 'not a path'; }
@@ -1082,8 +1088,9 @@ function addNeed(s, it) {
       s.adcs = arr(s.adcs);
       var ar = s.adcs.filter(function (x) { return String(x.ca).toLowerCase() === String(it.ca).toLowerCase(); })[0];
       if (!ar) { ar = {ca: it.ca, templates: []}; s.adcs.push(ar); }
-      if (ar.templates[0] !== '*' && (it.template === '*' || !ar.templates.some(function (t) { return String(t).toLowerCase() === String(it.template).toLowerCase(); }))) {
-        if (it.template === '*') ar.templates = ['*']; else ar.templates.push(it.template);
+      if (it.template === '-') { if (ar.templates.indexOf('-') < 0) ar.templates.push('-'); }
+      else if (ar.templates[0] !== '*' && (it.template === '*' || !ar.templates.some(function (t) { return String(t).toLowerCase() === String(it.template).toLowerCase(); }))) {
+        if (it.template === '*') ar.templates = ['*'].concat(ar.templates.indexOf('-') >= 0 ? ['-'] : []); else ar.templates.push(it.template);
       }
       return;
     }

@@ -103,8 +103,13 @@ with only the names of the CSR (no free attributes, no Windows sign-in names).
 ```
 allow adcs "HOST\CA Name" template=NAME,NAME     that CA, those templates (by name)
 allow adcs "HOST\CA Name" template=*             that CA, any template it offers
+allow adcs "HOST\CA Name" template=-             that CA without a template: a standalone CA
 allow adcs-read                                  list every CA of the domain and its templates
 ```
+
+- **`template=-`** (1.0.165): a request with no template - what a standalone CA takes. It
+  stands alone or beside names or `*` (`template=WebServer,-`, `template=*,-`); `*` alone
+  does not allow it (it is any template the CA offers, and a standalone CA offers none).
 
 - **One line a CA**; several CAs are several lines. There is no wildcard for the CA:
   every CA the agent may ask is named. A CA said twice has the templates of both lines;
@@ -131,6 +136,7 @@ Sources → **Add** → **Microsoft AD CS (through acme-agent)**.
 | acme field | What to put there |
 |---|---|
 | Windows server with acme-agent | the target of that member server (Targets → *Windows server with acme-agent*) |
+| Kind of CA | *Enterprise CA* (the default, with templates) or *Standalone CA* (no templates - see below) |
 | Certification authority | `ca01.example.local\Example Issuing CA` - *Load the list*: the CAs the agent lists |
 | Template | `acmeWebServer` - *Load the list*: the templates the CA offers, each marked when the agent's policy does not allow it; a certificate's own template (its profile) wins |
 | Key types the template takes | as for `ms_adcs` |
@@ -141,6 +147,36 @@ No user, no password, no certificate: there is nothing secret to fill in.
 
 *Test* (Try it) asks the agent for the CA's templates and says whether the template is
 offered and allowed - nothing is requested.
+
+### A standalone CA (1.0.165)
+
+A CA not in Active Directory - *Standalone* in `certutil -cainfo` - has no templates. Set
+**Kind of CA** to *Standalone CA*: the *Template* field goes away and the agent submits the
+request with no `CertificateTemplate` attribute. Its policy:
+
+```
+acme-agent allow adcs "CA2\ca2.example.net" template=-
+```
+
+- **Where the agent runs**: on a server of no domain the computer account of another server
+  cannot sign in to it - install acme-agent **on the CA server itself** (its config string
+  is then the one `certutil -getconfig` says there, e.g. `CA2\ca2.example.net`; *Load the
+  list* lists it). A standalone CA on a member server of a domain is asked as any other, its
+  *Security* giving the computer account *Request Certificates*.
+- *Test* asks the CA what it is (`CR_PROP_CATYPE`) and says it: *a standalone root CA* - an
+  enterprise one is told to be set as such, with its template.
+- *Load the list* of templates is not offered: a standalone CA has none (asked anyway it
+  says *no domain can be reached*, 0x8007054b).
+- An agent older than 1.0.165 refuses `template=-`: update it.
+- **Its requests wait for a certificate manager** unless the CA is set to issue at once
+  (CA → Properties → Policy Module → Properties: *Follow the settings in the certificate
+  template, if applicable. Otherwise, automatically issue the certificate*). Waiting ones are
+  fetched at the later tries, as with a template that needs approval.
+- **The names** come from the request: acme's CSR carries them in its subjectAltName
+  extension, which a standalone CA takes as it is. A CA set to take names only from the
+  attributes (`certutil -setreg policy\EditFlags +EDITF_ATTRIBUTESUBJECTALTNAME2`) is sent
+  them as an attribute too: *Send the names as a SAN attribute too* (advanced).
+- A certificate's own template (its profile) is not used - the job says so.
 
 ## In acme's other places
 
