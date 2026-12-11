@@ -4,7 +4,11 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.174 - not released
+## 1.0.174 - 2026-12-11
+
+- Microsoft AD CS (web, RPC, acme-agent): the CA's refusal 0x80094001 is said in words - the
+  request's subject is refused, most often because the certificate is called as the CA itself
+  (CN = the CA's name): give it another first name.
 
 ## 1.0.173 - 2026-12-11
 

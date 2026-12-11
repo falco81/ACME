@@ -1588,6 +1588,7 @@ Say $out
 
 # the CA's words for its codes - the same as the Web Enrollment source's (issuers/ms_adcs.py)
 ADCS_CODES = {
+    '0x80094001': "the CA refused the request's subject (its name is not good, too long - or it is the CA's own name: a certificate called as the CA itself, CN=the CA, is not issued; give it another first name)",
     '0x80094800': 'the CA does not offer this template (CA: Certificate Templates - New - '
                   'Certificate Template to Issue), or it is the display name - give its name',
     '0x80094801': 'the request has no template',

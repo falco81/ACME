@@ -82911,6 +82911,10 @@
   "z_4425": {
    "source": "files is a list of {data_b64, filename}",
    "text": "files je seznam {data_b64, filename}"
+  },
+  "z_4426": {
+   "source": "the CA refused the request's subject (its name is not good, too long - or it is the CA's own name: a certificate called as the CA itself, CN=the CA, is not issued; give it another first name)",
+   "text": "CA odmítla subjekt žádosti (jméno není platné, je příliš dlouhé – nebo je to jméno samotné CA: certifikát pojmenovaný stejně jako CA, CN=jméno CA, se nevydá; dejte mu jiné první jméno)"
   }
  },
  "patterns": {
@@ -115353,6 +115357,10 @@
   "pz_1574": {
    "source": "these files hold no certificate, key or keystore acme can read{0}",
    "text": "tyto soubory neobsahují certifikát, klíč ani úložiště klíčů, které acme umí přečíst{0}"
+  },
+  "pz_1575": {
+   "source": "{0} - the CA refused the request's subject: its name is not good, or it is the CA's own name (a certificate called as the CA itself is not issued: give it another first name)",
+   "text": "{0} – CA odmítla subjekt žádosti: jméno není platné, nebo je to jméno samotné CA (certifikát pojmenovaný stejně jako CA se nevydá: dejte mu jiné první jméno)"
   }
  },
  "rich": {

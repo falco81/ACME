@@ -311,6 +311,11 @@ class MsAdcsAgentIssuer(Issuer):
         if state != 'issued':
             sc.pending_drop(self.ctx, slot)
             words = a.get('said') or 'the CA did not issue the certificate'
+            if '0x80094001' in words and 'own name' not in words:
+                # an agent older than 1.0.174 says no more than the CA's words
+                words += ' - the CA refused the request\'s subject: its name is not good, or ' \
+                         'it is the CA\'s own name (a certificate called as the CA itself is ' \
+                         'not issued: give it another first name)'
             raise PluginError('%s %s the request%s: %s' % (
                 ca, 'denied' if state == 'denied' else 'did not issue', (' %s' % rid)
                 if rid else '', words), retry=False)
