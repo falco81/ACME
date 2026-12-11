@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.171 - not released
+
 ## 1.0.170 - 2026-12-11
 
 - Two new Windows roles (windows_ssh and acme-agent, `allow role ocsp` / `allow role ndes`):
