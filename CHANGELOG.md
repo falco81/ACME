@@ -4,6 +4,12 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.173 - 2026-12-11
+
+- A deployment to a Windows server (acme-agent or SSH) is saved with no file at all: the
+  certificate goes into the machine store and the files are optional, as the form says. It
+  was refused with "no file is written - pick a layout or add a file".
+
 ## 1.0.172 - 2026-12-11
 
 - Convert reads several files at once: the certificate, its key, its intermediate and its root
