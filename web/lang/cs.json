@@ -83019,6 +83019,10 @@
   "z_4452": {
    "source": "the same once more",
    "text": "totéž ještě jednou"
+  },
+  "z_4453": {
+   "source": "every deployment there",
+   "text": "každé nasazení tam"
   }
  },
  "patterns": {
@@ -115501,6 +115505,10 @@
   "pz_1584": {
    "source": "{0} - signed with {1} (clients that refuse it fail)",
    "text": "{0} – podepsáno {1} (klienti, kteří ho odmítají, selžou)"
+  },
+  "pz_1585": {
+   "source": "the certificate has no such deployment on {0}",
+   "text": "certifikát takové nasazení na {0} nemá"
   }
  },
  "rich": {

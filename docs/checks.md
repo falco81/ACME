@@ -95,6 +95,15 @@ once, not at every run.
 | `scep` | a SCEP service (NDES of Windows): GetCACert, its RA certificate compared | 80 |
 | `ssh_relay` | a connector: tests of the above, run from a Linux server over SSH | 22 |
 
+### One deployment of several on a target (1.0.180)
+
+A certificate deployed twice on one target - its IIS site and its RDP listener on one Windows
+server, say - offers each deployment in a test's "After a deployment on…", the target's name
+with what the deployment does beneath. A test ticked on one of them runs after that deployment
+only, and failing fails that deployment only (stored as `target#deployment id`). A target with
+one deployment is offered by its name, as before; a test tied to the whole target runs after
+any deployment there. A deployment taken away is taken out of its tests.
+
 ### OCSP and SCEP (1.0.175)
 
 These two speak HTTP, not TLS: what is "served" is a certificate the service uses, not the one

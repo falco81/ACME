@@ -223,6 +223,12 @@ def _stopped(job):
         return False
 
 
+def _failed_here(failed, dep):
+    """What failed a deployment: a test tied to its target, or to it alone (1.0.180)."""
+    tg = str(dep.get('target') or '')
+    return failed.get('%s#%s' % (tg, dep.get('id'))) or failed.get(tg)
+
+
 def _tested_words(store, cert, target):
     """What says what is served there (1.0.93): the tests attached, or that none does."""
     try:
@@ -234,7 +240,7 @@ def _tested_words(store, cert, target):
                                't.name = c.test WHERE c.cert_id = ? AND COALESCE(c.enabled, 1) '
                                '<> 0 AND COALESCE(t.enabled, 1) <> 0', (cert['id'],)):
             have = checks.after_list(r.get('after_target'))
-            if checks.AFTER_NONE not in have and (not have or target in have):
+            if checks.AFTER_NONE not in have and (not have or checks.after_has_target(have, target)):
                 return 'what it serves is checked by the tests attached'
     except Exception:                                   # noqa: BLE001
         pass
@@ -384,6 +390,8 @@ def run_deploys(store, job, cert_id, only=None, force=False):
             good += 1
             ok_ids.add(dep['id'])
             done_on.add(str(dep.get('target') or ''))
+            # and this deployment itself (1.0.180): a test tied to one of several there
+            done_on.add('%s#%s' % (dep.get('target') or '', dep['id']))
         else:
             bad.append('%s: %s' % (dep['target'], said))
     # Its tests (1.0.32): what the servers really serve now - a failed one is a warning of
@@ -398,7 +406,7 @@ def run_deploys(store, job, cert_id, only=None, force=False):
             # stopped while its tests ran (1.0.95): what went through is told as deployed -
             # it was in place already, and never said (no event, no notice) and never tried
             for dep in rows:
-                if dep['id'] in ok_ids and not failed_by_test.get(str(dep.get('target') or '')):
+                if dep['id'] in ok_ids and not _failed_here(failed_by_test, dep):
                     try:
                         _told_deployed(store, cert, dep)
                     except Exception:                   # noqa: BLE001
@@ -409,7 +417,7 @@ def run_deploys(store, job, cert_id, only=None, force=False):
     # A test tied to a target that failed (1.0.77, as "Check what is served" did): the
     # deployment there failed - tried again later, and said in the alerts.
     for dep in rows:
-        why = failed_by_test.get(str(dep.get('target') or ''))
+        why = _failed_here(failed_by_test, dep)
         # only those that went through in this run (1.0.78: one failed by itself was failed
         # twice - its backoff doubled - and counted twice)
         if why and dep['id'] in ok_ids:
@@ -434,7 +442,7 @@ def run_deploys(store, job, cert_id, only=None, force=False):
             except Exception as e:                      # noqa: BLE001
                 job.step('the failure could not be told: %s' % e, 'warn')
     for dep in rows:
-        if dep['id'] in ok_ids and not failed_by_test.get(str(dep.get('target') or '')):
+        if dep['id'] in ok_ids and not _failed_here(failed_by_test, dep):
             try:
                 _told_deployed(store, cert, dep)
             except Exception as e:                      # noqa: BLE001

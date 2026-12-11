@@ -2966,7 +2966,8 @@ def _renamed(store, family, old, new):
         # the tests run after a deployment on it (1.0.77): they never ran again, silently
         for r in db.rows('SELECT id, after_target FROM cert_checks WHERE after_target LIKE ?',
                          ('%' + old + '%',)):
-            got = [new if x == old else x for x in str(r['after_target'] or '').split('\n')]
+            got = [new if x == old else (new + x[len(old):] if x.startswith(old + '#') else x)
+                   for x in str(r['after_target'] or '').split('\n')]
             if got != str(r['after_target'] or '').split('\n'):
                 db.update('cert_checks', r['id'], {'after_target': '\n'.join(got)})
     else:

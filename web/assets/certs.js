@@ -3168,7 +3168,7 @@ function targetTestsPart(certId, t, saved, pending) {
   var depTargets = [];
   var runsHere = function (after) {
     var l = afterList(after);
-    return l.indexOf('-') < 0 && (!l.length || l.indexOf(t.name) >= 0);
+    return l.indexOf('-') < 0 && (!l.length || l.some(function (z) { return afterTgt(z) === t.name; }));
   };
   var setHere = function (x, on) {
     var l = afterList(x.after_target).filter(function (z) { return z !== '-'; });
@@ -3182,7 +3182,7 @@ function targetTestsPart(certId, t, saved, pending) {
     else {
       /* every deployment until now: every other target of the certificate from now on */
       var from = l.length ? l : depTargets;
-      want = from.filter(function (z) { return z !== t.name; });
+      want = from.filter(function (z) { return afterTgt(z) !== t.name; });
       if (!want.length) want = ['-'];
     }
     return capi('checks/after', {id: x.id, target: want});
@@ -3206,7 +3206,7 @@ function targetTestsPart(certId, t, saved, pending) {
         sub.appendChild(data('span', 'mono', x.where || ''));
         var l = afterList(x.after_target);
         sub.appendChild(el('span', 'tt-after', !l.length ? 'after every deployment' : l.indexOf('-') >= 0 ? (CK_AUTO === false ? 'not run - its schedule is off' : 'on its schedule only')
-          : (l.length === 1 && l[0] === t.name ? 'after a deployment here' : tr('after a deployment on') + ' ' + l.join(', '))));
+          : (l.length === 1 && l[0] === t.name ? 'after a deployment here' : tr('after a deployment on') + ' ' + l.map(afterLabel).join(', '))));
         w.appendChild(sub);
         line.appendChild(w);
         line.appendChild(ckBadge(x.last_state));
@@ -10774,9 +10774,7 @@ function certTests(c, back, deploys, sec) {
   if (mayOn(c, 'manage')) { bar.appendChild(add); bar.appendChild(runAll); box.appendChild(bar); }
   /* The certificate's targets: what a test may run after (1.0.65). */
   var deployTargets = function () {
-    var out = [];
-    arr(deploys).forEach(function (dp) { if (dp && dp.target && out.indexOf(dp.target) < 0) out.push(dp.target); });
-    return out;
+    return afterTokens(deploys);
   };
   var D = {};
   var load = function () {
@@ -10848,8 +10846,13 @@ function certTests(c, back, deploys, sec) {
         cell.appendChild(el('span', CK_AUTO === false ? 'ct-badtext' : 'muted', CK_AUTO === false ? 'no deployment - and the regular runs are off: not run' : 'no deployment - by its schedule only'));
         return cell;
       }
-      cell.appendChild(data('span', '', have.join(', ')));
-      if (have.some(function (t) { return targets.indexOf(t) < 0; })) cell.appendChild(el('div', 'ct-rowerr', 'not deployed there any more'));
+      have.forEach(function (t, i) {
+        var l = el('div', 'ck-after-l');
+        l.appendChild(data('span', '', afterTgt(t)));
+        if (String(t).indexOf('#') >= 0) l.appendChild(data('span', 'muted small', ' · ' + afterLabel(t).split(' · ').slice(1).join(' · ')));
+        cell.appendChild(l);
+      });
+      if (have.some(function (t) { return !afterKnown(t, targets); })) cell.appendChild(el('div', 'ct-rowerr', 'not deployed there any more'));
       return cell;
     };
     host.appendChild(listTable(['Test', 'State', 'Where', 'After deploying on', 'Last run', ''], rows, function (x) {
@@ -10909,7 +10912,7 @@ function certTests(c, back, deploys, sec) {
               busy(b, true);
               capi('checks/after', {id: x.id, target: pick.get()}).then(function () {
                 var g = pick.get();
-                toast(g.indexOf('-') >= 0 ? tr('runs after no deployment - by its schedule only') : (g.length ? tr('runs after a deployment on') + ' ' + g.join(', ') : tr('runs after any deployment')), 'good');
+                toast(g.indexOf('-') >= 0 ? tr('runs after no deployment - by its schedule only') : (g.length ? tr('runs after a deployment on') + ' ' + g.map(afterLabel).join(', ') : tr('runs after any deployment')), 'good');
                 closeModal();
                 load();
               }).catch(fail).then(function () { busy(b, false); });
@@ -11053,6 +11056,41 @@ function afterList(v) {
   return String(v || '').split(/[\n,]/).map(function (x) { return x.trim(); }).filter(Boolean);
 }
 var CK_AUTO = null;      /* the tests run by themselves (certs_checks_auto), as the last load said */
+/* 1.0.180: a test tied to one deployment of several on a target - 'target#id'. What tells
+   them apart: the target, then what the deployment does (its options as the list says them). */
+var DEP_OF = {};
+function afterTgt(x) { return String(x || '').split('#')[0]; }
+function depOptWords(d) {
+  var opt = obj(d && d.options);
+  var INNER = {pfx_password_mode: 1, pfx_password: 1, script_interp: 1, script_mode: 1, backup: 1, pfx_password_new: 1,
+               skip_same: 1, backup_format: 1, backup_keep: 1, verify_tries: 1, verify_wait: 1, outputs: 1};
+  var w = Object.keys(opt).filter(function (k) {
+    return !INNER[k] && opt[k] !== '' && opt[k] !== null && opt[k] !== false && typeof opt[k] !== 'object';
+  }).slice(0, 4).map(function (k) { return opt[k] === true ? k : k + ' ' + opt[k]; });
+  if (opt.outputs) w.unshift(String(Array.isArray(opt.outputs) ? opt.outputs[0] : opt.outputs).split(/\n/)[0].trim().split(/\s+/).pop());
+  return w.join(' · ');
+}
+function afterLabel(x) {
+  var d = DEP_OF[x];
+  if (String(x).indexOf('#') < 0 || !d) return String(x).indexOf('#') < 0 ? String(x) : afterTgt(x) + ' · #' + String(x).split('#')[1];
+  return afterTgt(x) + ' · ' + (depOptWords(d) || '#' + d.id);
+}
+/* every deployment of the certificate as a test may be tied to it: a target with one, by its
+   name (as before); one with several, each of them */
+function afterTokens(deploys) {
+  var by = {};
+  arr(deploys).forEach(function (dp) { if (dp && dp.target) (by[dp.target] = by[dp.target] || []).push(dp); });
+  var out = [];
+  Object.keys(by).forEach(function (tg) {
+    if (by[tg].length < 2) { out.push(tg); return; }
+    by[tg].forEach(function (dp) { var k = tg + '#' + dp.id; DEP_OF[k] = dp; out.push(k); });
+  });
+  return out;
+}
+function afterKnown(x, tokens) {
+  /* a test tied to a target with several deployments now: any of them, still there */
+  return tokens.indexOf(x) >= 0 || (String(x).indexOf('#') < 0 && tokens.some(function (t) { return afterTgt(t) === x; }));
+}
 function testAfterPick(targets, have, guess) {
   targets = arr(targets);
   var chosen = Array.isArray(have) ? have.slice() : afterList(have);
@@ -11103,7 +11141,7 @@ function testAfterPick(targets, have, guess) {
     modes.appendChild(b);
   });
   targets.concat(chosen.filter(function (t) { return targets.indexOf(t) < 0; })).forEach(function (t) {
-    var row = (LISTS.targets || []).filter(function (r) { return r.name === t; })[0];
+    var row = (LISTS.targets || []).filter(function (r) { return r.name === afterTgt(t); })[0];
     var b = el('button', 'ta-target');
     b.type = 'button';
     b._t = t;
@@ -11112,8 +11150,14 @@ function testAfterPick(targets, have, guess) {
     mark.innerHTML = iconMarkup('check', 13);
     b.appendChild(mark);
     var w = el('span', 'ta-target-w');
-    w.appendChild(data('b', '', t));
-    if (targets.indexOf(t) < 0) w.appendChild(el('span', 'ct-badtext', 'not deployed there any more'));
+    w.appendChild(data('b', '', afterTgt(t)));
+    if (String(t).indexOf('#') >= 0) {
+      /* one deployment of several there (1.0.180): what it does */
+      var dw = DEP_OF[t] ? depOptWords(DEP_OF[t]) : '';
+      w.appendChild(data('span', 'ta-dep', (dw || '#' + String(t).split('#')[1])));
+    }
+    if (!afterKnown(t, targets)) w.appendChild(el('span', 'ct-badtext', 'not deployed there any more'));
+    else if (targets.indexOf(t) < 0) w.appendChild(el('span', '', 'every deployment there'));
     else if (row) w.appendChild(el('span', '', plugTitle('target', row.kind)));
     b.appendChild(w);
     b.onclick = function () {

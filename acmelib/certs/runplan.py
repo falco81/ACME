@@ -5865,7 +5865,7 @@ def checks_phase(store, cert, names):
                               'taken off, it is not attached again'})
             if tied:
                 steps.append({'kind': 'wait', 'words': 'Runs only after a deployment on {0}'.replace(
-                    '{0}', ', '.join(tied)), 'note': (
+                    '{0}', ', '.join(CK.after_words(store, x) for x in tied)), 'note': (
                     'a wrong certificate served there fails that deployment - tried again later, '
                     'an event and a notice; not reached from here (a proxy, another network): '
                     'a warning, the deployment stands') if made else (

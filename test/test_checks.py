@@ -440,6 +440,63 @@ class TestRuns(Base):
         EN.CONFIG['certs_checks_auto'] = 0
 
 
+class TestOneDeployment(Base):
+    def test_tied_to_one_of_two_deployments_on_a_target(self):
+        """1.0.180: IIS and RDP on one server - a test tied to one deployment there."""
+        STORE.db.run('DELETE FROM cert_checks WHERE cert_id = ?', (self.cid,))
+        STORE.db.run('DELETE FROM cert_deploys WHERE cert_id = ?', (self.cid,))
+        i = self.add()
+        self.serve(self.v2)
+        iis = STORE.db.insert('cert_deploys', {'cert_id': self.cid, 'target': 'win1', 'enabled': 1,
+                                               'options': json.dumps({'store': True})})
+        rdp = STORE.db.insert('cert_deploys', {'cert_id': self.cid, 'target': 'win1', 'enabled': 1,
+                                               'options': json.dumps({'store': True, 'rdp': True})})
+
+        class Job(object):
+            steps = []
+
+            def step(self, w, level='info'):
+                self.steps.append((level, w))
+
+            def check(self):
+                pass
+        C.AFTER_DEPLOY_TRIES, old = (0, 0), C.AFTER_DEPLOY_TRIES
+        try:
+            with self.assertRaises(ValueError):
+                C.after(STORE, i, 'win1#999999', 'test')        # not one of its deployments
+            C.after(STORE, i, 'win1#%d' % rdp, 'test')
+            job = Job()
+            # the IIS deployment ran: not this test
+            self.assertIsNone(C.after_deploy(STORE, job, self.cid, {'win1', 'win1#%d' % iis}))
+            failed = {}
+            self.assertTrue(C.after_deploy(STORE, job, self.cid, {'win1', 'win1#%d' % rdp},
+                                           failed))
+            self.assertEqual(failed, {})
+            self.serve(self.v1)                                 # an old one served: it fails
+            failed = {}
+            self.assertFalse(C.after_deploy(STORE, job, self.cid, {'win1', 'win1#%d' % rdp},
+                                            failed))
+            self.assertEqual(list(failed), ['win1#%d' % rdp])   # that deployment only
+            from acmelib.certs import deployer as DP
+            self.assertTrue(DP._failed_here(failed, {'target': 'win1', 'id': rdp}))
+            self.assertFalse(DP._failed_here(failed, {'target': 'win1', 'id': iis}))
+            self.assertIn('rdp', C.after_words(STORE, 'win1#%d' % rdp))
+            # that deployment taken away: the test names it no more (its schedule only)
+            STORE.db.run('DELETE FROM cert_deploys WHERE id = ?', (rdp,))
+            C.target_gone(STORE, self.cid, 'win1')
+            self.assertEqual(STORE.db.row('SELECT after_target FROM cert_checks WHERE id = ?',
+                                          (i,))['after_target'], '-')
+            # the whole target as before: any deployment there
+            C.after(STORE, i, 'win1', 'test')
+            C.target_gone(STORE, self.cid, 'win1')              # one is left there: kept
+            self.assertEqual(STORE.db.row('SELECT after_target FROM cert_checks WHERE id = ?',
+                                          (i,))['after_target'], 'win1')
+        finally:
+            C.AFTER_DEPLOY_TRIES = old
+            STORE.db.run('DELETE FROM cert_deploys WHERE cert_id = ?', (self.cid,))
+            STORE.db.run('DELETE FROM cert_checks WHERE cert_id = ?', (self.cid,))
+
+
 class TestForTarget(Base):
     """1.0.77: "Check what is served" of a deployment is a test of its target - made from the
     page (for_target), from the options (verify_to_tests) and once for every deployment

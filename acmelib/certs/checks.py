@@ -540,15 +540,18 @@ def _tries_for(store, chk, targets):
     """The waits of a test run after a deployment: longer where a target restarts for long
     (its module's served_wait, 1.0.93 - vCenter, a BMC)."""
     longest = None
-    for tg in (after_list(chk.get('after_target')) or sorted(targets or [])):
+    for tg in (after_list(chk.get('after_target')) or
+               sorted(x for x in (targets or []) if '#' not in x)):
         if targets is not None and tg not in targets:
             continue
-        trow = S.plugin_row(store, 'target', tg)
+        trow = S.plugin_row(store, 'target', after_target_of(tg))
         cls = S.row_class('target', trow) if trow else None
         w = getattr(cls, 'served_wait', None) if cls else None
         if callable(w):
-            dep = store.db.row('SELECT options FROM cert_deploys WHERE cert_id = ? AND target = ?',
-                               (int(chk['cert_id']), tg))
+            did = after_deploy_of(tg)
+            dep = store.db.row('SELECT options FROM cert_deploys WHERE id = ?', (did,)) if did \
+                else store.db.row('SELECT options FROM cert_deploys WHERE cert_id = ? AND '
+                                  'target = ?', (int(chk['cert_id']), after_target_of(tg)))
             try:
                 w = w(S.jload((dep or {}).get('options'), {}) or {})
             except Exception:                           # noqa: BLE001
@@ -579,14 +582,17 @@ def target_gone(store, cert_id, target):
     its tests that ran after a deployment there name it no more - they named it and never ran
     again, and changing them said "not deployed on ...". One left with no target runs on its
     schedule only (not after every deployment: it was tied to that one)."""
-    if store.db.row('SELECT 1 AS x FROM cert_deploys WHERE cert_id = ? AND target = ?',
-                    (int(cert_id), target)):
-        return
+    ids = {int(r['id']) for r in store.db.rows('SELECT id FROM cert_deploys WHERE cert_id = ? '
+                                               'AND target = ?', (int(cert_id), target))}
     for r in store.db.rows('SELECT id, test, after_target FROM cert_checks WHERE cert_id = ?',
                            (int(cert_id),)):
         have = after_list(r.get('after_target'))
-        if target in have:
-            rest = [x for x in have if x != target]
+        # 1.0.180: one deployment of several on the target gone - the tests tied to it alone
+        # name it no more (the target itself stays while one is left there)
+        gone = [x for x in have if after_target_of(x) == target and
+                (not ids or (after_deploy_of(x) is not None and after_deploy_of(x) not in ids))]
+        if gone:
+            rest = [x for x in have if x not in gone]
             store.db.update('cert_checks', r['id'], {'after_target': '\n'.join(rest) or AFTER_NONE})
             if not rest:
                 # left with none by acme, not by a person (1.0.96): tied again by the next
@@ -639,14 +645,54 @@ def after_list(v):
     return out[:50]
 
 
+def after_target_of(x):
+    """'target' or 'target#deployment id' (1.0.180: one deployment of several on a target) ->
+    the target."""
+    return str(x or '').split('#', 1)[0]
+
+
+def after_deploy_of(x):
+    """The deployment id of 'target#id', or None (any deployment on the target)."""
+    _, _, d = str(x or '').partition('#')
+    try:
+        return int(d) if d else None
+    except ValueError:
+        return None
+
+
+def after_words(store, x):
+    """'target' or 'target (its deployment N: what it does)' - for the plan and the console."""
+    did = after_deploy_of(x)
+    if did is None:
+        return after_target_of(x)
+    try:
+        d = store.db.row('SELECT options FROM cert_deploys WHERE id = ?', (did,))
+        o = S.jload((d or {}).get('options'), {}) or {}
+        w = ', '.join((k if v is True else '%s %s' % (k, v)) for k, v in sorted(o.items())
+                      if v not in ('', None, False) and not isinstance(v, (dict, list)) and
+                      'password' not in k)[:120]
+    except Exception:                                   # noqa: BLE001
+        w = ''
+    return '%s (its deployment %d%s)' % (after_target_of(x), did, ': ' + w if w else '')
+
+
+def after_has_target(entries, target):
+    """A test tied to `target` - to any deployment there, or to one of them (1.0.180)."""
+    return any(after_target_of(x) == target for x in entries)
+
+
 def _after_checked(store, cert_id, targets):
     if AFTER_NONE in targets:
         return AFTER_NONE
-    have = {r['target'] for r in store.db.rows('SELECT target FROM cert_deploys WHERE cert_id = ?',
-                                               (int(cert_id),))}
+    deps = store.db.rows('SELECT id, target FROM cert_deploys WHERE cert_id = ?', (int(cert_id),))
+    have = {r['target'] for r in deps}
+    ids = {(r['target'], int(r['id'])) for r in deps}
     for t in targets:
-        if t not in have:
-            raise ValueError('the certificate is not deployed on %s' % t)
+        tg, did = after_target_of(t), after_deploy_of(t)
+        if tg not in have:
+            raise ValueError('the certificate is not deployed on %s' % tg)
+        if '#' in t and (did is None or (tg, did) not in ids):
+            raise ValueError('the certificate has no such deployment on %s' % tg)
     joined = '\n'.join(targets)
     if len(joined) > 190:
         # the column holds 190 characters on MariaDB (1.0.77): a vague "too big" came back
@@ -1425,7 +1471,8 @@ def after_deploy(store, job, cert_id, targets=None, failed=None):
         worst = worst and got['ok']
         if not got['ok'] and failed is not None:
             # tied to targets, or (1.0.78) to every deployment: each target deployed on now
-            for tg in (after_list(chk.get('after_target')) or sorted(targets or [])):
+            for tg in (after_list(chk.get('after_target')) or
+                       sorted(x for x in (targets or []) if '#' not in x)):
                 if targets is None or tg in targets:
                     failed.setdefault(tg, 'the test %s after deploying here: %s' % (
                         chk['test'], got['said']))

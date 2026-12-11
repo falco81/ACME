@@ -4,7 +4,12 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.180 - not released
+## 1.0.180 - 2026-12-11
+
+- Tests: a target with several deployments of one certificate (IIS and RDP on one Windows
+  server) offers each of them in "After a deployment on…", told apart by what it does - a test
+  runs after that deployment only and fails only it. A target with one deployment, and a test
+  tied to a whole target, as before.
 
 ## 1.0.179 - 2026-12-11
 
