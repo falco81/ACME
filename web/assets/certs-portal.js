@@ -41,7 +41,11 @@ var FORMATS = {
   'chain-pem': ['Chain', 'PEM', 'Only the authorities above it, nearest first.'],
   'cert-der': ['Certificate', 'DER', 'The certificate alone, binary (.cer) - what Windows opens with a double click.'],
   'p7b': ['Certificate and chain', 'P7B', 'PKCS#7: the certificate and its chain in one file, for Windows and Java.'],
-  pfx: ['With its private key', 'PFX', 'PKCS#12: the certificate, the chain and the private key, locked with a password you choose.']
+  pfx: ['With its private key', 'PFX', 'PKCS#12: the certificate, the chain and the private key, locked with a password you choose.'],
+  /* the authorities of its chain by themselves (1.0.169) */
+  'root-pem': ['Root CA', 'PEM', 'The authority at the top - to trust on the clients that do not know it yet.'],
+  'root-der': ['Root CA', 'DER', 'The same, binary (.cer) - Windows: double click, Install Certificate, Trusted Root Certification Authorities.'],
+  'intermediate-pem': ['Intermediate CA', 'PEM', 'The authorities between it and the root - for a server that sends its chain from a file of its own.']
 };
 var KEY_WORDS = {'ec-256': 'EC P-256', 'ec-384': 'EC P-384', 'rsa-2048': 'RSA 2048', 'rsa-3072': 'RSA 3072',
                  'rsa-4096': 'RSA 4096', ed25519: 'Ed25519'};
@@ -810,6 +814,42 @@ function downloadDialog(c) {
       list.appendChild(item);
     });
     body.appendChild(list);
+    /* the authorities of its chain (1.0.169): set apart - they are not this certificate */
+    var cas = ['root-pem', 'root-der', 'intermediate-pem'].filter(function (f) { return fmts.indexOf(f) >= 0; });
+    if (cas.length) {
+      var ch = el('div', 'cp-ca-head');
+      var ci = el('span', 'cp-ca-ic');
+      ci.innerHTML = iconMarkup('shield', 16);
+      ch.appendChild(ci);
+      var cw = el('div', 'cp-ca-w');
+      cw.appendChild(el('b', '', 'Its certificate authority'));
+      cw.appendChild(el('span', 'muted small', 'Not this certificate: the authorities that signed it - to trust them where it is checked.'));
+      ch.appendChild(cw);
+      body.appendChild(ch);
+      var cl = el('div', 'cp-formats cp-ca-list');
+      cas.forEach(function (f) {
+        var w = FORMATS[f] || [f, '', ''];
+        var item = el('div', 'cp-format cp-ca');
+        var words = el('div', 'cp-format-w');
+        var t = el('b', '', w[0]);
+        t.appendChild(document.createTextNode(' '));
+        t.appendChild(data('span', 'tag', w[1]));
+        words.appendChild(t);
+        words.appendChild(el('span', 'muted small', w[2]));
+        item.appendChild(words);
+        var go = cmdButton('Download', 'download', 'small');
+        go.onclick = function () {
+          busy(go, true);
+          api('cert-download', {id: c.id, format: f}).then(function (d) {
+            saveB64(d);
+            toast('downloaded: ' + (d.filename || ''), 'good');
+          }).catch(oops).then(function () { busy(go, false); });
+        };
+        item.appendChild(go);
+        cl.appendChild(item);
+      });
+      body.appendChild(cl);
+    }
     if (fmts.indexOf('pfx') < 0) body.appendChild(el('p', 'note small', c.from_csr ? 'Issued for the CSR you sent: its private key is where you made the CSR.' : 'The private key stays where it was made: the server that uses the certificate has it.'));
   }, [{words: 'Close', close: true}]);
 }

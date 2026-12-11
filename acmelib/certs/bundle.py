@@ -196,6 +196,18 @@ class CertBundle(Bundle):
     def chain_pem(self):
         return ''.join(self.chain_pems)
 
+    # The authorities of its chain by themselves (1.0.169): the root, where the chain ends
+    # with it (a public CA leaves it out - the clients have it), and the ones between
+    @property
+    def root_pem(self):
+        last = self.chain_pems[-1] if self.chain_pems else None
+        return last if last and pki.cert_info(last).get('self_signed') else None
+
+    @property
+    def intermediate_pems(self):
+        root = self.root_pem
+        return [c for c in self.chain_pems if c is not root]
+
     def _need_key(self, fmt):
         if not self.key_pem:
             raise PkiError('%s needs the private key, and there is none with this certificate'
@@ -245,6 +257,18 @@ class CertBundle(Bundle):
             if not password:
                 raise PkiError('an encrypted key needs a password')
             return pki.key_traditional_encrypt(self._need_key(fmt), password).encode('ascii')
+        if fmt in ('root-pem', 'root-der'):
+            if not self.root_pem:
+                raise PkiError('the chain of %s does not end with its root - its CA gives the '
+                               'root apart (a public one is in the clients already)'
+                               % (self.name or 'the certificate'), retry=False)
+            return self.root_pem.encode('ascii') if fmt == 'root-pem' \
+                else pki.pem_to_der(self.root_pem)
+        if fmt == 'intermediate-pem':
+            if not self.intermediate_pems:
+                raise PkiError('%s is signed by its root itself: there is no intermediate'
+                               % (self.name or 'the certificate'), retry=False)
+            return ''.join(self.intermediate_pems).encode('ascii')
         if fmt == 'chain-pem':
             return self.chain_pem.encode('ascii')
         if fmt == 'fullchain-pem':

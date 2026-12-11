@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.169 - not released
+## 1.0.169 - 2026-12-11
 
 - Microsoft AD CS through acme-agent: **revoking through the agent** (ICertAdmin.RevokeCertificate,
   as `certutil -revoke`) - Revoke and Delete with *Revoke it first* work for this source. Allowed by
@@ -14,6 +14,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 - The portal's Requests page: **History of requests** - every request asked for on the portal
   that the person sees (theirs and their teams'), newest first, with its state, its latest jobs
   and, opened, each job's log. `GET /api/portal/request_history?team=`.
+- Download: **its certificate authority** by itself - the root CA (PEM, DER) and the
+  intermediates (PEM), set apart in violet from the certificate's own formats (formats
+  `root-pem`, `root-der`, `intermediate-pem`; offered only when the chain has them).
+- The team portal: moving to another page loads the counts again - a certificate deleted a
+  moment ago is no longer on the overview until F5.
 
 ## 1.0.168 - 2026-12-11
 

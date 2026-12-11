@@ -82151,6 +82151,30 @@
   "z_4234": {
    "source": "The log could not be read.",
    "text": "Log se nepodařilo načíst."
+  },
+  "z_4235": {
+   "source": "Intermediate CA",
+   "text": "Mezilehlá CA"
+  },
+  "z_4236": {
+   "source": "The authority at the top - to trust on the clients that do not know it yet.",
+   "text": "Autorita na vrcholu - k důvěře na klientech, kteří ji ještě neznají."
+  },
+  "z_4237": {
+   "source": "The same, binary (.cer) - Windows: double click, Install Certificate, Trusted Root Certification Authorities.",
+   "text": "Totéž binárně (.cer) - Windows: dvojklik, Nainstalovat certifikát, Důvěryhodné kořenové certifikační autority."
+  },
+  "z_4238": {
+   "source": "The authorities between it and the root - for a server that sends its chain from a file of its own.",
+   "text": "Autority mezi certifikátem a kořenem - pro server, který posílá řetěz z vlastního souboru."
+  },
+  "z_4239": {
+   "source": "Its certificate authority",
+   "text": "Jeho certifikační autorita"
+  },
+  "z_4240": {
+   "source": "Not this certificate: the authorities that signed it - to trust them where it is checked.",
+   "text": "Nejde o tento certifikát, ale o autority, které ho podepsaly - aby jim důvěřovalo to, co ho ověřuje."
   }
  },
  "patterns": {
@@ -114529,6 +114553,14 @@
   "pz_1558": {
    "source": "The agent issues at {0} the request it submitted, which the CA held for a certificate manager (as Pending Requests - Issue; acme approved it already)",
    "text": "Agent na {0} vydá žádost, kterou podal a CA ji držela pro správce certifikátů (jako Pending Requests - Issue; acme ji už schválil)"
+  },
+  "pz_1559": {
+   "source": "the chain of {0} does not end with its root - its CA gives the root apart (a public one is in the clients already)",
+   "text": "řetěz certifikátu {0} nekončí kořenem - jeho CA dává kořen zvlášť (veřejný už klienti mají)"
+  },
+  "pz_1560": {
+   "source": "{0} is signed by its root itself: there is no intermediate",
+   "text": "{0} je podepsaný přímo kořenem: žádná mezilehlá CA není"
   }
  },
  "rich": {

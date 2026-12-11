@@ -170,7 +170,9 @@ With `portal_cert` on, under "Your certificates":
 * for each: its state, names, source (issuer), when it runs out and the days
   left, and - in its detail - serial, key, the issuing CA and its latest job,
   step by step, followed live while it runs;
-* download: certificate (PEM, DER), chain, full chain, P7B - and, only with
+* download: certificate (PEM, DER), chain, full chain, P7B; set apart in violet (1.0.169), its
+  certificate authority by itself - the **root CA** (PEM, DER) and the **intermediates** (PEM),
+  offered only when the chain has them - and, only with
   `portal_cert_keys` on, a **PFX with the private key**, locked with a
   password of the person's own (8 characters at least). That is an event of
   level `warn`.

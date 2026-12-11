@@ -366,6 +366,29 @@ class Portal(unittest.TestCase):
         self.assertNotIn(got['id'], [r['id'] for r in portal(
             stranger, 'GET', '/api/portal/request_history')['rows']])
 
+    def test_download_its_authorities(self):
+        # 1.0.169: the root and the intermediates of its chain, by themselves
+        got = portal(EVA, 'POST', '/api/portal/cert_request', {
+            'profile': 'Web servers', 'names': ['roots.example.test'], 'team': 'Web',
+            'key_type': 'ec-256'})
+        row = wait_cert(got['id'])
+        fm = P.row_formats(STORE, row)
+        chain = pki.certs_in(row['chain_pem'] if isinstance(row['chain_pem'], str)
+                             else row['chain_pem'].decode())
+        self.assertIn('root-pem', fm)
+        self.assertEqual('intermediate-pem' in fm, len(chain) > 1)
+        d = portal(EVA, 'POST', '/api/portal/cert_download', {'id': got['id'],
+                                                               'format': 'root-pem'})
+        pem = base64.b64decode(d['data_b64']).decode()
+        self.assertTrue(pki.cert_info(pem)['self_signed'])
+        self.assertTrue(d['filename'].endswith('.root.crt'))
+        der = portal(EVA, 'POST', '/api/portal/cert_download', {'id': got['id'],
+                                                                 'format': 'root-der'})
+        self.assertEqual(base64.b64decode(der['data_b64'])[:1], b'\x30')
+        # a chain without its root (a public CA): neither root format offered
+        self.assertEqual(P.ca_formats({'chain_pem': chain[0] if len(chain) > 1 else ''}),
+                         ['intermediate-pem'] if len(chain) > 1 else [])
+
     def test_held_name_waits_or_not(self):
         # a name another owner holds (here under a wildcard of the team's) - the request waits
         # by default (1.0.51); with portal_cert_held off (1.0.168) every certificate is its own

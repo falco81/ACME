@@ -255,3 +255,13 @@ td.cp-changed{color:var(--warn);font-weight:600}
   .cp-rq-sumr{grid-template-columns:1fr;gap:4px}
   .cp-rq-hero{flex-direction:column}
 }
+
+/* the authorities of its chain in the download (1.0.169): set apart, violet */
+.cp-ca-head{display:flex;align-items:center;gap:12px;margin-top:18px;padding:10px 12px;border-radius:12px;
+  background:var(--violet-bg);border:1px solid color-mix(in srgb,var(--violet) 35%,transparent)}
+.cp-ca-ic{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--violet) 18%,transparent);color:var(--violet)}
+.cp-ca-w{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cp-ca-list{margin-top:8px}
+.cp-format.cp-ca{border-left:3px solid var(--violet)}
+.cp-format.cp-ca .tag{background:var(--violet-bg);color:var(--violet)}

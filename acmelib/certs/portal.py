@@ -319,7 +319,34 @@ def row_formats(store, row):
         out = formats()
     if row.get('csr_given') or row.get('csr_from'):
         out = [f for f in out if f != KEY_FORMAT]
-    return out
+    return out + ca_formats(row)
+
+
+CA_FORMATS = ('root-pem', 'root-der', 'intermediate-pem')
+_CA_SEEN = {}
+
+
+def ca_formats(row):
+    """The authorities of its chain to download by themselves (1.0.169): the root where the
+    chain ends with it, the intermediates where there are - each chain read once."""
+    chain = row.get('chain_pem') or ''
+    if isinstance(chain, bytes):
+        chain = chain.decode('ascii', 'replace')
+    if 'BEGIN' not in chain:
+        return []
+    key = hash(chain)
+    if key not in _CA_SEEN:
+        try:
+            pems = S.pki().certs_in(chain)
+            root = bool(pems) and bool(S.pki().cert_info(pems[-1]).get('self_signed'))
+            mids = len(pems) - (1 if root else 0)
+        except Exception:                               # noqa: BLE001
+            root, mids = False, 0
+        if len(_CA_SEEN) > 5000:
+            _CA_SEEN.clear()
+        _CA_SEEN[key] = ((['root-pem', 'root-der'] if root else []) +
+                         (['intermediate-pem'] if mids else []))
+    return list(_CA_SEEN[key])
 
 
 ALL_RIGHTS = ('view', 'request', 'manage', 'approve')

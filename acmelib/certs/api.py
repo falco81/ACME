@@ -1764,6 +1764,10 @@ FORMAT_FILES = {
     'key-rsa': ('.rsa.key', 'application/x-pem-file'),
     'key-der': ('.key.der', 'application/octet-stream'),
     'chain-pem': ('.chain.pem', 'application/x-pem-file'),
+    # the authorities of its chain by themselves (1.0.169)
+    'root-pem': ('.root.crt', 'application/x-pem-file'),
+    'root-der': ('.root.cer', 'application/pkix-cert'),
+    'intermediate-pem': ('.intermediate.crt', 'application/x-pem-file'),
     'fullchain-pem': ('.fullchain.pem', 'application/x-pem-file'),
     'combined-pem': ('.pem', 'application/x-pem-file'),
     'p7b': ('.p7b', 'application/x-pkcs7-certificates'),

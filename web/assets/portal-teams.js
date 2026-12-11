@@ -468,6 +468,12 @@ function go(view, first) {
     try { window.scrollTo({top: 0}); } catch (e) { }
   }
   explainWhatWasDrawn(main);
+  /* moved by the person: the counts again from the daemon, so a certificate deleted or a request
+     approved a moment ago is not still on the overview until F5 (refresh draws with first=true) */
+  if (!first && !WS.fresh) {
+    WS.fresh = true;
+    refresh(false).then(function () { WS.fresh = false; }, function () { WS.fresh = false; });
+  }
 }
 function pickTeam(name) {
   WS.team = name;
