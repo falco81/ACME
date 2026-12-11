@@ -1521,6 +1521,7 @@ function policyView(pol, at) {
     else if (named.length) m.appendChild(mono(named.join(', ')));
     /* template=- (1.0.165): no template - a standalone CA */
     if (arr(x.templates).indexOf('-') >= 0) m.appendChild(el('span', 'small', (named.length ? ' · ' : '') + 'without a template (standalone CA)'));
+    if (x.issue) { m.appendChild(document.createTextNode(' · ')); m.appendChild(el('span', 'small', 'the agent issues what the CA holds')); }
     r.appendChild(m);
     return r;
   });

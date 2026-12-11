@@ -81887,6 +81887,234 @@
   "z_4168": {
    "source": "A name marked above may not be asked for here.",
    "text": "O jméno označené výše zde nelze žádat."
+  },
+  "z_4169": {
+   "source": "A request the CA holds for approval",
+   "text": "Žádost, kterou CA drží ke schválení"
+  },
+  "z_4170": {
+   "source": "waits for a certificate manager at the CA (as before)",
+   "text": "čeká na správce certifikátů na CA (jako dosud)"
+  },
+  "z_4171": {
+   "source": "the agent issues it at once - approved in acme already",
+   "text": "agent ji hned vydá - schváleno už v acme"
+  },
+  "z_4172": {
+   "source": "For a CA that holds every request (a standalone CA, or a template needing a certificate manager's approval): the agent issues its own request itself (as Pending Requests - Issue does), so nothing is set on the CA for everybody. Its policy allows it with issue=yes (acme-agent allow adcs \"HOST\\CA Name\" template=- issue=yes); this server's LocalSystem must be a certificate manager of the CA (on the CA's own server: its Administrators are). acme's own approval (the request profile, the team) comes first.",
+   "text": "Pro CA, která drží každou žádost (standalone CA nebo šablona vyžadující schválení správcem certifikátů): agent svou vlastní žádost vydá sám (jako Pending Requests - Issue), takže na CA se nic nenastavuje pro všechny. Politika agenta to povolí přes issue=yes (acme-agent allow adcs \"HOST\\CA Name\" template=- issue=yes); LocalSystem tohoto serveru musí být správcem certifikátů CA (na serveru samotné CA jsou jimi jeho Administrators). Schválení v acme (profil žádosti, tým) proběhne předtím."
+  },
+  "z_4173": {
+   "source": "The agent issues what this CA holds of its own requests (issue=yes) - acme approved them already",
+   "text": "Agent vydá své žádosti, které tato CA drží (issue=yes) - acme je už schválil"
+  },
+  "z_4174": {
+   "source": "the agent issues what the CA holds of its own requests",
+   "text": "agent vydá své žádosti, které CA drží"
+  },
+  "z_4175": {
+   "source": "the agent issues what the CA holds",
+   "text": "agent vydá, co CA drží"
+  },
+  "z_4176": {
+   "source": "A device or VPN",
+   "text": "Zařízení nebo VPN"
+  },
+  "z_4177": {
+   "source": "Server and client",
+   "text": "Server i klient"
+  },
+  "z_4178": {
+   "source": "E-mail addresses and URIs beside the DNS names - for a person's certificate (S/MIME, signing in).",
+   "text": "E-mailové adresy a URI vedle jmen DNS – pro certifikát osoby (S/MIME, přihlášení)."
+  },
+  "z_4179": {
+   "source": "Empty: the first name. A public CA takes only one of the names; an authority of your own any text.",
+   "text": "Prázdné: první jméno. Veřejná CA přijme jen jedno ze jmen, vlastní autorita jakýkoli text."
+  },
+  "z_4180": {
+   "source": "I send a CSR",
+   "text": "Pošlu CSR"
+  },
+  "z_4181": {
+   "source": "Its key and subject",
+   "text": "Klíč a subjekt"
+  },
+  "z_4182": {
+   "source": "Made here and kept for you, sealed - you download it later (PFX).",
+   "text": "Vytvoří se tady a uloží zapečetěný – stáhnete si ho později (PFX)."
+  },
+  "z_4183": {
+   "source": "Made where the key is to stay - your server, your device.",
+   "text": "Vytvoříte ho tam, kde má klíč zůstat – na svém serveru, zařízení."
+  },
+  "z_4184": {
+   "source": "One name a line - each is in its SAN (subjectAltName); the first is the one it is called by.",
+   "text": "Jedno jméno na řádek – každé bude v SAN (subjectAltName), podle prvního se certifikát jmenuje."
+  },
+  "z_4185": {
+   "source": "The kind of key made for it.",
+   "text": "Druh klíče, který se pro něj vytvoří."
+  },
+  "z_4186": {
+   "source": "The kind of key, and what the subject says beside the name.",
+   "text": "Druh klíče a co subjekt říká vedle jména."
+  },
+  "z_4187": {
+   "source": "The name it is called by - in its SAN and its CN.",
+   "text": "Jméno, kterým se jmenuje – v SAN i v CN."
+  },
+  "z_4188": {
+   "source": "Tick what it is used for - at least one.",
+   "text": "Zaškrtněte, k čemu slouží – aspoň jedno."
+  },
+  "z_4189": {
+   "source": "What it is for - the administrator sees this.",
+   "text": "K čemu je – uvidí to správce."
+  },
+  "z_4190": {
+   "source": "What it will say",
+   "text": "Co v něm bude"
+  },
+  "z_4191": {
+   "source": "Whose it is, and a note",
+   "text": "Čí je, a poznámka"
+  },
+  "z_4192": {
+   "source": "a web site, an API, a mail or VPN server",
+   "text": "web, API, poštovní nebo VPN server"
+  },
+  "z_4193": {
+   "source": "no name yet",
+   "text": "zatím žádné jméno"
+  },
+  "z_4194": {
+   "source": "or type another - e.g. a person's name",
+   "text": "nebo napište jiné – třeba jméno osoby"
+  },
+  "z_4195": {
+   "source": "signed and encrypted e-mail",
+   "text": "podepsaný a šifrovaný e-mail"
+  },
+  "z_4196": {
+   "source": "signs a person or a device in (VPN, Wi-Fi, mTLS)",
+   "text": "přihlašuje osobu nebo zařízení (VPN, Wi-Fi, mTLS)"
+  },
+  "z_4197": {
+   "source": "signs programs and scripts",
+   "text": "podepisuje programy a skripty"
+  },
+  "z_4198": {
+   "source": "answers of an OCSP responder",
+   "text": "odpovědi OCSP respondéru"
+  },
+  "z_4199": {
+   "source": "time stamps of a signature",
+   "text": "časová razítka podpisu"
+  },
+  "z_4200": {
+   "source": "the first",
+   "text": "první"
+  },
+  "z_4201": {
+   "source": "the profile's pick",
+   "text": "volba profilu"
+  },
+  "z_4202": {
+   "source": "wildcards too (*.example.com)",
+   "text": "i wildcardy (*.example.com)"
+  },
+  "z_4203": {
+   "source": "fast, small - nearly everything",
+   "text": "rychlý, malý – skoro všude"
+  },
+  "z_4204": {
+   "source": "for older devices too",
+   "text": "i pro starší zařízení"
+  },
+  "z_4205": {
+   "source": "modern",
+   "text": "moderní"
+  },
+  "z_4206": {
+   "source": "Names in the SAN by kind",
+   "text": "Jména v SAN podle druhu"
+  },
+  "z_4207": {
+   "source": "DNS names and addresses go among the names above; e-mail, URI and the Windows sign-in name (UPN) are added here.",
+   "text": "Jména DNS a adresy se přidají mezi jména výše; e-mail, URI a přihlašovací jméno Windows (UPN) se přidávají tady."
+  },
+  "z_4208": {
+   "source": "DNS names and addresses go among the names above; e-mail addresses and URIs are added here - for a person's certificate (S/MIME, signing in).",
+   "text": "Jména DNS a adresy se přidají mezi jména výše; e-mailové adresy a URI se přidávají tady – pro certifikát osoby (S/MIME, přihlášení)."
+  },
+  "z_4209": {
+   "source": "A host name - added among the names above.",
+   "text": "Jméno počítače – přidá se mezi jména výše."
+  },
+  "z_4210": {
+   "source": "An IPv4 or IPv6 address - added among the names above.",
+   "text": "Adresa IPv4 nebo IPv6 – přidá se mezi jména výše."
+  },
+  "z_4211": {
+   "source": "An e-mail address (rfc822Name) - for signed and encrypted e-mail.",
+   "text": "E-mailová adresa (rfc822Name) – pro podepsaný a šifrovaný e-mail."
+  },
+  "z_4212": {
+   "source": "An absolute URI (uniformResourceIdentifier) - e.g. an identity of a service.",
+   "text": "Absolutní URI (uniformResourceIdentifier) – třeba identita služby."
+  },
+  "z_4213": {
+   "source": "A Windows sign-in name (otherName UPN, user@domain) - for a smart card or signing in to Windows; its domain one of the profile's.",
+   "text": "Přihlašovací jméno Windows (otherName UPN, uživatel@doména) – pro čipovou kartu nebo přihlášení do Windows; doména musí být jedna z domén profilu."
+  },
+  "z_4214": {
+   "source": "Windows sign-in name (UPN) in the SAN",
+   "text": "Přihlašovací jméno Windows (UPN) v SAN"
+  },
+  "z_4215": {
+   "source": "The person may add a user principal name (user@domain) - for signing in to Windows with a smart card or a certificate. Its domain must be one of the profile's. Such a certificate signs in as that person where the CA is trusted for it (NTAuth): only for profiles of people who may do that.",
+   "text": "Žadatel může přidat přihlašovací jméno UPN (uživatel@doména) – pro přihlášení do Windows čipovou kartou nebo certifikátem. Doména musí být jedna z domén profilu. Takový certifikát přihlásí jako ten uživatel všude, kde je CA pro přihlášení důvěryhodná (NTAuth): jen pro profily lidí, kteří to smějí."
+  },
+  "z_4216": {
+   "source": "Ticked when the form opens",
+   "text": "Zaškrtnuté při otevření formuláře"
+  },
+  "z_4217": {
+   "source": "Of the uses above, those ticked for the person at first - a web server profile: TLS server only, the rest to tick when wanted.",
+   "text": "Která z použití výše budou na začátku zaškrtnutá – u profilu pro webové servery jen TLS server, zbytek si žadatel zaškrtne sám."
+  },
+  "z_4218": {
+   "source": "A name another owner holds",
+   "text": "Jméno, které drží jiný vlastník"
+  },
+  "z_4219": {
+   "source": "waits for that owner",
+   "text": "čeká na toho vlastníka"
+  },
+  "z_4220": {
+   "source": "issued all the same",
+   "text": "vydá se i tak"
+  },
+  "z_4221": {
+   "source": "When a certificate of another owner (or one without an owner) already has one of the names - or a wildcard over it, *.example.com - the request waits for that owner's approval. \"Issued all the same\": it does not wait for that.",
+   "text": "Když už jedno ze jmen má certifikát jiného vlastníka (nebo bez vlastníka) – nebo wildcard nad ním, *.example.com – žádost čeká na schválení tím vlastníkem. „Vydá se i tak“: na to nečeká."
+  },
+  "z_4222": {
+   "source": "this profile takes no Windows sign-in name (UPN)",
+   "text": "tento profil nepřijímá přihlašovací jméno Windows (UPN)"
+  },
+  "z_4223": {
+   "source": "50 e-mail, URI and UPN names at most",
+   "text": "nejvýš 50 jmen typu e-mail, URI a UPN"
+  },
+  "z_4224": {
+   "source": "A name another owner holds waits for them",
+   "text": "Jméno, které drží jiný vlastník, čeká na jeho schválení"
+  },
+  "z_4225": {
+   "source": "On (as before 1.0.168): a request for a name that a certificate of another owner - another team, a person, one added by hand - already has, or a wildcard over it, waits for that owner's approval. Off: every certificate is its own, by its id - the same names in certificates of several teams or added by hand are no conflict, and a request waits only where its profile or its team says so.",
+   "text": "Zapnuto (jako před 1.0.168): žádost o jméno, které už má certifikát jiného vlastníka – jiného týmu, osoby nebo přidaný ručně – nebo wildcard nad ním, čeká na schválení tím vlastníkem. Vypnuto: každý certifikát je samostatný podle svého ID – stejná jména v certifikátech více týmů nebo v ručně přidaných nejsou konflikt a žádost čeká jen tehdy, když to říká její profil nebo tým."
   }
  },
  "patterns": {
@@ -114261,6 +114489,10 @@
   "pz_1557": {
    "source": "At most {0}, any domain",
    "text": "Nejvýše {0}, jakákoli doména"
+  },
+  "pz_1558": {
+   "source": "The agent issues at {0} the request it submitted, which the CA held for a certificate manager (as Pending Requests - Issue; acme approved it already)",
+   "text": "Agent na {0} vydá žádost, kterou podal a CA ji držela pro správce certifikátů (jako Pending Requests - Issue; acme ji už schválil)"
   }
  },
  "rich": {

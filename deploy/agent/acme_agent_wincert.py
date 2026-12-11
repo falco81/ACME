@@ -1285,7 +1285,13 @@ def keygen_check(A, pol):
 # its text.
 ADCS_CA_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}\\[^\x00-\x1f\x7f"\\/:*?<>|]{1,128}\Z')
 ADCS_TEMPLATE_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _.()-]{0,63}\Z')
-ADCS_ACTIONS = ('submit', 'retrieve', 'templates', 'cas', 'ping')
+ADCS_ACTIONS = ('submit', 'retrieve', 'templates', 'cas', 'ping', 'issue')
+# issue (1.0.168): a request this agent submitted, held by the CA for a certificate manager,
+# issued by the agent itself (ICertAdmin.ResubmitRequest - the root side, LocalSystem, a local
+# administrator of the CA's server) - only with `issue=yes` on the CA's line, and only a request
+# the agent submitted itself (ADCS_MINE: the ids it was given)
+ADCS_MINE = 'adcs-submitted.json'
+ADCS_MINE_MOST = 2000
 # No template (1.0.165): a standalone CA - one not in Active Directory, on a server of no domain
 # or of one - has no templates; its requests go without the CertificateTemplate attribute. In the
 # policy it is template=- (a name no template can have), asked for by acme as template "-".
@@ -1336,8 +1342,20 @@ def pol_adcs_read(pol):
 
 
 def adcs_entry(rest, A):
-    """The words after `allow adcs` -> {'ca', 'templates'} (a line a CA, template= needed)."""
-    kv, rest = A._kv(rest, ('template',))
+    """The words after `allow adcs` -> {'ca', 'templates'[, 'issue': True]} (a line a CA,
+    template= needed; issue=yes: the agent issues what the CA holds of its own requests)."""
+    kv, rest = A._kv(rest, ('template', 'issue'))
+    issue = str(kv.get('issue') or 'no').lower()
+    if issue not in ('yes', 'no'):
+        raise A.Refused('issue= is yes or no (yes: the agent issues the requests it submitted '
+                        'that the CA holds for a certificate manager)')
+    entry = _adcs_entry(kv, rest, A)
+    if issue == 'yes':
+        entry['issue'] = True
+    return entry
+
+
+def _adcs_entry(kv, rest, A):
     if len(rest) != 1 or not kv.get('template'):
         raise A.Refused('allow adcs "HOST\\CA Name" template=NAME,NAME (or template=*; '
                         'template=- for a standalone CA, which has no templates)')
@@ -1378,15 +1396,19 @@ def adcs_add(pol, entry):
                 for t in entry['templates']:
                     if t.lower() not in [y.lower() for y in x['templates']]:
                         x['templates'].append(t)
+            if entry.get('issue'):
+                x['issue'] = True
             return
-    have.append({'ca': entry['ca'], 'templates': list(entry['templates'])})
+    have.append(dict({'ca': entry['ca'], 'templates': list(entry['templates'])},
+                     **({'issue': True} if entry.get('issue') else {})))
 
 
 def adcs_line(entry):
     """An entry as the line of the policy (and of `acme-agent allow`). Template names with a
     space or brackets are quoted: unquoted, the policy's own line read back (or typed in a
     prompt) split the name into words and the whole line was refused."""
-    return 'adcs "%s" template=%s' % (entry['ca'], adcs_names_word(entry['templates']))
+    return 'adcs "%s" template=%s%s' % (entry['ca'], adcs_names_word(entry['templates']),
+                                        ' issue=yes' if entry.get('issue') else '')
 
 
 def adcs_names_word(templates):
@@ -1397,8 +1419,9 @@ def adcs_names_word(templates):
     return names
 
 
-def allow_adcs_words(ca, templates):
-    return 'acme-agent allow %s' % adcs_line({'ca': ca, 'templates': list(templates)})
+def allow_adcs_words(ca, templates, issue=False):
+    return 'acme-agent allow %s' % adcs_line(dict({'ca': ca, 'templates': list(templates)},
+                                                  **({'issue': True} if issue else {})))
 
 
 def adcs_rule(pol, ca):
@@ -1434,14 +1457,19 @@ def adcs_needs(pol, args):
                  act == 'templates' else 'the CA %s asked whether it answers' % ca,
                  'allow': 'acme-agent allow adcs-read'}]
     template = str((args or {}).get('template') or '') or ADCS_NONE
-    if adcs_allowed(pol, ca, template):
-        return []
     rule = adcs_rule(pol, ca)
+    if adcs_allowed(pol, ca, template):
+        if act != 'issue' or rule.get('issue'):
+            return []
+        return [{'kind': 'adcs', 'what': 'issuing at the CA %s what it holds of the agent\'s '
+                                         'requests' % ca,
+                 'allow': allow_adcs_words(ca, rule['templates'], True)}]
     want = (list(rule['templates']) + [template]) if rule else [template]
     return [{'kind': 'adcs', 'what': ('a certificate without a template (a standalone CA) from '
                                       'the CA %s' % ca) if template == ADCS_NONE else
              'a certificate of the template %s from the CA %s' % (template, ca),
-             'allow': allow_adcs_words(ca, want)}]
+             'allow': allow_adcs_words(ca, want, act == 'issue' or bool(
+                 rule and rule.get('issue')))}]
 
 
 ADCS_PS = r"""$ErrorActionPreference = 'Stop'
@@ -1495,6 +1523,11 @@ try {
       # CR_IN_BASE64HEADER | CR_IN_PKCS10: the CSR as acme made it
       $d = $r.Submit(0x100, [string]$j.csr, [string]$j.attrib, [string]$j.ca)
     } else {
+      if ($j.action -eq 'issue') {
+        # 1.0.168: a request of its own the CA holds, issued (as a certificate manager would)
+        $adm = New-Object -ComObject CertificateAuthority.Admin
+        $out.resubmit = [int]$adm.ResubmitRequest([string]$j.ca, [int]$j.req_id)
+      }
       $d = $r.RetrievePending([int]$j.req_id, [string]$j.ca)
     }
     $out.disposition = [int]$d
@@ -1644,7 +1677,7 @@ def adcs(A, pol, args):
         timeout = ADCS_TIMEOUT
     ca = adcs_ca(args.get('ca'), A) if act != 'cas' else ''
     template = adcs_template(args.get('template') or (ADCS_NONE if args.get('standalone') else ''),
-                             A) if act in ('submit', 'retrieve') else ''
+                             A) if act in ('submit', 'retrieve', 'issue') else ''
     needs = adcs_needs(pol, {'action': act, 'ca': ca, 'template': template})
     if needs:
         raise A.Refused('not allowed by the policy of this machine: %s' % needs[0]['what'], needs)
@@ -1702,14 +1735,25 @@ def adcs(A, pol, args):
         rid = str(args.get('req_id') or '')
         if not re.fullmatch(r'[0-9]{1,10}', rid) or not 0 < int(rid) < 2 ** 31:
             raise A.Refused('%r is not the id of a request' % rid[:20])
-        values = {'action': 'retrieve', 'ca': ca, 'req_id': int(rid)}
+        values = {'action': act, 'ca': ca, 'req_id': int(rid)}
+        if act == 'issue' and not adcs_mine_has(A, ca, int(rid)):
+            raise A.Refused('the request %s at the CA %s was not submitted by this agent - it '
+                            'issues only its own' % (rid, ca))
     got = adcs_run(A, values, timeout)
     try:
         rid = int(got.get('req_id') or values.get('req_id') or 0)
     except (TypeError, ValueError):
         rid = 0
     if got.get('error') and got.get('disposition') is None:
+        if act == 'issue' and adcs_code(got.get('code')) == '0x80070005':
+            raise A.Refused('the CA %s did not let the agent issue request %s: this server\'s '
+                            'LocalSystem is no certificate manager of the CA (the CA - '
+                            'Properties - Security: Issue and Manage Certificates for SYSTEM or '
+                            'Administrators; Certificate Managers: not restricted, or SYSTEM)'
+                            % (ca, values.get('req_id')))
         raise A.Refused('the CA %s: %s' % (ca, adcs_said(got)))
+    if act == 'submit' and rid > 0:
+        adcs_mine_add(A, ca, rid)
     disp = got.get('disposition')
     state = ADCS_DISP.get(disp, 'error') if isinstance(disp, int) else 'error'
     out = {'action': act, 'ca': ca, 'template': template, 'state': state,
@@ -1734,6 +1778,40 @@ def adcs(A, pol, args):
         out['said'] = adcs_said(got)
         said = 'the CA %s did not issue it (%s): %s' % (ca, state, out['said'])
     return {'ok': True, 'adcs': out, 'said': said}
+
+
+def _mine_path(A):
+    return os.path.join(A.ROOT_STATE, ADCS_MINE)
+
+
+def adcs_mine_add(A, ca, rid):
+    """A request id this agent got from the CA, kept (root's state) for `issue`."""
+    try:
+        with open(_mine_path(A), 'rb') as f:
+            have = json.loads(f.read().decode('utf-8') or '[]')
+        if not isinstance(have, list):
+            have = []
+    except (OSError, ValueError):
+        have = []
+    one = '%s|%d' % (str(ca).lower(), int(rid))
+    have = [x for x in have if x != one] + [one]
+    tmp = _mine_path(A) + '.new'
+    try:
+        os.makedirs(A.ROOT_STATE, exist_ok=True)
+        with open(tmp, 'wb') as f:
+            f.write(json.dumps(have[-ADCS_MINE_MOST:]).encode('utf-8'))
+        os.replace(tmp, _mine_path(A))
+    except OSError:
+        _gone(tmp)
+
+
+def adcs_mine_has(A, ca, rid):
+    try:
+        with open(_mine_path(A), 'rb') as f:
+            have = json.loads(f.read().decode('utf-8') or '[]')
+    except (OSError, ValueError):
+        return False
+    return isinstance(have, list) and '%s|%d' % (str(ca).lower(), int(rid)) in have
 
 
 def adcs_cli(A, argv):

@@ -640,6 +640,8 @@ def policy_items(pol):
     for a in pol.get('adcs') or []:
         if isinstance(a, dict):
             out.append('adcs %s %s' % (a.get('ca'), ','.join(a.get('templates') or [])))
+            if a.get('issue'):
+                out.append('adcs %s issue' % a.get('ca'))     # 1.0.168: issued by the agent
     if pol.get('adcs_read'):
         out.append('adcs-read')
     return sorted(set(out))

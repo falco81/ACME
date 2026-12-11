@@ -328,8 +328,9 @@ def _evaluate(store, names, issuer, challenge, challenge_map, key_type, key_type
         why = ''
         if info and t not in info['san_types']:
             why = '%s puts no %s names in its certificates (only %s)' % (
-                info['title'], {'email': 'e-mail', 'uri': 'URI'}.get(t, t),
-                ', '.join({'dns': 'DNS', 'ip': 'IP', 'email': 'e-mail', 'uri': 'URI'}.get(y, y)
+                info['title'], {'email': 'e-mail', 'uri': 'URI', 'upn': 'UPN'}.get(t, t),
+                ', '.join({'dns': 'DNS', 'ip': 'IP', 'email': 'e-mail', 'uri': 'URI',
+                           'upn': 'UPN'}.get(y, y)
                           for y in info['san_types']))
         out['san_other'][x] = why
         if why:

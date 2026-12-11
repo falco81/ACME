@@ -1025,14 +1025,14 @@ def clean_names(names):
     return out
 
 
-SAN_TYPES = ('dns', 'ip', 'email', 'uri')
+SAN_TYPES = ('dns', 'ip', 'email', 'uri', 'upn')
 EMAIL_RE = re.compile(r"^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@"
                       r"[^@\s]+\Z")
 URI_RE = re.compile(r'^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|\\^`]+\Z')
 
 
 def san_typed(item):
-    """('dns' | 'ip' | 'email' | 'uri', value) of one subjectAltName - given as
+    """('dns' | 'ip' | 'email' | 'uri' | 'upn', value) of one subjectAltName - given as
     {'type', 'value'}, as 'email:x@y' / 'uri:https://...' / 'dns:..' / 'ip:..', or bare
     (an address, an e-mail with @, a URI with ://, else a DNS name) - checked:
     DNS by IDNA, IP v4/v6, an e-mail of RFC 5322's plain form, an absolute URI."""
@@ -1040,7 +1040,7 @@ def san_typed(item):
         t, v = str(item.get('type') or '').strip().lower(), str(item.get('value') or '').strip()
     else:
         raw = str(item or '').strip()
-        m = re.match(r'^(dns|ip|email|uri):(.*)\Z', raw, re.I | re.S)
+        m = re.match(r'^(dns|ip|email|uri|upn):(.*)\Z', raw, re.I | re.S)
         if m and not (m.group(1).lower() == 'uri' and raw[4:6] == '//'):
             t, v = m.group(1).lower(), m.group(2).strip()
         else:
@@ -1058,7 +1058,8 @@ def san_typed(item):
             except ValueError:
                 t = 'dns'
     if t not in SAN_TYPES:
-        raise ValueError('%r: a name is a DNS name, an IP address, an e-mail or a URI' % item)
+        raise ValueError('%r: a name is a DNS name, an IP address, an e-mail, a URI or a UPN'
+                         % item)
     if not v:
         raise ValueError('an empty %s name' % t)
     if t == 'ip':
@@ -1077,6 +1078,19 @@ def san_typed(item):
             if 'IP address, not' in str(e):
                 raise
         return 'dns', got[0]
+    if t == 'upn':
+        # a Microsoft user principal name (otherName 1.3.6.1.4.1.311.20.2.3) - signing in to
+        # Windows with a smart card or a certificate: user@domain, the domain as in AD (1.0.168)
+        local, _, dom = v.rpartition('@')
+        if (len(v) > 1024 or not local or not dom or re.search(r'[\s"<>,;:\\]', local)
+                or any(ord(c) < 32 for c in v)):
+            raise ValueError('\u201c%s\u201d is not a user principal name (user@domain)'
+                             % v[:120])
+        try:
+            dom = clean_names([dom])[0]
+        except (ValueError, IndexError):
+            raise ValueError('\u201c%s\u201d is not a user principal name (its domain)' % v[:120])
+        return 'upn', '%s@%s' % (local, dom)
     if t == 'email':
         if len(v) > 254 or not EMAIL_RE.match(v):
             raise ValueError('\u201c%s\u201d is not an e-mail address' % v[:120])
@@ -1110,7 +1124,7 @@ def clean_sans(items):
         if w not in out:
             out.append(w)
     if len(out) > 50:
-        raise ValueError('50 e-mail and URI names at most')
+        raise ValueError('50 e-mail, URI and UPN names at most')
     return out
 
 

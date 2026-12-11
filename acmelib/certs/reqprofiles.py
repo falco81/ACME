@@ -98,9 +98,9 @@ INHERIT_GROUPS = (('source', ('issuer', 'challenge')), ('suffixes', ('suffixes',
                   ('make_key', ('make_key',)), ('csr', ('csr',)),
                   ('key_types', ('key_types', 'key_default')),
                   ('auto_renew', ('auto_renew',)), ('renew_days', ('renew_days',)),
-                  ('days', ('days',)), ('eku', ('eku', 'eku_pick')), ('approval', ('approval',)),
+                  ('days', ('days',)), ('eku', ('eku', 'eku_pick', 'eku_default')), ('approval', ('approval',)),
                   ('owner', ('owner', 'owner_team')), ('tags', ('tags',)), ('teams', ('teams',)),
-                  ('pfx', ('pfx',)), ('cn_own', ('cn_own',)), ('san_more', ('san_more',))) + tuple(('subject.' + k, ()) for k, _w in SUBJECT_FIELDS)
+                  ('pfx', ('pfx',)), ('cn_own', ('cn_own',)), ('san_more', ('san_more',)), ('san_upn', ('san_upn',))) + tuple(('subject.' + k, ()) for k, _w in SUBJECT_FIELDS)
 INHERIT_KEYS = dict(INHERIT_GROUPS)
 BASE_DEPTH = 8
 
@@ -496,8 +496,16 @@ def build_cfg(store, b):
     # 1.0.166 (all off by default - as before): the person picks which of these uses, types
     # the common name (else the first name), adds e-mail / URI subjectAltNames
     cfg['eku_pick'] = _flag(b.get('eku_pick')) and len(cfg['eku']) > 1
+    # those of them ticked when the portal's form opens (1.0.168) - all of them when none said
+    first = b.get('eku_default') or []
+    if isinstance(first, str):
+        first = [w for w in re.split(r'[\s,;]+', first) if w]
+    cfg['eku_default'] = [e for e in cfg['eku'] if e in first] if cfg['eku_pick'] else []
     cfg['cn_own'] = _flag(b.get('cn_own'))
     cfg['san_more'] = _flag(b.get('san_more'))
+    # a Windows sign-in name (UPN) beside them (1.0.168): its own switch, off - such a
+    # certificate may sign in to Windows as that person where the CA is trusted for it
+    cfg['san_upn'] = _flag(b.get('san_upn'))
     cfg['approval'] = _flag(b.get('approval'))
     mode = str(b.get('owner') or 'person')
     if mode not in OWNER_MODES:
@@ -793,12 +801,16 @@ def portal_view(store, r, mine):
                         for k, _w in SUBJECT_FIELDS],
             'auto_renew': bool(cfg.get('auto_renew', True)), 'renew_days': cfg.get('renew_days'),
             'days': cfg.get('days'), 'eku': cfg.get('eku') or [],
-            'approval': bool(cfg.get('approval')), 'owner': cfg.get('owner') or 'person',
+            'approval': bool(cfg.get('approval')),
+            'owner': cfg.get('owner') or 'person',
             'owner_team': cfg.get('owner_team') or '',
             'owner_choices': pickable(cfg, mine) if cfg.get('owner') == 'team' else [],
             'tags': cfg.get('tags') or [], 'pfx': bool(cfg.get('pfx')),
-            'eku_pick': bool(cfg.get('eku_pick')), 'cn_own': bool(cfg.get('cn_own')),
+            'eku_pick': bool(cfg.get('eku_pick')),
+            'eku_default': list(cfg.get('eku_default') or []) or list(cfg.get('eku') or []),
+            'cn_own': bool(cfg.get('cn_own')),
             'san_more': bool(cfg.get('san_more')),
+            'san_upn': bool(cfg.get('san_upn')),
             'acme': bool((info or {}).get('needs_validation'))}
 
 
@@ -1124,12 +1136,22 @@ def request(h, s, b):
             eku = [e for e in eku if e in want]
     san_other = []
     if b.get('san_other') not in (None, '', []):
-        if not cfg.get('san_more'):
+        if not cfg.get('san_more') and not cfg.get('san_upn'):
             raise E.ApiError(400, 'this profile takes no e-mail or URI names')
         try:
             san_other = S.clean_sans(b.get('san_other'))
         except ValueError as e:
             raise E.ApiError(400, str(e))
+        for w in san_other:
+            t, v = w.split(':', 1)
+            if t == 'upn':
+                if not cfg.get('san_upn'):
+                    raise E.ApiError(400, 'this profile takes no Windows sign-in name (UPN)')
+                why = name_why(v.rpartition('@')[2], cfg)
+                if why:
+                    raise E.ApiError(400, '%s: %s' % (v, why))
+            elif not cfg.get('san_more'):
+                raise E.ApiError(400, 'this profile takes no e-mail or URI names')
     irow = S.plugin_row(store, 'issuer', cfg.get('issuer'))
     probs = compat.check(store, names, irow, cfg.get('challenge') or None, {}, kt, '',
                          profile=dict({'subject': subject},

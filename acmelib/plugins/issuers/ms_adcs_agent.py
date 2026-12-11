@@ -44,6 +44,8 @@ CA_KINDS = [['enterprise', 'Enterprise CA (in Active Directory, with templates)'
 
 
 class MsAdcsAgentIssuer(Issuer):
+    # the agent asks for server and person certificates, never a Windows sign-in (a UPN)
+    san_types = ('dns', 'ip', 'email', 'uri')
     kind = 'ms_adcs_agent'
     dual = True
     title = 'Microsoft AD CS (through acme-agent)'
@@ -91,6 +93,17 @@ class MsAdcsAgentIssuer(Issuer):
                    '(EDITF_ATTRIBUTESUBJECTALTNAME2): the agent makes the attribute of the '
                    'CSR\'s own DNS names and addresses - nothing else. Off: the names go in the '
                    'CSR only (a template set to "Supply in the request").'),
+        field('ca_issue', 'A request the CA holds for approval', 'select', default='wait',
+              options=[['wait', 'waits for a certificate manager at the CA (as before)'],
+                       ['agent', 'the agent issues it at once - approved in acme already']],
+              help='For a CA that holds every request (a standalone CA, or a template needing '
+                   'a certificate manager\'s approval): the agent issues its own request itself '
+                   '(as Pending Requests - Issue does), so nothing is set on the CA for '
+                   'everybody. Its policy allows it with issue=yes (acme-agent allow adcs '
+                   '"HOST\\CA Name" template=- issue=yes); this server\'s LocalSystem must be '
+                   'a certificate manager of the CA (on the CA\'s own server: its '
+                   'Administrators are). acme\'s own approval (the request profile, the team) '
+                   'comes first.'),
         field('timeout', 'Timeout (s)', 'number', default=120, advanced=True,
               help='How long the agent waits for the CA.'),
     ]
@@ -281,10 +294,17 @@ class MsAdcsAgentIssuer(Issuer):
                             'csr': req.csr_pem, 'san_attr': bool(self.c('san_attr'))})
             rid = str(a.get('req_id') or '')
         state = a.get('state') or 'error'
+        if state == 'pending' and not held and rid:
+            sc.pending_put(self.ctx, slot, req, {'id': rid, 'template': template,
+                                                 'csr_pem': req.csr_pem}, ttl_days=90)
+            held = {'id': rid}
+        if state == 'pending' and rid and self._agent_issues():
+            # 1.0.168: the agent issues it itself (ICertAdmin.ResubmitRequest), acme having
+            # approved it already - else it waits for a certificate manager, as before
+            self._say('%s holds the request %s - the agent of %s issues it' % (ca, rid, name))
+            a = self._call({'action': 'issue', 'ca': ca, 'template': template, 'req_id': rid})
+            state = a.get('state') or 'error'
         if state == 'pending':
-            if not held and rid:
-                sc.pending_put(self.ctx, slot, req, {'id': rid, 'template': template,
-                                                     'csr_pem': req.csr_pem}, ttl_days=90)
             raise PluginError('%s holds the request %s for a certificate manager to approve '
                               '(Certification Authority: Pending Requests - Issue); acme asks '
                               'for it again at the next try' % (ca, rid or '?'), retry=True)
@@ -299,6 +319,9 @@ class MsAdcsAgentIssuer(Issuer):
             out.key_pem = r.key_pem                 # the key of the request held
         sc.pending_drop(self.ctx, slot)
         return out
+
+    def _agent_issues(self):
+        return str(self.c('ca_issue') or 'wait') == 'agent'
 
     def _issued(self, a, req, rid, ca):
         try:

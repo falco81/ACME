@@ -97,6 +97,8 @@ POLICY_HEAD_WIN = """# C:\\ProgramData\\acme-agent\\etc\\policy - what acme may 
 #   allow adcs "HOST\\CA Name" template=A,B      certificates of those templates from that CA,
 #                                                asked as this computer (template=*: any of it;
 #                                                template=-: none - a standalone CA, 1.0.165)
+#                                                issue=yes: what the CA holds of the agent's own
+#                                                requests the agent issues (1.0.168)
 #   allow adcs-read                              the CAs of the domain and their templates listed
 #   allow from ADDRESS[/BITS]                    passive: acme only from there
 #   allow probe HOST:PORT | allow probe local    a test of what HOST:PORT serves, from here
@@ -3042,7 +3044,7 @@ def policy_words(words):
         if what == 'adcs':
             if not rest:
                 raise SystemExit('acme-agent allow adcs "HOST\\CA Name" template=NAME,NAME '
-                                 '(or template=*; template=- for a standalone CA)')
+                                 '(or template=*; template=- for a standalone CA) [issue=yes]')
             return 'allow %s' % A._wincert().adcs_line(A._wincert().adcs_entry(rest, A))
         if what == 'adcs-read':
             return 'allow adcs-read'
@@ -3068,16 +3070,22 @@ def policy_edit(add, words):
 def adcs_edit(add, words):
     """`acme-agent allow adcs "HOST\\CA" template=A,B`: one line a CA - the templates added
     to the ones it has (template=* any); `deny adcs "HOST\\CA" [template=A]`: those templates
-    taken away (the CA's line when none is left), the whole line without template=."""
+    taken away (the CA's line when none is left), the whole line without template=;
+    `deny adcs "HOST\\CA" issue=yes`: the agent no longer issues what the CA holds (1.0.168)."""
     need_root('the policy is root\'s: run it in an elevated prompt')
     wc = A._wincert()
     rest = words[1:]
+    no_issue = not add and 'issue=yes' in rest and not any(w.startswith('template=')
+                                                           for w in rest)
+    if no_issue:
+        rest = [w for w in rest if w != 'issue=yes']
     try:
         if add or any(w.startswith('template=') for w in rest):
             entry = wc.adcs_entry(rest, A)
         else:
             if len(rest) != 1:
-                raise SystemExit('acme-agent deny adcs "HOST\\CA Name" [template=NAME,NAME]')
+                raise SystemExit('acme-agent deny adcs "HOST\\CA Name" [template=NAME,NAME | '
+                                 'issue=yes]')
             entry = {'ca': wc.adcs_ca(rest[0], A), 'templates': None}
     except Refused as e:
         raise SystemExit('acme-agent: %s' % e)
@@ -3089,7 +3097,8 @@ def adcs_edit(add, words):
         rule = wc.adcs_rule(one, entry['ca']) if one else None
         if rule:
             if have is None:
-                have = {'ca': rule['ca'], 'templates': list(rule['templates'])}
+                have = dict({'ca': rule['ca'], 'templates': list(rule['templates'])},
+                            **({'issue': True} if rule.get('issue') else {}))
             else:
                 wc.adcs_add({'adcs': [have]}, rule)
             continue
@@ -3103,11 +3112,13 @@ def adcs_edit(add, words):
     else:
         if have is None:
             raise SystemExit('acme-agent: no such entry in the policy: adcs %s' % entry['ca'])
-        if entry['templates'] is None:
+        if no_issue:
+            now = {'ca': have['ca'], 'templates': list(have['templates'])}
+        elif entry['templates'] is None:
             now = None
         elif entry['templates'] == ['*']:
             # template=- kept (1.0.165): no template is not one of "any template"
-            now = {'ca': have['ca'], 'templates': [wc.ADCS_NONE]} \
+            now = dict(have, templates=[wc.ADCS_NONE]) \
                 if wc.ADCS_NONE in have['templates'] else None
         else:
             gone = [t.lower() for t in entry['templates']]
@@ -3116,7 +3127,7 @@ def adcs_edit(add, words):
                                  'whole line away (acme-agent deny adcs %s) and allow the ones '
                                  'wanted' % (have['ca'], cmd_q(have['ca'])))
             left = [t for t in have['templates'] if t.lower() not in gone]
-            now = {'ca': have['ca'], 'templates': left} if left else None
+            now = dict(have, templates=left) if left else None
         said = ('now: %s' % wc.adcs_line(now)) if now else 'taken away: adcs %s' % have['ca']
     if now:
         out.append('allow %s' % wc.adcs_line(now))

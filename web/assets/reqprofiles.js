@@ -584,9 +584,9 @@
   var INHERIT = [['source', ['issuer', 'challenge']], ['suffixes', ['suffixes', 'any_domain']], ['wildcards', ['wildcards']],
                  ['max_names', ['max_names']], ['make_key', ['make_key']], ['csr', ['csr']],
                  ['key_types', ['key_types', 'key_default']], ['auto_renew', ['auto_renew']],
-                 ['renew_days', ['renew_days']], ['days', ['days']], ['eku', ['eku', 'eku_pick']], ['approval', ['approval']],
+                 ['renew_days', ['renew_days']], ['days', ['days']], ['eku', ['eku', 'eku_pick', 'eku_default']], ['approval', ['approval']],
                  ['owner', ['owner', 'owner_team']], ['tags', ['tags']], ['teams', ['teams']], ['pfx', ['pfx']],
-                 ['cn_own', ['cn_own']], ['san_more', ['san_more']]];
+                 ['cn_own', ['cn_own']], ['san_more', ['san_more']], ['san_upn', ['san_upn']]];
   var SUBJ_KEYS = ['O', 'OU', 'L', 'ST', 'C', 'emailAddress'];
   /* chosen as a base the first time: everything inherited but the domains and the teams */
   function inheritAll() {
@@ -645,7 +645,7 @@
               challenge: '', suffixes: [], any_domain: false, wildcards: false, max_names: 5, make_key: true, csr: false,
               key_types: ['ec-256', 'rsa-2048'], key_default: 'ec-256', subject: {}, auto_renew: true,
               renew_days: null, days: null, eku: ['serverAuth'], approval: false, owner: 'person',
-              owner_team: '', tags: [], teams: [], pfx: false, eku_pick: false, cn_own: false, san_more: false};
+              owner_team: '', tags: [], teams: [], pfx: false, eku_pick: false, cn_own: false, san_more: false, san_upn: false};
     var st = again ? {base: again.base || '', inherit: (again.inherit || []).slice()}
       : {base: p.base || '', inherit: (p.inherit || []).slice()};
     var baseP = st.base ? profileOf(st.base) : null;
@@ -820,6 +820,9 @@
       f.sanMore = switchBox(p.san_more);
       f.sanMore._input.id = 'rp-f-san-more';
       sn.appendChild(reg('san_more', row('E-mail and URI names in the SAN', f.sanMore, 'The person may add e-mail addresses and URIs beside the DNS names - for a person\'s certificate (S/MIME, signing in). Only where the source puts them in.')));
+      f.sanUpn = switchBox(p.san_upn);
+      f.sanUpn._input.id = 'rp-f-san-upn';
+      sn.appendChild(reg('san_upn', row('Windows sign-in name (UPN) in the SAN', f.sanUpn, 'The person may add a user principal name (user@domain) - for signing in to Windows with a smart card or a certificate. Its domain must be one of the profile\'s. Such a certificate signs in as that person where the CA is trusted for it (NTAuth): only for profiles of people who may do that.')));
 
       /* -- the key -- */
       var sk = add(section('key', 'The key', 'key'));
@@ -917,12 +920,37 @@
       f.ekuPick = switchBox(p.eku_pick);
       f.ekuPick._input.id = 'rp-f-eku-pick';
       sr.appendChild(reg('eku', row('The person picks what it is for', f.ekuPick, 'Off: every use ticked above. On: the person ticks which of them, when asking - at least one.')));
+      /* 1.0.168: which of them are ticked when the form opens */
+      var firstEku = (p.eku_default && p.eku_default.length) ? p.eku_default : (p.eku || []);
+      f.ekuFirst = {};
+      var ekf = el('div', 'rpx-pills ct-ekus rp-ekus');
+      ekf.setAttribute('role', 'group');
+      (o.ekus || Object.keys(EKU_WORDS)).forEach(function (e) {
+        var lab = pill(EKU_WORDS[e] || e, firstEku.indexOf(e) >= 0, '');
+        lab.dataset.eku = e;
+        f.ekuFirst[e] = lab._input;
+        ekf.appendChild(lab);
+      });
+      f.ekuFirstRow = reg('eku', row('Ticked when the form opens', ekf, 'Of the uses above, those ticked for the person at first - a web server profile: TLS server only, the rest to tick when wanted.', 'rpx-wide'));
+      sr.appendChild(f.ekuFirstRow);
+      var firstShown = function () {
+        f.ekuFirstRow.hidden = !f.ekuPick._get();
+        Object.keys(f.ekuFirst).forEach(function (e) {
+          var on = f.eku[e] && f.eku[e].checked;
+          f.ekuFirst[e].disabled = !on;
+          f.ekuFirst[e].closest('label').hidden = !on;
+        });
+      };
+      f.ekuPick._input.addEventListener('change', firstShown);
+      Object.keys(f.eku).forEach(function (e) { f.eku[e].addEventListener('change', firstShown); });
+      firstShown();
 
       /* -- approval, owner, tags -- */
       var sa = add(section('approval', 'Approval and owner', 'check'));
       f.approval = segmented([['0', 'issued at once', 'check'], ['1', 'waits for approval', 'clock']], p.approval ? '1' : '0', 'When asked for');
       f.approval.id = 'rp-f-approval';
       sa.appendChild(reg('approval', row('When asked for', f.approval, 'Approved by the certificate administrators (Certificates → waiting for approval), and on the portal by the members with the right approve of the team that owns it.')));
+      /* 1.0.168: a name another owner's certificate holds (a wildcard of theirs over it too) */
       f.owner = segmented([['person', 'the person who asks', 'person'], ['team', 'a team they pick (where they may ask)', 'people'], ['fixed', 'this team', 'pin']],
         ['person', 'team', 'fixed'].indexOf(p.owner) >= 0 ? p.owner : 'person', 'Whose it is');
       f.owner.id = 'rp-f-owner';
@@ -1118,7 +1146,8 @@
                 renew_days: f.rdays.value ? Number(f.rdays.value) : null,
                 days: !f.daysField.hidden && f.days.value ? Number(f.days.value) : null,
                 eku: Object.keys(f.eku).filter(function (k) { return f.eku[k].checked; }),
-                eku_pick: f.ekuPick._get(), cn_own: f.cnOwn._get(), san_more: f.sanMore._get(),
+                eku_pick: f.ekuPick._get(),
+                eku_default: Object.keys(f.ekuFirst).filter(function (k) { return f.ekuFirst[k].checked && !f.ekuFirst[k].disabled; }), cn_own: f.cnOwn._get(), san_more: f.sanMore._get(), san_upn: f.sanUpn._get(),
                 approval: f.approval.value === '1', owner: f.owner.value, owner_team: f.oteam.value,
                 tags: f.tags ? f.tags._get() : [], pfx: f.make._get() ? f.pfx._get() : 0,
                 teams: f.teams._get(), base: st.base, inherit: st.base ? st.inherit.slice() : []};

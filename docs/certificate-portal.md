@@ -186,6 +186,10 @@ daemon), the source (one of `portal_cert_issuers`), the key type, a note.
 * `portal_cert_auto` off (the default): it is kept in the state
   **`pending-approval`** and is never renewed by itself (`auto_renew` 0) until
   an administrator approves it.
+* `portal_cert_held` (1.0.168, on by default as before): a request for a name
+  that a certificate of another owner already has (or a wildcard over it) waits
+  for that owner's approval. Off: every certificate is its own, by its id - the
+  same names in certificates of several teams or added by hand are no conflict.
 
 A source that proves names (ACME) uses the validation named in
 `portal_cert_challenge`; own authorities and self-signed need none.

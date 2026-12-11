@@ -1004,7 +1004,7 @@ and manages which certificate is said there too - [teams.md](teams.md).
 | `certs_dry_run_s` | 120 | how long a dry run waits for its test value to be seen |
 | `pki_publish` | 1 | the CRLs and certificates of acme's own authorities served at `/pki/` on port 80 (docs/own-ca.md) |
 | `pki_base_url` | '' | where: `http://NAME/pki/`; empty: the VIP address's name when it is on, else this server's |
-| `portal_cert`, `portal_cert_suffixes`, `portal_cert_issuers`, `portal_cert_challenge`, `portal_cert_max`, `portal_cert_auto`, `portal_cert_keys` | 0, '', '', '', 10, 0, 0 | the certificate portal |
+| `portal_cert`, `portal_cert_suffixes`, `portal_cert_issuers`, `portal_cert_challenge`, `portal_cert_max`, `portal_cert_auto`, `portal_cert_held`, `portal_cert_keys` | 0, '', '', '', 10, 0, 1, 0 | the certificate portal (`portal_cert_held` off, 1.0.168: a name another owner's certificate has makes no request wait) |
 | `dns_server`, `dns_listen`, `dns_port`, `dns_zone`, `dns_ns_names`, `dns_ns_addresses`, `dns_soa_mail`, `dns_ttl`, `dns_static` | 0, `0.0.0.0,::`, 53, ..., 60 | acme's own DNS server |
 
 On the settings pages these are in the panes `certs` and `dnssrv`; the

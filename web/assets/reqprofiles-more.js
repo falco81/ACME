@@ -25,7 +25,7 @@
                 make_key: 'acme makes the key', csr: 'The person may send a CSR', key_types: 'Key types allowed',
                 key_default: 'Offered first', auto_renew: 'Renew by itself', renew_days: 'Days before the end',
                 days: 'Valid for (days)', eku: 'Used for', approval: 'Approved first', owner: 'Whose it is',
-                owner_team: 'The team', tags: 'Tags', teams: 'Who may use it', pfx: 'PFX with the key', eku_pick: 'The person picks what it is for', cn_own: 'The person types the common name (CN)', san_more: 'E-mail and URI names in the SAN',
+                owner_team: 'The team', tags: 'Tags', teams: 'Who may use it', pfx: 'PFX with the key', eku_pick: 'The person picks what it is for', eku_default: 'Ticked when the form opens', cn_own: 'The person types the common name (CN)', san_more: 'E-mail and URI names in the SAN', san_upn: 'Windows sign-in name (UPN) in the SAN',
                 ends: 'Ends - its successor', source: 'Source'};
   var OWNER_WORDS = {person: 'the person who asks', team: 'a team they pick', fixed: 'this team'};
   var MODE_WORDS = {off: 'not used', fixed: 'fixed', person: 'filled by the person'};

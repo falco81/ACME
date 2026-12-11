@@ -6,6 +6,24 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.168 - not released
 
+- Microsoft AD CS through acme-agent: a request the CA holds for a certificate manager (a
+  standalone CA, a template needing approval) can be **issued by the agent itself** - the
+  source's *A request the CA holds for approval* = *the agent issues it at once*, allowed on the
+  server with `issue=yes` (`acme-agent allow adcs "HOST\CA" template=- issue=yes`). Nothing set
+  on the CA for everybody; only the agent's own requests are issued; acme's approval comes first.
+  The default is as before (it waits at the CA). Policy designer, agent view and plan know it.
+- The portal's request form drawn anew: cards for the profile, the names, the SAN, the key and
+  the subject, what it is for (tiles with presets) and a live *What it will say*. Spacing fixed.
+- Every kind of SAN on the form: DNS and IP among the names, e-mail and URI (profile *E-mail and
+  URI names*), and a **Windows sign-in name (UPN)** - its own profile switch, off by default; its
+  domain must be one of the profile's; never through acme-agent.
+- Request profiles: *Ticked when the form opens* - the uses ticked at first when the person picks
+  what it is for.
+- Settings → The enrolment pages → *A name another owner holds waits for them*
+  (`portal_cert_held`). Off: every certificate is its own by its id - the same names in
+  certificates of several teams or added by hand are no conflict and wait for nobody. On by
+  default (as before).
+
 ## 1.0.167 - 2026-12-11
 
 - A request waiting for approval: with its team's rule *Their own request* on, the administration

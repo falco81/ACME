@@ -690,7 +690,7 @@ def holders(store, names, who, exclude=None, waiting=True, rows=None, unowned=Fa
     me = str(who or '').strip().lower()
     want = [str(n).lower() for n in names or [] if n]
     out = {}
-    if not want:
+    if not want or not held_counts():
         return out
     rows = holder_rows(store) if rows is None else rows
     # Only the certificates that may hold one of these looked at (hunt w6): every certificate's
@@ -721,6 +721,15 @@ def holders(store, names, who, exclude=None, waiting=True, rows=None, unowned=Fa
                     if n not in got:
                         got.append(n)
     return out
+
+
+def held_counts():
+    """Whether a name another owner's certificate holds makes a request wait for them
+    (portal_cert_held, 1.0.168): off, every certificate is its own, by its id."""
+    try:
+        return bool(int(E.CONFIG.get('portal_cert_held', 1)))
+    except (TypeError, ValueError):
+        return True
 
 
 def held_by_others(store, names, who, exclude=None):

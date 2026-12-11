@@ -140,6 +140,7 @@ class FakeCA(object):
         self.templates = [('WebServer', 'Web Server'), ('Approve', 'Approve Me'),
                           ('Denied', 'Denied Template'), ('Other', 'Other')]
         self.standalone_waits = True    # a standalone CA holds requests for a manager
+        self.no_manager = False         # LocalSystem not a certificate manager (issue refused)
 
     def __call__(self, script, env, timeout=300):
         assert script == W.ADCS_PS, 'a script that is not the fixed one'
@@ -169,6 +170,14 @@ class FakeCA(object):
             out.update(self._answer(rid))
         elif act == 'retrieve':
             out.update(self._answer(int(v['req_id'])))
+        elif act == 'issue':                        # 1.0.168: ResubmitRequest, then retrieved
+            rid = int(v['req_id'])
+            if self.no_manager:
+                out.update({'error': 'Access is denied.', 'code': '0x80070005'})
+            else:
+                if rid in self.reqs and self.reqs[rid]['state'] == 'pending':
+                    self.reqs[rid]['state'] = 'issued'
+                out.update(self._answer(rid))
         return 0, 'something PowerShell said\nACME ' + json.dumps(out) + '\n'
 
     def _answer(self, rid):
@@ -238,6 +247,12 @@ class Ctx(base.Context):
         except m.Refused as e:
             out = {'ok': False, 'said': str(e)[:600], 'needs': e.needs[:40], 'refused': True}
         return G.clean_result(json.loads(json.dumps(out)))
+
+
+def AG_call(case, args):
+    """The agent's answer to an adcs job, as words (said when refused)."""
+    got = case.ctx.agent_call('adcs', args)
+    return got.get('said') or ''
 
 
 def source(ctx, **cfg):
@@ -462,6 +477,50 @@ class Standalone(Base):
         self.assertEqual(self.ca.calls[-1], {'action': 'retrieve', 'ca': CA, 'req_id': 100})
         self.assertEqual(got.key_pem, req.key_pem)
         self.assertEqual(self.ctx.kv, {})
+
+    def test_agent_issues_what_the_ca_holds(self):
+        # 1.0.168: issue=yes - the agent issues its own request the CA held
+        pol = AG.parse_policy('allow adcs "%s" template=- issue=yes\n' % CA)
+        self.assertEqual((pol['problems'], pol['adcs']),
+                         ([], [{'ca': CA, 'templates': ['-'], 'issue': True}]))
+        self.assertEqual(AG.parse_policy('\n'.join(AG.policy_lines(pol)))['adcs'], pol['adcs'])
+        self.assertTrue(AG.parse_policy('allow adcs "%s" template=- issue=maybe' % CA)
+                        ['problems'])
+        # without issue=yes: the line that allows it, nothing asked of the CA
+        self.pol_text = 'allow adcs "%s" template=-\n' % CA
+        src = source(self.ctx, ca_kind='standalone', ca_issue='agent')
+        with self.assertRaises(PluginError) as e:
+            src.issue(new_req())
+        self.assertIn('acme-agent allow adcs "%s" template=- issue=yes' % CA, str(e.exception))
+        self.assertEqual([c['action'] for c in self.ca.calls], ['submit'])
+        self.ca.calls[:] = []
+        # with it: submitted, held, issued by the agent - one go
+        self.pol_text = 'allow adcs "%s" template=- issue=yes\n' % CA
+        got = src.issue(new_req())
+        self.assertIn('BEGIN CERTIFICATE', got.cert_pem)
+        self.assertEqual([c['action'] for c in self.ca.calls], ['retrieve', 'issue'])
+        self.assertEqual(self.ctx.kv, {})
+        # a new request: submit, then issue
+        self.ca.calls[:] = []
+        src.issue(new_req())
+        self.assertEqual([c['action'] for c in self.ca.calls], ['submit', 'issue'])
+        # not a manager of the CA: said in words, the request kept for the next try
+        self.ca.no_manager = True
+        with self.assertRaises(PluginError) as e:
+            src.issue(new_req())
+        self.assertIn('no certificate manager', str(e.exception))
+        self.assertTrue(self.ctx.kv)
+        # a request the agent did not submit: never issued
+        self.ca.no_manager = False
+        self.ca.reqs[999] = {'csr': new_req().csr_pem, 'template': None, 'state': 'pending'}
+        got = AG_call(self, {'action': 'issue', 'ca': CA, 'template': '-', 'req_id': '999'})
+        self.assertIn('was not submitted by this agent', got)
+        self.assertEqual(self.ca.reqs[999]['state'], 'pending')
+        # the default: it waits at the CA as before
+        self.ca.calls[:] = []
+        with self.assertRaises(PluginError):
+            source(self.ctx, ca_kind='standalone').issue(new_req())
+        self.assertNotIn('issue', [c['action'] for c in self.ca.calls])
 
     def test_not_allowed_says_the_line(self):
         with self.assertRaises(PluginError) as e:
@@ -718,7 +777,7 @@ class NoSecrets(unittest.TestCase):
                           if f.get('type') in ('secret', 'pem', 'sshkey') or f.get('secret')])
         keys = {f['key'] for f in MA.MsAdcsAgentIssuer.fields}
         self.assertEqual(keys, {'agent', 'ca_kind', 'ca', 'template', 'key_kinds', 'san_attr',
-                                'timeout'})
+                                'ca_issue', 'timeout'})
 
     def test_job_holds_no_key(self):
         ctx = Ctx(AG)

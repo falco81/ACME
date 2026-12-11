@@ -481,13 +481,16 @@ def source_needs(store, row):
             continue
         if str(cfg.get('agent') or '') != row['name'] or not cfg.get('ca'):
             continue
+        issue = str(cfg.get('ca_issue') or '') == 'agent'      # 1.0.168
         if str(cfg.get('ca_kind') or '') == 'standalone':
             # no template (1.0.165): a standalone CA, the policy's template=-
             out.append({'id': 'source:%s' % r['name'], 'cert': 'the source %s' % r['name'],
                         'enabled': r.get('enabled') is None or bool(int(r.get('enabled') or 0)),
                         'source': r['name'], 'items': [{
                             'kind': 'adcs', 'ca': str(cfg['ca']), 'template': wc.ADCS_NONE,
-                            'allow': wc.allow_adcs_words(str(cfg['ca']), [wc.ADCS_NONE])}]})
+                            **({'issue': True} if issue else {}),
+                            'allow': wc.allow_adcs_words(str(cfg['ca']), [wc.ADCS_NONE],
+                                                         issue)}]})
             continue
         tpls = [str(cfg.get('template') or '')]
         for c in store.db.rows('SELECT profile FROM certs WHERE issuer = ?', (r['name'],))[:500]:
@@ -496,8 +499,9 @@ def source_needs(store, row):
                 tpls.append(t)
         items = []
         for t in [x for x in tpls if x][:32]:
-            items.append({'kind': 'adcs', 'ca': str(cfg['ca']), 'template': t,
-                          'allow': wc.allow_adcs_words(str(cfg['ca']), [t])})
+            items.append(dict({'kind': 'adcs', 'ca': str(cfg['ca']), 'template': t,
+                               'allow': wc.allow_adcs_words(str(cfg['ca']), [t], issue)},
+                              **({'issue': True} if issue else {})))
         out.append({'id': 'source:%s' % r['name'], 'cert': 'the source %s' % r['name'],
                     'enabled': r.get('enabled') is None or bool(int(r.get('enabled') or 0)),
                     'source': r['name'], 'items': items})

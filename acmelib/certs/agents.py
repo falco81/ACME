@@ -1813,8 +1813,9 @@ def clean_policy(p):
     out['probe'] = [s(x, 300) for x in lst('probe')[:100]]
     out['problems'] = [s(x, 300) for x in lst('problems')[:20]]
     # 1.0.125: a Windows agent's Microsoft CAs and their templates (allow adcs, adcs-read)
-    adcs = [{'ca': s(x.get('ca'), 400), 'templates': [s(t, 64) for t in x['templates'][:64]
-                                                      if isinstance(t, str)]}
+    adcs = [dict({'ca': s(x.get('ca'), 400), 'templates': [s(t, 64) for t in x['templates'][:64]
+                                                           if isinstance(t, str)]},
+                 **({'issue': True} if x.get('issue') is True else {}))   # 1.0.168
             for x in lst('adcs')[:64] if isinstance(x, dict) and isinstance(x.get('ca'), str)
             and isinstance(x.get('templates'), list)]
     if adcs:

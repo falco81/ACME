@@ -735,7 +735,7 @@ class Issuer(Plugin):
     def san_types_for(cls, config):
         if cls.san_types is not None:
             return list(cls.san_types)
-        return ['dns', 'ip'] if cls.public_for(config) else ['dns', 'ip', 'email', 'uri']
+        return ['dns', 'ip'] if cls.public_for(config) else ['dns', 'ip', 'email', 'uri', 'upn']
 
     @classmethod
     def cn_free_for(cls, config):

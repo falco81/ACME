@@ -104,6 +104,7 @@ with only the names of the CSR (no free attributes, no Windows sign-in names).
 allow adcs "HOST\CA Name" template=NAME,NAME     that CA, those templates (by name)
 allow adcs "HOST\CA Name" template=*             that CA, any template it offers
 allow adcs "HOST\CA Name" template=-             that CA without a template: a standalone CA
+allow adcs "HOST\CA Name" template=- issue=yes   ...and the agent issues its own requests the CA holds
 allow adcs-read                                  list every CA of the domain and its templates
 ```
 
@@ -177,6 +178,33 @@ acme-agent allow adcs "CA2\ca2.example.net" template=-
   attributes (`certutil -setreg policy\EditFlags +EDITF_ATTRIBUTESUBJECTALTNAME2`) is sent
   them as an attribute too: *Send the names as a SAN attribute too* (advanced).
 - A certificate's own template (its profile) is not used - the job says so.
+
+### Issued by the agent, nothing set on the CA for everybody (1.0.168)
+
+A standalone CA holds every request for a certificate manager (Policy Module - Request
+Handling: *Set the certificate request status to pending*). Setting it to issue automatically
+would issue to anybody who may request. Instead, set the source's **A request the CA holds for
+approval** to *the agent issues it at once*, and allow it on the server:
+
+```
+acme-agent allow adcs "CA2\ca2.example.local" template=- issue=yes
+```
+
+The agent then submits the request and, when the CA holds it, issues it itself
+(`ICertAdmin.ResubmitRequest` - what *Pending Requests - Issue* does) and takes the certificate,
+in the same job. acme's own approval comes first: a request profile or team that wants approval
+keeps the request in acme until it is approved, and only then does the agent submit it.
+
+- Only a request **the agent submitted itself** is issued (it keeps the ids the CA gave it) -
+  never another request waiting at the CA.
+- The agent's root side runs as LocalSystem: on the CA's own server it is a local administrator,
+  and the CA's *Administrators* have *Issue and Manage Certificates* by default. Where the CA
+  restricts certificate managers (*Certificate Managers* tab), allow SYSTEM there. Refused, the
+  job says so (*no certificate manager of the CA*) and the request stays held, asked for again at
+  the next try.
+- Leave the CA's Request Handling on *pending*. Its *Security* tab decides who may request at all
+  (*Request Certificates*).
+- `acme-agent deny adcs "HOST\CA Name" issue=yes` takes it away again (the line stays).
 
 ## In acme's other places
 

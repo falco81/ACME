@@ -25,7 +25,8 @@ the domains.
 | Any domain (1.0.166) | instead of the list: any name may be asked for. The source and how its names are proved still decide what is given (an ACME CA proves each name, a Microsoft CA issues what its policy allows), the teams' limits (*names under*) still apply, and a certificate waits when *Approved first* is on. Off by default - every profile as before |
 | The person types the common name (CN) (1.0.166) | off: the CN is the first name (as before). On: the portal shows *Common name (CN)* - empty takes the first name. The names are the SAN; a public CA takes as the CN only one of them, an authority of your own (or a Microsoft CA) any text, e.g. a person's name |
 | E-mail and URI names in the SAN (1.0.166) | the person may add `email:...` and `uri:...` names beside the DNS names - for a person's certificate (S/MIME, signing in), where the source puts them in |
-| The person picks what it is for (1.0.166) | off: every use the profile gives (as before). On (with two or more uses): the portal shows *What it is for* with each ticked - the person leaves on what they need (a web server: TLS server; a person: TLS client and e-mail), at least one |
+| Windows sign-in name (UPN) in the SAN (1.0.168) | the person may add `upn:user@domain` (otherName 1.3.6.1.4.1.311.20.2.3) - for a smart card or signing in to Windows with a certificate. Its own switch, off: such a certificate signs in as that person wherever the CA is trusted for it (NTAuth) - only for profiles of people who may. The domain after `@` must be one of the profile's (any, with *Any domain*). Not through acme-agent (it never asks for a Windows sign-in) |
+| The person picks what it is for (1.0.166) | off: every use the profile gives (as before). On (with two or more uses): the portal shows *What it is for* with each ticked - the person leaves on what they need (a web server: TLS server; a person: TLS client and e-mail), at least one. *Ticked when the form opens* (1.0.168): which of them are ticked at first - for a web server profile only TLS server; the person ticks more when needed |
 | acme makes the key / the person may send a CSR | either or both. A CSR is not offered by a source that signs only a key acme holds: self-signed, CMP, SCEP |
 | Key types allowed, offered first | of a key made here, and of a CSR sent in; only those the source signs |
 | The subject: O, OU, L, ST, C, e-mail | each *not used*, *fixed by the profile* (its value, whatever a CSR says) or *filled by the person* (what they type or what their CSR says, the value as the default). The common name is the first name |
@@ -228,6 +229,15 @@ read-only (*What this profile gives*), and asks only for the rest: the names
 the key type among those allowed, the subject fields left to the person, the
 team when the person picks it, a note.
 
+The form (1.0.168) is laid out as cards: the profile at the top, *acme makes
+the key* or *I send a CSR*, then *Its names* (the first is the common name,
+another picked or typed where the profile lets them), *Names in the SAN by
+kind* - DNS and IP go among the names, e-mail, URI and UPN are added as chips,
+each kind only where the profile takes it - the key as tiles and the subject,
+*What it is for* as tiles with presets (Web server, A person, A device or VPN,
+Server and client), and *What it will say*: the CN, every SAN with its kind,
+the uses and the key, as they will be in the certificate.
+
 With a CSR allowed: *Send a CSR* - pasted (PEM) or a file (PEM or DER). It is
 first decoded by the daemon and shown: the subject (each RDN), the names as
 chips, the key type and size, the signature algorithm and whether the
@@ -317,7 +327,7 @@ A certificate asked for from a profile is issued at once when all of these hold:
 
 - the profile's *When asked for* is *issued at once* (Approval and owner);
 - the team that will own it has no approval rule, or its rule is *none* (Owners and teams → the team → its limits → approval). A rule *always* makes every request wait, *outside* those outside its limits, *profile* does as the profile says;
-- none of its names belongs to a certificate of another owner (such a request waits for that owner's approval, so that nobody takes over another's names).
+- none of its names belongs to a certificate of another owner (such a request waits for that owner's approval, so that nobody takes over another's names) - **unless** Settings → The enrolment pages → *A name another owner holds waits for them* (`portal_cert_held`, 1.0.168) is off. Off, every certificate is its own, by its id: the same names in certificates of several teams, of a person or added by hand are no conflict - nobody else approves, and a team administrator may add a certificate for names another team's certificate has. On is the default (as before).
 
 Who approves is a membership's role *Approver* - it is not needed when nothing waits.
 

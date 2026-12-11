@@ -391,7 +391,9 @@ function guardState(s, p) {
 function adcsRows(x) {
   return arr(x).filter(function (r) { return r && typeof r === 'object'; }).map(function (r) {
     var t = Array.isArray(r.templates) ? r.templates : String(r.templates || '').split(',');
-    return {ca: String(r.ca || ''), templates: t.map(function (y) { return String(y).trim(); }).filter(Boolean)};
+    var o = {ca: String(r.ca || ''), templates: t.map(function (y) { return String(y).trim(); }).filter(Boolean)};
+    if (r.issue === true || r.issue === 'yes') o.issue = true;   /* 1.0.168: issue=yes */
+    return o;
   });
 }
 /* the Windows roles (1.0.120): {role: [path | msi]} of the agent's policy -> rows {role, extra} */
@@ -804,7 +806,9 @@ function checkWin(s) {
       var keepNone = have.templates.indexOf('-') >= 0 || mine.indexOf('-') >= 0;
       if (have.templates[0] === '*' || mine[0] === '*') have.templates = ['*'].concat(keepNone ? ['-'] : []);
       else mine.forEach(function (t) { if (!have.templates.some(function (y) { return y.toLowerCase() === t.toLowerCase(); })) have.templates.push(t); });
-    } else pol.adcs.push({ca: ca, templates: mine});
+      if (r.issue) have.issue = true;
+    } else pol.adcs.push(r.issue ? {ca: ca, templates: mine, issue: true} : {ca: ca, templates: mine});
+    if (r.issue) m.push(msg('info', 'issue', 'the agent issues what the CA holds of its own requests'));
     if (mine[0] === '*') m.push(msg('info', 'any', 'any template this CA offers'));
     if (none) m.push(msg('info', 'none', 'without a template: a standalone CA'));
     R.adcs.push(verdict(m));
@@ -839,7 +843,7 @@ function checkWin(s) {
   pol.guard = guardCheck(s, R, L);
   /* template names with a space or brackets quoted, as the agent's adcs_names_word (hunt R t2:
      unquoted, the agent refused the whole line) */
-  pol.adcs.forEach(function (x) { var n = x.templates.join(','); L.push('allow adcs "' + x.ca + '" template=' + (/[^A-Za-z0-9_.,*-]/.test(n) ? '"' + n + '"' : n)); });
+  pol.adcs.forEach(function (x) { var n = x.templates.join(','); L.push('allow adcs "' + x.ca + '" template=' + (/[^A-Za-z0-9_.,*-]/.test(n) ? '"' + n + '"' : n) + (x.issue ? ' issue=yes' : '')); });
   if (s.adcs_read) L.push('allow adcs-read');
   if (R.limits.files.level === 'ok' && Number(s.limits.files) !== F.limits.files) L.push('limit files ' + Number(s.limits.files));
   if (R.limits.size.level === 'ok' && Number(s.limits.size) !== F.limits.size) L.push('limit size ' + Number(s.limits.size));
@@ -1004,7 +1008,7 @@ function coversWin(s, R, it) {
   }
   if (it.kind === 'key-read') return R.pol.key_read.some(function (y) { return y.toLowerCase() === String(it.account).toLowerCase(); }) ? 'yes' : 'no';
   /* template - (1.0.165): no template, a standalone CA - only template=- allows it, not * */
-  if (it.kind === 'adcs') return R.pol.adcs.some(function (x) { return x.ca.toLowerCase() === String(it.ca).toLowerCase() && ((x.templates[0] === '*' && it.template !== '-') || x.templates.some(function (t) { return t.toLowerCase() === String(it.template).toLowerCase(); })); }) ? 'yes' : 'no';
+  if (it.kind === 'adcs') return R.pol.adcs.some(function (x) { return x.ca.toLowerCase() === String(it.ca).toLowerCase() && (!it.issue || x.issue) && ((x.templates[0] === '*' && it.template !== '-') || x.templates.some(function (t) { return t.toLowerCase() === String(it.template).toLowerCase(); })); }) ? 'yes' : 'no';
   if (it.kind === 'file') {
     var path;
     try { path = normWin(it.path); } catch (e) { return e.words || 'not a path'; }
@@ -1088,6 +1092,7 @@ function addNeed(s, it) {
       s.adcs = arr(s.adcs);
       var ar = s.adcs.filter(function (x) { return String(x.ca).toLowerCase() === String(it.ca).toLowerCase(); })[0];
       if (!ar) { ar = {ca: it.ca, templates: []}; s.adcs.push(ar); }
+      if (it.issue) ar.issue = true;
       if (it.template === '-') { if (ar.templates.indexOf('-') < 0) ar.templates.push('-'); }
       else if (ar.templates[0] !== '*' && (it.template === '*' || !ar.templates.some(function (t) { return String(t).toLowerCase() === String(it.template).toLowerCase(); }))) {
         if (it.template === '*') ar.templates = ['*'].concat(ar.templates.indexOf('-') >= 0 ? ['-'] : []); else ar.templates.push(it.template);
@@ -1147,7 +1152,7 @@ function addTemplate(s, t) {
     arr(t.iis).forEach(function (x) { addNeed(s, {kind: 'iis', site: x}); });
     roleRows(t.roles).forEach(function (r) { addNeed(s, {kind: 'role', role: r.role, extra: r.extra}); });
     arr(t.key_read).forEach(function (a) { addNeed(s, {kind: 'key-read', account: a}); });
-    adcsRows(t.adcs).forEach(function (r) { r.templates.forEach(function (x) { addNeed(s, {kind: 'adcs', ca: r.ca, template: x}); }); });
+    adcsRows(t.adcs).forEach(function (r) { r.templates.forEach(function (x) { addNeed(s, r.issue ? {kind: 'adcs', ca: r.ca, template: x, issue: true} : {kind: 'adcs', ca: r.ca, template: x}); }); });
     if (t.adcs_read) s.adcs_read = true;
     Object.keys(t.units || {}).forEach(function (u) { t.units[u].forEach(function (v) { addNeed(s, {kind: 'unit', unit: u, verb: v}); }); });
     if (t.probe_local) s.probe_local = true;
@@ -1342,7 +1347,7 @@ function build(row, d, opts) {
           else if (w[1] === 'iis') s.iis.push(wr[0]);
           else if (w[1] === 'role') s.roles.push({role: wr[0], extra: wkv.path || wkv.msi || ''});
           else if (w[1] === 'key-read') s.key_read.push(wr[0]);
-          else if (w[1] === 'adcs') s.adcs.push({ca: wr[0], templates: String(wkv.template || '').split(',')});
+          else if (w[1] === 'adcs') s.adcs.push(wkv.issue === 'yes' ? {ca: wr[0], templates: String(wkv.template || '').split(','), issue: true} : {ca: wr[0], templates: String(wkv.template || '').split(',')});
           else if (w[1] === 'adcs-read') s.adcs_read = true;
           else if (w[1] === 'discover') addNeed(s, {kind: 'discover', kinds: wr[0] ? wr[0].split(',') : ['*']});
           return;
@@ -2233,6 +2238,8 @@ function build(row, d, opts) {
       o.top.appendChild(tp);
       o.top.appendChild(o.x);
       s.body.appendChild(o.row);
+      /* 1.0.168: issue=yes - the agent issues its own requests the CA holds */
+      o.row.appendChild(switcher(!!r.issue, 'The agent issues what this CA holds of its own requests (issue=yes) - acme approved them already', function (on) { if (on) r.issue = true; else delete r.issue; refresh(); }));
     });
     if (!arr(S.adcs).length) s.body.appendChild(el('p', 'pb-empty', 'No CA - the agent asks none.'));
     return s.node;

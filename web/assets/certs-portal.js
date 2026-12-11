@@ -1365,10 +1365,13 @@ function profileDialog(p, fromPicker) {
   var f = {subject: {}}, said = null, keyHost = null, csrHost = null, review = null, reviewKey = '';
   /* any domain (1.0.166): every name is the profile's - the source decides the rest */
   var under = function (n) { return !!p.any_domain || underSuffix(n, arr(p.suffixes)); };
+  /* an IPv6 address among the names (1.0.168) - only where any domain may be asked for */
+  var isIp6 = function (n) { return !!p.any_domain && n.indexOf(':') >= 0 && /^[0-9a-f:.]+$/i.test(n) && n.split(':').length <= 9; };
+  var nameLike = function (n) { return isHost(n) || isIp6(n); };
   var namesOk = function (names) {
     return names.filter(function (n) {
       var wild = n.indexOf('*.') === 0;
-      return !isHost(wild ? n.slice(2) : n) || !under(n) || (wild && !p.wildcards);
+      return !nameLike(wild ? n.slice(2) : n) || !under(n) || (wild && !p.wildcards);
     });
   };
   var drawChips = function () {
@@ -1378,7 +1381,7 @@ function profileDialog(p, fromPicker) {
       var box = el('div', 'ct-names');
       names.forEach(function (n, i) {
         var wild = n.indexOf('*.') === 0;
-        var why = !isHost(wild ? n.slice(2) : n) ? 'not a name' : (!under(n) ? 'not yours to ask'
+        var why = !nameLike(wild ? n.slice(2) : n) ? 'not a name' : (!under(n) ? 'not yours to ask'
           : (wild && !p.wildcards ? 'no wildcards here' : (i >= p.max_names ? 'one too many' : '')));
         var c = el('span', 'ct-name ' + (why ? 'refused' : (wild ? 'wild' : 'dns')));
         c.appendChild(okMark(!why));
@@ -1388,7 +1391,82 @@ function profileDialog(p, fromPicker) {
       });
       f.chips.appendChild(box);
     }
+    paintCn(names);
     return names;
+  };
+  /* the common name picked from the names (1.0.168): the first unless one is chosen or typed */
+  var paintCn = function (names) {
+    if (!f.cnPick) return;
+    names = names || splitNames(f.names.value);
+    clear(f.cnPick);
+    var typed = f.cn.value.trim();
+    names.slice(0, p.max_names).forEach(function (n, i) {
+      var on = typed ? typed.toLowerCase() === n.toLowerCase() : i === 0;
+      var b = el('button', 'cp-rq-cnb' + (on ? ' on' : ''));
+      b.type = 'button';
+      b.appendChild(data('span', 'mono', n));
+      if (i === 0) b.appendChild(el('i', '', 'the first'));
+      b.onclick = function () { f.cn.value = i === 0 ? '' : n; paintCn(); paintSum(); };
+      f.cnPick.appendChild(b);
+    });
+  };
+  var paintSans = function () {
+    if (!f.sanChips) return;
+    clear(f.sanChips);
+    f.sanList.forEach(function (w) {
+      var t = w.split(':')[0];
+      var c = el('span', 'cp-rq-san ' + t);
+      c.appendChild(el('b', '', ({email: 'e-mail', uri: 'URI', upn: 'UPN'})[t] || t));
+      c.appendChild(data('span', 'mono', w.slice(t.length + 1)));
+      var x = el('button', 'cp-rq-x');
+      x.type = 'button';
+      x.innerHTML = iconMarkup('close', 11);
+      x.setAttribute('aria-label', (typeof i18nText === 'function' && i18nText('Take it off')) || 'Take it off');
+      x.onclick = function () { f.sanList = f.sanList.filter(function (y) { return y !== w; }); paintSans(); paintSum(); };
+      c.appendChild(x);
+      f.sanChips.appendChild(c);
+    });
+  };
+  /* what the certificate will say - the CN, every SAN, its uses, its key */
+  var paintSum = function () {
+    if (!f.sum) return;
+    clear(f.sum);
+    f.sum.hidden = how !== 'key';
+    var names = splitNames(f.names.value).slice(0, p.max_names);
+    var cn = (f.cn && f.cn.value.trim()) || names[0] || '';
+    var head = el('div', 'cp-rq-sumh');
+    var i = el('span', '');
+    i.innerHTML = iconMarkup('eye', 14);
+    head.appendChild(i);
+    head.appendChild(el('b', '', 'What it will say'));
+    f.sum.appendChild(head);
+    var row = function (k, node) {
+      var r = el('div', 'cp-rq-sumr');
+      r.appendChild(el('span', 'cp-rq-k', k));
+      r.appendChild(node);
+      f.sum.appendChild(r);
+    };
+    row('Common name (CN)', cn ? data('span', 'mono', cn) : el('span', 'muted', 'the first name'));
+    var sans = el('span', 'cp-rq-sumsans');
+    names.forEach(function (n) {
+      var ip = /^[0-9.]+$/.test(n) || n.indexOf(':') >= 0;
+      var c = el('span', 'cp-rq-san ' + (ip ? 'ip' : 'dns'));
+      c.appendChild(el('b', '', ip ? 'IP' : 'DNS'));
+      c.appendChild(data('span', 'mono', n));
+      sans.appendChild(c);
+    });
+    (f.sanList || []).forEach(function (w) {
+      var t = w.split(':')[0];
+      var c = el('span', 'cp-rq-san ' + t);
+      c.appendChild(el('b', '', ({email: 'e-mail', uri: 'URI', upn: 'UPN'})[t] || t));
+      c.appendChild(data('span', 'mono', w.slice(t.length + 1)));
+      sans.appendChild(c);
+    });
+    if (!sans.childNodes.length) sans.appendChild(el('span', 'muted', 'no name yet'));
+    row('SAN (subjectAltName)', sans);
+    var uses = f.eku ? Object.keys(f.eku).filter(function (e) { return f.eku[e].checked; }) : arr(p.eku);
+    if (uses.length) row('Used for', ekuChips(uses));
+    if (f.key) row('Key', noI18n(el('span', '', KEY_WORDS[f.key.value] || f.key.value)));
   };
   var decode = function (btn) {
     var got = f.csr._read();
@@ -1413,35 +1491,89 @@ function profileDialog(p, fromPicker) {
   var showHow = function () {
     keyHost.hidden = how !== 'key';
     csrHost.hidden = how !== 'csr';
+    paintSum();
   };
   modal('Ask for a certificate', function (body) {
+    body.classList.add('cp-rq');
     limitsNote(body);
+    /* -- the profile: its name, what it gives (1.0.168: the dialog drawn anew) -- */
+    var hero = el('div', 'cp-rq-hero');
+    var hic = el('span', 'cp-rq-hic');
+    hic.innerHTML = iconMarkup('cert', 24);
+    hero.appendChild(hic);
+    var hw = el('div', 'cp-rq-hw');
     var ph = el('div', 'cp-prof-head');
     ph.appendChild(data('b', 'cp-prof-name', p.name));
     ph.appendChild(el('span', 'tag ' + (profWaits(p) ? 'warn' : 'ok'), profWaits(p) ? 'approved first' : 'issued at once'));
-    body.appendChild(ph);
-    if (p.description) body.appendChild(data('p', 'note cp-prof-lede', p.description));
+    hw.appendChild(ph);
+    if (p.description) hw.appendChild(data('p', 'note cp-prof-lede', p.description));
+    var hc = el('div', 'cp-rq-hchips');
+    var hchip = function (icon, node) {
+      var c = el('span', 'cp-rq-hchip');
+      var i = el('span', 'cp-rq-hchip-i');
+      i.innerHTML = iconMarkup(icon, 13);
+      c.appendChild(i);
+      c.appendChild(node);
+      hc.appendChild(c);
+    };
+    hchip('in', data('span', '', p.issuer));
+    hchip('globe', p.any_domain ? el('span', '', 'any domain') : data('span', 'mono', arr(p.suffixes).slice(0, 3).join(', ') + (arr(p.suffixes).length > 3 ? ' …' : '')));
+    hchip('list', el('span', '', 'at most ' + p.max_names + ' name(s)'));
+    if (p.days) hchip('clock', el('span', '', p.days + ' days'));
+    hw.appendChild(hc);
+    hero.appendChild(hw);
+    body.appendChild(hero);
     var facts = el('details', 'cp-facts');
-    facts.open = !fromPicker || window.innerWidth > 640;
+    facts.open = false;
     facts.appendChild(el('summary', '', 'What this profile gives'));
     facts.appendChild(profileFacts(p));
     body.appendChild(facts);
+    /* a section of the form: a number, an icon, a title and what it is for */
+    var secN = 0;
+    var section = function (icon, title, says, cls) {
+      var s = el('section', 'cp-rq-sec' + (cls ? ' ' + cls : ''));
+      var h = el('div', 'cp-rq-sh');
+      var n = el('span', 'cp-rq-sn');
+      n.innerHTML = iconMarkup(icon, 16);
+      h.appendChild(n);
+      var t = el('div', 'cp-rq-st');
+      t.appendChild(el('b', '', title));
+      if (says) t.appendChild(el('span', '', says));
+      h.appendChild(t);
+      s.appendChild(h);
+      var b = el('div', 'cp-rq-sb');
+      s.appendChild(b);
+      s._b = b;
+      secN += 1;
+      return s;
+    };
     if (p.make_key && p.csr) {
-      var seg = el('div', 'seg cp-how');
-      [['key', 'acme makes the key'], ['csr', 'Send a CSR']].forEach(function (o) {
-        var b = el('button', o[0] === how ? 'on' : '', o[1]);
+      var seg = el('div', 'cp-how cp-rq-how');
+      [['key', 'acme makes the key', 'key', 'Made here and kept for you, sealed - you download it later (PFX).'],
+       ['csr', 'I send a CSR', 'upload', 'Made where the key is to stay - your server, your device.']].forEach(function (o) {
+        var b = el('button', 'cp-rq-howb' + (o[0] === how ? ' on' : ''));
         b.type = 'button';
+        b.setAttribute('aria-pressed', o[0] === how ? 'true' : 'false');
+        var i = el('span', 'cp-rq-howi');
+        i.innerHTML = iconMarkup(o[2], 20);
+        b.appendChild(i);
+        var w = el('span', 'cp-rq-howw');
+        w.appendChild(el('b', '', o[1]));
+        w.appendChild(el('span', '', o[3]));
+        b.appendChild(w);
         b.onclick = function () {
           how = o[0];
-          Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); });
+          Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
           showHow();
         };
         seg.appendChild(b);
       });
-      body.appendChild(formField('How', seg, 'A key made here (and kept for you), or a CSR made where the key is to stay - your server, your device.'));
+      body.appendChild(seg);
     }
-    /* -- acme makes the key: the names, the key, the subject's own fields -- */
+    /* -- acme makes the key: the names, the SAN, the key and the subject -- */
     keyHost = el('div', 'cp-how-key');
+    var sNames = section('globe', p.max_names > 1 ? 'Its names' : 'Its name',
+      p.max_names > 1 ? 'One name a line - each is in its SAN (subjectAltName); the first is the one it is called by.' : 'The name it is called by - in its SAN and its CN.');
     f.names = el('textarea', 'cp-names');
     f.names.rows = Math.min(4, Math.max(2, p.max_names));
     f.names.spellcheck = false;
@@ -1449,93 +1581,235 @@ function profileDialog(p, fromPicker) {
     var clientOnly = arr(p.eku).length && arr(p.eku).indexOf('serverAuth') < 0;
     f.names.placeholder = (clientOnly ? 'device1.' : 'www.') + (arr(p.suffixes)[0] || 'example.com') +
       (p.max_names > 1 ? '\n' + (clientOnly ? 'device2.' : 'app.') + (arr(p.suffixes)[0] || 'example.com') : '');
-    f.names.oninput = drawChips;
-    keyHost.appendChild(formField(p.max_names > 1 ? 'Its names' : 'Its name', f.names, ''));
-    var hint = el('div', 'says small muted');
-    hint.appendChild(el('span', '', p.max_names > 1 ? 'One name a line - the first is the one it is called by.' : 'The name it is called by (CN).'));
-    hint.appendChild(document.createTextNode(' '));
+    f.names.setAttribute('aria-label', p.max_names > 1 ? 'Its names' : 'Its name');
+    f.names.oninput = function () { drawChips(); paintSum(); };
+    sNames._b.appendChild(f.names);
+    var hint = el('div', 'cp-rq-hint');
     if (p.any_domain) hint.appendChild(el('span', '', 'Any domain.'));
     else {
       hint.appendChild(el('span', '', 'Names under:'));
       hint.appendChild(document.createTextNode(' '));
       hint.appendChild(data('b', 'mono', arr(p.suffixes).join(', ')));
     }
-    keyHost.lastChild.appendChild(hint);
+    if (p.wildcards) { hint.appendChild(document.createTextNode(' · ')); hint.appendChild(el('span', '', 'wildcards too (*.example.com)')); }
+    sNames._b.appendChild(hint);
     f.chips = el('div', 'cp-chips');
-    keyHost.lastChild.appendChild(f.chips);
-    var g = el('div', 'formgrid');
-    f.key = selectBox(p.key_types.map(function (k) { return [k, KEY_WORDS[k] || k]; }), p.key_default);
-    /* the hint says what the profile picks (1.0.96: it praised EC P-256 over RSA 2048 picked) */
-    if (p.key_types.length > 1) g.appendChild(formField('Its key', f.key, /^rsa/.test(String(p.key_default || ''))
-      ? 'This request profile picks RSA - what the devices it is for take; EC P-256 suits nearly everything else.'
-      : 'EC P-256 suits nearly everything; RSA 2048 for old devices that know nothing else.'));
-    (p.subject || []).filter(function (x) { return x.mode === 'person'; }).forEach(function (x) {
-      var b = textBox(x.value, x.field === 'C' ? 'CZ' : (x.field === 'emailAddress' ? 'it@example.cz' : ''), '');
-      noI18n(b);
-      f.subject[x.field] = b;
-      g.appendChild(formField(RDN_WORDS[x.field] || x.field, b, x.value ? 'Filled in for you - change it if it is not right.' : ''));
-    });
-    if (g.childNodes.length) keyHost.appendChild(g);
-    /* 1.0.166: the common name of their own, e-mail / URI names in the SAN */
-    var g3 = el('div', 'formgrid');
+    sNames._b.appendChild(f.chips);
+    /* the common name: the first name, or one of its own (1.0.166) */
     if (p.cn_own) {
-      f.cn = textBox('', 'the first name', '');
+      var cnBox = el('div', 'cp-rq-cn');
+      cnBox.appendChild(el('span', 'cp-rq-k', 'Common name (CN)'));
+      f.cnPick = el('div', 'cp-rq-cnpick');
+      cnBox.appendChild(f.cnPick);
+      f.cn = textBox('', 'or type another - e.g. a person\'s name', '');
       f.cn.id = 'cp-f-cn';
       noI18n(f.cn);
-      g3.appendChild(formField('Common name (CN)', f.cn, 'Empty: the first name. The names above are its SAN (subjectAltName).'));
+      f.cn.oninput = function () { paintCn(); paintSum(); };
+      cnBox.appendChild(f.cn);
+      cnBox.appendChild(el('span', 'cp-rq-hint', 'Empty: the first name. A public CA takes only one of the names; an authority of your own any text.'));
+      sNames._b.appendChild(cnBox);
     }
-    if (p.san_more) {
-      f.sans = el('textarea', 'mono');
+    keyHost.appendChild(sNames);
+    /* -- every kind of SAN (1.0.168): DNS and IP go among the names above, e-mail, URI and
+       UPN are added here - each kind only where the profile takes it -- */
+    var SAN_KINDS = [['dns', 'DNS', 'globe', 'www.example.cz', true],
+                     ['ip', 'IP', 'wifi', '10.0.0.5', !!p.any_domain],
+                     ['email', 'E-mail', 'mail', 'jan.novak@example.cz', !!p.san_more],
+                     ['uri', 'URI', 'in', 'https://example.cz/id', !!p.san_more],
+                     ['upn', 'UPN', 'person', 'jan.novak@example.cz', !!p.san_upn]].filter(function (o) { return o[4]; });
+    f.sanList = [];
+    if (SAN_KINDS.length > 1) {
+      var sSan = section('list', 'Names in the SAN by kind', p.san_upn
+        ? 'DNS names and addresses go among the names above; e-mail, URI and the Windows sign-in name (UPN) are added here.'
+        : 'DNS names and addresses go among the names above; e-mail addresses and URIs are added here - for a person\'s certificate (S/MIME, signing in).');
+      f.sanType = SAN_KINDS.filter(function (o) { return o[0] !== 'dns' && o[0] !== 'ip'; }).length ? (SAN_KINDS.filter(function (o) { return o[0] !== 'dns' && o[0] !== 'ip'; })[0][0]) : 'dns';
+      var bar = el('div', 'cp-rq-sanbar');
+      var tseg = el('div', 'cp-rq-tseg');
+      var holder = function (t) { return (SAN_KINDS.filter(function (o) { return o[0] === t; })[0] || SAN_KINDS[0])[3]; };
+      SAN_KINDS.forEach(function (o) {
+        var b = el('button', o[0] === f.sanType ? 'on' : '');
+        b.type = 'button';
+        b.setAttribute('data-kind', o[0]);
+        var i = el('span', '');
+        i.innerHTML = iconMarkup(o[2], 13);
+        b.appendChild(i);
+        b.appendChild(el('span', '', o[1]));
+        b.onclick = function () {
+          f.sanType = o[0];
+          Array.prototype.forEach.call(tseg.children, function (x) { x.classList.toggle('on', x === b); });
+          f.sans.placeholder = o[3];
+          f.sanTip.textContent = (typeof i18nText === 'function' && i18nText(SAN_TIPS[o[0]])) || SAN_TIPS[o[0]];
+          f.sans.focus();
+        };
+        tseg.appendChild(b);
+      });
+      bar.appendChild(tseg);
+      f.sans = textBox('', holder(f.sanType), 'mono');
       f.sans.id = 'cp-f-sans';
-      f.sans.rows = 2;
-      f.sans.spellcheck = false;
-      f.sans.placeholder = 'email:jan.novak@example.cz\nuri:https://example.cz/id';
-      var sf = formField('More names in the SAN', f.sans, 'E-mail addresses and URIs, one a line (email:..., uri:...).');
-      sf.classList.add('wide');
-      g3.appendChild(sf);
+      noI18n(f.sans);
+      bar.appendChild(f.sans);
+      var addSan = cmdButton('Add', 'add', 'small');
+      bar.appendChild(addSan);
+      sSan._b.appendChild(bar);
+      var SAN_TIPS = {dns: 'A host name - added among the names above.',
+                      ip: 'An IPv4 or IPv6 address - added among the names above.',
+                      email: 'An e-mail address (rfc822Name) - for signed and encrypted e-mail.',
+                      uri: 'An absolute URI (uniformResourceIdentifier) - e.g. an identity of a service.',
+                      upn: 'A Windows sign-in name (otherName UPN, user@domain) - for a smart card or signing in to Windows; its domain one of the profile\'s.'};
+      f.sanTip = el('span', 'cp-rq-hint', SAN_TIPS[f.sanType]);
+      sSan._b.appendChild(f.sanTip);
+      f.sanChips = el('div', 'cp-rq-sanchips');
+      sSan._b.appendChild(f.sanChips);
+      var kinds = SAN_KINDS.map(function (o) { return o[0]; });
+      var takeSan = function () {
+        var v = f.sans.value.trim();
+        if (!v) return;
+        var toNames = [];
+        v.split(/[\s,;]+/).filter(Boolean).forEach(function (x) {
+          var m = /^(dns|ip|email|uri|upn):(.*)$/i.exec(x);
+          var t = m ? m[1].toLowerCase() : f.sanType;
+          var val = m ? m[2] : x;
+          if (!m && t !== 'upn' && t !== 'uri') {
+            if (/^[^@\s]+@[^@\s]+$/.test(x)) t = kinds.indexOf('email') >= 0 ? 'email' : t;
+            else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(x)) t = kinds.indexOf('uri') >= 0 ? 'uri' : t;
+          }
+          if (kinds.indexOf(t) < 0) t = f.sanType;
+          if (t === 'dns' || t === 'ip') { toNames.push(val); return; }
+          var w = t + ':' + val;
+          if (f.sanList.indexOf(w) < 0) f.sanList.push(w);
+        });
+        if (toNames.length) {
+          var have = f.names.value.replace(/\s+$/, '');
+          f.names.value = (have ? have + '\n' : '') + toNames.join('\n');
+          drawChips();
+        }
+        f.sans.value = '';
+        paintSans();
+        paintSum();
+      };
+      addSan.onclick = function () { takeSan(); f.sans.focus(); };
+      f.sans.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); takeSan(); } };
+      f.sans.onblur = takeSan;
+      f.takeSan = takeSan;
+      keyHost.appendChild(sSan);
     }
-    if (g3.childNodes.length) keyHost.appendChild(g3);
+    /* -- the key and the subject -- */
+    var subjFields = (p.subject || []).filter(function (x) { return x.mode === 'person'; });
+    var sKey = section('key', subjFields.length ? 'Its key and subject' : 'Its key',
+      subjFields.length ? 'The kind of key, and what the subject says beside the name.' : 'The kind of key made for it.');
+    f.key = selectBox(p.key_types.map(function (k) { return [k, KEY_WORDS[k] || k]; }), p.key_default);
+    f.key.classList.add('cp-rq-keysel');
+    if (p.key_types.length > 1) {
+      var kp = el('div', 'cp-rq-keys');
+      p.key_types.forEach(function (k) {
+        var b = el('button', 'cp-rq-keyb' + (k === f.key.value ? ' on' : ''));
+        b.type = 'button';
+        b.dataset.kt = k;
+        b.appendChild(noI18n(el('b', '', KEY_WORDS[k] || k)));
+        b.appendChild(el('span', '', /^ec/.test(k) ? 'fast, small - nearly everything' : (/^rsa/.test(k) ? 'for older devices too' : 'modern')));
+        if (k === p.key_default) b.appendChild(el('i', 'cp-rq-keyrec', 'the profile\'s pick'));
+        b.onclick = function () {
+          f.key.value = k;
+          Array.prototype.forEach.call(kp.children, function (x) { x.classList.toggle('on', x === b); });
+          paintSum();
+        };
+        kp.appendChild(b);
+      });
+      sKey._b.appendChild(kp);
+    } else {
+      sKey._b.appendChild(noI18n(el('div', 'cp-rq-onekey', KEY_WORDS[p.key_types[0]] || p.key_types[0])));
+    }
+    sKey._b.appendChild(f.key);
+    if (subjFields.length) {
+      var g = el('div', 'formgrid cp-rq-subj');
+      subjFields.forEach(function (x) {
+        var b = textBox(x.value, x.field === 'C' ? 'CZ' : (x.field === 'emailAddress' ? 'it@example.cz' : ''), '');
+        noI18n(b);
+        f.subject[x.field] = b;
+        g.appendChild(formField(RDN_WORDS[x.field] || x.field, b, x.value ? 'Filled in for you - change it if it is not right.' : ''));
+      });
+      sKey._b.appendChild(g);
+    }
+    keyHost.appendChild(sKey);
     body.appendChild(keyHost);
     /* -- a CSR of theirs: pasted or a file, decoded and checked first -- */
     csrHost = el('div', 'cp-how-csr');
+    var sCsr = section('upload', 'Your CSR', 'Paste it (PEM), or choose its file (PEM or DER). It is decoded and checked against this profile before anything is asked.');
     f.csr = csrInput(function () { clear(review); reviewKey = ''; });
-    csrHost.appendChild(formField('Your CSR', f.csr, 'Paste it (PEM), or choose its file (PEM or DER). It is decoded and checked against this profile before anything is asked.'));
+    sCsr._b.appendChild(f.csr);
     var dec = cmdButton('Decode it', 'search', 'small');
     dec.classList.add('cp-decode');
     dec.onclick = function () { decode(dec); };
     var dr = el('div', 'btnrow');
     dr.appendChild(dec);
-    csrHost.appendChild(dr);
+    sCsr._b.appendChild(dr);
     review = el('div', 'cp-csr-host');
-    csrHost.appendChild(review);
-    csrHost.appendChild(el('p', 'note small', 'Renewed with the same CSR - so the same key. To change the key later, send a new CSR from the certificate.'));
+    sCsr._b.appendChild(review);
+    sCsr._b.appendChild(el('p', 'note small', 'Renewed with the same CSR - so the same key. To change the key later, send a new CSR from the certificate.'));
+    csrHost.appendChild(sCsr);
     body.appendChild(csrHost);
-    /* -- what it is for (1.0.166): the person ticks which of the profile's uses -- */
+    /* -- what it is for (1.0.166): tiles of the profile's uses, those it ticks first ticked -- */
     if (p.eku_pick && arr(p.eku).length > 1) {
+      var sEku = section('shield', 'What it is for', 'Tick what it is used for - at least one.');
+      var EKU_ABOUT = {serverAuth: ['globe', 'a web site, an API, a mail or VPN server'], clientAuth: ['person', 'signs a person or a device in (VPN, Wi-Fi, mTLS)'],
+                       emailProtection: ['mail', 'signed and encrypted e-mail'], codeSigning: ['terminal', 'signs programs and scripts'],
+                       timeStamping: ['clock', 'time stamps of a signature'], OCSPSigning: ['shield', 'answers of an OCSP responder']};
+      var first = arr(p.eku_default).length ? arr(p.eku_default) : arr(p.eku);
       f.eku = {};
-      var ek = el('div', 'cp-ekpick');
-      ek.setAttribute('role', 'group');
+      var tiles = el('div', 'cp-rq-ekus');
+      tiles.setAttribute('role', 'group');
       arr(p.eku).forEach(function (e) {
-        var lab = el('label', 'cp-eku');
+        var lab = el('label', 'cp-rq-eku');
         var cb = el('input');
         cb.type = 'checkbox';
-        cb.checked = true;
+        cb.checked = first.indexOf(e) >= 0;
         cb.dataset.eku = e;
         lab.appendChild(cb);
-        lab.appendChild(el('span', '', EKU_WORDS[e] || e));
+        var ab = EKU_ABOUT[e] || ['shield', ''];
+        var i = el('span', 'cp-rq-ekui');
+        i.innerHTML = iconMarkup(ab[0], 18);
+        lab.appendChild(i);
+        var w = el('span', 'cp-rq-ekuw');
+        w.appendChild(el('b', '', EKU_WORDS[e] || e));
+        if (ab[1]) w.appendChild(el('span', '', ab[1]));
+        lab.appendChild(w);
+        var mk = el('span', 'cp-rq-ekuk');
+        mk.innerHTML = iconMarkup('check', 13);
+        lab.appendChild(mk);
+        cb.onchange = function () { lab.classList.toggle('on', cb.checked); paintSum(); };
+        lab.classList.toggle('on', cb.checked);
         f.eku[e] = cb;
-        ek.appendChild(lab);
+        tiles.appendChild(lab);
       });
-      body.appendChild(formField('What it is for', ek, 'Tick what it is used for - a web server: TLS server; a person: TLS client and e-mail.'));
+      /* ready-made sets - only those the profile gives */
+      var PRESETS = [['Web server', 'globe', ['serverAuth']], ['A person', 'person', ['clientAuth', 'emailProtection']],
+                     ['A device or VPN', 'wifi', ['clientAuth']], ['Server and client', 'people', ['serverAuth', 'clientAuth']]];
+      var pr = el('div', 'cp-rq-presets');
+      PRESETS.filter(function (x) { return x[2].every(function (e) { return arr(p.eku).indexOf(e) >= 0; }); }).forEach(function (x) {
+        var b = el('button', 'cp-rq-preset');
+        b.type = 'button';
+        var i = el('span', '');
+        i.innerHTML = iconMarkup(x[1], 13);
+        b.appendChild(i);
+        b.appendChild(el('span', '', x[0]));
+        b.onclick = function () {
+          Object.keys(f.eku).forEach(function (e) { f.eku[e].checked = x[2].indexOf(e) >= 0; f.eku[e].onchange(); });
+        };
+        pr.appendChild(b);
+      });
+      if (pr.childNodes.length) sEku._b.appendChild(pr);
+      sEku._b.appendChild(tiles);
+      body.appendChild(sEku);
     }
     /* -- whose it is, a note -- */
+    var sWho = section('people', p.owner === 'team' ? 'Whose it is, and a note' : 'A note', p.owner === 'team' ? 'The team it belongs to: its members see it here too.' : 'What it is for - the administrator sees this.');
     var g2 = el('div', 'formgrid');
     if (p.owner === 'team') {
       var here = CP.ctx && CP.ctx.team ? CP.ctx.team() : '';
       f.team = selectBox(p.owner_choices.map(function (t) { return [t, t]; }), p.owner_choices.length === 1 ? p.owner_choices[0]
         : (p.owner_choices.indexOf(here) >= 0 ? here : ''));
       noI18n(f.team);
-      g2.appendChild(formField('Whose it is', f.team, 'The team it belongs to: its members see it here too.'));
+      g2.appendChild(formField('Whose it is', f.team, ''));
     }
     f.note = el('textarea');
     f.note.rows = 2;
@@ -1543,7 +1817,11 @@ function profileDialog(p, fromPicker) {
     var nf = formField('A note', f.note, '');
     nf.classList.add('wide');
     g2.appendChild(nf);
-    body.appendChild(g2);
+    sWho._b.appendChild(g2);
+    body.appendChild(sWho);
+    /* -- what it will be: the CN, the SAN, the uses - live -- */
+    f.sum = el('div', 'cp-rq-sum');
+    body.appendChild(f.sum);
     said = el('div', 'said');
     body.appendChild(said);
     showHow();
@@ -1593,7 +1871,8 @@ function profileDialog(p, fromPicker) {
     bodyOut.subject = {};
     Object.keys(f.subject).forEach(function (k) { bodyOut.subject[k] = f.subject[k].value.trim(); });
     if (f.cn && f.cn.value.trim()) bodyOut.cn = f.cn.value.trim();
-    if (f.sans && f.sans.value.trim()) bodyOut.san_other = f.sans.value.split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (f.takeSan) f.takeSan();
+    if (f.sanList && f.sanList.length) bodyOut.san_other = f.sanList.slice();
     go();
   }}], 'large');
   drawChips();

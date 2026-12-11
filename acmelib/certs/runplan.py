@@ -980,6 +980,10 @@ def _adcs_steps(ev):
         cmd = 'certreq -retrieve -config "%s" %s' % (ca, it.get('req_id') or 'ID')
         words = 'The agent runs certreq -retrieve -config {0}: the request waiting for a ' \
                 'certificate manager (template {1}) is asked for again'
+    elif act == 'issue':
+        cmd = 'certutil -config "%s" -resubmit %s' % (ca, it.get('req_id') or 'ID')
+        words = 'The agent issues at {0} the request it submitted, which the CA held for a ' \
+                'certificate manager (as Pending Requests - Issue; acme approved it already)'
     elif act == 'templates':
         cmd = 'certutil -CATemplates -config "%s"' % ca
         words = 'The agent lists the templates {0} offers'

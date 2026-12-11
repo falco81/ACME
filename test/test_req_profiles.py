@@ -319,6 +319,55 @@ class Portal(unittest.TestCase):
         R.save_profile(STORE, base_profile(name='One', eku=['serverAuth'], eku_pick=True), 'x')
         self.assertFalse(R.config_of(R.profile_get(STORE, 'One'))['eku_pick'])
 
+    def test_upn_and_uses_ticked_first(self):
+        # 1.0.168: a Windows sign-in name (UPN) only where the profile has its own switch, its
+        # domain one of the profile's; the uses ticked when the form opens
+        R.save_profile(STORE, base_profile(name='Smart', eku=['serverAuth', 'clientAuth'],
+                                           eku_pick=True, eku_default=['clientAuth'],
+                                           san_more=True), 'x')
+        seen = [p for p in portal(EVA, 'GET', '/api/portal/certs')['profiles']
+                if p['name'] == 'Smart'][0]
+        self.assertEqual((seen['eku_default'], seen['san_upn']), (['clientAuth'], False))
+        r = {'profile': 'Smart', 'names': ['u.example.test'], 'team': 'Web', 'key_type': 'ec-256'}
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                       dict(r, san_other=['upn:jan@example.test'])), 400)
+        R.save_profile(STORE, base_profile(name='Smart', old_name='Smart',
+                                           eku=['serverAuth', 'clientAuth'], san_upn=True), 'x')
+        for bad in ('upn:jan@elsewhere.test', 'upn:nobody', 'email:jan@example.test'):
+            self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                           dict(r, san_other=[bad])), 400, bad)
+        got = portal(EVA, 'POST', '/api/portal/cert_request',
+                     dict(r, san_other=['upn:Jan.Novak@example.test']))
+        row = wait_cert(got['id'])
+        info = pki.cert_info(row['cert_pem'])
+        self.assertIn(('UPN', 'Jan.Novak@example.test'), [tuple(x) for x in info['san']])
+        # without eku_pick there is nothing to tick: every use
+        seen = [p for p in portal(EVA, 'GET', '/api/portal/certs')['profiles']
+                if p['name'] == 'Smart'][0]
+        self.assertEqual((seen['eku_default'], seen['san_upn']),
+                         (['serverAuth', 'clientAuth'], True))
+
+    def test_held_name_waits_or_not(self):
+        # a name another owner holds (here under a wildcard of the team's) - the request waits
+        # by default (1.0.51); with portal_cert_held off (1.0.168) every certificate is its own
+        R.save_profile(STORE, base_profile(name='Mine', owner='person', teams=[],
+                                           wildcards=True), 'x')
+        r = {'profile': 'Web servers', 'names': ['*.example.test'], 'team': 'Web',
+             'key_type': 'ec-256'}
+        wait_cert(portal(EVA, 'POST', '/api/portal/cert_request',
+                         dict(r, profile='Mine', names=['*.example.test'], team=''))['id'])
+        marta = person('ivo', groups=[(WEB_DN, 'WEB_ADMINS')], mail='ivo@corp.test')
+        q = {'profile': 'Mine', 'names': ['h.example.test'], 'key_type': 'ec-256'}
+        self.assertTrue(portal(marta, 'POST', '/api/portal/cert_request', q)['waits'])
+        E.CONFIG['portal_cert_held'] = 0
+        try:
+            got = portal(marta, 'POST', '/api/portal/cert_request',
+                         dict(q, names=['k.example.test']))
+            self.assertFalse(got['waits'])
+            self.assertEqual(P.holders(STORE, ['k.example.test'], 'someone else'), {})
+        finally:
+            E.CONFIG['portal_cert_held'] = 1
+
     def test_renamed_profile_keeps_what_was_asked(self):
         """A profile renamed: what was asked for from it says the new name, counts in
         it, and a new CSR for it is checked against it still (1.0.19)."""
