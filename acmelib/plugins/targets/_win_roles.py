@@ -18,6 +18,8 @@ order:
     sstp            RRAS SSTP VPN
     ccs             IIS Central Certificate Store (<name>.pfx files)
     ftp             IIS FTP over TLS
+    ocsp            the signing certificate of an Online Responder (OCSP)
+    ndes            an RA certificate of the Network Device Enrollment Service (SCEP)
     exchange        Exchange, the services chosen, old ones removed when unbound
     lync            Skype for Business / Lync
     sharepoint      SharePoint Server (Subscription Edition) - beta
@@ -90,6 +92,8 @@ ROLES = [
     ('sstp', 'Role: RRAS SSTP VPN', 'SSTP VPN', None),
     ('ccs', 'Role: IIS Central Certificate Store', 'IIS Central Certificate Store', 'ccs'),
     ('ftp', 'Role: IIS FTP over TLS', 'IIS FTP', None),
+    ('ocsp', 'Role: Online Responder (OCSP) signing', 'Online Responder', None),
+    ('ndes', 'Role: NDES (SCEP) RA certificate', 'NDES', None),
     ('exchange', 'Role: Exchange (extended)', 'Exchange', None),
     ('lync', 'Role: Skype for Business / Lync', 'Skype for Business', None),
     ('sharepoint', 'Role: SharePoint Server (beta)', 'SharePoint', 'pfx'),
@@ -114,6 +118,10 @@ ROLE_HELP = {
     'ccs': 'PFX files named after the host names (_.domain.pfx for a wildcard) in the '
            'store\'s folder, no binding',
     'ftp': 'ftpServer.security.ssl.serverCertHash of a site, or of every site',
+    'ocsp': 'the signing certificate of the revocation configurations of the CA that issued '
+            'it (the certificate needs OCSP Signing); read on the key for NETWORK SERVICE',
+    'ndes': 'an RA certificate (Exchange Enrollment Agent or CEP Encryption): read on the key '
+            'for the SCEP pool, the old ones of the same kind archived, the pool recycled',
     'exchange': 'Enable-ExchangeCertificate for the services chosen (the default SMTP '
                 'certificate replaced without asking)',
     'lync': 'Set-CsCertificate for the types chosen',
@@ -198,6 +206,23 @@ def _role_own_fields(key):
                help='empty: the defaults of every site'),
             _f('ftp', 'ftp_restart', 'Restart the FTP service', 'bool', default=False,
                help='open FTP sessions drop')]
+    if key == 'ocsp':
+        return [
+            _f('ocsp', 'ocsp_config', 'Revocation configuration', placeholder='CA2',
+               help='its name in the Online Responder Management; empty: every one of the '
+                    'CA that issued the certificate'),
+            _f('ocsp', 'ocsp_restart', 'Restart the Online Responder', 'bool', default=True,
+               help='so that it opens the new key at once (else "Keyset does not exist" '
+                    'can stay until it restarts); it answers nothing for a moment')]
+    if key == 'ndes':
+        return [
+            _f('ndes', 'ndes_pool', 'Application pool of SCEP', placeholder='SCEP',
+               help='empty: SCEP; its account gets read on the key'),
+            _f('ndes', 'ndes_archive', 'Archive the old RA certificates of the same kind',
+               'bool', default=True,
+               help='same subject, issuer and template - NDES would else take any of them'),
+            _f('ndes', 'ndes_recycle', 'Recycle the pool', 'bool', default=True,
+               help='NDES reads its RA certificates when it starts')]
     if key == 'exchange':
         return [_f('exchange', k, 'Exchange: ' + svc, 'bool', default=d)
                 for k, svc, d in EX_SERVICES] + [
@@ -739,6 +764,77 @@ TEMPLATES = {
         ('if', 'ftp_restart', ["  Restart-Role 'ftpsvc'"]),
         "}",
     ],
+    'ocsp': [
+        "Need-Service 'ocspsvc' 'Online Responder' | Out-Null",
+        "if (-not @($cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | "
+        "ForEach-Object { $_.EnhancedKeyUsages } | Where-Object { $_.Value -eq '1.3.6.1.5.5.7.3.9' })) "
+        "{ throw 'Online Responder: the certificate has no OCSP Signing (1.3.6.1.5.5.7.3.9) - use a "
+        "template or profile for it' }",
+        "if (-not $cert.HasPrivateKey) { throw 'Online Responder: the certificate has no private "
+        "key here (Keyset does not exist)' }",
+        "Grant-KeyRead $cert 'NT AUTHORITY\\NETWORK SERVICE'",
+        "$adm = New-Object -ComObject 'CertAdm.OCSPAdmin'",
+        "$adm.GetConfiguration($env:COMPUTERNAME, $true)",
+        "$n = 0; $changed = 0",
+        "foreach ($c in @($adm.OCSPCAConfigurationCollection)) {",
+        ('if', 'ocsp_config', [
+            "  if ([string]$c.Identifier -ne {v:ocsp_config}) { continue }"]),
+        "  $ca = $null; try { $ca = New-Object System.Security.Cryptography.X509Certificates."
+        "X509Certificate2(,[byte[]]$c.CACertificate) } catch { }",
+        "  if (-not $ca -or $ca.Subject -ne $cert.Issuer) { if ([string]$c.Identifier -eq "
+        "{v:ocsp_config}) { throw ('Online Responder: ' + $c.Identifier + ' is of another CA ('"
+        " + $(if ($ca) { $ca.Subject } else { '?' }) + ') than the one that issued it') }; continue }",
+        "  $n++",
+        "  $now = $null; try { $now = New-Object System.Security.Cryptography.X509Certificates."
+        "X509Certificate2(,[byte[]]$c.SigningCertificate) } catch { }",
+        "  if ($now -and $now.Thumbprint -eq $thumb) { Say ok ('Online Responder: ' + "
+        "$c.Identifier + ' already signs with it'); continue }",
+        "  $c.SigningFlags = ([int]$c.SigningFlags -band (-bnot 0x216)) -bor 0x20",
+        "  $c.SigningCertificate = [byte[]]$cert.RawData",
+        "  $changed++; Say ok ('Online Responder: ' + $c.Identifier + ' signs with it')",
+        "}",
+        "if ($n -eq 0) { throw ('Online Responder: no revocation configuration here is of the "
+        "CA ' + $cert.Issuer) }",
+        "if ($changed -gt 0) { $adm.SetConfiguration($env:COMPUTERNAME, $true) }",
+        ('if', 'ocsp_restart', ["Restart-Role 'ocspsvc'"]),
+    ],
+    'ndes': [
+        "if (-not (Test-Path -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography\\MSCEP')) { "
+        "throw 'NDES: the Network Device Enrollment Service is not set up on this server' }",
+        "if (-not $cert.HasPrivateKey) { throw 'NDES: the certificate has no private key here' }",
+        "$tpl = @($cert.Extensions | Where-Object { $_.Oid.Value -in @('1.3.6.1.4.1.311.20.2', "
+        "'1.3.6.1.4.1.311.21.7') } | ForEach-Object { $_.Format($false) })",
+        "$eku = @($cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | "
+        "ForEach-Object { $_.EnhancedKeyUsages } | ForEach-Object { $_.Value })",
+        "if ($eku -contains '1.3.6.1.4.1.311.20.2.1') { $kind = 'Exchange Enrollment Agent' } "
+        "elseif ($tpl -match 'CEPEncryption' -or (-not $eku -and ($cert.Extensions | Where-Object "
+        "{ $_.Oid.Value -eq '2.5.29.15' -and $_.KeyUsages -band 0x20 }))) { $kind = 'CEP "
+        "Encryption' } else { throw 'NDES: the certificate is no RA certificate (Exchange "
+        "Enrollment Agent (Offline request) or CEP Encryption template)' }",
+        "Add-Type -Path \"$env:windir\\System32\\inetsrv\\Microsoft.Web.Administration.dll\"",
+        "$sm = New-Object Microsoft.Web.Administration.ServerManager",
+        ('if', 'ndes_pool', ["$pn = {v:ndes_pool}"], ["$pn = 'SCEP'"]),
+        "$pool = $sm.ApplicationPools[$pn]",
+        "if (-not $pool) { throw ('NDES: there is no application pool ' + $pn) }",
+        "$pm = $pool.ProcessModel",
+        "switch ([string]$pm.IdentityType) { 'SpecificUser' { $who = [string]$pm.UserName } "
+        "'NetworkService' { $who = 'NT AUTHORITY\\NETWORK SERVICE' } 'LocalService' { $who = "
+        "'NT AUTHORITY\\LOCAL SERVICE' } 'LocalSystem' { $who = 'LocalSystem' } default { $who = "
+        "'IIS APPPOOL\\' + $pn } }",
+        "Grant-KeyRead $cert $who",
+        ('if', 'ndes_archive', [
+            "$old = @(Get-ChildItem -Path $store | Where-Object { $_.Thumbprint -ne $thumb -and "
+            "-not $_.Archived -and $_.Subject -eq $cert.Subject -and $_.Issuer -eq $cert.Issuer "
+            "-and (@($_.Extensions | Where-Object { $_.Oid.Value -in @('1.3.6.1.4.1.311.20.2', "
+            "'1.3.6.1.4.1.311.21.7') } | ForEach-Object { $_.Format($false) }) -join '|') -eq "
+            "($tpl -join '|') })",
+            "foreach ($x in $old) { $x.Archived = $true; Say ok ('NDES: archived the old ' + $kind "
+            "+ ' certificate ' + $x.Thumbprint) }"]),
+        "Say ok ('NDES: ' + $kind + ' certificate ' + $thumb + ' ready for ' + $pn)",
+        ('if', 'ndes_recycle', [
+            "if ($pool.State -eq 'Started') { $pool.Recycle() | Out-Null; Say ok ('recycled the "
+            "pool ' + $pn) } else { $pool.Start() | Out-Null; Say ok ('started the pool ' + $pn) }"]),
+    ],
     'exchange': [
         "if (-not (Get-Command Enable-ExchangeCertificate -ErrorAction SilentlyContinue)) {",
         "  $snap = 'Microsoft.Exchange.Management.PowerShell.SnapIn'",
@@ -909,6 +1005,9 @@ SCHEMA = {
                                   r'([a-z0-9_-]*[a-z0-9_])?)*\.pfx'),
             'ccs_pfx': ('agent', None)},
     'ftp': {'ftp_site': ('str', _NAME_RE), 'ftp_restart': ('bool', None)},
+    'ocsp': {'ocsp_config': ('str', _NAME_RE), 'ocsp_restart': ('bool', None)},
+    'ndes': {'ndes_pool': ('str', _NAME_RE), 'ndes_archive': ('bool', None),
+             'ndes_recycle': ('bool', None)},
     'exchange': {'ex_services': ('list', r'(IIS|SMTP|IMAP|POP|UM|UMCallRouter|Federation)'),
                  'ex_restart_imap': ('bool', None), 'ex_restart_pop': ('bool', None),
                  'ex_remove_old': ('bool', None)},
@@ -962,6 +1061,11 @@ def role_params(key, options, env=None):
              'ccs_pfx': env.get('ccs_pfx') or '', 'ccs_pw': env.get('ccs_pw')}
     elif key == 'ftp':
         p = {'ftp_site': o.s('ftp_site'), 'ftp_restart': o.on('ftp_restart')}
+    elif key == 'ocsp':
+        p = {'ocsp_config': o.s('ocsp_config'), 'ocsp_restart': o.on('ocsp_restart')}
+    elif key == 'ndes':
+        p = {'ndes_pool': o.s('ndes_pool'), 'ndes_archive': o.on('ndes_archive'),
+             'ndes_recycle': o.on('ndes_recycle')}
     elif key == 'exchange':
         want = [svc for k, svc, _d in EX_SERVICES if o.on(k)]
         p = {'ex_services': want, 'ex_restart_imap': o.on('ex_restart') and 'IMAP' in want,
@@ -1086,42 +1190,47 @@ def agent_scripts():
     return out
 
 
+# Say-Role, never R (1.0.170): `r` is PowerShell's own alias of Invoke-History, and an alias
+# comes before a function - "A positional parameter cannot be found that accepts argument False"
 DETECT = [
-    "function R([string]$k, $y, [string]$d) { if ($y) { $w = 'yes' } else { $w = 'no' }; "
+    "function Say-Role([string]$k, $y, [string]$d) { if ($y) { $w = 'yes' } else { $w = 'no' }; "
     "Write-Output ('ROLE ' + $k + ' ' + $w + ' ' + $d) }",
     "function HasSvc([string]$n) { [bool](Get-Service -Name $n -ErrorAction SilentlyContinue) }",
     "function HasMod([string]$n) { [bool](Get-Module -ListAvailable -Name $n) }",
-    "try { $d = ''; if (HasSvc 'Tssdis') { $d = 'Connection Broker here' }; R rds (HasMod "
-    "'RemoteDesktop') $d } catch { R rds $false '?' }",
-    "try { R rdgw (HasSvc 'TSGateway') '' } catch { R rdgw $false '?' }",
-    "try { R adfs (HasSvc 'adfssrv') '' } catch { R adfs $false '?' }",
-    "try { R wap (HasMod 'WebApplicationProxy') '' } catch { R wap $false '?' }",
+    "try { $d = ''; if (HasSvc 'Tssdis') { $d = 'Connection Broker here' }; Say-Role rds (HasMod "
+    "'RemoteDesktop') $d } catch { Say-Role rds $false '?' }",
+    "try { Say-Role rdgw (HasSvc 'TSGateway') '' } catch { Say-Role rdgw $false '?' }",
+    "try { Say-Role adfs (HasSvc 'adfssrv') '' } catch { Say-Role adfs $false '?' }",
+    "try { Say-Role wap (HasMod 'WebApplicationProxy') '' } catch { Say-Role wap $false '?' }",
     "try { $k = Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Microsoft SQL "
     "Server\\Instance Names\\SQL' -ErrorAction SilentlyContinue; $n = @(); if ($k) { $n = "
     "@($k.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object { "
-    "$_.Name }) }; R sql ($n.Count -gt 0) ($n -join ', ') } catch { R sql $false '?' }",
-    "try { R ldaps (HasSvc 'NTDS') '' } catch { R ldaps $false '?' }",
+    "$_.Name }) }; Say-Role sql ($n.Count -gt 0) ($n -join ', ') } catch { Say-Role sql $false '?' }",
+    "try { Say-Role ldaps (HasSvc 'NTDS') '' } catch { Say-Role ldaps $false '?' }",
     "try { $n = 0; if (HasSvc 'WinRM') { try { $n = @(Get-ChildItem WSMan:\\localhost\\Listener "
     "-ErrorAction Stop | Where-Object { $_.Keys -contains 'Transport=HTTPS' }).Count } catch { } "
-    "}; R winrm (HasSvc 'WinRM') ([string]$n + ' HTTPS listener(s)') } catch { R winrm $false "
+    "}; Say-Role winrm (HasSvc 'WinRM') ([string]$n + ' HTTPS listener(s)') } catch { Say-Role winrm $false "
     "'?' }",
-    "try { R sstp ((HasSvc 'RemoteAccess') -and (HasMod 'RemoteAccess')) '' } catch { R sstp "
+    "try { Say-Role sstp ((HasSvc 'RemoteAccess') -and (HasMod 'RemoteAccess')) '' } catch { Say-Role sstp "
     "$false '?' }",
     "try { $c = Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\IIS\\"
     "CentralCertProvider' -ErrorAction SilentlyContinue; $d = 'not set up'; if ($c -and "
-    "$c.Enabled -eq 1) { $d = [string]$c.CertStoreLocation }; R ccs (HasSvc 'W3SVC') $d } catch "
-    "{ R ccs $false '?' }",
-    "try { R ftp (HasSvc 'ftpsvc') '' } catch { R ftp $false '?' }",
-    "try { R exchange ([bool](Get-PSSnapin -Registered -Name "
+    "$c.Enabled -eq 1) { $d = [string]$c.CertStoreLocation }; Say-Role ccs (HasSvc 'W3SVC') $d } catch "
+    "{ Say-Role ccs $false '?' }",
+    "try { Say-Role ftp (HasSvc 'ftpsvc') '' } catch { Say-Role ftp $false '?' }",
+    "try { Say-Role ocsp (HasSvc 'ocspsvc') '' } catch { Say-Role ocsp $false '?' }",
+    "try { Say-Role ndes (Test-Path -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography\\MSCEP') '' } "
+    "catch { Say-Role ndes $false '?' }",
+    "try { Say-Role exchange ([bool](Get-PSSnapin -Registered -Name "
     "'Microsoft.Exchange.Management.PowerShell.SnapIn' -ErrorAction SilentlyContinue)) '' } "
-    "catch { R exchange $false '?' }",
-    "try { R lync ((HasMod 'SkypeForBusiness') -or (HasMod 'Lync')) '' } catch { R lync $false "
+    "catch { Say-Role exchange $false '?' }",
+    "try { Say-Role lync ((HasMod 'SkypeForBusiness') -or (HasMod 'Lync')) '' } catch { Say-Role lync $false "
     "'?' }",
-    "try { R sharepoint ([bool](Get-PSSnapin -Registered -Name 'Microsoft.SharePoint.PowerShell' "
-    "-ErrorAction SilentlyContinue)) '' } catch { R sharepoint $false '?' }",
-    "try { if (HasSvc 'WindowsAdminCenter') { R wac $true '2410 or later' } elseif (HasSvc "
-    "'ServerManagementGateway') { R wac $true 'before 2410' } else { R wac $false '' } } catch "
-    "{ R wac $false '?' }",
+    "try { Say-Role sharepoint ([bool](Get-PSSnapin -Registered -Name 'Microsoft.SharePoint.PowerShell' "
+    "-ErrorAction SilentlyContinue)) '' } catch { Say-Role sharepoint $false '?' }",
+    "try { if (HasSvc 'WindowsAdminCenter') { Say-Role wac $true '2410 or later' } elseif (HasSvc "
+    "'ServerManagementGateway') { Say-Role wac $true 'before 2410' } else { Say-Role wac $false '' } } catch "
+    "{ Say-Role wac $false '?' }",
 ]
 
 

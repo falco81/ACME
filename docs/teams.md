@@ -170,6 +170,7 @@ What a member may do is a set of capabilities:
 | `team.policy` | change the limits of the teams **below** (never one's own team's, never wider) |
 | `team.create` | create, rename and delete teams below |
 | `team.activity` | see what happened in the team |
+| `tools.use` | the portal's Tools: Show a certificate, Key and CSR, Convert (every built-in role) |
 
 The old rights are capabilities too - a member with an old right holds exactly what it gave:
 `view` = cert.view, deploy.view, target.view, team.view; `request` = view + cert.request;

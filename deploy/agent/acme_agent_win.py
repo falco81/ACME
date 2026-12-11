@@ -130,7 +130,7 @@ of its credentials (docs/target-agent.md). Run it in an elevated prompt (Run as 
   acme-agent allow iis SITE | allow iis *  the https bindings of an IIS site
   acme-agent allow rdp                   the Remote Desktop listener's certificate
   acme-agent allow role NAME [path=FOLDER|msi=FILE]  a Windows role (adfs, sql, ldaps, winrm,
-                                         rds, rdgw, wap, sstp, ccs, ftp, exchange, lync,
+                                         rds, rdgw, wap, sstp, ccs, ftp, ocsp, exchange, lync,
                                          sharepoint, wac)
   acme-agent allow key-read ACCOUNT      an account given read on the private key
   acme-agent allow from ADDRESS[/BITS]   (passive: only from there)

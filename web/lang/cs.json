@@ -82583,6 +82583,74 @@
   "z_4343": {
    "source": "Deleted certificates stay here with their jobs; every other change of the team is in its log.",
    "text": "Smazané certifikáty tu zůstávají i s joby; všechny ostatní změny týmu jsou v jeho logu."
+  },
+  "z_4344": {
+   "source": "Role: Online Responder (OCSP) signing",
+   "text": "Role: podepisování Online Responderu (OCSP)"
+  },
+  "z_4345": {
+   "source": "Online Responder",
+   "text": "Online Responder"
+  },
+  "z_4346": {
+   "source": "Role: NDES (SCEP) RA certificate",
+   "text": "Role: RA certifikát NDES (SCEP)"
+  },
+  "z_4347": {
+   "source": "NDES",
+   "text": "NDES"
+  },
+  "z_4348": {
+   "source": "the signing certificate of the revocation configurations of the CA that issued it (the certificate needs OCSP Signing); read on the key for NETWORK SERVICE",
+   "text": "podpisový certifikát konfigurací odvolání u CA, která ho vydala (certifikát potřebuje OCSP Signing); čtení klíče pro NETWORK SERVICE"
+  },
+  "z_4349": {
+   "source": "an RA certificate (Exchange Enrollment Agent or CEP Encryption): read on the key for the SCEP pool, the old ones of the same kind archived, the pool recycled",
+   "text": "RA certifikát (Exchange Enrollment Agent nebo CEP Encryption): čtení klíče pro fond SCEP, staré stejného druhu archivované, fond recyklovaný"
+  },
+  "z_4350": {
+   "source": "Revocation configuration",
+   "text": "Konfigurace odvolání"
+  },
+  "z_4351": {
+   "source": "its name in the Online Responder Management; empty: every one of the CA that issued the certificate",
+   "text": "její název ve správě Online Responderu; prázdné: všechny konfigurace CA, která certifikát vydala"
+  },
+  "z_4352": {
+   "source": "Restart the Online Responder",
+   "text": "Restartovat Online Responder"
+  },
+  "z_4353": {
+   "source": "so that it opens the new key at once (else \"Keyset does not exist\" can stay until it restarts); it answers nothing for a moment",
+   "text": "aby hned otevřel nový klíč (jinak může chyba „Keyset does not exist“ trvat až do restartu); chvíli neodpovídá"
+  },
+  "z_4354": {
+   "source": "Application pool of SCEP",
+   "text": "Aplikační fond SCEP"
+  },
+  "z_4355": {
+   "source": "empty: SCEP; its account gets read on the key",
+   "text": "prázdné: SCEP; jeho účet dostane čtení klíče"
+  },
+  "z_4356": {
+   "source": "Archive the old RA certificates of the same kind",
+   "text": "Archivovat staré RA certifikáty stejného druhu"
+  },
+  "z_4357": {
+   "source": "same subject, issuer and template - NDES would else take any of them",
+   "text": "stejný subjekt, vydavatel a šablona – jinak by NDES mohla vzít kterýkoli z nich"
+  },
+  "z_4358": {
+   "source": "Recycle the pool",
+   "text": "Recyklovat fond"
+  },
+  "z_4359": {
+   "source": "NDES reads its RA certificates when it starts",
+   "text": "NDES čte své RA certifikáty při startu"
+  },
+  "z_4360": {
+   "source": "Online Responder (OCSP)",
+   "text": "Online Responder (OCSP)"
   }
  },
  "patterns": {

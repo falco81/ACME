@@ -4,7 +4,29 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.170 - not released
+## 1.0.170 - 2026-12-11
+
+- Two new Windows roles (windows_ssh and acme-agent, `allow role ocsp` / `allow role ndes`):
+  - **Online Responder (OCSP) signing** - the renewed OCSP Response Signing certificate set as the
+    signing certificate of the revocation configurations of its CA, read on its key for NETWORK
+    SERVICE first and the responder restarted, so *Keyset does not exist* (0x80090016) does not
+    follow a renewal.
+  - **NDES (SCEP) RA certificate** - Exchange Enrollment Agent and CEP Encryption: read on the key
+    for the SCEP pool's account, the old RA certificates of the same kind archived, the pool recycled.
+- The enrolment portal: a new **Tools** section (its own right *Use the tools*, in every built-in
+  role): *Show a certificate* (as in the administration, online checks included), **Key and CSR**
+  (a private key and a CSR made in acme, nothing kept) and a **converter** between all certificate
+  and container formats (PEM, DER, PKCS#7, PFX/PKCS#12, JKS, keys, CSRs). The administration has
+  *Key and CSR* and *Convert* by *Show a certificate*. Settings `portal_cert_view`,
+  `portal_cert_view_online`.
+- The portal's certificate: **Delete** (on the left) with *Revoke it first* on, as in the
+  administration; Revoke stays. Download: the certificate authority first, the certificate under it.
+- History of requests keeps **deleted certificates** (who and when, their last jobs and logs) and
+  leads to the team's whole log.
+- The overview's *Needs attention* and *Limits in force* are as tall as each other.
+- Windows roles found on a server: the error *A positional parameter cannot be found that accepts
+  argument 'False'* (a PowerShell alias `r`) is gone - update acme-agent.
+- Anomaly alerts: confirming a change keeps the target open and refreshes it.
 
 ## 1.0.169 - 2026-12-11
 

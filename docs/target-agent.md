@@ -1171,6 +1171,8 @@ Every deploy field of *Windows server (OpenSSH + PowerShell)* (`windows_ssh`) is
 | Role: RRAS SSTP VPN | the same | `allow role sstp` | |
 | Role: IIS Central Certificate Store | the same | `allow role ccs path=FOLDER` | the agent writes only into the folder its policy names |
 | Role: IIS FTP over TLS | the same | `allow role ftp` | |
+| Role: Online Responder (OCSP) signing | the same | `allow role ocsp` | |
+| Role: NDES (SCEP) RA certificate | the same | `allow role ndes` | |
 | Role: Exchange (extended) | the same | `allow role exchange` | |
 | Role: Skype for Business / Lync | the same | `allow role lync` | |
 | Role: SharePoint Server (beta) | the same | `allow role sharepoint` | |

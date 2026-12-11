@@ -174,6 +174,8 @@ WIN_TEMPLATES = [
         'note': 'Its folder is an example - change it to yours (the agent writes only there).'}),
     ('ftp', 'IIS FTP over TLS', 'Windows roles', {'store': True, 'roles': {'ftp': []},
                                                   'probe_local': False}),
+    ('ocsp', 'Online Responder (OCSP)', 'Windows roles', {
+        'store': True, 'roles': {'ocsp': []}, 'probe_local': False}),
     ('exchange', 'Exchange', 'Windows roles', {'store': True, 'roles': {'exchange': []},
                                                'probe_local': False}),
     ('lync', 'Skype for Business / Lync', 'Windows roles', {

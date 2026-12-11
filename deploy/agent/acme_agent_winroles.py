@@ -24,6 +24,8 @@ ROLES = [
     ('sstp', 'SSTP VPN', None),
     ('ccs', 'IIS Central Certificate Store', 'ccs'),
     ('ftp', 'IIS FTP', None),
+    ('ocsp', 'Online Responder', None),
+    ('ndes', 'NDES', None),
     ('exchange', 'Exchange', None),
     ('lync', 'Skype for Business', None),
     ('sharepoint', 'SharePoint', 'pfx'),
@@ -62,6 +64,15 @@ SCHEMA = {
     'lync': {
         'cs_restart': ('bool', None),
         'cs_types': ('list', '(Default|WebServicesInternal|WebServicesExternal)'),
+    },
+    'ndes': {
+        'ndes_archive': ('bool', None),
+        'ndes_pool': ('str', '[^\\x00-\\x1f\\x7f]{0,256}'),
+        'ndes_recycle': ('bool', None),
+    },
+    'ocsp': {
+        'ocsp_config': ('str', '[^\\x00-\\x1f\\x7f]{0,256}'),
+        'ocsp_restart': ('bool', None),
     },
     'rdgw': {
         'rdgw_restart': ('bool', None),
@@ -180,23 +191,25 @@ SCRIPTS = {
         '}'
     ),
     'detect': (
-        "function R([string]$k, $y, [string]$d) { if ($y) { $w = 'yes' } else { $w = 'no' }; Write-Output ('ROLE ' + $k + ' ' + $w + ' ' + $d) }\n"
+        "function Say-Role([string]$k, $y, [string]$d) { if ($y) { $w = 'yes' } else { $w = 'no' }; Write-Output ('ROLE ' + $k + ' ' + $w + ' ' + $d) }\n"
         'function HasSvc([string]$n) { [bool](Get-Service -Name $n -ErrorAction SilentlyContinue) }\n'
         'function HasMod([string]$n) { [bool](Get-Module -ListAvailable -Name $n) }\n'
-        "try { $d = ''; if (HasSvc 'Tssdis') { $d = 'Connection Broker here' }; R rds (HasMod 'RemoteDesktop') $d } catch { R rds $false '?' }\n"
-        "try { R rdgw (HasSvc 'TSGateway') '' } catch { R rdgw $false '?' }\n"
-        "try { R adfs (HasSvc 'adfssrv') '' } catch { R adfs $false '?' }\n"
-        "try { R wap (HasMod 'WebApplicationProxy') '' } catch { R wap $false '?' }\n"
-        "try { $k = Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Microsoft SQL Server\\Instance Names\\SQL' -ErrorAction SilentlyContinue; $n = @(); if ($k) { $n = @($k.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object { $_.Name }) }; R sql ($n.Count -gt 0) ($n -join ', ') } catch { R sql $false '?' }\n"
-        "try { R ldaps (HasSvc 'NTDS') '' } catch { R ldaps $false '?' }\n"
-        "try { $n = 0; if (HasSvc 'WinRM') { try { $n = @(Get-ChildItem WSMan:\\localhost\\Listener -ErrorAction Stop | Where-Object { $_.Keys -contains 'Transport=HTTPS' }).Count } catch { } }; R winrm (HasSvc 'WinRM') ([string]$n + ' HTTPS listener(s)') } catch { R winrm $false '?' }\n"
-        "try { R sstp ((HasSvc 'RemoteAccess') -and (HasMod 'RemoteAccess')) '' } catch { R sstp $false '?' }\n"
-        "try { $c = Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\IIS\\CentralCertProvider' -ErrorAction SilentlyContinue; $d = 'not set up'; if ($c -and $c.Enabled -eq 1) { $d = [string]$c.CertStoreLocation }; R ccs (HasSvc 'W3SVC') $d } catch { R ccs $false '?' }\n"
-        "try { R ftp (HasSvc 'ftpsvc') '' } catch { R ftp $false '?' }\n"
-        "try { R exchange ([bool](Get-PSSnapin -Registered -Name 'Microsoft.Exchange.Management.PowerShell.SnapIn' -ErrorAction SilentlyContinue)) '' } catch { R exchange $false '?' }\n"
-        "try { R lync ((HasMod 'SkypeForBusiness') -or (HasMod 'Lync')) '' } catch { R lync $false '?' }\n"
-        "try { R sharepoint ([bool](Get-PSSnapin -Registered -Name 'Microsoft.SharePoint.PowerShell' -ErrorAction SilentlyContinue)) '' } catch { R sharepoint $false '?' }\n"
-        "try { if (HasSvc 'WindowsAdminCenter') { R wac $true '2410 or later' } elseif (HasSvc 'ServerManagementGateway') { R wac $true 'before 2410' } else { R wac $false '' } } catch { R wac $false '?' }"
+        "try { $d = ''; if (HasSvc 'Tssdis') { $d = 'Connection Broker here' }; Say-Role rds (HasMod 'RemoteDesktop') $d } catch { Say-Role rds $false '?' }\n"
+        "try { Say-Role rdgw (HasSvc 'TSGateway') '' } catch { Say-Role rdgw $false '?' }\n"
+        "try { Say-Role adfs (HasSvc 'adfssrv') '' } catch { Say-Role adfs $false '?' }\n"
+        "try { Say-Role wap (HasMod 'WebApplicationProxy') '' } catch { Say-Role wap $false '?' }\n"
+        "try { $k = Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Microsoft SQL Server\\Instance Names\\SQL' -ErrorAction SilentlyContinue; $n = @(); if ($k) { $n = @($k.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object { $_.Name }) }; Say-Role sql ($n.Count -gt 0) ($n -join ', ') } catch { Say-Role sql $false '?' }\n"
+        "try { Say-Role ldaps (HasSvc 'NTDS') '' } catch { Say-Role ldaps $false '?' }\n"
+        "try { $n = 0; if (HasSvc 'WinRM') { try { $n = @(Get-ChildItem WSMan:\\localhost\\Listener -ErrorAction Stop | Where-Object { $_.Keys -contains 'Transport=HTTPS' }).Count } catch { } }; Say-Role winrm (HasSvc 'WinRM') ([string]$n + ' HTTPS listener(s)') } catch { Say-Role winrm $false '?' }\n"
+        "try { Say-Role sstp ((HasSvc 'RemoteAccess') -and (HasMod 'RemoteAccess')) '' } catch { Say-Role sstp $false '?' }\n"
+        "try { $c = Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\IIS\\CentralCertProvider' -ErrorAction SilentlyContinue; $d = 'not set up'; if ($c -and $c.Enabled -eq 1) { $d = [string]$c.CertStoreLocation }; Say-Role ccs (HasSvc 'W3SVC') $d } catch { Say-Role ccs $false '?' }\n"
+        "try { Say-Role ftp (HasSvc 'ftpsvc') '' } catch { Say-Role ftp $false '?' }\n"
+        "try { Say-Role ocsp (HasSvc 'ocspsvc') '' } catch { Say-Role ocsp $false '?' }\n"
+        "try { Say-Role ndes (Test-Path -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography\\MSCEP') '' } catch { Say-Role ndes $false '?' }\n"
+        "try { Say-Role exchange ([bool](Get-PSSnapin -Registered -Name 'Microsoft.Exchange.Management.PowerShell.SnapIn' -ErrorAction SilentlyContinue)) '' } catch { Say-Role exchange $false '?' }\n"
+        "try { Say-Role lync ((HasMod 'SkypeForBusiness') -or (HasMod 'Lync')) '' } catch { Say-Role lync $false '?' }\n"
+        "try { Say-Role sharepoint ([bool](Get-PSSnapin -Registered -Name 'Microsoft.SharePoint.PowerShell' -ErrorAction SilentlyContinue)) '' } catch { Say-Role sharepoint $false '?' }\n"
+        "try { if (HasSvc 'WindowsAdminCenter') { Say-Role wac $true '2410 or later' } elseif (HasSvc 'ServerManagementGateway') { Say-Role wac $true 'before 2410' } else { Say-Role wac $false '' } } catch { Say-Role wac $false '?' }"
     ),
     'exchange': (
         '$thumb = [string]$j.thumb\n'
@@ -360,6 +373,122 @@ SCRIPTS = {
         '}\n'
         'if ($o.cs_restart) {\n'
         "if ($changed) { Stop-CsWindowsService -ErrorAction Stop; Start-CsWindowsService -ErrorAction Stop; Say ok 'Skype for Business services restarted' }\n"
+        '}'
+    ),
+    'ndes': (
+        '$thumb = [string]$j.thumb\n'
+        '$prefix = [string]$j.prefix\n'
+        '$o = $j.o\n'
+        "$store = 'Cert:\\LocalMachine\\My'\n"
+        '$cert = Get-Item -LiteralPath (Join-Path $store $thumb) -ErrorAction SilentlyContinue\n'
+        "if (-not $cert) { throw ('the new certificate ' + $thumb + ' is not in LocalMachine\\My') }\n"
+        "function Say([string]$l, [string]$w) { Write-Output ('STEP ' + $l + ' ' + $w) }\n"
+        'function Run-Native([string]$exe, [string[]]$a) { $ErrorActionPreference = \'Continue\'; $o = & $exe @a 2>&1 | ForEach-Object { "$_" }; [pscustomobject]@{ rc = $LASTEXITCODE; out = ($o -join "`n") } }\n'
+        'function Grant-KeyRead($c, [string]$who) {\n'
+        "  if ($who -match '^(LocalSystem|NT AUTHORITY\\\\SYSTEM)$') { Say info ('read on the key: ' + $who + ' (SYSTEM) has it'); return }\n"
+        "  if ($who -match '^(NT AUTHORITY\\\\)?(NetworkService|NETWORK SERVICE)$') { $who = 'NT AUTHORITY\\NETWORK SERVICE' }\n"
+        "  if ($who -match '^(NT AUTHORITY\\\\)?(LocalService|LOCAL SERVICE)$') { $who = 'NT AUTHORITY\\LOCAL SERVICE' }\n"
+        '  $k = $null; $name = $null\n'
+        '  try { $k = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($c) } catch { }\n'
+        '  if (-not $k) { try { $k = [System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($c) } catch { } }\n'
+        "  if ($k -and ($k.PSObject.Properties.Name -contains 'Key') -and $k.Key) { $name = $k.Key.UniqueName } elseif ($k -and $k.CspKeyContainerInfo) { $name = $k.CspKeyContainerInfo.UniqueKeyContainerName }\n"
+        "  if (-not $name) { throw ('the private key of ' + $c.Thumbprint + ' was not found') }\n"
+        '  $files = @(@("$env:ProgramData\\Microsoft\\Crypto\\RSA\\MachineKeys", "$env:ProgramData\\Microsoft\\Crypto\\Keys") | ForEach-Object { Join-Path $_ $name } | Where-Object { Test-Path -LiteralPath $_ })\n'
+        "  if (-not $files) { throw ('the key file ' + $name + ' is not under ProgramData\\Microsoft\\Crypto') }\n"
+        "  $wk = @{ 'NT AUTHORITY\\NETWORK SERVICE' = 'S-1-5-20'; 'NT AUTHORITY\\LOCAL SERVICE' = 'S-1-5-19' }\n"
+        "  if ($who -match '^\\*?(S-1-[0-9-]+)$') { $sid = $Matches[1] } elseif ($wk.ContainsKey($who)) { $sid = $wk[$who] } else {\n"
+        "  try { $sid = (New-Object System.Security.Principal.NTAccount($who)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { throw ('the account ' + $who + ' is not known here') } }\n"
+        "  foreach ($f in $files) { $r = Run-Native 'icacls.exe' @($f, '/grant', ('*' + $sid + ':(R)')); if ($r.rc -ne 0) { throw ('icacls ' + $f + ': ' + $r.out) } }\n"
+        "  Say ok ('read on the key for ' + $who)\n"
+        '}\n'
+        "if (-not (Test-Path -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography\\MSCEP')) { throw 'NDES: the Network Device Enrollment Service is not set up on this server' }\n"
+        "if (-not $cert.HasPrivateKey) { throw 'NDES: the certificate has no private key here' }\n"
+        "$tpl = @($cert.Extensions | Where-Object { $_.Oid.Value -in @('1.3.6.1.4.1.311.20.2', '1.3.6.1.4.1.311.21.7') } | ForEach-Object { $_.Format($false) })\n"
+        "$eku = @($cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | ForEach-Object { $_.EnhancedKeyUsages } | ForEach-Object { $_.Value })\n"
+        "if ($eku -contains '1.3.6.1.4.1.311.20.2.1') { $kind = 'Exchange Enrollment Agent' } elseif ($tpl -match 'CEPEncryption' -or (-not $eku -and ($cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.15' -and $_.KeyUsages -band 0x20 }))) { $kind = 'CEP Encryption' } else { throw 'NDES: the certificate is no RA certificate (Exchange Enrollment Agent (Offline request) or CEP Encryption template)' }\n"
+        'Add-Type -Path "$env:windir\\System32\\inetsrv\\Microsoft.Web.Administration.dll"\n'
+        '$sm = New-Object Microsoft.Web.Administration.ServerManager\n'
+        'if ($o.ndes_pool) {\n'
+        '$pn = ([string]$o.ndes_pool)\n'
+        '} else {\n'
+        "$pn = 'SCEP'\n"
+        '}\n'
+        '$pool = $sm.ApplicationPools[$pn]\n'
+        "if (-not $pool) { throw ('NDES: there is no application pool ' + $pn) }\n"
+        '$pm = $pool.ProcessModel\n'
+        "switch ([string]$pm.IdentityType) { 'SpecificUser' { $who = [string]$pm.UserName } 'NetworkService' { $who = 'NT AUTHORITY\\NETWORK SERVICE' } 'LocalService' { $who = 'NT AUTHORITY\\LOCAL SERVICE' } 'LocalSystem' { $who = 'LocalSystem' } default { $who = 'IIS APPPOOL\\' + $pn } }\n"
+        'Grant-KeyRead $cert $who\n'
+        'if ($o.ndes_archive) {\n'
+        "$old = @(Get-ChildItem -Path $store | Where-Object { $_.Thumbprint -ne $thumb -and -not $_.Archived -and $_.Subject -eq $cert.Subject -and $_.Issuer -eq $cert.Issuer -and (@($_.Extensions | Where-Object { $_.Oid.Value -in @('1.3.6.1.4.1.311.20.2', '1.3.6.1.4.1.311.21.7') } | ForEach-Object { $_.Format($false) }) -join '|') -eq ($tpl -join '|') })\n"
+        "foreach ($x in $old) { $x.Archived = $true; Say ok ('NDES: archived the old ' + $kind + ' certificate ' + $x.Thumbprint) }\n"
+        '}\n'
+        "Say ok ('NDES: ' + $kind + ' certificate ' + $thumb + ' ready for ' + $pn)\n"
+        'if ($o.ndes_recycle) {\n'
+        "if ($pool.State -eq 'Started') { $pool.Recycle() | Out-Null; Say ok ('recycled the pool ' + $pn) } else { $pool.Start() | Out-Null; Say ok ('started the pool ' + $pn) }\n"
+        '}'
+    ),
+    'ocsp': (
+        '$thumb = [string]$j.thumb\n'
+        '$prefix = [string]$j.prefix\n'
+        '$o = $j.o\n'
+        "$store = 'Cert:\\LocalMachine\\My'\n"
+        '$cert = Get-Item -LiteralPath (Join-Path $store $thumb) -ErrorAction SilentlyContinue\n'
+        "if (-not $cert) { throw ('the new certificate ' + $thumb + ' is not in LocalMachine\\My') }\n"
+        "function Say([string]$l, [string]$w) { Write-Output ('STEP ' + $l + ' ' + $w) }\n"
+        'function Run-Native([string]$exe, [string[]]$a) { $ErrorActionPreference = \'Continue\'; $o = & $exe @a 2>&1 | ForEach-Object { "$_" }; [pscustomobject]@{ rc = $LASTEXITCODE; out = ($o -join "`n") } }\n'
+        'function Need-Service([string]$n, [string]$r) {\n'
+        '  $x = Get-Service -Name $n -ErrorAction SilentlyContinue\n'
+        "  if (-not $x) { throw ($r + ': the service ' + $n + ' is not on this server - is the role installed?') }\n"
+        '  $x\n'
+        '}\n'
+        'function Restart-Role([string]$n) {\n'
+        "  $deps = @((Get-Service -Name $n).DependentServices | Where-Object { $_.Status -eq 'Running' })\n"
+        '  Restart-Service -Name $n -Force -ErrorAction Stop\n'
+        "  foreach ($d in $deps) { if ((Get-Service -Name $d.Name).Status -ne 'Running') { Start-Service -Name $d.Name -ErrorAction Stop } }\n"
+        "  $also = ''; if ($deps) { $also = ' (and ' + (($deps | ForEach-Object { $_.Name }) -join ', ') + ')' }\n"
+        "  Say ok ('restarted ' + $n + $also)\n"
+        '}\n'
+        'function Grant-KeyRead($c, [string]$who) {\n'
+        "  if ($who -match '^(LocalSystem|NT AUTHORITY\\\\SYSTEM)$') { Say info ('read on the key: ' + $who + ' (SYSTEM) has it'); return }\n"
+        "  if ($who -match '^(NT AUTHORITY\\\\)?(NetworkService|NETWORK SERVICE)$') { $who = 'NT AUTHORITY\\NETWORK SERVICE' }\n"
+        "  if ($who -match '^(NT AUTHORITY\\\\)?(LocalService|LOCAL SERVICE)$') { $who = 'NT AUTHORITY\\LOCAL SERVICE' }\n"
+        '  $k = $null; $name = $null\n'
+        '  try { $k = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($c) } catch { }\n'
+        '  if (-not $k) { try { $k = [System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($c) } catch { } }\n'
+        "  if ($k -and ($k.PSObject.Properties.Name -contains 'Key') -and $k.Key) { $name = $k.Key.UniqueName } elseif ($k -and $k.CspKeyContainerInfo) { $name = $k.CspKeyContainerInfo.UniqueKeyContainerName }\n"
+        "  if (-not $name) { throw ('the private key of ' + $c.Thumbprint + ' was not found') }\n"
+        '  $files = @(@("$env:ProgramData\\Microsoft\\Crypto\\RSA\\MachineKeys", "$env:ProgramData\\Microsoft\\Crypto\\Keys") | ForEach-Object { Join-Path $_ $name } | Where-Object { Test-Path -LiteralPath $_ })\n'
+        "  if (-not $files) { throw ('the key file ' + $name + ' is not under ProgramData\\Microsoft\\Crypto') }\n"
+        "  $wk = @{ 'NT AUTHORITY\\NETWORK SERVICE' = 'S-1-5-20'; 'NT AUTHORITY\\LOCAL SERVICE' = 'S-1-5-19' }\n"
+        "  if ($who -match '^\\*?(S-1-[0-9-]+)$') { $sid = $Matches[1] } elseif ($wk.ContainsKey($who)) { $sid = $wk[$who] } else {\n"
+        "  try { $sid = (New-Object System.Security.Principal.NTAccount($who)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { throw ('the account ' + $who + ' is not known here') } }\n"
+        "  foreach ($f in $files) { $r = Run-Native 'icacls.exe' @($f, '/grant', ('*' + $sid + ':(R)')); if ($r.rc -ne 0) { throw ('icacls ' + $f + ': ' + $r.out) } }\n"
+        "  Say ok ('read on the key for ' + $who)\n"
+        '}\n'
+        "Need-Service 'ocspsvc' 'Online Responder' | Out-Null\n"
+        "if (-not @($cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | ForEach-Object { $_.EnhancedKeyUsages } | Where-Object { $_.Value -eq '1.3.6.1.5.5.7.3.9' })) { throw 'Online Responder: the certificate has no OCSP Signing (1.3.6.1.5.5.7.3.9) - use a template or profile for it' }\n"
+        "if (-not $cert.HasPrivateKey) { throw 'Online Responder: the certificate has no private key here (Keyset does not exist)' }\n"
+        "Grant-KeyRead $cert 'NT AUTHORITY\\NETWORK SERVICE'\n"
+        "$adm = New-Object -ComObject 'CertAdm.OCSPAdmin'\n"
+        '$adm.GetConfiguration($env:COMPUTERNAME, $true)\n'
+        '$n = 0; $changed = 0\n'
+        'foreach ($c in @($adm.OCSPCAConfigurationCollection)) {\n'
+        'if ($o.ocsp_config) {\n'
+        '  if ([string]$c.Identifier -ne ([string]$o.ocsp_config)) { continue }\n'
+        '}\n'
+        '  $ca = $null; try { $ca = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(,[byte[]]$c.CACertificate) } catch { }\n'
+        "  if (-not $ca -or $ca.Subject -ne $cert.Issuer) { if ([string]$c.Identifier -eq ([string]$o.ocsp_config)) { throw ('Online Responder: ' + $c.Identifier + ' is of another CA (' + $(if ($ca) { $ca.Subject } else { '?' }) + ') than the one that issued it') }; continue }\n"
+        '  $n++\n'
+        '  $now = $null; try { $now = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(,[byte[]]$c.SigningCertificate) } catch { }\n'
+        "  if ($now -and $now.Thumbprint -eq $thumb) { Say ok ('Online Responder: ' + $c.Identifier + ' already signs with it'); continue }\n"
+        '  $c.SigningFlags = ([int]$c.SigningFlags -band (-bnot 0x216)) -bor 0x20\n'
+        '  $c.SigningCertificate = [byte[]]$cert.RawData\n'
+        "  $changed++; Say ok ('Online Responder: ' + $c.Identifier + ' signs with it')\n"
+        '}\n'
+        "if ($n -eq 0) { throw ('Online Responder: no revocation configuration here is of the CA ' + $cert.Issuer) }\n"
+        'if ($changed -gt 0) { $adm.SetConfiguration($env:COMPUTERNAME, $true) }\n'
+        'if ($o.ocsp_restart) {\n'
+        "Restart-Role 'ocspsvc'\n"
         '}'
     ),
     'rdgw': (

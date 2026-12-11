@@ -218,6 +218,27 @@ for a certificate* is dimmed with the reason under it, and the administration
 says so under *Certificates on the portal* (Settings → The enrolment pages,
 naming the empty setting) and on Owners and teams.
 
+## Tools (1.0.170)
+
+The portal's **Tools** section, for whoever has the right `tools.use` (*Use the tools*) in a
+team - every built-in role has it, so has every member with an old right; a role of your own
+ticks it or not:
+
+- **Show a certificate** - the same as in the administration: a file, a paste or (with
+  `portal_cert_view_online`) a live server, its chain, a TLS scan and the domain. Settings
+  `portal_cert_view` and `portal_cert_view_online` (both on) turn it off for the whole portal.
+- **Key and CSR** - a private key (RSA, EC) and a CSR with its names, subject and uses, the key
+  encrypted with a password if one is given. Nothing is kept in acme; only the names are logged.
+- **Convert** - any certificate or container (PEM, DER, PKCS#7, PFX/PKCS#12, JKS/JCEKS, ZIP, keys,
+  CSRs) read and written as any other format it can be: certificate, chain, CA, container, key.
+
+Routes: `POST /api/portal/inspect`, `inspect_online`, `tlsscan`, `domaininfo`, `csrgen`,
+`convert` (the administration: `/api/certs/csrgen`, `/api/certs/convert`).
+
+A certificate's **Delete** (on the left) revokes it first when it can (*Revoke it first*, on by
+default, with its reason); the history of requests keeps a deleted certificate - who deleted it,
+when, its last jobs with their logs - for 400 days.
+
 ## Approving
 
 In the administration, Certificates: a badge "N waiting for approval" next

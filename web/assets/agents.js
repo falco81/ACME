@@ -2284,12 +2284,12 @@ function serverRow(a) {
 var DISC_IC = '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.2 11h5.6M11 8.2v5.6"/>';
 var DISC_TONE = {nginx: 'g', apache: 'r', haproxy: 'b', postfix: 'v', dovecot: 'v', exim: 'v', tomcat: 'o', proxmox: 'o', pbs: 'o',
   openldap: 'b', grafana: 'o', cockpit: 'b', webmin: 'b', vsftpd: 'g', mariadb: 'b', files: 'm', iis: 'b', rdp: 'v', store: 'm',
-  sql: 'r', exchange: 'b', adfs: 'v', wap: 'v', winrm: 'g', ldaps: 'o', sstp: 'g', ftp: 'g', ccs: 'b', rdgw: 'v', rds: 'v',
+  sql: 'r', exchange: 'b', adfs: 'v', wap: 'v', winrm: 'g', ldaps: 'o', sstp: 'g', ftp: 'g', ocsp: 'o', ccs: 'b', rdgw: 'v', rds: 'v',
   sharepoint: 'g', wac: 'b', lync: 'b'};
 var DISC_ABBR = {nginx: 'NG', apache: 'AP', haproxy: 'HA', postfix: 'PF', dovecot: 'DC', exim: 'EX', tomcat: 'TC', proxmox: 'PV',
   pbs: 'PB', openldap: 'LD', grafana: 'GF', cockpit: 'CP', webmin: 'WM', vsftpd: 'FT', mariadb: 'DB', files: '/', iis: 'IIS',
   rdp: 'RDP', store: 'MY', sql: 'SQL', exchange: 'EXC', adfs: 'ADFS', wap: 'WAP', winrm: 'WRM', ldaps: 'LDS', sstp: 'VPN',
-  ftp: 'FTP', ccs: 'CCS', rdgw: 'GW', rds: 'RDS', sharepoint: 'SP', wac: 'WAC', lync: 'SfB'};
+  ftp: 'FTP', ocsp: 'OCSP', ccs: 'CCS', rdgw: 'GW', rds: 'RDS', sharepoint: 'SP', wac: 'WAC', lync: 'SfB'};
 var DISC_ROLE = {cert: 'certificate', key: 'key', chain: 'chain', combined: 'key + chain', keystore: 'keystore'};
 var DISC = {};          /* target id -> {view, at, busy} - kept while the page is open */
 function discIcon(size) {
@@ -2696,6 +2696,12 @@ function gRow(k, v) {
   return r;
 }
 
+/* A question asked over the target's window, not in its place (1.0.170: "Take it as its
+   usual" closed the target's window - it is answered, and the window stays, redrawn) */
+function sureOver(title, words, yes, go) {
+  var open = function () { confirmThen(title, words, yes, go, false); };
+  if (typeof modalOver === 'function' && $('modal') && !$('modal').hidden) modalOver(open, null); else open();
+}
 function guardBox(row, a, reload) {
   var box = el('div', 'ag-gd');
   var head = el('div', 'ag-gd-h');
@@ -2807,7 +2813,7 @@ function guardBox(row, a, reload) {
     if (FULL && probs.length) {
       var ab = cmdButton('I have looked at it…', 'check', 'small primary');
       ab.onclick = function () {
-        confirmThen('What did not agree', 'What did not agree in the chain is put away and its alert ends. What the chain holds now is what acme compares from here.', 'Put it away', function () {
+        sureOver('What did not agree', 'What did not agree in the chain is put away and its alert ends. What the chain holds now is what acme compares from here.', 'Put it away', function () {
           return act('agents/guard/ack', {id: row.id, what: 'audit'}, ab, 'put away');
         }, false);
       };
@@ -2863,7 +2869,7 @@ function guardBox(row, a, reload) {
       var br = el('div', 'btnrow ag-gd-acts');
       var ab = cmdButton('Take it as its usual…', 'check', 'small primary');
       ab.onclick = function () {
-        confirmThen('Take it as its usual', 'What was seen is put away and its alerts end; the agent’s policy and network as they are now are its usual from here.', 'Take it as its usual', function () {
+        sureOver('Take it as its usual', 'What was seen is put away and its alerts end; the agent’s policy and network as they are now are its usual from here.', 'Take it as its usual', function () {
           return act('agents/guard/ack', {id: row.id, what: 'anomaly'}, ab, 'its usual from now');
         }, false);
       };
@@ -2926,7 +2932,11 @@ function guardBox(row, a, reload) {
       var br = el('div', 'btnrow ag-gd-acts');
       var rb = cmdButton('Rotate now…', 'refresh', 'small');
       rb.disabled = ks.can === false;
-      rb.onclick = function () { rotateDialog(rb); };
+      rb.onclick = function () {
+        /* over the target's window, which stays (1.0.170) */
+        if (typeof modalOver === 'function' && $('modal') && !$('modal').hidden) modalOver(function () { rotateDialog(rb); }, null);
+        else rotateDialog(rb);
+      };
       br.appendChild(rb);
       c.appendChild(br);
     }

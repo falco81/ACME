@@ -122,7 +122,7 @@ class World(object):
     def answer(self, cmd, inp):
         ps = script_of(cmd, self.ssh)
         self.scripts.append(ps)
-        if 'ROLE ' in ps and 'function R(' in ps:
+        if 'ROLE ' in ps and 'function Say-Role(' in ps:
             return 0, ''.join('ROLE %s %s %s\n' % (k, 'yes' if v[0] else 'no', v[1])
                               for k, v in self.detect.items()), ''
         if "{ 'YES' }" in ps:
@@ -487,7 +487,7 @@ class TestAndPreviewTest(unittest.TestCase):
         self.assertIn('signed in as Administrator', words)
         self.assertIn('roles on this server: AD FS, SQL Server (MSSQLSERVER, SQLEXPRESS)', words)
         self.assertNotIn('Remote Desktop', words)
-        det = w.runs('function R\\(')[0]
+        det = w.runs('function Say-Role\\(')[0]
         self.assertNotRegex(det, r'Set-|New-Item|Remove-|Restart-')     # changes nothing
 
     def test_preview_has_the_script(self):
