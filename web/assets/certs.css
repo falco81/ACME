@@ -1627,7 +1627,10 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
   background:linear-gradient(180deg,rgba(88,166,255,.18),rgba(88,166,255,.10));border:1px solid rgba(88,166,255,.32);
   white-space:normal;overflow-wrap:anywhere}
 .ta-target-w .ta-dep::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#58a6ff;box-shadow:0 0 0 2px rgba(88,166,255,.22)}
-.ck-after-l{line-height:1.45}
+.ck-after-l{line-height:1.45;padding:3px 0}
+.ck-after-l + .ck-after-l{margin-top:4px;padding-top:7px;border-top:1px dashed rgba(139,148,158,.22)}
+.ck-after-n{overflow-wrap:anywhere}
+.ck-after-l .dep-chip.block{margin-top:4px}
 /* what a deployment does (1.0.182): the same blue tag wherever a deployment is shown */
 .dep-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;vertical-align:middle;padding:2px 10px 2px 8px;
   border-radius:999px;border-collapse:separate;font:600 11px/1.45 var(--face,inherit);letter-spacing:.01em;color:#79b8ff;

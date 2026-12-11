@@ -10851,10 +10851,11 @@ function certTests(c, back, deploys, sec) {
       }
       have.forEach(function (t, i) {
         var l = el('div', 'ck-after-l');
-        l.appendChild(data('span', '', afterTgt(t)));
-        var ch = depChip(depOf(t));
-        if (ch) { l.appendChild(document.createTextNode(' ')); l.appendChild(ch); }
-        else if (String(t).indexOf('#') >= 0) l.appendChild(data('span', 'muted small', ' · #' + String(t).split('#')[1]));
+        /* the target, its service as a pill under it - the same in every row (1.0.184) */
+        var nm = l.appendChild(data('div', 'ck-after-n', afterTgt(t)));
+        var ch = depChip(depOf(t), 'block');
+        if (ch) l.appendChild(ch);
+        else if (String(t).indexOf('#') >= 0) nm.appendChild(data('span', 'muted small', ' · #' + String(t).split('#')[1]));
         cell.appendChild(l);
       });
       if (have.some(function (t) { return !afterKnown(t, targets); })) cell.appendChild(el('div', 'ct-rowerr', 'not deployed there any more'));
