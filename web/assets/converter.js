@@ -11,7 +11,9 @@
   var OWN = {cert: '<rect x="3.5" y="4" width="17" height="12" rx="2"/><path d="M7.5 8h9M7.5 11h5"/>',
     swap: '<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>',
     box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
-    request: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/>'};
+    request: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/>',
+    eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'};
   Object.keys(OWN).forEach(function (k) { if (typeof ICONS !== 'undefined' && !ICONS[k]) ICONS[k] = OWN[k]; });
   var GROUPS = [['cert', 'The certificate', 'cert', 'info'], ['ca', 'Its certificate authority', 'shield', 'violet'],
     ['box', 'Containers with the key', 'box', 'warn'], ['key', 'The private key', 'key', 'crit'],
@@ -26,7 +28,7 @@
     'root-pem': ['Root CA', 'PEM', 'The authority at the top, as text.'],
     'root-der': ['Root CA', 'DER', 'The same, binary (.cer).'],
     'intermediate-pem': ['Intermediate CA', 'PEM', 'The authorities between it and the root.'],
-    'pfx': ['PKCS#12', 'PFX', 'Certificate, chain and key in one file locked with a password - modern (AES-256).'],
+    'pfx': ['PKCS#12', 'PFX', 'Certificate, chain and key in one file - with a password or without one; modern (AES-256).'],
     'p12-legacy': ['PKCS#12 legacy', 'PFX', 'For old systems: Windows Server 2016 and older, old Java, appliances (3DES).'],
     'jks': ['Java keystore', 'JKS', 'Tomcat and other Java servers.'],
     'combined-pem': ['Key and full chain', 'PEM', 'All in one text file - HAProxy, some appliances.'],
@@ -59,17 +61,46 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }
 
+  function words(v) {
+    if (v == null) return '';
+    if (typeof v === 'object') return v.CN || v.commonName || Object.keys(v).map(function (k) { return k + '=' + v[k]; }).join(', ');
+    return String(v);
+  }
+  function pwBox(input) {
+    var w = el('div', 'cg-pw');
+    w.appendChild(input);
+    var eye = el('button', 'cg-eye');
+    eye.type = 'button';
+    eye.title = 'Show the password';
+    eye.appendChild(icon('eye', 15));
+    eye.onclick = function () { input.type = input.type === 'password' ? 'text' : 'password'; };
+    w.appendChild(eye);
+    return w;
+  }
+  function labelled(words, box, says, input) {
+    var w = el('div', 'cg-f');
+    var l = el('label', 'cg-l', words);
+    if (input) { if (!input.id) input.id = 'cvt-' + Math.random().toString(36).slice(2, 9); l.htmlFor = input.id; }
+    w.appendChild(l);
+    w.appendChild(box);
+    if (says) w.appendChild(el('span', 'cg-s', says));
+    return w;
+  }
+
   V.open = function (o) {
     o = o || {};
     var held = {b64: '', name: '', text: ''};
     var f = {};
     modal('Convert', function (body) {
-      body.classList.add('cvt');
-      var head = el('div', 'cv-head');
-      head.appendChild(icon('swap', 24, 'cv-head-ic'));
-      var hw = el('div', 'cv-head-w');
-      hw.appendChild(el('h3', 'cv-head-t', 'Any format into any other'));
-      hw.appendChild(el('span', 'muted small', 'PEM, DER, P7B, PFX / P12, JKS, JCEKS, keys and requests - read and written here, nothing kept. A private key goes back only in the file you take.'));
+      body.classList.add('cg', 'cvt');
+      var head = el('div', 'cg-hero');
+      head.appendChild(icon('swap', 24, 'cg-hero-ic'));
+      var hw = el('div', 'cg-hero-w');
+      hw.appendChild(el('h3', 'cg-hero-t', 'Any format into any other'));
+      hw.appendChild(el('span', 'cg-hero-s', 'Read and written here, nothing kept. A private key goes back only in the file you take.'));
+      var pills = el('div', 'cg-pills');
+      ['PEM', 'DER', 'P7B', 'PFX / P12', 'JKS', 'PKCS#8', 'PKCS#1', 'CSR'].forEach(function (p) { pills.appendChild(data('span', 'cg-pill', p)); });
+      hw.appendChild(pills);
       head.appendChild(hw);
       body.appendChild(head);
       /* 1 - what to convert */
@@ -80,26 +111,33 @@
       inp.type = 'file';
       inp.hidden = true;
       drop.appendChild(inp);
-      drop.appendChild(icon('upload', 26, 'cvt-drop-ic'));
+      drop.appendChild(icon('upload', 22, 'cvt-drop-ic'));
+      var dw = el('div', 'cvt-drop-w');
       f.dropWords = el('b', '', 'Drop a file here, or click to pick one');
-      drop.appendChild(f.dropWords);
-      drop.appendChild(el('span', 'muted small', '.pem .crt .cer .der .key .p7b .pfx .p12 .jks .zip …'));
+      dw.appendChild(f.dropWords);
+      dw.appendChild(el('span', 'cg-s', '.pem .crt .cer .der .key .p7b .pfx .p12 .jks .zip - 6 MB at most'));
+      drop.appendChild(dw);
       step1.appendChild(drop);
+      var or = el('div', 'cvt-or');
+      or.appendChild(el('span', '', 'or paste its text'));
+      step1.appendChild(or);
       f.text = el('textarea', 'cg-mono');
-      f.text.rows = 4;
-      f.text.placeholder = '-----BEGIN CERTIFICATE-----\n… or paste it here';
+      f.text.rows = 3;
+      f.text.spellcheck = false;
+      f.text.placeholder = '-----BEGIN CERTIFICATE-----\nMIIF…';
       step1.appendChild(f.text);
       f.inPw = el('input');
       f.inPw.type = 'password';
       f.inPw.autocomplete = 'off';
       f.inPw.placeholder = 'only for a locked file (PFX, JKS, an encrypted key)';
-      step1.appendChild(formField('Its password', f.inPw, ''));
+      var row1 = el('div', 'cvt-row');
+      var pwf = labelled('Its password', pwBox(f.inPw), '', f.inPw);
+      row1.appendChild(pwf);
       var readB = cmdButton('Read it', 'search', 'primary');
-      var row1 = el('div', 'btnrow');
       row1.appendChild(readB);
       step1.appendChild(row1);
       body.appendChild(step1);
-      /* 2 - what it holds, 3 - what to make */
+      /* what it holds, what to make */
       f.found = el('div', 'cvt-found');
       f.found.hidden = true;
       body.appendChild(f.found);
@@ -113,9 +151,9 @@
         r.onload = function () {
           held.b64 = String(r.result).replace(/^data:[^,]*,/, '');
           held.name = file.name;
-          held.text = '';
           f.text.value = '';
           f.dropWords.textContent = file.name;
+          noI18n(f.dropWords);
           drop.classList.add('has');
           read();
         };
@@ -143,21 +181,29 @@
       function found(d) {
         clear(f.found);
         f.found.hidden = false;
-        var c = el('div', 'cvt-sum');
-        c.appendChild(icon(d.needs_password ? 'lock' : 'check', 18, 'cvt-sum-ic' + (d.needs_password ? ' warn' : '')));
-        var w = el('div', 'cv-head-w');
-        w.appendChild(d.cn ? data('b', '', d.cn) : el('b', '', d.key ? 'A private key' : (d.csrs ? 'A request' : 'Read')));
-        var tags = el('div', 'cv-head-s');
-        tags.appendChild(data('span', 'tag info', FMT[d.format] || String(d.format || '').toUpperCase()));
-        if (d.certs) tags.appendChild(el('span', 'tag dim', d.certs + ' ' + tr(d.certs === 1 ? 'certificate' : 'certificates')));
-        if (d.key) tags.appendChild(data('span', 'tag warn', tr('private key') + ' ' + String(d.key_type || '').toUpperCase()));
-        if (d.csrs) tags.appendChild(el('span', 'tag ok', 'request'));
-        if (d.issuer) tags.appendChild(data('span', 'tag violet', d.issuer));
-        if (d.needs_password) tags.appendChild(el('span', 'tag crit', 'locked - give its password'));
+        var c = el('div', 'cvt-sum' + (d.needs_password ? ' warn' : ''));
+        c.appendChild(icon(d.needs_password ? 'lock' : 'check', 18, 'cvt-sum-ic'));
+        var w = el('div', 'cvt-sum-w');
+        w.appendChild(d.cn ? data('b', 'cvt-sum-t', d.cn) : el('b', 'cvt-sum-t', d.key ? 'A private key' : (d.csrs ? 'A request' : 'Read')));
+        var tags = el('div', 'cvt-tags');
+        function tag(cls, k, v, raw) {
+          var x = el('span', 'cvt-tag ' + cls);
+          if (k) x.appendChild(el('small', '', k));
+          x.appendChild(raw ? data('b', '', v) : el('b', '', v));
+          tags.appendChild(x);
+        }
+        tag('info', 'Format', FMT[d.format] || String(d.format || '').toUpperCase(), true);
+        if (d.certs) tag('dim', 'Certificates', String(d.certs), true);
+        if (d.key) tag('warn', 'Key', String(d.key_type || '').toUpperCase(), true);
+        if (d.csrs) tag('ok', '', 'request');
+        if (words(d.issuer)) tag('violet', 'Issuer', words(d.issuer), true);
+        if (d.not_after) tag('dim', 'Valid until', new Date(Number(d.not_after) * 1000).toLocaleDateString(), true);
+        if (d.needs_password) tag('crit', '', 'locked - give its password');
         w.appendChild(tags);
-        (d.notes || []).slice(0, 4).forEach(function (n) { w.appendChild(data('span', 'muted small', n)); });
+        (d.notes || []).slice(0, 4).forEach(function (n) { w.appendChild(data('span', 'cg-s', words(n))); });
         c.appendChild(w);
         f.found.appendChild(c);
+        if (d.needs_password) { f.out.hidden = true; try { f.inPw.focus(); } catch (e) { } return; }
         offer(d);
       }
       function offer(d) {
@@ -169,16 +215,12 @@
         pw.type = 'password';
         pw.autocomplete = 'new-password';
         pw.placeholder = 'a password for the new file';
-        var pwF = formField('Its password', pw, 'PFX and the locked key: 4 characters at least; JKS: 6.');
-        pwF.hidden = true;
-        var go = cmdButton('Convert and download', 'download', 'primary');
-        go.disabled = true;
         GROUPS.forEach(function (g) {
           var items = (d.offer || []).filter(function (x) { return x.group === g[0]; });
           if (!items.length || !items.some(function (x) { return x.ok; })) return;
           var sec = el('div', 'cvt-grp ' + g[3]);
           var gh = el('div', 'cvt-grp-h');
-          gh.appendChild(icon(g[2], 15, 'cvt-grp-ic'));
+          gh.appendChild(icon(g[2], 14, 'cv-ic cvt-grp-ic'));
           gh.appendChild(el('b', '', g[1]));
           sec.appendChild(gh);
           var tiles = el('div', 'cvt-tiles');
@@ -189,37 +231,61 @@
             t.disabled = !x.ok;
             var top = el('div', 'cvt-tile-t');
             top.appendChild(el('b', '', wd[0]));
-            top.appendChild(data('span', 'tag', wd[1]));
+            if (wd[1]) top.appendChild(data('span', 'cvt-fmt', wd[1]));
             t.appendChild(top);
-            t.appendChild(el('span', 'muted small', x.ok ? wd[2] : x.why));
-            t.appendChild(data('span', 'cvt-ext', x.ext));
+            t.appendChild(el('span', 'cvt-tile-s', x.ok ? wd[2] : x.why));
+            if (x.ext) t.appendChild(data('span', 'cvt-ext', x.ext));
             t.onclick = function () {
               Array.prototype.forEach.call(f.out.querySelectorAll('.cvt-tile.on'), function (n) { n.classList.remove('on'); });
               t.classList.add('on');
               pick = x;
-              pwF.hidden = !x.password;
+              bar.classList.add('ready');
+              pwF.hidden = !x.password && !x.password_optional;
+              pwF.querySelector('.cg-l').textContent = tr(x.password ? 'A password for it' : 'A password for it (optional)');
+              pwS.textContent = tr(x.password ? (x.format === 'jks' ? 'JKS: 6 characters at least.' : '4 characters at least.')
+                : 'Empty: the file is not locked. Given: 4 characters at least.');
+              pw.placeholder = tr(x.password ? 'a password for the new file' : 'none - not locked');
+              clear(chosen);
+              chosen.appendChild(el('small', '', 'You get'));
+              chosen.appendChild(el('b', '', wd[0] + (wd[1] ? ' · ' : '')));
+              if (wd[1]) chosen.appendChild(data('b', '', wd[1]));
+              if (x.ext) chosen.appendChild(data('span', 'cvt-ext', x.ext));
               go.disabled = false;
+              if (x.password) setTimeout(function () { try { pw.focus(); } catch (e) { } }, 30);
             };
             tiles.appendChild(t);
           });
           sec.appendChild(tiles);
           f.out.appendChild(sec);
         });
-        f.out.appendChild(pwF);
-        var row = el('div', 'btnrow');
-        row.appendChild(go);
-        f.out.appendChild(row);
+        var bar = el('div', 'cvt-bar');
+        var chosen = el('div', 'cvt-chosen');
+        chosen.appendChild(el('span', 'cg-s', 'Pick what to make above.'));
+        bar.appendChild(chosen);
+        var pwF = labelled('A password for it', pwBox(pw), '4 characters at least.', pw);
+        var pwS = pwF.querySelector('.cg-s');
+        pwF.classList.add('cvt-bar-pw');
+        pwF.hidden = true;
+        bar.appendChild(pwF);
+        var go = cmdButton('Convert and download', 'download', 'primary');
+        go.disabled = true;
+        bar.appendChild(go);
+        f.out.appendChild(bar);
         go.onclick = function () {
           if (!pick) return;
           var b = source();
           b.to = pick.format;
-          if (pick.password) b.out_password = pw.value;
+          if (pick.password || (pick.password_optional && pw.value)) {
+            if (pw.value.length < (pick.format === 'jks' ? 6 : 4)) { toast('the password is too short', 'bad'); pw.focus(); return; }
+            b.out_password = pw.value;
+          }
           busy(go, true);
           o.call(b).then(function (r) {
             saveB64(r);
             toast(tr('downloaded') + ': ' + r.filename, 'good');
           }).catch(function (e) { toast(String(e.message || e), 'bad'); }).then(function () { busy(go, false); });
         };
+        try { f.found.scrollIntoView({block: 'start', behavior: 'smooth'}); } catch (e) { }
       }
     }, [{words: 'Close', close: true}], 'large');
   };

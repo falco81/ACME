@@ -3765,11 +3765,106 @@ function deployEdit(o) {
 /* ==========================================================================
    Certificates
    ========================================================================== */
-var CL = {page: 0, total: 0, rows: [], drawn: 0};
+var CL = {page: 0, total: 0, rows: [], drawn: 0, origin: '', who: ''};
+/* Where from (1.0.171): the administration, or the enrolment portal - and there by team or
+   by person. Hidden until the button opens it; what is chosen shows on the button. */
+var ORIG_IC = {
+  all: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  admin: '<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/>',
+  portal: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 8h18M8 21h8M12 18v3"/>'};
+function origSvg(k) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ORIG_IC[k] + '</svg>';
+}
+function origHue(name) {
+  var h = 0;
+  for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+  return 'hsl(' + h + ' 62% 68%)';
+}
+function origInitials(name) {
+  var p = String(name).replace(/@.*$/, '').split(/[\s._-]+/).filter(Boolean);
+  return ((p[0] || '?').charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase();
+}
+function origNow() {
+  var b = $('ct-orig-btn'), now = $('ct-orig-now');
+  if (!b || !now) return;
+  var w = CL.who ? CL.who.replace(/^(team|person):/, '') : (CL.origin === 'admin' ? tr('the administration') : CL.origin === 'portal' ? tr('the portal') : '');
+  now.textContent = w;
+  now.hidden = !w;
+  b.classList.toggle('on', !!w);
+}
+function origPick(origin, who) {
+  CL.origin = origin;
+  CL.who = who || '';
+  CL.page = 0;
+  origNow();
+  origDraw();
+  loadCerts();
+}
+function origDraw() {
+  var host = $('ct-orig');
+  if (!host || host.hidden) return;
+  capi('certs/origins').then(function (d) {
+    clear(host);
+    var seg = el('div', 'ct-orig-seg');
+    seg.setAttribute('role', 'group');
+    [['', 'all', 'all', 'Every certificate', 'wherever it was made', d.all],
+     ['admin', 'adm', 'admin', 'The administration', 'added here, by the API or a command', d.admin],
+     ['portal', 'por', 'portal', 'The enrolment portal', 'asked for by teams and people', d.portal]].forEach(function (x) {
+      var b = el('button', 'ct-orig-o ' + x[1]);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(CL.origin === x[0] && (!CL.who || x[0] === 'portal')));
+      var i = el('span', 'i');
+      i.innerHTML = origSvg(x[2]);
+      b.appendChild(i);
+      var t = el('span', 't');
+      t.appendChild(el('b', '', x[3]));
+      t.appendChild(el('small', '', x[4]));
+      b.appendChild(t);
+      b.appendChild(noI18n(el('span', 'n', num(Number(x[5] || 0)))));
+      b.onclick = function () { origPick(x[0], ''); };
+      seg.appendChild(b);
+    });
+    host.appendChild(seg);
+    if (CL.origin !== 'portal' && !CL.who) return;
+    var sub = el('div', 'ct-orig-sub');
+    [['team', 'Teams', d.teams || []], ['person', 'People', d.people || []]].forEach(function (g) {
+      var row = el('div', 'ct-orig-row');
+      row.appendChild(el('span', 'ct-orig-lab', g[1]));
+      var chips = el('div', 'ct-orig-chips');
+      if (!g[2].length) chips.appendChild(el('span', 'ct-orig-none', g[0] === 'team' ? 'no team has a certificate from the portal' : 'nobody has asked on the portal yet'));
+      g[2].forEach(function (one) {
+        var v = g[0] + ':' + one.name;
+        var c = el('button', 'ct-orig-chip ' + g[0]);
+        c.type = 'button';
+        c.title = one.name;
+        c.setAttribute('aria-pressed', String(CL.who === v));
+        var av = noI18n(el('span', 'av', origInitials(one.name)));
+        av.style.background = origHue(one.name);
+        c.appendChild(av);
+        c.appendChild(noI18n(el('span', 'nm', one.name)));
+        c.appendChild(noI18n(el('span', 'n', num(Number(one.n || 0)))));
+        c.onclick = function () { origPick('portal', CL.who === v ? '' : v); };
+        chips.appendChild(c);
+      });
+      row.appendChild(chips);
+      sub.appendChild(row);
+    });
+    host.appendChild(sub);
+  }).catch(function (e) { clear(host); host.appendChild(el('span', 'ct-orig-none', wordsOf(e))); });
+}
+function origToggle() {
+  var host = $('ct-orig'), b = $('ct-orig-btn');
+  if (!host || !b) return;
+  host.hidden = !host.hidden;
+  b.setAttribute('aria-expanded', String(!host.hidden));
+  try { localStorage.setItem('acme.ct.orig', host.hidden ? '' : '1'); } catch (e) { }
+  origDraw();
+}
 function certFilters() {
   return {search: $('ct-q') ? $('ct-q').value.trim() : '', state: $('ct-state') ? $('ct-state').value : '',
           issuer: $('ct-issuer') ? $('ct-issuer').value : '', per: $('ct-per') ? Number($('ct-per').value || 50) : 50,
-          owner: $('ct-owner') ? $('ct-owner').value : '', tag: $('ct-tag') ? $('ct-tag').value : ''};
+          owner: $('ct-owner') ? $('ct-owner').value : '', tag: $('ct-tag') ? $('ct-tag').value : '',
+          origin: CL.origin || '', who: CL.who || ''};
 }
 function fillIssuerFilter() {
   var sel = $('ct-issuer');
@@ -3796,7 +3891,7 @@ function loadCerts(live) {
   if (!live && !host.children.length) host.appendChild(el('p', 'muted', 'Asking…'));
   if (window.ACME_TEAMS) ACME_TEAMS.fillFilters();
   apiLatest('ct-list', apiName('certs') + '&' + qs({search: f.search, state: f.state, issuer: f.issuer,
-                                                    owner: f.owner, tag: f.tag,
+                                                    owner: f.owner, tag: f.tag, origin: f.origin, who: f.who,
                                                     page: CL.page + 1, per: f.per}).slice(1)).then(function (d) {
     var rows = rowsOf(d, 'certs');
     renewDaysSaid(d);
@@ -3805,7 +3900,7 @@ function loadCerts(live) {
     CL.total = Number(first(d.total, rows.length));
     $('ct-said').textContent = num(CL.total) + ' certificate(s)';
     liveFill(host, function (box) {
-      if (!CL.total && !f.search && !f.state && !f.issuer && !f.owner && !f.tag) { box.appendChild(certsBlank()); return; }
+      if (!CL.total && !f.search && !f.state && !f.issuer && !f.owner && !f.tag && !f.origin && !f.who) { box.appendChild(certsBlank()); return; }
       box.appendChild(listTable(['State', 'Name', 'Names', 'Source', 'Expires', 'Renews',
                                  'Deployed', 'Last job', ''], rows, certRow, 'rows ct-certs|Nothing matches', {own: true}));
     }, live);
@@ -9161,6 +9256,9 @@ function openCerts(f) {
     /* what counts it counted every certificate (a tile, "2 waiting for approval"): the search,
        source, owner and tag chosen on the list before no longer hide part of it (hunt Rt4) */
     ['ct-q', 'ct-issuer', 'ct-owner', 'ct-tag'].forEach(function (k) { if ($(k)) $(k).value = ''; });
+    CL.origin = ''; CL.who = '';
+    origNow();
+    origDraw();
     CL.page = 0;
     loadCerts();
   }, 0);
@@ -11370,6 +11468,12 @@ var certsAgain = debounce(function () { CL.page = 0; loadCerts(); }, 250);
 on('ct-q', 'input', certsAgain);
 if ($('ct-q')) qSuggest($('ct-q'), 'certs');
 ['ct-state', 'ct-issuer', 'ct-per', 'ct-owner', 'ct-tag'].forEach(function (id) { on(id, 'change', function () { CL.page = 0; loadCerts(); }); });
+on('ct-orig-btn', 'click', origToggle);
+(function () {
+  var open = '';
+  try { open = localStorage.getItem('acme.ct.orig') || ''; } catch (e) { }
+  if (open && $('ct-orig')) { $('ct-orig').hidden = false; if ($('ct-orig-btn')) $('ct-orig-btn').setAttribute('aria-expanded', 'true'); setTimeout(origDraw, 0); }
+})();
 ['jb-kind', 'jb-ok', 'jb-cert', 'jb-per'].forEach(function (id) { on(id, 'change', function () { JL.page = 0; loadJobs(); }); });
 on('ca-root', 'click', function () { caCreate(null); });
 on('ca-inter', 'click', function () { caCreate(undefined); });

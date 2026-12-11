@@ -187,9 +187,65 @@ LIST_COLS = ('id', 'name', 'cn', 'names', 'key_type', 'issuer', 'challenge', 'au
              'alt_state', 'alt_version', 'alt_fingerprint', 'alt_serial', 'setup_due', 'csr_from')
 
 
-def cert_list(store, search='', state='', issuer='', tag='', owner='', page=1, per=50,
-              s=None):
+def _origin_where(origin, who):
+    """(clauses, args) of the list's filter *Where it came from* (1.0.171): origin 'admin' (made
+    in the administration, by its API or a command) or 'portal' (asked for on the enrolment
+    portal); who 'team:NAME' (a portal certificate its team owns) or 'person:NAME' (one this
+    person asked for on the portal)."""
     where, args = [], []
+    portal = "COALESCE(created_by, '') LIKE 'portal:%'"
+    if origin == 'admin':
+        where.append('NOT (%s)' % portal)
+    elif origin == 'portal' or who:
+        where.append(portal)
+    if who.startswith('team:') and who[5:].strip():
+        where.append('LOWER(TRIM(COALESCE(owner, \'\'))) = ?')
+        args.append(who[5:].strip().lower())
+    elif who.startswith('person:') and who[7:].strip():
+        where.append('created_by = ?')
+        args.append('portal:' + who[7:].strip()[:180])
+    return where, args
+
+
+def cert_origins(store, s=None):
+    """How many certificates came from where (the list's filter *Where it came from*): the
+    administration, the portal, and on the portal each team (owner) and each person (asker) -
+    only what the session sees."""
+    w, a = '', ()
+    if s is not None:
+        sw, sa = _lib('teams').where(store, s, 'view')
+        if sw:
+            w, a = ' WHERE ' + sw[len(' AND '):], tuple(sa)
+    rows = store.db.rows('SELECT owner, created_by, COUNT(*) AS n FROM certs%s GROUP BY owner, '
+                         'created_by' % w, a)
+    teams = {str(t.get('name') or '').strip().lower(): str(t.get('name') or '').strip()
+             for t in _lib('teams').team_rows(store)}
+    admin = portal = 0
+    by_team, by_person = {}, {}
+    for r in rows:
+        n = int(r.get('n') or 0)
+        cb = str(r.get('created_by') or '')
+        if not cb.startswith('portal:'):
+            admin += n
+            continue
+        portal += n
+        who = cb[len('portal:'):].strip()
+        if who:
+            by_person[who] = by_person.get(who, 0) + n
+        own = str(r.get('owner') or '').strip()
+        if own and own.lower() in teams:
+            k = teams[own.lower()]
+            by_team[k] = by_team.get(k, 0) + n
+    return {'admin': admin, 'portal': portal, 'all': admin + portal,
+            'teams': [{'name': k, 'n': v} for k, v in sorted(by_team.items(),
+                                                             key=lambda x: x[0].lower())],
+            'people': [{'name': k, 'n': v} for k, v in sorted(by_person.items(),
+                                                              key=lambda x: x[0].lower())]}
+
+
+def cert_list(store, search='', state='', issuer='', tag='', owner='', page=1, per=50,
+              s=None, origin='', who=''):
+    where, args = _origin_where(origin, who)
     if s is not None:
         # Only the certificates of the teams this account may see (teams.py).
         sw, sa = _lib('teams').where(store, s, 'view')
@@ -405,7 +461,13 @@ def _overview(h, s):
 def _certs(h, s):
     return cert_list(h.store, h.arg('search').strip(), h.arg('state').strip(),
                      h.arg('issuer').strip(), h.arg('tag').strip(), h.arg('owner').strip(),
-                     h.num('page', 1, 1), h.num('per', 50, 1, 1000), s=s)
+                     h.num('page', 1, 1), h.num('per', 50, 1, 1000), s=s,
+                     origin=h.arg('origin').strip(), who=h.arg('who').strip())
+
+
+@api('GET', '/api/certs/origins')
+def _cert_origins(h, s):
+    return cert_origins(h.store, s=s)
 
 
 def cert_one(store, ref, full=False):

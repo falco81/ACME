@@ -47,7 +47,7 @@ from acmelib.plugins.base import PluginError
 KINDS_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
                'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'mariadb', 'files')
 KINDS_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
-                 'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync')
+                 'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp', 'ndes')
 KIND_TITLES = {
     'nginx': 'nginx', 'apache': 'Apache httpd', 'haproxy': 'HAProxy', 'postfix': 'Postfix',
     'dovecot': 'Dovecot', 'exim': 'Exim', 'tomcat': 'Tomcat', 'proxmox': 'Proxmox VE',
@@ -58,9 +58,9 @@ KIND_TITLES = {
     'wap': 'Web Application Proxy', 'winrm': 'WinRM HTTPS', 'ldaps': 'LDAPS', 'sstp': 'SSTP VPN',
     'ftp': 'IIS FTP', 'ccs': 'IIS Central Certificate Store', 'rdgw': 'RD Gateway',
     'rds': 'Remote Desktop Services', 'sharepoint': 'SharePoint', 'wac': 'Windows Admin Center',
-    'lync': 'Skype for Business'}
+    'lync': 'Skype for Business', 'ocsp': 'Online Responder (OCSP)', 'ndes': 'NDES (SCEP)'}
 ROLES_WIN = ('sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps', 'sstp', 'ftp', 'ccs', 'rdgw',
-             'rds', 'sharepoint', 'wac', 'lync')
+             'rds', 'sharepoint', 'wac', 'lync', 'ocsp', 'ndes')
 FORMATS = ('cert-pem', 'fullchain-pem', 'chain-pem', 'key-pem', 'combined-pem', 'jks', 'pfx')
 ROLES = ('cert', 'key', 'chain', 'combined', 'keystore')
 # the test of what a service serves (the check modules, family 'check'): kind -> (check, port)

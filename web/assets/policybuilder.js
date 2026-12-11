@@ -1764,7 +1764,7 @@ function build(row, d, opts) {
     vsftpd: 'vsftpd', mariadb: 'MySQL / MariaDB', files: 'certificate files', store: 'machine store', iis: 'IIS sites', rdp: 'Remote Desktop',
     sql: 'SQL Server', exchange: 'Exchange', adfs: 'AD FS', wap: 'Web Application Proxy', winrm: 'WinRM HTTPS', ldaps: 'LDAPS', sstp: 'SSTP VPN',
     ftp: 'IIS FTP', ccs: 'Central Certificate Store', rdgw: 'RD Gateway', rds: 'Remote Desktop Services', sharepoint: 'SharePoint',
-    wac: 'Windows Admin Center', lync: 'Skype for Business'};
+    wac: 'Windows Admin Center', lync: 'Skype for Business', ocsp: 'Online Responder (OCSP)', ndes: 'NDES (SCEP)'};
   function discToggle(k) {
     var now = discRows(S.discover);
     if (k === '*') S.discover = now[0] === '*' ? [] : ['*'];

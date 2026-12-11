@@ -1762,6 +1762,35 @@
       setTimeout(function () { try { pw.focus(); } catch (e) { } }, 0);
       return box;
     };
+    /* the administration's dropZone (certs.js) where the page has none - the enrolment pages */
+    var ownDrop = function (words, got) {
+      var box = el('div', 'drop ct-drop');
+      box.tabIndex = 0;
+      box.setAttribute('role', 'button');
+      var ic = el('span', 'ct-drop-ic');
+      ic.innerHTML = iconMarkup('import', 22);
+      box.appendChild(ic);
+      var w = el('span', '', words);
+      box.appendChild(w);
+      var input = document.createElement('input');
+      input.type = 'file';
+      input.hidden = true;
+      box.appendChild(input);
+      var take = function (list) { var files = Array.prototype.slice.call(list || []); if (files.length) got(files); };
+      box.onclick = function (e) { if (e.target !== input) input.click(); };
+      box.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } };
+      input.onchange = function () { take(input.files); input.value = ''; };
+      ['dragenter', 'dragover'].forEach(function (n) { box.addEventListener(n, function (e) { e.preventDefault(); box.classList.add('over'); }); });
+      ['dragleave', 'drop'].forEach(function (n) {
+        box.addEventListener(n, function (e) {
+          e.preventDefault();
+          box.classList.remove('over');
+          if (n === 'drop' && e.dataTransfer) take(e.dataTransfer.files);
+        });
+      });
+      box._words = w;
+      return box;
+    };
     var form = function (ans) {
       modal(o.title || 'Show a certificate', function (body) {
         var page = el('div', 'cv-page cv-ask');
@@ -1771,7 +1800,7 @@
         if (ans) f.pw.appendChild(pwRow(ans, false));
         page.appendChild(f.pw);
         var cols = el('div', 'cv-ask-cols');
-        var dz = (window.ACME_CERTS && window.ACME_CERTS.dropZone) ? window.ACME_CERTS.dropZone : null;
+        var dz = (window.ACME_CERTS && window.ACME_CERTS.dropZone) ? window.ACME_CERTS.dropZone : ownDrop;
         var take = function (files) {
           var file = files[0];
           var r = new FileReader();
@@ -1811,7 +1840,8 @@
         /* or from the network (1.0.156): what a server serves, or a file at an address - a
            certificate administrator's (it makes acme connect where it is told) */
         var role = (typeof ME === 'object' && ME && ME.role) || '';
-        if (role === 'fulladmin' || role === 'certadmin' || role === 'tokenadmin') {
+        /* the enrolment pages say it themselves (CV.mayOnline: the setting portal_cert_view_online) */
+        if (typeof CV.mayOnline === 'boolean' ? CV.mayOnline : (role === 'fulladmin' || role === 'certadmin' || role === 'tokenadmin')) {
           var on = el('div', 'cv-online');
           var oh = el('div', 'cv-online-h');
           oh.appendChild(icon('globe', 16));

@@ -2058,6 +2058,18 @@ if ($k -contains 'ftp') {
     $out.roles.ftp = @{ thumb = $t }
   } catch { }
 }
+if ($k -contains 'ocsp') {
+  try {
+    $adm = New-Object -ComObject 'CertAdm.OCSPAdmin'
+    $adm.GetConfiguration($env:COMPUTERNAME, $true)
+    $cs = @()
+    foreach ($c in @($adm.OCSPCAConfigurationCollection)) {
+      $t = ''; try { $t = (New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(,[byte[]]$c.SigningCertificate)).Thumbprint } catch { }
+      $cs += @{ name = [string]$c.Identifier; thumb = $t }
+    }
+    $out.roles.ocsp = @{ configs = $cs }
+  } catch { }
+}
 if ($k -contains 'adfs') {
   try { $out.roles.adfs = @{ thumb = [string](@(Get-AdfsSslCertificate)[0].CertificateHash) } } catch { }
 }
@@ -2071,7 +2083,8 @@ Say $out
 """
 DISCOVER_ROLE_PORT = {'sql': 1433, 'winrm': 5986, 'ldaps': 636, 'ftp': 21, 'adfs': 443,
                       'wap': 443, 'exchange': 443, 'sstp': 443, 'rdgw': 443, 'rds': 443,
-                      'sharepoint': 443, 'wac': 443, 'lync': 443, 'ccs': 443}
+                      'sharepoint': 443, 'wac': 443, 'lync': 443, 'ccs': 443, 'ocsp': 80,
+                      'ndes': 443}
 
 
 def _epoch(v):
@@ -2193,10 +2206,19 @@ def discover(A, pol, kinds):
         if derr and not det:
             skipped.append({'kind': 'roles', 'why': _clean(derr, 200)})
         roles = got.get('roles') if isinstance(got.get('roles'), dict) else {}
-        titles = {r[0]: r[2] for r in R.ROLES}
+        # (key, title, needs) in the agent's copy (acme_agent_winroles.ROLES): the title is
+        # r[1] - r[2] named the tiles 'pfx' and 'ccs' (1.0.171)
+        titles = {r[0]: r[1] for r in R.ROLES}
         for key in asked_roles:
             yes, detail = det.get(key, (False, ''))
             if not yes:
+                continue
+            # installed but not set up is no place of a certificate (1.0.171): the WinRM
+            # service without an HTTPS listener, IIS without its Central Certificate Store, the
+            # RemoteDesktop module of the admin tools without a Connection Broker here
+            if (key == 'winrm' and str(detail).startswith('0 ')) or \
+                    (key == 'ccs' and detail in ('', 'not set up')) or \
+                    (key == 'rds' and not detail):
                 continue
             one = {'kind': key, 'title': titles.get(key, key), 'detail': _clean(detail, 200),
                    'names': [], 'listen': [], 'files': [], 'preset': '', 'config': key,
@@ -2221,6 +2243,16 @@ def discover(A, pol, kinds):
                         if x.get('host'):
                             one['names'].append(_clean(x.get('host'), 253))
                         one['cert'] = one['cert'] or cert_of(t, 'WinRM HTTPS listener')
+            elif key == 'ocsp':
+                one['configs'] = []
+                for x in (r.get('configs') or [])[:16]:
+                    if isinstance(x, dict):
+                        t = _thumb(x.get('thumb'))
+                        one['configs'].append({'name': _clean(x.get('name'), 120), 'thumb': t})
+                        one['cert'] = one['cert'] or cert_of(t, 'Online Responder %s' % _clean(
+                            x.get('name'), 120))
+                if one['configs'] and not one['detail']:
+                    one['detail'] = ', '.join(c['name'] for c in one['configs'])
             elif key == 'ldaps':
                 for t in (r.get('thumbs') or [])[:4]:
                     one['cert'] = one['cert'] or cert_of(t, 'LDAPS (NTDS)')

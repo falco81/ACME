@@ -4,7 +4,24 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.171 - not released
+## 1.0.171 - 2026-12-11
+
+- Certificates: a filter **Where from** (hidden until its button opens it) - every certificate,
+  those made in the administration, or those asked for on the enrolment portal, and there by
+  team or by person, each with its count. `GET /api/certs?origin=admin|portal&who=team:X|person:Y`,
+  `GET /api/certs/origins`.
+- **Key and CSR** drawn as the portal's request form: its names with the common name picked from
+  them, names in the SAN by kind (DNS, IP, e-mail, URI, UPN), key tiles, the subject, the uses with
+  presets and *What it will say*. Its text boxes were unstyled (no type) - fixed.
+- **Convert** drawn anew: the file extension no longer overlaps the format's name, the issuer
+  showed as `[object Object]`; a PKCS#12 / PFX can be written **without a password**.
+- *Show a certificate* on the enrolment portal is the administration's: the file dropped in, and
+  what a server serves or a file at an address fetched (setting `portal_cert_view_online`).
+- acme-agent discovery: the roles found were named after a wrong column (tiles *pfx*, *ccs*);
+  roles installed but not set up (WinRM without an HTTPS listener, IIS without its Central
+  Certificate Store, the Remote Desktop module without a Connection Broker) are no longer listed;
+  the **Online Responder** (its revocation configurations and signing certificates) and **NDES**
+  are found - update acme-agent.
 
 ## 1.0.170 - 2026-12-11
 

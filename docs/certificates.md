@@ -204,6 +204,22 @@ some networks (as for the engine's own ACME and for `/pki/`).
 failed, so it waits and tries again), `expired`, `pending` (a CSR was given
 out and its answer is awaited), `revoked`, or `disabled` (switched off).
 
+### Where from (1.0.171)
+
+The list of certificates has a button **Where from** beside its filters; closed, it takes no
+room and the button shows what is chosen. Open, it offers every certificate, those made in the
+administration (by hand, the API or a command) and those asked for on the enrolment portal, and
+under the portal its teams (the owners) and its people (who asked), each with how many it has.
+API: `GET /api/certs?origin=admin|portal&who=team:NAME|person:NAME`, the counts
+`GET /api/certs/origins` - only what the session sees.
+
+### Key and CSR, Convert
+
+*Key and CSR* makes a private key and its CSR, drawn as the portal's request form - its names,
+names in the SAN by kind (DNS, IP, e-mail, URI, UPN), the key, the subject, what it is for - and
+hands both over; nothing is kept. *Convert* reads any certificate, chain, key or keystore and
+writes it as another format; a PFX may be written without a password, a JKS needs one.
+
 ## Secrets
 
 A module's setting of type `secret` (a password, an API token, a key) is

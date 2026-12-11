@@ -2284,12 +2284,12 @@ function serverRow(a) {
 var DISC_IC = '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.2 11h5.6M11 8.2v5.6"/>';
 var DISC_TONE = {nginx: 'g', apache: 'r', haproxy: 'b', postfix: 'v', dovecot: 'v', exim: 'v', tomcat: 'o', proxmox: 'o', pbs: 'o',
   openldap: 'b', grafana: 'o', cockpit: 'b', webmin: 'b', vsftpd: 'g', mariadb: 'b', files: 'm', iis: 'b', rdp: 'v', store: 'm',
-  sql: 'r', exchange: 'b', adfs: 'v', wap: 'v', winrm: 'g', ldaps: 'o', sstp: 'g', ftp: 'g', ocsp: 'o', ccs: 'b', rdgw: 'v', rds: 'v',
+  sql: 'r', exchange: 'b', adfs: 'v', wap: 'v', winrm: 'g', ldaps: 'o', sstp: 'g', ftp: 'g', ocsp: 'o', ndes: 'b', ccs: 'b', rdgw: 'v', rds: 'v',
   sharepoint: 'g', wac: 'b', lync: 'b'};
 var DISC_ABBR = {nginx: 'NG', apache: 'AP', haproxy: 'HA', postfix: 'PF', dovecot: 'DC', exim: 'EX', tomcat: 'TC', proxmox: 'PV',
   pbs: 'PB', openldap: 'LD', grafana: 'GF', cockpit: 'CP', webmin: 'WM', vsftpd: 'FT', mariadb: 'DB', files: '/', iis: 'IIS',
   rdp: 'RDP', store: 'MY', sql: 'SQL', exchange: 'EXC', adfs: 'ADFS', wap: 'WAP', winrm: 'WRM', ldaps: 'LDS', sstp: 'VPN',
-  ftp: 'FTP', ocsp: 'OCSP', ccs: 'CCS', rdgw: 'GW', rds: 'RDS', sharepoint: 'SP', wac: 'WAC', lync: 'SfB'};
+  ftp: 'FTP', ocsp: 'OCSP', ndes: 'NDES', ccs: 'CCS', rdgw: 'GW', rds: 'RDS', sharepoint: 'SP', wac: 'WAC', lync: 'SfB'};
 var DISC_ROLE = {cert: 'certificate', key: 'key', chain: 'chain', combined: 'key + chain', keystore: 'keystore'};
 var DISC = {};          /* target id -> {view, at, busy} - kept while the page is open */
 function discIcon(size) {

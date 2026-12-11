@@ -82651,6 +82651,242 @@
   "z_4360": {
    "source": "Online Responder (OCSP)",
    "text": "Online Responder (OCSP)"
+  },
+  "z_4361": {
+   "source": "Only the certificates made in the administration, or those asked for on the enrolment portal - by a team or a person.",
+   "text": "Jen certifikáty vytvořené v administraci, nebo ty, o které se požádalo na stránkách žádostí – týmem nebo osobou."
+  },
+  "z_4362": {
+   "source": "Every certificate",
+   "text": "Všechny certifikáty"
+  },
+  "z_4363": {
+   "source": "wherever it was made",
+   "text": "odkudkoli"
+  },
+  "z_4364": {
+   "source": "added here, by the API or a command",
+   "text": "přidané zde, přes API nebo příkazem"
+  },
+  "z_4365": {
+   "source": "The enrolment portal",
+   "text": "Stránky žádostí"
+  },
+  "z_4366": {
+   "source": "asked for by teams and people",
+   "text": "vyžádané týmy a lidmi"
+  },
+  "z_4367": {
+   "source": "no team has a certificate from the portal",
+   "text": "žádný tým nemá certifikát ze stránek žádostí"
+  },
+  "z_4368": {
+   "source": "nobody has asked on the portal yet",
+   "text": "na stránkách žádostí zatím nikdo nežádal"
+  },
+  "z_4369": {
+   "source": "What the certificate is for - DNS names, addresses, a person.",
+   "text": "Pro co certifikát je – DNS jména, adresy, osoba."
+  },
+  "z_4370": {
+   "source": "Who it belongs to, beside the name.",
+   "text": "Komu patří, kromě jména."
+  },
+  "z_4371": {
+   "source": "Its kind, and a password if you want it locked.",
+   "text": "Druh klíče a heslo, pokud ho chcete zamknout."
+  },
+  "z_4372": {
+   "source": "Tick what it is used for.",
+   "text": "Zaškrtněte, k čemu se používá."
+  },
+  "z_4373": {
+   "source": "What the CSR will say",
+   "text": "Co bude v CSR"
+  },
+  "z_4374": {
+   "source": "SAN (subjectAltName)",
+   "text": "SAN (subjectAltName)"
+  },
+  "z_4375": {
+   "source": "nothing asked - the authority decides",
+   "text": "nic nežádáno – rozhodne autorita"
+  },
+  "z_4376": {
+   "source": "locked with a password",
+   "text": "zamčený heslem"
+  },
+  "z_4377": {
+   "source": "Nothing is kept",
+   "text": "Nic se neukládá"
+  },
+  "z_4378": {
+   "source": "PEM, ready to send",
+   "text": "PEM, připravené k odeslání"
+  },
+  "z_4379": {
+   "source": "RSA, EC or Ed25519",
+   "text": "RSA, EC nebo Ed25519"
+  },
+  "z_4380": {
+   "source": "Made here and handed to you. Send the CSR to your authority; the key stays with the server that will use the certificate.",
+   "text": "Vytvoří se zde a předají vám. CSR pošlete své autoritě; klíč zůstane na serveru, který bude certifikát používat."
+  },
+  "z_4381": {
+   "source": "One per line - they go in the SAN.",
+   "text": "Jedno na řádek – patří do SAN."
+  },
+  "z_4382": {
+   "source": "Empty: the first name. A person's name for a certificate of a person.",
+   "text": "Prázdné: první jméno. U certifikátu osoby její jméno."
+  },
+  "z_4383": {
+   "source": "every device takes it",
+   "text": "vezme ho každé zařízení"
+  },
+  "z_4384": {
+   "source": "stronger, still everywhere",
+   "text": "silnější, stále všude"
+  },
+  "z_4385": {
+   "source": "strongest RSA, slower",
+   "text": "nejsilnější RSA, pomalejší"
+  },
+  "z_4386": {
+   "source": "small and fast",
+   "text": "malý a rychlý"
+  },
+  "z_4387": {
+   "source": "EC, stronger",
+   "text": "EC, silnější"
+  },
+  "z_4388": {
+   "source": "modern - not every CA",
+   "text": "moderní – ne každá CA"
+  },
+  "z_4389": {
+   "source": "none - a plain key",
+   "text": "žádné – nezamčený klíč"
+  },
+  "z_4390": {
+   "source": "8 characters at least: the key is then encrypted (PKCS#8).",
+   "text": "Aspoň 8 znaků: klíč se pak zašifruje (PKCS#8)."
+  },
+  "z_4391": {
+   "source": "Show the password",
+   "text": "Ukázat heslo"
+  },
+  "z_4392": {
+   "source": "Asked for in the CSR; the authority decides what goes in the certificate (usually its template).",
+   "text": "Žádá se v CSR; co bude v certifikátu, rozhodne autorita (obvykle podle šablony)."
+  },
+  "z_4393": {
+   "source": "Read and written here, nothing kept. A private key goes back only in the file you take.",
+   "text": "Čte se a zapisuje zde, nic se neukládá. Privátní klíč se vrací jen v souboru, který si vezmete."
+  },
+  "z_4394": {
+   "source": ".pem .crt .cer .der .key .p7b .pfx .p12 .jks .zip - 6 MB at most",
+   "text": ".pem .crt .cer .der .key .p7b .pfx .p12 .jks .zip – nejvýš 6 MB"
+  },
+  "z_4395": {
+   "source": "or paste its text",
+   "text": "nebo vložte jeho text"
+  },
+  "z_4396": {
+   "source": "You get",
+   "text": "Dostanete"
+  },
+  "z_4397": {
+   "source": "Pick what to make above.",
+   "text": "Nahoře vyberte, co vytvořit."
+  },
+  "z_4398": {
+   "source": "A password for it",
+   "text": "Heslo k němu"
+  },
+  "z_4399": {
+   "source": "A password for it (optional)",
+   "text": "Heslo k němu (nepovinné)"
+  },
+  "z_4400": {
+   "source": "4 characters at least.",
+   "text": "Aspoň 4 znaky."
+  },
+  "z_4401": {
+   "source": "JKS: 6 characters at least.",
+   "text": "JKS: aspoň 6 znaků."
+  },
+  "z_4402": {
+   "source": "Empty: the file is not locked. Given: 4 characters at least.",
+   "text": "Prázdné: soubor nebude zamčený. Zadané: aspoň 4 znaky."
+  },
+  "z_4403": {
+   "source": "none - not locked",
+   "text": "žádné – nezamčené"
+  },
+  "z_4404": {
+   "source": "the password is too short",
+   "text": "heslo je příliš krátké"
+  },
+  "z_4405": {
+   "source": "Certificate, chain and key in one file - with a password or without one; modern (AES-256).",
+   "text": "Certifikát, řetěz a klíč v jednom souboru – s heslem i bez něj; moderní (AES-256)."
+  },
+  "z_4406": {
+   "source": "NDES (SCEP)",
+   "text": "NDES (SCEP)"
+  },
+  "z_4407": {
+   "source": "The DNS names and addresses it is for - one per line.",
+   "text": "DNS jména a adresy, pro které je – jedno na řádek."
+  },
+  "z_4408": {
+   "source": "Any domain - wildcards too (*.example.com); an IP address as well.",
+   "text": "Libovolná doména – i wildcard (*.example.com); také IP adresa."
+  },
+  "z_4409": {
+   "source": "DNS names and addresses go among the names above; e-mail addresses, URIs and Windows sign-in names are added here - for a person's certificate (S/MIME, signing in).",
+   "text": "DNS jména a adresy patří mezi jména výše; e-mailové adresy, URI a přihlašovací jména Windows se přidávají zde – pro certifikát osoby (S/MIME, přihlášení)."
+  },
+  "z_4410": {
+   "source": "A DNS name - it goes among the names above.",
+   "text": "DNS jméno – přidá se mezi jména výše."
+  },
+  "z_4411": {
+   "source": "An IP address (v4 or v6) - it goes among the names above.",
+   "text": "IP adresa (v4 nebo v6) – přidá se mezi jména výše."
+  },
+  "z_4412": {
+   "source": "A URI - an identity of a service or a device.",
+   "text": "URI – identita služby nebo zařízení."
+  },
+  "z_4413": {
+   "source": "A Windows sign-in name (UPN) - for a smart card or a certificate sign-in.",
+   "text": "Přihlašovací jméno Windows (UPN) – pro čipovou kartu nebo přihlášení certifikátem."
+  },
+  "z_4414": {
+   "source": "that is no address of the form name@domain",
+   "text": "to není adresa ve tvaru jméno@doména"
+  },
+  "z_4415": {
+   "source": "a URI starts with its scheme, e.g. https:",
+   "text": "URI začíná schématem, např. https:"
+  },
+  "z_4416": {
+   "source": "The kind of key, a password if you want it locked, and what the subject says beside the name.",
+   "text": "Druh klíče, heslo, pokud ho chcete zamknout, a co subjekt říká kromě jména."
+  },
+  "z_4417": {
+   "source": "8 characters at least: the key is then encrypted (PKCS#8). Empty: a plain key.",
+   "text": "Aspoň 8 znaků: klíč se pak zašifruje (PKCS#8). Prázdné: nezamčený klíč."
+  },
+  "z_4418": {
+   "source": "All of the subject may stay empty: most authorities fill it in themselves.",
+   "text": "Celý subjekt může zůstat prázdný: většina autorit ho vyplní sama."
+  },
+  "z_4419": {
+   "source": "Tick what it is used for - asked for in the CSR; the authority decides (usually its template).",
+   "text": "Zaškrtněte, k čemu se používá – žádá se v CSR; rozhodne autorita (obvykle šablona)."
   }
  },
  "patterns": {

@@ -386,6 +386,25 @@ class Portal(unittest.TestCase):
         self.assertNotIn(got['id'], [r['id'] for r in portal(
             stranger, 'GET', '/api/portal/request_history')['rows']])
 
+    def test_where_from_filter(self):
+        # 1.0.171: the list's filter Where from - the administration, the portal, by team, by person
+        got = portal(EVA, 'POST', '/api/portal/cert_request', {
+            'profile': 'Web servers', 'names': ['from.example.test'], 'team': 'Web',
+            'key_type': 'ec-256'})
+        wait_cert(got['id'])
+        o = A.cert_origins(STORE)
+        self.assertGreaterEqual(o['portal'], 1)
+        self.assertEqual(o['all'], o['admin'] + o['portal'])
+        self.assertIn('Web', [t['name'] for t in o['teams']])
+        self.assertIn('eva', [p['name'] for p in o['people']])
+        ids = lambda **k: [r['id'] for r in A.cert_list(STORE, per=1000, **k)['rows']]
+        self.assertIn(got['id'], ids(origin='portal'))
+        self.assertNotIn(got['id'], ids(origin='admin'))
+        self.assertIn(got['id'], ids(who='team:web'))
+        self.assertIn(got['id'], ids(who='person:eva'))
+        self.assertNotIn(got['id'], ids(who='person:nobody'))
+        self.assertEqual(len(ids()), len(ids(origin='admin')) + len(ids(origin='portal')))
+
     def test_key_and_csr_and_the_viewer(self):
         # 1.0.170: a key and its CSR made and handed over (nothing kept); the viewer on the pages
         got = portal(EVA, 'POST', '/api/portal/csrgen', {
@@ -422,8 +441,17 @@ class Portal(unittest.TestCase):
             'to': 'key-pem'})
         self.assertEqual(pki.key_info(base64.b64decode(back['data_b64']).decode())['pub_sha256'],
                          pki.key_info(key)['pub_sha256'])
+        # a PFX without a password (1.0.171) - read back without one; JKS still needs one
+        bare = portal(EVA, 'POST', '/api/portal/convert', {'text': key + crt, 'to': 'pfx',
+                                                           'out_password': ''})
+        again = portal(EVA, 'POST', '/api/portal/convert', {
+            'data_b64': bare['data_b64'], 'filename': 'b.pfx'})
+        self.assertTrue(again['key'])
+        self.assertFalse(again['needs_password'])
         self.assertEqual(portal_status(EVA, 'POST', '/api/portal/convert', {
-            'text': key + crt, 'to': 'pfx', 'out_password': ''}), 400)
+            'text': key + crt, 'to': 'pfx', 'out_password': 'ab'}), 400)
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/convert', {
+            'text': key + crt, 'to': 'jks', 'out_password': ''}), 400)
         # the tools are a role's (tools.use): somebody of no team has none
         stranger = person('olga', groups=[], mail='olga@corp.test')
         self.assertEqual(portal_status(stranger, 'POST', '/api/portal/convert',

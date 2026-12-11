@@ -97,9 +97,12 @@ function acme_certs_tab_panels(): void
       <select id="ct-issuer" title="Only the certificates from this source."><option value="">every source</option></select>
       <select id="ct-owner" title="Only the certificates of this owner." hidden><option value="">every owner</option></select>
       <select id="ct-tag" title="Only the certificates with this tag." hidden><option value="">every tag</option></select>
+      <button type="button" class="ct-orig-btn" id="ct-orig-btn" aria-expanded="false" aria-controls="ct-orig"
+              title="Only the certificates made in the administration, or those asked for on the enrolment portal - by a team or a person."><span class="ct-orig-ic" aria-hidden="true"></span><span class="ct-orig-w">Where from</span><span class="ct-orig-now" id="ct-orig-now" hidden></span></button>
       <select id="ct-per" title="How many rows a page."><option>25</option><option selected>50</option><option>100</option><option>500</option></select>
       <span class="muted small ct-said" id="ct-said"></span>
     </div>
+    <div class="ct-orig" id="ct-orig" hidden></div>
     <div id="ct-table" class="scroll rowsonly"></div>
     <div class="pager" id="ct-pager"></div>
   </div>

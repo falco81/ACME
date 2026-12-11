@@ -937,6 +937,9 @@ function showACert() {
       if (!CV_ROUTES[path]) return Promise.reject(new Error(tr('not offered on these pages')));
       return api(CV_ROUTES[path], body, wait);
     };
+    var d = window.ACME_PORTAL_CERTS && ACME_PORTAL_CERTS.d ? ACME_PORTAL_CERTS.d() : null;
+    /* the same page as in the administration: the network part where the setting allows it */
+    window.ACME_CERTVIEW.mayOnline = !(d && d.view_online === false);
     window.ACME_CERTVIEW.open();
   }).catch(function (e) { toast(String(e.message || e), 'bad'); });
 }

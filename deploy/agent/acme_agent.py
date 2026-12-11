@@ -3806,7 +3806,8 @@ def system_info(fresh=False):
 DISCOVER_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
                   'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'mariadb', 'files')
 DISCOVER_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
-                    'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync')
+                    'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp',
+                    'ndes')
 DISCOVER_ROOT = _env('ACME_AGENT_DISCOVER_ROOT', '')    # the tests' layout of /etc (else /)
 DISCOVER_S = 40.0               # all of it at most this long: what is left is said skipped
 DISCOVER_FOUND_MOST = 200       # services found

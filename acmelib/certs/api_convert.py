@@ -29,12 +29,13 @@ BUSY = threading.BoundedSemaphore(3)
 MOST = 6 * 1024 * 1024
 # what each format is, in the order the page shows them: (format, group, needs)
 #   needs: '' nothing more, 'key' the private key, 'pw' a password too, 'chain', 'root',
-#   'inter', 'rsa' an RSA key
+#   'inter', 'rsa' an RSA key, 'pwopt' the key and a password if one is given (1.0.171: a
+#   PKCS#12 without a password, as Windows and openssl take it)
 OUT = (
     ('fullchain-pem', 'cert', ''), ('cert-pem', 'cert', ''), ('cert-der', 'cert', ''),
     ('chain-pem', 'cert', 'chain'), ('p7b', 'cert', ''), ('p7b-pem', 'cert', ''),
     ('root-pem', 'ca', 'root'), ('root-der', 'ca', 'root'), ('intermediate-pem', 'ca', 'inter'),
-    ('pfx', 'box', 'pw'), ('p12-legacy', 'box', 'pw'), ('jks', 'box', 'pw'),
+    ('pfx', 'box', 'pwopt'), ('p12-legacy', 'box', 'pwopt'), ('jks', 'box', 'pw'),
     ('combined-pem', 'box', 'key'),
     ('key-pem', 'key', 'key'), ('key-pem-enc', 'key', 'pw'), ('key-traditional', 'key', 'key'),
     ('key-rsa', 'key', 'rsa'), ('key-der', 'key', 'key'),
@@ -79,7 +80,7 @@ def _offer(got):
         why = ''
         if group in ('cert', 'ca', 'box') and not leaf:
             why = 'there is no certificate in it'
-        elif need in ('key', 'pw') and group in ('box', 'key') and not key:
+        elif need in ('key', 'pw', 'pwopt') and group in ('box', 'key') and not key:
             why = 'there is no private key in it' if not got.get('needs_password') else \
                 'its private key is locked: give its password'
         elif need == 'rsa' and not (key and kt.startswith('rsa')):
@@ -95,8 +96,19 @@ def _offer(got):
         if group == 'key' and not leaf and key and need != 'rsa':
             why = ''
         out.append({'format': fmt, 'group': group, 'ok': not why, 'why': why,
-                    'password': need == 'pw', 'ext': FILES.get(fmt, ('.bin',))[0]})
+                    'password': need == 'pw', 'password_optional': need == 'pwopt', 'ext': FILES.get(fmt, ('.bin',))[0]})
     return out
+
+
+def _issuer_words(info):
+    """The issuer as words: its common name, else its name parts - never an object."""
+    iss = info.get('issuer_cn') or info.get('issuer') or ''
+    if isinstance(iss, dict):
+        iss = iss.get('CN') or iss.get('commonName') or ', '.join(
+            '%s=%s' % (k, v) for k, v in iss.items() if v)
+    elif isinstance(iss, (list, tuple)):
+        iss = ', '.join(str(x) for x in iss)
+    return str(iss or '')[:300]
 
 
 def convert(b):
@@ -114,12 +126,13 @@ def convert(b):
             key = got['keys'][0]
         info = got.get('info') or {}
         said = {'format': got.get('format'), 'needs_password': bool(got.get('needs_password')),
-                'notes': got.get('notes') or [], 'certs': len(got.get('certs') or []),
+                'notes': [str(n.get('text') or n.get('words') or n) if isinstance(n, dict) else str(n)
+                          for n in (got.get('notes') or [])][:20], 'certs': len(got.get('certs') or []),
                 'chain': len(got.get('chain') or []), 'key': bool(key),
                 'key_type': pki.key_info(key)['key_type'] if key else '',
                 'csrs': len(got.get('csrs') or []), 'aliases': got.get('aliases') or [],
                 'cn': info.get('cn') or '', 'names': info.get('names') or [],
-                'issuer': info.get('issuer_cn') or info.get('issuer') or '',
+                'issuer': _issuer_words(info),
                 'not_after': info.get('not_after'), 'offer': _offer(got)}
         to = str(b.get('to') or '')
         if not to:
@@ -130,7 +143,8 @@ def convert(b):
         if not hit[0]['ok']:
             raise ValueError('%s: %s' % (to, hit[0]['why']))
         pw = str(b.get('out_password') or '')
-        if hit[0]['password'] and len(pw) < (6 if to == 'jks' else 4):
+        if (hit[0]['password'] or (hit[0].get('password_optional') and pw)) and \
+                len(pw) < (6 if to == 'jks' else 4):
             raise ValueError('%s needs a password for the file (%d characters at least)'
                              % (to, 6 if to == 'jks' else 4))
         name = re.sub(r'[^A-Za-z0-9._-]+', '_', info.get('cn') or re.sub(r'\.[^.]*$', '', fn)
