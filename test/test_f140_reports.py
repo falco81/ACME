@@ -387,6 +387,14 @@ class Units(unittest.TestCase):
         self.assertEqual(MD.services_of({'check_names': True}, 'This acme server', fields=[
             {'key': 'check_names', 'label': 'The certificate must hold the names', 'type': 'bool'}]),
             [('This acme server', 'TAS')])
+        self.assertEqual(MD.services_of({'preset': 'custom', 'test_cmd': ['apachectl configtest'],
+                                         'reload_cmd': ['systemctl restart httpd']}, 'L'),
+                         [('Apache httpd', 'APA')])
+        self.assertEqual(MD.services_of({'preset': 'custom', 'reload_cmd': [
+            'apachectl configtest && { systemctl stop httpd; systemctl start httpd; }']}, 'L'),
+            [('Apache httpd', 'APA')])
+        self.assertEqual(MD.services_of({'owner': 'root:root'}, 'Linux / Unix server', fields=[
+            {'key': 'owner', 'label': 'Owner', 'type': 'text'}]), [('Linux / Unix server', 'LUS')])
         long = 'Windows server with acme-agent - ca2.example.cz and a long tail of words'
         rows = MD.wrap(long, 12, 150, True)
         self.assertGreater(len(rows), 1)

@@ -11082,11 +11082,13 @@ function depUnit(opt) {
   var flat = function (v) { return (Array.isArray(v) ? v : String(v || '').split(/\n/)).map(function (x) {
     return typeof x === 'string' ? x : (x && (x.path || x.file || x.cmd)) || ''; }).join('\n'); };
   var cmds = flat(opt.reload_cmd) + '\n' + flat(opt.post_cmd) + '\n' + flat(opt.test_cmd);
-  var m = /systemctl\s+(?:--\S+\s+)*(?:reload-or-restart|try-reload-or-restart|reload|restart)\s+([\w@.\-]+)/.exec(cmds) ||
+  var tool = /\b(apache2?ctl)\b/.exec(cmds) || /\b(nginx|haproxy|postfix|dovecot|exim)\s+-[tcs]?\b/.exec(cmds);
+  var m = /systemctl\s+(?:--\S+\s+)*(?:reload-or-restart|try-reload-or-restart|reload|restart|start|stop)\s+([\w@.\-]+)/.exec(cmds) ||
           /\bservice\s+([\w@.\-]+)\s+(?:reload|restart)/.exec(cmds) ||
           /\b(?:docker|podman)\s+(?:container\s+)?(?:restart|kill\s+-s\s+\w+)\s+([\w.\-]+)/.exec(cmds);
-  var u = m ? m[1].replace(/\.service$/, '') : '';
+  var u = m ? m[1].replace(/\.service$/, '') : tool ? tool[1].replace(/2?ctl$/, '') : '';
   var known = Object.keys(DEP_PRESET).filter(function (k) { return k !== 'custom'; });
+  if (/^(httpd|apache2)$/i.test(u)) u = 'apache';
   var hit = known.filter(function (k) { return u && u.toLowerCase().indexOf(k) === 0; })[0];
   if (hit) return DEP_PRESET[hit];
   if (u) return u;
@@ -11130,21 +11132,13 @@ function depOptWords(d) {
       if (o && String(v) !== String(f.default)) w.push(String(Array.isArray(o) ? o[1] : o).split(' (')[0]);
       return;
     }
-    if ((f.type === 'text' || !f.type) && typeof v === 'string' && v.trim() && v.length < 60 && v.indexOf('\n') < 0) w.push(v.trim());
+    /* a text only where it names something (a site, a virtual server, a profile) - never an
+       owner, a path, a command, an address */
+    if ((f.type === 'text' || !f.type) && typeof v === 'string' && v.trim() && v.length < 60 && v.indexOf('\n') < 0 &&
+        !/owner|group|user|mode|perm|path|dir|file|cmd|command|host|port|url|where|addr|ip|tmp|timeout|chain|format/i.test(f.key) &&
+        !/[\/:=@\\]|\s{2}/.test(v)) w.push(v.trim());
   });
-  if (w.length) return w.join(' · ');
-  var INNER = {pfx_password_mode: 1, pfx_password: 1, script_interp: 1, script_mode: 1, backup: 1, pfx_password_new: 1,
-               skip_same: 1, backup_format: 1, backup_keep: 1, verify_tries: 1, verify_wait: 1, outputs: 1,
-               pfx_format: 1, keep: 1, exportable: 1, variant: 1, verify: 1, verify_sni: 1, preset: 1, store: 1};
-  w = Object.keys(opt).filter(function (k) {
-    var v = opt[k];
-    return !INNER[k] && !/password|secret|token|key$/i.test(k) && v !== '' && v !== null && v !== undefined &&
-      v !== false && typeof v !== 'object';
-  }).slice(0, 3).map(function (k) { return opt[k] === true ? k : k + ' ' + opt[k]; });
-  var outs = Array.isArray(opt.outputs) ? opt.outputs : String(opt.outputs || '').split(/\n/);
-  var first = outs.map(function (x) { return typeof x === 'string' ? x : (x && (x.path || x.file)) || ''; })
-    .filter(function (x) { return String(x).trim(); })[0];
-  if (first) w.unshift(String(first).trim().split(/\s+/).pop());
+  /* nothing that names a service (an owner, a path, a check): no tag rather than a wrong one */
   return w.join(' · ');
 }
 function afterLabel(x) {

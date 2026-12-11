@@ -1622,11 +1622,16 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
 .ct-orig-none{font-size:12.5px;color:var(--tx-mut);padding-top:4px}
 @media (max-width:760px){.ct-orig-seg{grid-template-columns:1fr}.ct-orig-row{flex-direction:column;gap:4px}.ct-orig-lab{width:auto;padding:0}}
 /* one deployment of several on a target (1.0.180): what it does, under the target's name */
-.ta-target-w .ta-dep{align-self:flex-start;max-width:100%;margin:1px 0 1px;padding:1px 7px;border-radius:6px;font-family:var(--mono,ui-monospace,monospace);
-  font-size:11px;color:#58a6ff;background:rgba(88,166,255,.12);border:1px solid rgba(88,166,255,.28);white-space:normal;overflow-wrap:anywhere}
+.ta-target-w .ta-dep{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;max-width:100%;margin:3px 0 1px;
+  padding:2px 10px 2px 8px;border-radius:999px;font:600 11px/1.45 var(--face,inherit);color:#79b8ff;
+  background:linear-gradient(180deg,rgba(88,166,255,.18),rgba(88,166,255,.10));border:1px solid rgba(88,166,255,.32);
+  white-space:normal;overflow-wrap:anywhere}
+.ta-target-w .ta-dep::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#58a6ff;box-shadow:0 0 0 2px rgba(88,166,255,.22)}
 .ck-after-l{line-height:1.45}
 /* what a deployment does (1.0.182): the same blue tag wherever a deployment is shown */
-.dep-chip{display:inline-block;max-width:100%;vertical-align:middle;padding:1px 7px;border-radius:6px;font-family:var(--mono,ui-monospace,monospace);
-  font-size:11px;line-height:1.5;color:#58a6ff;background:rgba(88,166,255,.12);border:1px solid rgba(88,166,255,.28);
-  white-space:normal;overflow-wrap:anywhere}
-.dep-chip.block{display:table;margin-top:3px}
+.dep-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;vertical-align:middle;padding:2px 10px 2px 8px;
+  border-radius:999px;border-collapse:separate;font:600 11px/1.45 var(--face,inherit);letter-spacing:.01em;color:#79b8ff;
+  background:linear-gradient(180deg,rgba(88,166,255,.18),rgba(88,166,255,.10));border:1px solid rgba(88,166,255,.32);
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset;white-space:normal;overflow-wrap:anywhere;text-decoration:none}
+.dep-chip::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#58a6ff;box-shadow:0 0 0 2px rgba(88,166,255,.22)}
+.dep-chip.block{display:flex;width:fit-content;margin-top:5px}

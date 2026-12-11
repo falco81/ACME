@@ -100,7 +100,9 @@ def _from_fields(o, fields):
                 if str(ov) == str(v) and str(v) != str(f.get('default')):
                     w = str(ol).split(' (')[0]
                     out.append((w, code_of(w)))
-        elif isinstance(v, str) and v.strip() and len(v) < 60 and '\n' not in v:
+        elif (isinstance(v, str) and v.strip() and len(v) < 60 and '\n' not in v and not re.search(
+                r'owner|group|user|mode|perm|path|dir|file|cmd|command|host|port|url|where|addr|ip|'
+                r'tmp|timeout|chain|format', k, re.I) and not re.search(r'[/:=@\\]|\s{2}', v)):
             out.append((v.strip(), code_of(v.strip())))
     return out
 
@@ -116,12 +118,17 @@ def unit_of(o):
     """The service a custom SSH deployment reloads: "systemctl reload X", "service X restart",
     "docker restart X" - else a known service in its files' paths; (words, code) or None."""
     cmds = '\n'.join(_flat(o.get(k)) for k in ('reload_cmd', 'post_cmd', 'test_cmd'))
+    tool = (re.search(r'\b(apache2?ctl)\b', cmds) or
+            re.search(r'\b(nginx|haproxy|postfix|dovecot|exim)\s+-[tcs]?\b', cmds))
     m = (re.search(r'systemctl\s+(?:--\S+\s+)*(?:reload-or-restart|try-reload-or-restart|reload|'
-                   r'restart)\s+([\w@.\-]+)', cmds) or
+                   r'restart|start|stop)\s+([\w@.\-]+)', cmds) or
          re.search(r'\bservice\s+([\w@.\-]+)\s+(?:reload|restart)', cmds) or
          re.search(r'\b(?:docker|podman)\s+(?:container\s+)?(?:restart|kill\s+-s\s+\w+)\s+([\w.\-]+)',
                    cmds))
-    u = re.sub(r'\.service$', '', m.group(1)) if m else ''
+    u = re.sub(r'\.service$', '', m.group(1)) if m else \
+        re.sub(r'2?ctl$', '', tool.group(1)) if tool else ''
+    if u.lower() in ('httpd', 'apache2'):
+        u = 'apache'
     for k, wc in PRESET_WORDS.items():
         if u and u.lower().startswith(k):
             return wc

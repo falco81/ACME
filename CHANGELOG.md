@@ -4,7 +4,13 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.183 - not released
+## 1.0.183 - 2026-12-11
+
+- Certificates: the blue tag of a deployment names only its service - never an owner
+  (`root:root`), a path or a check (`where auto · check_names`); a deployment with nothing that
+  names a service has no tag. A custom SSH deployment that runs `apachectl`, `systemctl
+  stop/start httpd`, `nginx -t` ... is *Apache httpd*, *nginx* ... The tag is a rounded pill
+  with a dot (in a table it was square: the table's collapsed borders took its corners).
 
 ## 1.0.182 - 2026-12-11
 
