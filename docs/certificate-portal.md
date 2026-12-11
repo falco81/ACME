@@ -298,6 +298,7 @@ approval*).
 |---|---|---|
 | `teams` → `GET teams` | - | the person's teams (with those below): kind, parent, description, `caps`, `direct`, `policy` (in force, with `from`), `own_policy`, `counts` (certs, expiring in 30 days, failing, devices, agents waiting, waiting for them), `children` |
 | `inbox` → `GET inbox` | - | *Waiting for you*: `requests` (each with its `timeline`), `actions`; and what they asked for (`asked`, `asked_actions`) |
+| `request-history` → `GET request_history` | `team` | *History of requests* (1.0.169): the requests asked for on the portal that the person sees - theirs and their teams' - newest first, each with its state, profile, who asked and its 10 latest jobs; a job's steps by `cert-job` |
 | `timeline&id=` → `GET timeline` | sees it | a request's timeline: asked, each approval / decline, let through, issued |
 | `action-approve` → `POST action_approve` | an approver of the team | `{id, ok, why}` (why needed to decline) |
 | `devices&team=` → `GET devices` | `target.view` | the team's devices (`below=1` those below too); each secret `''`, `secrets: {key: set?}` |

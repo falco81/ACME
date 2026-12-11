@@ -1032,7 +1032,23 @@ function viewInbox(main) {
   ml.appendChild(skeleton(2));
   mine.appendChild(ml);
   main.appendChild(mine);
+  /* every request asked for on the portal that they see - what became of it, its jobs and
+     their steps (1.0.169) */
+  var hist = card('History of requests', 'history', 'pw-hist');
+  var hl = el('div', 'pw-hist-l');
+  hl.appendChild(skeleton(2));
+  hist.appendChild(hl);
+  main.appendChild(hist);
   var seq = WS.seq;
+  api('request-history' + (WS.team && WS.team !== '*' ? '&team=' + encodeURIComponent(WS.team) : '')).then(function (d) {
+    if (seq !== WS.seq) return;
+    clear(hl);
+    var rows = arr(d && d.rows);
+    if (rows.length) cardRight(hist, noI18n(el('span', 'pw-badge', String(d.total || rows.length))));
+    if (!rows.length) { hl.appendChild(emptyState('history', 'No request yet', 'What is asked for on the portal - yours and your team\u2019s - is listed here, with its jobs and their log.')); return; }
+    rows.forEach(function (r) { hl.appendChild(historyRow(r)); });
+    explainWhatWasDrawn(hist);
+  }).catch(function (e) { clear(hl); hl.appendChild(el('p', 'muted small', (e && e.message) || 'The history could not be read.')); });
   loadInbox().then(function (d) {
     if (seq !== WS.seq) return;
     d = d || {};
@@ -1049,6 +1065,63 @@ function viewInbox(main) {
     arr(d.asked_actions).forEach(function (a) { ml.appendChild(actionCard(a, false)); });
     explainWhatWasDrawn(main);
   });
+}
+var JOB_KIND = {issue: 'issued', renew: 'renewed', revoke: 'revoked', deploy: 'deployed', 'delete': 'deleted'};
+function historyRow(r) {
+  var C = window.ACME_PORTAL_CERTS || {};
+  var st = (C.STATE || {})[r.state] || [r.state || '-', 'dim'];
+  var row = el('details', 'pw-hist-r');
+  var sum = el('summary', 'pw-hist-s');
+  sum.appendChild(dot(st[1]));
+  var w = el('div', 'pw-hist-w');
+  var t = el('div', 'pw-hist-t');
+  t.appendChild(data('b', '', r.name));
+  t.appendChild(chip(st[0], st[1]));
+  if (r.owner) t.appendChild(teamChip(r.owner, 'small'));
+  if (r.profile) t.appendChild(chip(r.profile, 'dim', null, true));
+  w.appendChild(t);
+  var m = el('div', 'pw-hist-m muted small');
+  if (r.asked_by) { m.appendChild(data('span', '', whoWords(r.asked_by))); m.appendChild(document.createTextNode(' · ')); }
+  if (r.at) m.appendChild(el('span', '', agoW(r.at)));
+  var j0 = arr(r.jobs)[0];
+  if (j0) {
+    m.appendChild(document.createTextNode(' · '));
+    m.appendChild(el('span', j0.state === 'running' || j0.state === 'queued' ? 'ct-pulse' : (j0.ok ? 'cp-good' : 'ct-bad'), j0.state === 'running' || j0.state === 'queued' ? 'its job is running' : (j0.ok ? 'its last job went well' : 'its last job failed')));
+  }
+  w.appendChild(m);
+  sum.appendChild(w);
+  var open = el('button', 'btn small ghost', 'Open');
+  open.type = 'button';
+  open.onclick = function (e) { e.preventDefault(); e.stopPropagation(); openCert({id: r.id, name: r.name, names: r.names, owner: r.owner, state: r.state}); };
+  sum.appendChild(open);
+  row.appendChild(sum);
+  var body = el('div', 'pw-hist-b');
+  if (r.note) body.appendChild(data('p', 'small muted', r.note));
+  if (!arr(r.jobs).length) body.appendChild(el('p', 'muted small', 'No job yet - it waits for an approval.'));
+  arr(r.jobs).forEach(function (j) {
+    var jr = el('details', 'pw-hist-j');
+    var js = el('summary', 'pw-hist-js');
+    var live = j.state === 'running' || j.state === 'queued';
+    js.appendChild(dot(live ? 'info' : (j.ok ? 'ok' : 'crit')));
+    js.appendChild(el('b', '', JOB_KIND[j.kind] || j.kind));
+    js.appendChild(el('span', 'muted small', agoW(j.ts)));
+    if (j.said) js.appendChild(data('span', 'small pw-hist-said' + (j.ok || live ? '' : ' ct-bad'), j.said));
+    jr.appendChild(js);
+    var lg = el('div', 'pw-hist-log');
+    jr.appendChild(lg);
+    jr.addEventListener('toggle', function () {
+      if (!jr.open || lg.getAttribute('data-read')) return;
+      lg.setAttribute('data-read', '1');
+      lg.appendChild(skeleton(1));
+      api('cert-job&id=' + encodeURIComponent(j.id)).then(function (d) {
+        clear(lg);
+        lg.appendChild(C.jobLog ? C.jobLog(arr(d && d.job && d.job.steps)) : el('pre', '', JSON.stringify(d)));
+      }).catch(function (e) { clear(lg); lg.appendChild(el('p', 'muted small', (e && e.message) || 'The log could not be read.')); });
+    });
+    body.appendChild(jr);
+  });
+  row.appendChild(body);
+  return row;
 }
 function levelsChips(needed) {
   var w = el('span', 'pw-chips');

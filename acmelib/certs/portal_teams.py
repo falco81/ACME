@@ -374,6 +374,47 @@ def _inbox(h):
             'count': len(reqs) + len(acts)}
 
 
+HISTORY_MOST = 200
+HISTORY_JOBS = 10
+
+
+@route('GET', 'request_history')
+def _request_history(h):
+    """The requests asked for on the portal (1.0.169) that this person sees - asked by them, or
+    of a team where they see certificates: newest first, each with what became of it and its
+    latest jobs (their steps: /api/portal/cert_job). ?team= only that team's."""
+    me = Me(h)
+    ids = set(P.asker_ids(me.s))
+    team = _low(h.arg('team'))
+    out = []
+    for r, _via in P.mine_rows(h, me.s):
+        meta = P.asker(h.store, r['id'])
+        mine = bool(P.askers_of(h.store, r['id']) & ids)
+        if r.get('source') != 'portal' and not meta and not mine:
+            continue
+        if team and team != '*' and _low(r.get('owner')) != team and not mine:
+            continue
+        out.append({'id': r['id'], 'name': r['name'], 'owner': r.get('owner') or '',
+                    'names': S.jload(r.get('names'), []) or [], 'state': r.get('state') or '',
+                    'at': meta.get('at') or r.get('created'), 'asked_by': meta.get('who') or
+                    r.get('created_by') or '', 'profile': meta.get('profile') or '',
+                    'note': meta.get('note') or '', 'waited': bool(meta.get('waits')),
+                    'mine': mine, 'not_after': r.get('not_after')})
+    out.sort(key=lambda x: -(float(x['at'] or 0)))
+    total = len(out)
+    out = out[:HISTORY_MOST]
+    for one in out:
+        # the latest jobs of each shown only (a team of thousands: not one query each)
+        one['jobs'] = [{'id': j['id'], 'ts': j['ts'], 'kind': j['kind'], 'state': j['state'],
+                        'ok': bool(j['ok']), 'finished': j.get('finished'),
+                        'said': str(j.get('said') or '')[:300]}
+                       for j in h.store.db.rows(
+                           'SELECT id, ts, kind, state, ok, finished, said FROM cert_jobs '
+                           'WHERE cert_id = ? ORDER BY ts DESC, id DESC LIMIT ?',
+                           (one['id'], HISTORY_JOBS))]
+    return {'rows': out, 'total': total}
+
+
 @route('GET', 'timeline')
 def _timeline_route(h):
     me = Me(h)

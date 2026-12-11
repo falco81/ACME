@@ -179,7 +179,23 @@ acme-agent allow adcs "CA2\ca2.example.net" template=-
   them as an attribute too: *Send the names as a SAN attribute too* (advanced).
 - A certificate's own template (its profile) is not used - the job says so.
 
-### Issued by the agent, nothing set on the CA for everybody (1.0.168)
+### Revoked through the agent (1.0.169)
+
+*Revoke* (and *Delete* with *Revoke it first*) of a certificate of this source is done by the
+agent: it looks the serial up in the CA's database (ICertView) and revokes it
+(ICertAdmin.RevokeCertificate - as `certutil -revoke`). The same line allows it as issuing:
+
+```
+acme-agent allow adcs "HOST\CA Name" template=... issue=yes
+```
+
+Only a certificate the agent asked for is revoked: its request id kept by the agent (since
+1.0.168), or one whose requester is this server's computer account (`DOMAIN\HOST$`, LocalSystem);
+any other is refused. LocalSystem must be a certificate manager of the CA (Properties - Security:
+*Issue and Manage Certificates*). Reasons: unspecified, key compromise, affiliation changed,
+superseded, cessation of operation - never CA compromise or a hold.
+
+## Issued by the agent, nothing set on the CA for everybody (1.0.168)
 
 A standalone CA holds every request for a certificate manager (Policy Module - Request
 Handling: *Set the certificate request status to pending*). Setting it to issue automatically

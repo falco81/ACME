@@ -82115,6 +82115,42 @@
   "z_4225": {
    "source": "On (as before 1.0.168): a request for a name that a certificate of another owner - another team, a person, one added by hand - already has, or a wildcard over it, waits for that owner's approval. Off: every certificate is its own, by its id - the same names in certificates of several teams or added by hand are no conflict, and a request waits only where its profile or its team says so.",
    "text": "Zapnuto (jako před 1.0.168): žádost o jméno, které už má certifikát jiného vlastníka – jiného týmu, osoby nebo přidaný ručně – nebo wildcard nad ním, čeká na schválení tím vlastníkem. Vypnuto: každý certifikát je samostatný podle svého ID – stejná jména v certifikátech více týmů nebo v ručně přidaných nejsou konflikt a žádost čeká jen tehdy, když to říká její profil nebo tým."
+  },
+  "z_4226": {
+   "source": "History of requests",
+   "text": "Historie žádostí"
+  },
+  "z_4227": {
+   "source": "No request yet",
+   "text": "Zatím žádná žádost"
+  },
+  "z_4228": {
+   "source": "What is asked for on the portal - yours and your team’s - is listed here, with its jobs and their log.",
+   "text": "Co se na portálu žádá – vaše i vašeho týmu – je tady, i s joby a jejich logem."
+  },
+  "z_4229": {
+   "source": "The history could not be read.",
+   "text": "Historii se nepodařilo načíst."
+  },
+  "z_4230": {
+   "source": "its job is running",
+   "text": "job běží"
+  },
+  "z_4231": {
+   "source": "its last job went well",
+   "text": "poslední job proběhl dobře"
+  },
+  "z_4232": {
+   "source": "its last job failed",
+   "text": "poslední job selhal"
+  },
+  "z_4233": {
+   "source": "No job yet - it waits for an approval.",
+   "text": "Zatím žádný job – čeká na schválení."
+  },
+  "z_4234": {
+   "source": "The log could not be read.",
+   "text": "Log se nepodařilo načíst."
   }
  },
  "patterns": {

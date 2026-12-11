@@ -347,6 +347,25 @@ class Portal(unittest.TestCase):
         self.assertEqual((seen['eku_default'], seen['san_upn']),
                          (['serverAuth', 'clientAuth'], True))
 
+    def test_request_history(self):
+        # 1.0.169: what was asked for on the portal, newest first, with its jobs - each job's
+        # steps through cert_job; another's (not of their teams) not shown
+        import acmelib.certs.portal_teams  # noqa: F401  (its routes)
+        got = portal(EVA, 'POST', '/api/portal/cert_request', {
+            'profile': 'Web servers', 'names': ['hist.example.test'], 'team': 'Web',
+            'key_type': 'ec-256'})
+        wait_cert(got['id'])
+        rows = portal(EVA, 'GET', '/api/portal/request_history')['rows']
+        one = [r for r in rows if r['id'] == got['id']][0]
+        self.assertEqual((one['owner'], one['profile'], one['mine']), ('Web', 'Web servers', True))
+        self.assertTrue(one['jobs'] and one['jobs'][0]['ok'])
+        job = E.ROUTES[('GET', '/api/portal/cert_job')](FakeH(portal=EVA, args={
+            'id': one['jobs'][0]['id']}))['job']
+        self.assertTrue(job['steps'])
+        stranger = person('olga', groups=[], mail='olga@corp.test')
+        self.assertNotIn(got['id'], [r['id'] for r in portal(
+            stranger, 'GET', '/api/portal/request_history')['rows']])
+
     def test_held_name_waits_or_not(self):
         # a name another owner holds (here under a wildcard of the team's) - the request waits
         # by default (1.0.51); with portal_cert_held off (1.0.168) every certificate is its own

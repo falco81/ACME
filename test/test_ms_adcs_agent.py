@@ -46,6 +46,7 @@ from acmelib.certs import agents as G  # noqa: E402
 from acmelib.plugins import base  # noqa: E402
 from acmelib.plugins.base import CertRequest, PluginError  # noqa: E402
 from acmelib.plugins.issuers import ms_adcs_agent as MA  # noqa: E402
+from acmelib.plugins.issuers import _source_common as SC_  # noqa: E402
 
 FAKE_ROOT = os.path.join(TMP, 'fakewin')
 CA = 'ca01.example.test\\Example Issuing CA'
@@ -141,6 +142,8 @@ class FakeCA(object):
                           ('Denied', 'Denied Template'), ('Other', 'Other')]
         self.standalone_waits = True    # a standalone CA holds requests for a manager
         self.no_manager = False         # LocalSystem not a certificate manager (issue refused)
+        self.by_serial = {}             # serial (lower hex) -> {rid, requester, revoked} (1.0.169)
+        self.requester = 'EXAMPLE\\WIN1$'
 
     def __call__(self, script, env, timeout=300):
         assert script == W.ADCS_PS, 'a script that is not the fixed one'
@@ -170,6 +173,18 @@ class FakeCA(object):
             out.update(self._answer(rid))
         elif act == 'retrieve':
             out.update(self._answer(int(v['req_id'])))
+        elif act == 'certof':                       # 1.0.169: ICertView by the serial
+            one = self.by_serial.get(v['serial'])
+            out.update({'found': bool(one), 'me': ['EXAMPLE\\WIN1$', 'WIN1\\WIN1$']})
+            if one:
+                out.update({'req_id': one['rid'], 'requester': one['requester'],
+                            'disposition': 21 if one['revoked'] else 20})
+        elif act == 'revoke':                       # 1.0.169: ICertAdmin.RevokeCertificate
+            if self.no_manager:
+                out.update({'error': 'Access is denied.', 'code': '0x80070005'})
+            else:
+                self.by_serial[v['serial']]['revoked'] = v['reason']
+                out['revoked'] = True
         elif act == 'issue':                        # 1.0.168: ResubmitRequest, then retrieved
             rid = int(v['req_id'])
             if self.no_manager:
@@ -194,6 +209,11 @@ class FakeCA(object):
         if self.wrong_key:
             csr = new_req().csr_pem
         leaf = sign(csr)
+        from acmelib.plugins.issuers import _source_common as SC
+        pem = '-----BEGIN CERTIFICATE-----\n%s\n-----END CERTIFICATE-----\n' % \
+            base64.b64encode(leaf).decode()
+        self.by_serial.setdefault(SC.serial_hex(pem).lower(), {
+            'rid': rid, 'requester': self.requester, 'revoked': None})
         return {'disposition': 3, 'req_id': rid, 'status': '0x00000000',
                 'message': 'Issued', 'cert': base64.b64encode(leaf).decode(),
                 'chain': base64.b64encode(p7_chain(leaf)).decode()}
@@ -521,6 +541,45 @@ class Standalone(Base):
         with self.assertRaises(PluginError):
             source(self.ctx, ca_kind='standalone').issue(new_req())
         self.assertNotIn('issue', [c['action'] for c in self.ca.calls])
+
+    def test_agent_revokes_its_own(self):
+        # 1.0.169: revoked through the agent - allowed by issue=yes, only its own certificates
+        self.pol_text = 'allow adcs "%s" template=WebServer\n' % CA
+        src = source(self.ctx, template='WebServer')
+        got = src.issue(new_req())
+        serial = SC_.serial_hex(got.cert_pem).lower()
+        with self.assertRaises(PluginError) as e:
+            src.revoke(got.cert_pem, 'superseded')
+        self.assertIn('template=WebServer issue=yes', str(e.exception))
+        self.assertIsNone(self.ca.by_serial[serial]['revoked'])
+        self.pol_text = 'allow adcs "%s" template=WebServer issue=yes\n' % CA
+        said = src.revoke(got.cert_pem, 'superseded')
+        self.assertIn('revoked serial %s' % serial, said)
+        self.assertEqual(self.ca.by_serial[serial]['revoked'], 4)
+        # revoked already: said so, not asked again
+        self.ca.calls[:] = []
+        src.revoke(got.cert_pem, 'superseded')
+        self.assertEqual([c['action'] for c in self.ca.calls], ['certof'])
+        # somebody else's certificate (not submitted by the agent, another requester)
+        self.ca.requester = 'EXAMPLE\\eve'
+        other = src.issue(new_req())
+        s2 = SC_.serial_hex(other.cert_pem).lower()
+        self.ca.by_serial[s2]['rid'] = 4242
+        self.assertIn('revokes only its own', AG_call(self, {
+            'action': 'revoke', 'ca': CA, 'serial': s2, 'reason': 0}))
+        self.assertIsNone(self.ca.by_serial[s2]['revoked'])
+        # a reason it does not revoke for, a serial that is not one
+        self.assertIn('not a reason', AG_call(self, {'action': 'revoke', 'ca': CA,
+                                                     'serial': serial, 'reason': 2}))
+        self.assertIn('not the serial', AG_call(self, {'action': 'revoke', 'ca': CA,
+                                                       'serial': 'zz;rm', 'reason': 0}))
+        # not a certificate manager: said in words
+        self.ca.requester = 'EXAMPLE\\WIN1$'
+        third = src.issue(new_req())
+        self.ca.no_manager = True
+        with self.assertRaises(PluginError) as e:
+            src.revoke(third.cert_pem)
+        self.assertIn('no certificate manager', str(e.exception))
 
     def test_not_allowed_says_the_line(self):
         with self.assertRaises(PluginError) as e:

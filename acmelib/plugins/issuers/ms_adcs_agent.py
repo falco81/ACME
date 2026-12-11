@@ -320,6 +320,21 @@ class MsAdcsAgentIssuer(Issuer):
         sc.pending_drop(self.ctx, slot)
         return out
 
+    def revoke(self, cert_pem, reason='unspecified', key_pem=None):
+        """1.0.169: the agent revokes it at the CA (ICertAdmin.RevokeCertificate, as certutil
+        -revoke) - only a certificate it asked for, allowed by issue=yes on the server."""
+        ca = self._ca()
+        serial = sc.serial_hex(cert_pem).lower()
+        code = sc.reason_code(reason)
+        if code not in (0, 1, 3, 4, 5):
+            code = 0
+        self._say('the agent of %s revokes %s at %s (reason %s)' % (
+            self._agent(), serial, ca, sc.REASON_NAMES.get(code, code)))
+        a = self._call({'action': 'revoke', 'ca': ca, 'serial': serial, 'reason': code})
+        if a.get('state') != 'revoked':
+            raise PluginError('%s did not revoke %s' % (ca, serial), retry=False)
+        return '%s: revoked serial %s (request %s)' % (ca, serial, a.get('req_id') or '?')
+
     def _agent_issues(self):
         return str(self.c('ca_issue') or 'wait') == 'agent'
 

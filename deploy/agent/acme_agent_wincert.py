@@ -1285,7 +1285,10 @@ def keygen_check(A, pol):
 # its text.
 ADCS_CA_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}\\[^\x00-\x1f\x7f"\\/:*?<>|]{1,128}\Z')
 ADCS_TEMPLATE_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _.()-]{0,63}\Z')
-ADCS_ACTIONS = ('submit', 'retrieve', 'templates', 'cas', 'ping', 'issue')
+ADCS_ACTIONS = ('submit', 'retrieve', 'templates', 'cas', 'ping', 'issue', 'revoke')
+# the reasons a certificate is revoked for (CRL_REASON_*, as RFC 5280): not CA compromise, not
+# a hold (1.0.169)
+ADCS_REVOKE_REASONS = (0, 1, 3, 4, 5)
 # issue (1.0.168): a request this agent submitted, held by the CA for a certificate manager,
 # issued by the agent itself (ICertAdmin.ResubmitRequest - the root side, LocalSystem, a local
 # administrator of the CA's server) - only with `issue=yes` on the CA's line, and only a request
@@ -1458,6 +1461,15 @@ def adcs_needs(pol, args):
                  'allow': 'acme-agent allow adcs-read'}]
     template = str((args or {}).get('template') or '') or ADCS_NONE
     rule = adcs_rule(pol, ca)
+    if act == 'revoke':
+        # 1.0.169: revoking at the CA a certificate the agent asked for - as issuing, a
+        # certificate manager's work: allowed by the same issue=yes
+        if rule and rule.get('issue'):
+            return []
+        return [{'kind': 'adcs', 'what': 'revoking at the CA %s a certificate the agent asked '
+                                         'for' % ca,
+                 'allow': allow_adcs_words(ca, rule['templates'] if rule else [ADCS_NONE],
+                                           True)}]
     if adcs_allowed(pol, ca, template):
         if act != 'issue' or rule.get('issue'):
             return []
@@ -1517,6 +1529,34 @@ try {
       foreach ($x in $ds.FindAll()) { $disp[[string]$x.Properties['cn'][0]] = [string]$x.Properties['displayname'][0] }
     } catch { }
     $out.templates = @($names | ForEach-Object { @{ name = [string]$_; display = [string]$disp[[string]$_] } })
+  } elseif ($j.action -eq 'certof') {
+    # 1.0.169: one certificate of the CA's database by its serial - its request and who asked
+    $v = New-Object -ComObject CertificateAuthority.View
+    $v.OpenConnection([string]$j.ca)
+    $cSer = $v.GetColumnIndex($false, 'SerialNumber')
+    $cols = @('RequestID', 'Request.RequesterName', 'Request.Disposition')
+    $v.SetResultColumnCount($cols.Count)
+    foreach ($n in $cols) { $v.SetResultColumn($v.GetColumnIndex($false, $n)) }
+    $v.SetRestriction($cSer, 1, 0, [string]$j.serial)                  # CVR_SEEK_EQ
+    $rows = $v.OpenView()
+    $out.found = $false
+    if ($rows.Next() -ge 0) {
+      $out.found = $true
+      $c = $rows.EnumCertViewColumn()
+      while ($c.Next() -ge 0) {
+        $n = [string]$c.GetName()
+        $x = $c.GetValue(0)
+        if ($n -eq 'RequestID') { $out.req_id = [int]$x }
+        elseif ($n -eq 'Request.RequesterName') { $out.requester = [string]$x }
+        elseif ($n -eq 'Request.Disposition') { $out.disposition = [int]$x }
+      }
+    }
+    $out.me = @(('{0}\{1}$' -f $env:USERDOMAIN, $env:COMPUTERNAME), ('{0}\{0}$' -f $env:COMPUTERNAME))
+  } elseif ($j.action -eq 'revoke') {
+    # ICertAdmin::RevokeCertificate - as certutil -revoke
+    $adm = New-Object -ComObject CertificateAuthority.Admin
+    $adm.RevokeCertificate([string]$j.ca, [string]$j.serial, [int]$j.reason, [DateTime]::Now)
+    $out.revoked = $true
   } else {
     $r = New-Object -ComObject CertificateAuthority.Request
     if ($j.action -eq 'submit') {
@@ -1728,6 +1768,8 @@ def adcs(A, pol, args):
         return {'ok': True, 'adcs': {'action': 'templates', 'ca': ca, 'templates': out},
                 'said': '%d template%s the CA %s offers' % (len(out), '' if len(out) == 1
                                                              else 's', ca)}
+    if act == 'revoke':
+        return adcs_revoke(A, ca, args, timeout)
     if act == 'submit':
         values = {'action': 'submit', 'ca': ca, 'csr': str(args.get('csr') or ''),
                   'attrib': adcs_attrib(A, template, args.get('csr'), bool(args.get('san_attr')))}
@@ -1778,6 +1820,57 @@ def adcs(A, pol, args):
         out['said'] = adcs_said(got)
         said = 'the CA %s did not issue it (%s): %s' % (ca, state, out['said'])
     return {'ok': True, 'adcs': out, 'said': said}
+
+
+def adcs_revoke(A, ca, args, timeout):
+    """Revokes at the CA a certificate this agent asked for (1.0.169): its serial looked up in
+    the CA's database first - a request the agent submitted (kept since 1.0.168), or one asked
+    for as this server's computer account (LocalSystem: DOMAIN\\HOST$); any other is refused."""
+    serial = str(args.get('serial') or '').strip().lower().replace(':', '')
+    if not re.fullmatch(r'[0-9a-f]{2,80}', serial):
+        raise A.Refused('%r is not the serial of a certificate' % serial[:40])
+    try:
+        reason = int(args.get('reason') or 0)
+    except (TypeError, ValueError):
+        reason = -1
+    if reason not in ADCS_REVOKE_REASONS:
+        raise A.Refused('%r is not a reason the agent revokes for (%s)' % (
+            args.get('reason'), ', '.join(str(r) for r in ADCS_REVOKE_REASONS)))
+    got = adcs_run(A, {'action': 'certof', 'ca': ca, 'serial': serial}, timeout)
+    if got.get('error'):
+        if adcs_code(got.get('code')) == '0x80070005':
+            raise A.Refused('the CA %s did not let the agent read its certificates: this '
+                            'server\'s LocalSystem is no certificate manager of the CA (the CA - '
+                            'Properties - Security: Issue and Manage Certificates)' % ca)
+        raise A.Refused('the CA %s: %s' % (ca, adcs_said(got)))
+    if not got.get('found'):
+        raise A.Refused('the CA %s has no certificate with the serial %s' % (ca, serial))
+    try:
+        rid = int(got.get('req_id') or 0)
+    except (TypeError, ValueError):
+        rid = 0
+    who = str(got.get('requester') or '').strip().lower()
+    me = [str(x).strip().lower() for x in got.get('me') or [] if str(x).strip()]
+    if not (rid > 0 and adcs_mine_has(A, ca, rid)) and who not in me:
+        raise A.Refused('the certificate %s at the CA %s was not asked for by this agent (its '
+                        'request %s, by %s) - it revokes only its own' % (
+                            serial, ca, rid or '?', _clean(got.get('requester'), 120) or '?'))
+    if got.get('disposition') == 21:
+        return {'ok': True, 'adcs': {'action': 'revoke', 'ca': ca, 'state': 'revoked',
+                                     'req_id': str(rid), 'serial': serial},
+                'said': 'the certificate %s is revoked at the CA %s already' % (serial, ca)}
+    done = adcs_run(A, {'action': 'revoke', 'ca': ca, 'serial': serial, 'reason': reason},
+                    timeout)
+    if done.get('error'):
+        if adcs_code(done.get('code')) == '0x80070005':
+            raise A.Refused('the CA %s did not let the agent revoke %s: this server\'s '
+                            'LocalSystem is no certificate manager of the CA (the CA - '
+                            'Properties - Security: Issue and Manage Certificates)'
+                            % (ca, serial))
+        raise A.Refused('the CA %s did not revoke %s: %s' % (ca, serial, adcs_said(done)))
+    return {'ok': True, 'adcs': {'action': 'revoke', 'ca': ca, 'state': 'revoked',
+                                 'req_id': str(rid), 'serial': serial},
+            'said': 'the CA %s revoked the certificate %s (request %s)' % (ca, serial, rid)}
 
 
 def _mine_path(A):

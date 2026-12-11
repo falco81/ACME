@@ -676,3 +676,24 @@ body.pw-on .wrap.portal{max-width:1400px}
   .pwg-e-b{justify-content:flex-start}
 }
 .pwg-acc > .card{margin:0}
+
+/* the history of requests (1.0.169): each a row that opens to its jobs, each job to its log */
+.pw-hist-l{display:flex;flex-direction:column;gap:8px}
+.pw-hist-r{border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
+.pw-hist-r[open]{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.pw-hist-s{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;list-style:none}
+.pw-hist-s::-webkit-details-marker{display:none}
+.pw-hist-s:hover{background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.pw-hist-w{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pw-hist-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pw-hist-t b{overflow-wrap:anywhere}
+.pw-hist-b{padding:4px 14px 12px 36px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line)}
+.pw-hist-b > p{margin:6px 0 0}
+.pw-hist-j{border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.pw-hist-js{display:flex;align-items:center;gap:10px;padding:7px 12px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.pw-hist-js::-webkit-details-marker{display:none}
+.pw-hist-js b{font-size:13px}
+.pw-hist-said{flex:1 1 260px;min-width:0;overflow-wrap:anywhere;color:var(--tx-dim)}
+.pw-hist-log{padding:0 10px 10px}
+.pw-hist-log:empty{display:none}
+@media (max-width:640px){.pw-hist-b{padding-left:14px}}

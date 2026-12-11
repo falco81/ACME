@@ -230,6 +230,8 @@ if (isset($_GET['api'])) {
                     'review-answer' => 'review_answer'];
     /* GET: the arguments each takes, nothing else passed on (each 200 characters at most). */
     $team_reads = ['teams' => [], 'inbox' => [], 'timeline' => ['id'],
+                   /* the requests asked for on the portal, with their jobs (1.0.169) */
+                   'request-history' => ['team'],
                    'devices' => ['team', 'below', 'q'], 'device' => ['id'], 'kinds' => ['team'],
                    'agents-waiting' => ['team', 'below'], 'agent' => ['id'],
                    'agent-builder' => ['id'], 'agent-discover' => ['id', 'cached', 'kind'],

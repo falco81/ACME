@@ -343,7 +343,8 @@ itself only where the code says so **and** the team's limits allow it
 
 Members work for their teams on the portal - the team workspace (docs/certificate-portal.md
 "Teams"): their teams and the teams below, certificates with the actions their capabilities
-give, *Waiting for you* (requests and actions to approve, with their timelines), the team's
+give, *Waiting for you* (requests and actions to approve, with their timelines), *History of
+requests* (1.0.169: every request asked for, its jobs and their log), the team's
 devices (added with the module's own fields; secrets never shown back, only whether they are
 set), agents (join and enrollment codes, waiting agents confirmed or refused, the server's
 facts, the policy designer), deployments (What happens, run), members, teams below and their

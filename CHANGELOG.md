@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.169 - not released
 
+- Microsoft AD CS through acme-agent: **revoking through the agent** (ICertAdmin.RevokeCertificate,
+  as `certutil -revoke`) - Revoke and Delete with *Revoke it first* work for this source. Allowed by
+  the same `issue=yes` on the server; only a certificate the agent asked for (its request kept
+  by the agent, or asked as the server's computer account) - looked up in the CA's database
+  first; reasons unspecified, key compromise, affiliation changed, superseded, cessation.
+- The portal's Requests page: **History of requests** - every request asked for on the portal
+  that the person sees (theirs and their teams'), newest first, with its state, its latest jobs
+  and, opened, each job's log. `GET /api/portal/request_history?team=`.
+
 ## 1.0.168 - 2026-12-11
 
 - Microsoft AD CS through acme-agent: a request the CA holds for a certificate manager (a

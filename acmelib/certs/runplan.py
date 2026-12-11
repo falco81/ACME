@@ -984,6 +984,11 @@ def _adcs_steps(ev):
         cmd = 'certutil -config "%s" -resubmit %s' % (ca, it.get('req_id') or 'ID')
         words = 'The agent issues at {0} the request it submitted, which the CA held for a ' \
                 'certificate manager (as Pending Requests - Issue; acme approved it already)'
+    elif act == 'revoke':
+        cmd = 'certutil -config "%s" -revoke %s %s' % (ca, it.get('serial') or 'SERIAL',
+                                                      it.get('reason') or 0)
+        words = 'The agent revokes at {0} a certificate it asked for itself (its serial looked ' \
+                'up in the CA\'s database first; allowed by issue=yes)'
     elif act == 'templates':
         cmd = 'certutil -CATemplates -config "%s"' % ca
         words = 'The agent lists the templates {0} offers'
