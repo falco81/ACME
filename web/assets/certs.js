@@ -167,6 +167,27 @@ function safeName(text, taken, fallback) {
   }
 }
 /** A certificate's name made from its first DNS name: a wildcard as "wildcard.". */
+/* 1.0.178: the name in acme a certificate gets by itself - its common name with the first
+   DNS name beside it where the CN is not a DNS name of its own (OSCP, a device, a person):
+   "OSCP ca2.example.cz", told apart from another CA's OSCP everywhere it is named */
+function certAutoName(cn, list) {
+  cn = String(cn || '').trim();
+  list = arr(list);
+  if (cn && cn.indexOf('.') < 0) {
+    var dns = list.filter(function (n) {
+      return String(n).toLowerCase() !== cn.toLowerCase() && String(n).indexOf('.') > 0
+        && !/^[0-9.:]+$/.test(String(n));
+    })[0];
+    if (dns) return certName(cn + ' ' + String(dns).replace(/^\*\./, 'wildcard.'));
+  }
+  return list[0] ? certName(list[0]) : (cn ? certName(cn) : '');
+}
+/* 1.0.178: a certificate in a plain list (a select): its name, then its other names */
+function certLabel(c) {
+  var name = String(c && c.name || '');
+  var other = arr(c && c.names).filter(function (n) { return String(n).toLowerCase() !== name.toLowerCase(); });
+  return name + (other.length ? ' · ' + other.slice(0, 2).join(', ') + (other.length > 2 ? ', +' + (other.length - 2) : '') : '');
+}
 function certName(first, taken) { return safeName(String(first || '').replace(/^\*\./, 'wildcard.'), taken, 'certificate'); }
 /** What is wrong with a name typed, or ''. */
 function nameProblem(v, required, taken) {
@@ -3628,7 +3649,7 @@ function deployEdit(o) {
       } else {
         /* From a target's window (1.0.90): the certificate picked from a list as the target is
            picked from the certificate's - the same rows, a radio, then the options. */
-        cSel = selectBox([['', '']].concat(certs.map(function (c) { return [String(c.id), c.name]; })), '');
+        cSel = selectBox([['', '']].concat(certs.map(function (c) { return [String(c.id), certLabel(c)]; })), '');
         cSel.hidden = true;
         g.appendChild(cSel);
         var certChosen = el('div', 'ck-attach-row on dp-chosen');
@@ -5787,7 +5808,8 @@ function certWizard(cert, detail, opts) {
     g.appendChild(chips);
     var name = textBox(W.d.name, tr('the first name'), '');
     noI18n(name);
-    var autoName = !W.d.name || W.d.name === certName(names()[0] || '');
+    var autoName = !W.d.name || W.d.name === certName(names()[0] || '')
+      || W.d.name === certAutoName(String(W.d.cn || '').trim(), names());
     guardName(name, false);
     g.appendChild(formField('Name in acme', name, 'What it is called here. The first name, unless you say otherwise.'));
     var tags = tagsBox(splitNames(W.d.tags));
@@ -5875,7 +5897,7 @@ function certWizard(cert, detail, opts) {
       });
       var all = list.length + sanOther().length;
       if (all) chips.appendChild(el('span', 'muted small', all === 1 ? '1 name' : all + ' names'));
-      if (autoName) { name.value = list[0] ? certName(list[0]) : (cnv ? certName(cnv) : ''); if (name._nameCheck) name._nameCheck(); }
+      if (autoName) { name.value = certAutoName(cnv, list); if (name._nameCheck) name._nameCheck(); }
     };
     var soon = null;
     var tick = modalTicket();
@@ -11148,7 +11170,7 @@ function testTryHere(form, row, p) {
     rowsOf(d, 'certs').forEach(function (cr) {
       var o = document.createElement('option');
       o.value = String(cr.id);
-      o.textContent = cr.name;
+      o.textContent = certLabel(cr);
       sel.appendChild(o);
     });
   }).catch(function () { });

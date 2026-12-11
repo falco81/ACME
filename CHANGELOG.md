@@ -4,7 +4,13 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.178 - not released
+## 1.0.178 - 2026-12-11
+
+- Converter: PKCS#12 with the ending .p12 beside .pfx (the same file, the name macOS, Linux,
+  Java and phones expect).
+- A certificate whose common name is not a DNS name of its own (OSCP, a device, a person) is
+  called by itself "CN first-DNS-name" (OSCP ca2.example.cz), told apart from another CA's
+  OSCP; a plain certificate picker (Try it on a certificate) shows its other names beside it.
 
 ## 1.0.177 - 2026-12-11
 

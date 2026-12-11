@@ -83003,6 +83003,10 @@
   "z_4448": {
    "source": "it is signed with SHA-1, which the OpenSSL of this server does not check (its crypto policy) - nor do clients with such a policy; sign the answers with SHA-256 (Online Responder Management -> Revocation Configuration -> Edit Properties -> Signing -> Hash algorithm: SHA256)",
    "text": "je podepsaná SHA-1, kterou OpenSSL tohoto serveru neověří (jeho kryptografická politika) – a stejně tak klienti s takovou politikou; odpovědi podepisujte SHA-256 (Online Responder Management -> Revocation Configuration -> Edit Properties -> Signing -> Hash algorithm: SHA256)"
+  },
+  "z_4449": {
+   "source": "The same PKCS#12 as .pfx, with the ending .p12 - macOS, Linux, Java, phones.",
+   "text": "Totéž PKCS#12 jako .pfx, s příponou .p12 – macOS, Linux, Java, telefony."
   }
  },
  "patterns": {

@@ -29,6 +29,7 @@
     'root-der': ['Root CA', 'DER', 'The same, binary (.cer).'],
     'intermediate-pem': ['Intermediate CA', 'PEM', 'The authorities between it and the root.'],
     'pfx': ['PKCS#12', 'PFX', 'Certificate, chain and key in one file - with a password or without one; modern (AES-256).'],
+    'p12': ['PKCS#12', 'P12', 'The same PKCS#12 as .pfx, with the ending .p12 - macOS, Linux, Java, phones.'],
     'p12-legacy': ['PKCS#12 legacy', 'PFX', 'For old systems: Windows Server 2016 and older, old Java, appliances (3DES).'],
     'jks': ['Java keystore', 'JKS', 'Tomcat and other Java servers.'],
     'combined-pem': ['Key and full chain', 'PEM', 'All in one text file - HAProxy, some appliances.'],

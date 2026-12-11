@@ -448,6 +448,16 @@ class Portal(unittest.TestCase):
             'data_b64': bare['data_b64'], 'filename': 'b.pfx'})
         self.assertTrue(again['key'])
         self.assertFalse(again['needs_password'])
+        # the same PKCS#12 with the ending .p12 (1.0.178)
+        p12 = portal(EVA, 'POST', '/api/portal/convert', {'text': key + crt, 'to': 'p12',
+                                                          'out_password': 'p12-pass'})
+        self.assertTrue(p12['filename'].endswith('.p12'), p12['filename'])
+        self.assertIn('p12', ok)
+        back12 = portal(EVA, 'POST', '/api/portal/convert', {
+            'data_b64': p12['data_b64'], 'filename': 'c.p12', 'password': 'p12-pass'})
+        self.assertTrue(back12['key'])
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/convert', {
+            'text': key + crt, 'to': 'p12', 'out_password': 'ab'}), 400)
         self.assertEqual(portal_status(EVA, 'POST', '/api/portal/convert', {
             'text': key + crt, 'to': 'pfx', 'out_password': 'ab'}), 400)
         self.assertEqual(portal_status(EVA, 'POST', '/api/portal/convert', {

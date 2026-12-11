@@ -219,6 +219,14 @@ API: `GET /api/certs?origin=admin|portal&who=team:NAME|person:NAME`, the counts
 names in the SAN by kind (DNS, IP, e-mail, URI, UPN), the key, the subject, what it is for - and
 hands both over; nothing is kept. *Convert* reads any certificate, chain, key or keystore and
 writes it as another format; a PFX may be written without a password, a JKS needs one.
+PKCS#12 is offered with both endings - `.pfx` and `.p12` (the same file; macOS, Linux, Java
+and phones expect `.p12`) - and as the legacy one (3DES) for old systems.
+
+A certificate whose common name is not a DNS name of its own (an OCSP signing certificate called
+`OSCP`, a device, a person) is called in acme by itself its common name and its first DNS name
+(`OSCP ca2.example.cz`), so one CA's OSCP is told apart from another's everywhere it is named.
+The name in acme is unique and may be changed at any time (Edit -> Names -> Name in acme): every
+deployment, test and job keeps to the certificate, not to its name.
 
 Convert takes several files at once (pick them together in the file dialog, or drop them
 together): a certificate, its key, its intermediate and its root each in its own file - PEM or
