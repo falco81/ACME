@@ -1,5 +1,20 @@
 [
   {
+    "name": "acme-1.0.185.tar.gz",
+    "version": "1.0.185",
+    "size": 23442021,
+    "sha256": "07c52cbc1e275e5e82f6d8042948a58ab851a43d818a18e0656cd56edc6be9a9",
+    "date": "2026-12-13T11:38:15Z",
+    "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.185.tar.gz",
+    "agent_windows": {
+      "name": "acme-agent-1.0.185-windows-x64.msi",
+      "size": 13993472,
+      "sha256": "11961b191bb39b7c16587579fcb7a93fa800689f8d42181d7ba7d968e30f1c6b",
+      "product_code": "{BCDF8F1A-9270-563E-BA58-8729D098257F}",
+      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.185-windows-x64.msi"
+    }
+  },
+  {
     "name": "acme-1.0.184.tar.gz",
     "version": "1.0.184",
     "size": 23423607,
@@ -132,21 +147,6 @@
       "sha256": "db212667f03279d01a0b7ce63b84bcd8d9a9fc1a55a437453ad74f5191837a07",
       "product_code": "{9109E59B-9BB7-52BB-B227-71CAFCC31774}",
       "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.176-windows-x64.msi"
-    }
-  },
-  {
-    "name": "acme-1.0.175.tar.gz",
-    "version": "1.0.175",
-    "size": 23390501,
-    "sha256": "a0f17d967c252129f9ceef543986a4b78863152f0fc0fced519e8cdd9fbf73d2",
-    "date": "2026-12-11T14:07:55Z",
-    "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.175.tar.gz",
-    "agent_windows": {
-      "name": "acme-agent-1.0.175-windows-x64.msi",
-      "size": 13993472,
-      "sha256": "9bd972932f5ea14da1a949be7ee8c3fd92b0f075de217ada11a8f649f5c3ec1d",
-      "product_code": "{B51086DF-3911-58CC-B451-CA6AC3E93998}",
-      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.175-windows-x64.msi"
     }
   }
 ]

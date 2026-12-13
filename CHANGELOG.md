@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.185 - not released
+## 1.0.185 - 2026-12-13
 
 - Snapshots and disk backups of the virtual machine (docs/snapshots.md), as otp 1.0.360-363.
   Each heartbeat of a replicating cluster is a link of a chain (a count that only goes up, a hash
