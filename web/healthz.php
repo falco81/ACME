@@ -55,6 +55,12 @@ if ($check === 'all' && isset($got['replication']) && empty($got['replication'][
         . "\n";
     exit;
 }
+if ($check === 'all' && isset($got['snapshot']) && empty($got['snapshot']['ok'])) {
+    http_response_code(503);
+    echo 'degraded: ' . (!empty($got['snapshot']['self']) ? 'this node went back to an older copy of its disk'
+                                                         : 'the other node went back to an older copy of its disk') . "\n";
+    exit;
+}
 if ($check === 'dns' && empty($got['dns']['ok'])) {
     http_response_code(503);
     echo 'down: the DNS server is ' . (empty($got['dns']['on']) ? 'switched off' : 'not listening')

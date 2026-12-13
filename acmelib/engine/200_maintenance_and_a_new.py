@@ -178,6 +178,11 @@ def maintenance_now(store):
         # nobody asked for, ended by itself - the VIP address goes, /healthz says so.
         return {'on': True, 'why': 'stepped aside: ' + (SPLIT['why'] or 'the nodes are apart'),
                 'split': True}
+    if snap_aside():
+        # Put back to an older copy of its disk, snap_mode step (1.0.185): out of service until
+        # rebuilt - only while the other node answers.
+        return {'on': True, 'why': 'stepped aside: this node went back to an older copy of its '
+                                   'disk - rebuild it from the other node', 'snap': True}
     if clock_aside():
         # Stepped aside for its clock or the directory (1.0.21, clock_mode guard): only
         # while the other node is well, ended by itself.

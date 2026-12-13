@@ -900,6 +900,8 @@ var ICONS = {
     + '<path d="M9 4v5.3M15 9.3v5.4M9 14.7V20"/>',
   fold: '<path d="M4 5c5 0 6 7 8 7"/><path d="M4 12h8"/><path d="M4 19c5 0 6-7 8-7"/>'
     + '<path d="M12 12h8"/><path d="M17 9l3 3-3 3"/>',
+  /* Two links of a chain: the heartbeats checked by the other node (1.0.185). */
+  link: '<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>',
   net: '<rect x="3" y="5" width="18" height="14" rx="2"/>'
     + '<path d="M7 12h.01M10.5 12h.01M14 12h.01M17.5 12h.01"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/>'

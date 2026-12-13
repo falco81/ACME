@@ -6,6 +6,26 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.185 - not released
 
+- Snapshots and disk backups of the virtual machine (docs/snapshots.md), as otp 1.0.360-363.
+  Each heartbeat of a replicating cluster is a link of a chain (a count that only goes up, a hash
+  of the link before and fresh random bytes, the last 40 links, what was seen of the other node):
+  a node put back to a snapshot of its VM (Veeam without an agent, VMware, Hyper-V) or to a disk
+  backup is found by both nodes within a minute - its count down, another branch, "behind",
+  "found you" - held 35 s, then said until rebuilt: the problem on every page, an event (ha,
+  error), the alerts mail, acme --ha-status, /healthz?check=all 503 degraded. The other node's
+  row is also read straight from its database once a minute. A rebuild (the pages, --ha-resync,
+  a join) and a backup put back by acme begin a new chain - never taken for a snapshot.
+- Settings -> High availability -> Snapshots and disk backups: the card (both nodes' chains as
+  the other checks them, the node that went back with what is missing and the steps, Rebuild this
+  node from ..., It was not put back... asked twice) and the choice snap_mode: warn (as until
+  now) or step aside until rebuilt (no renewals, DNS silent, VIP to the other node - only while
+  the other node answers).
+- config.json and the other files written beside themselves are flushed to the disk (the file
+  and its folder) before and after the rename: a snapshot or a crash right after never finds an
+  empty file.
+- Tests: test/test_snapshots.py - two nodes, every case above, and a copy of the SQLite database
+  taken mid-write (the writer stopped, copied, killed) opening whole with every finished write.
+
 ## 1.0.184 - 2026-12-11
 
 - Certificates → Tests, *After deploying on*: the target's name, its service as a pill under it -

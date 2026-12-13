@@ -509,7 +509,7 @@ if (isset($_GET['api'])) {
         'db-agent' => '/api/db-agent',              /* the database on a server of its own (1.0.112) */
         'acme-push' => '/api/acme-push',
         'osroots' => '/api/osroots',                /* the system's trusted roots (1.0.59) */
-        'split' => '/api/split', 'clock' => '/api/clock',
+        'split' => '/api/split', 'snap' => '/api/snap', 'clock' => '/api/clock',
         'settings-nodes' => '/api/settings/nodes',
         'load' => '/api/load',                      /* the performance meter (1.0.48) */
         'passkeys' => '/api/auth/passkeys',         /* Your account's passkeys (1.0.53) */
@@ -536,7 +536,7 @@ if (isset($_GET['api'])) {
         'db-agent' => '/api/db-agent',              /* the database on a server of its own (1.0.112) */
         'acme-push' => '/api/acme-push',
         'osroots' => '/api/osroots',                /* the system's trusted roots (1.0.59) */
-        'split' => '/api/split', 'clock' => '/api/clock',
+        'split' => '/api/split', 'snap' => '/api/snap', 'clock' => '/api/clock',
         'settings-nodes' => '/api/settings/nodes',
         'isemon-sync' => '/api/isemon/sync',        /* the first full sync to isemon (1.0.71) */
     ];
@@ -1767,6 +1767,14 @@ if ($me && ($_COOKIE['acme_lang'] ?? '') !== $lang) {
         that is well again. With it off, a load balancer of your own works as before
         (docs/load-balancers.md).</p>
       <div id="web-vip"></div>
+    </div>
+    <div class="card full" id="ha-snap-card" hidden>
+      <h2>Snapshots and disk backups <span class="right muted" id="ha-snap-state"></span></h2>
+      <p class="note">A node put back to a snapshot of its virtual machine (VMware, Hyper-V, Veeam) or to a disk
+        backup comes back behind what the other node already took from it, and the two databases drift apart
+        without an error anywhere. Each heartbeat carries a link of a chain the other node checks, so both nodes
+        know within a minute.</p>
+      <div id="ha-snap"></div>
     </div>
     <div class="card full" id="ha-split-card" hidden>
       <h2>When the nodes lose each other <span class="right" id="ha-split-state"></span></h2>

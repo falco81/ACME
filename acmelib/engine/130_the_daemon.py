@@ -533,6 +533,11 @@ class Daemon(object):
         if name_clash_words():
             problems.insert(0, name_clash_words())
         try:
+            for w in snap_problems(self.store):     # a node put back (1.0.185)
+                problems.insert(0, w)
+        except Exception:                               # noqa: BLE001
+            pass
+        try:
             if ntp_problem():
                 problems.append(ntp_problem())
         except Exception:                               # noqa: BLE001
@@ -917,6 +922,11 @@ class Daemon(object):
                     split_tick(self)            # the nodes losing each other (1.0.14)
                 except Exception as e:          # noqa: BLE001
                     log_sparing('split-tick', 'watching the other node: %s' % e, 'warn', every=600)
+                try:
+                    snap_tick(self)             # a node put back to an older disk (1.0.185)
+                except Exception as e:          # noqa: BLE001
+                    log_sparing('snap-tick', 'the chain of the heartbeats: %s' % e, 'warn',
+                                every=600)
                 try:
                     clock_tick(self)            # the clocks of the nodes (1.0.21)
                 except Exception as e:          # noqa: BLE001

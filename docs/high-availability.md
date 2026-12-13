@@ -274,6 +274,14 @@ defaults nothing of it runs - no question to the other node, no ping, nothing
 written. `acme --split` shows it on the command line. All of it:
 [split-brain.md](split-brain.md).
 
+A node **put back to a snapshot** of its virtual machine (VMware, Hyper-V, Veeam without
+an agent) or to a disk backup comes back behind what the other node already took from it,
+and the databases drift apart quietly. Since 1.0.185 each heartbeat is a link of a chain the
+other node checks: both nodes find it within a minute and say it everywhere (Settings → High
+availability → *Snapshots and disk backups*, the problem on every page, an event, the alerts,
+`acme --ha-status`, `/healthz?check=all`); the node is then rebuilt from the other. All of it,
+and what a snapshot is worth on one server: [snapshots.md](snapshots.md).
+
 Since 1.0.21 (as otp 1.0.224-1.0.227): the report waits for the other node's
 rows to come over (its state row written after it found this one again, 10 min
 at most) and counts only this time apart; with *Only the preferred node*, the

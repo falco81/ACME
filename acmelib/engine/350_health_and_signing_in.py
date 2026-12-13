@@ -611,6 +611,13 @@ def _health(h):
             out['replication'] = {'ok': bool(rep.get('healthy')), 'lost': bool(rep.get('lost'))}
         except Exception:                               # noqa: BLE001
             out['replication'] = {'ok': False}
+        # A node put back to an older copy of its disk (1.0.185): degraded until rebuilt.
+        try:
+            said = snap_findings(h.store)
+            if said:
+                out['snapshot'] = {'ok': False, 'self': 'self' in said}
+        except Exception:                               # noqa: BLE001
+            pass
     # For a balancer in front of acme's own DNS server: is it listening here?
     if h.arg('check') == 'dns':
         try:

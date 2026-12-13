@@ -311,6 +311,23 @@ def alert_problems(store, lang='en'):
                               'naživu, nebo nefunguje replikace.' % _al_ago(now - n['age'], lang),
                         'Last heard from %s ago. The other node does the work - if it is up, '
                         'or the replication is down.' % _al_ago(now - n['age'], lang)), 'ha')
+        # A node put back to an older copy of its disk (1.0.185): until rebuilt.
+        try:
+            for k, f in sorted(snap_findings(store).items()):
+                who = f.get('node') or node_name()
+                add('snap:' + who, 'bad', who,
+                    _al(lang, 'Uzel %s se vrátil ke starší kopii svého disku' % who,
+                        '%s went back to an older copy of its disk' % who),
+                    _al(lang, 'Byl obnoven ze snapshotu virtuálního stroje nebo ze zálohy disku: '
+                              'chybí na něm nejméně %d min toho, co už má druhý uzel, a databáze '
+                              'se rozcházejí. Obnovte ho z druhého uzlu (acme --ha-resync --yes '
+                              'na %s).' % (max(1, snap_gone_s(f) // 60), who),
+                        'It was put back to a snapshot of its virtual machine or to a disk backup: '
+                        'at least %d min of what the other node already has is missing on it, and '
+                        'the databases drift apart. Rebuild it from the other node (acme '
+                        '--ha-resync --yes on %s).' % (max(1, snap_gone_s(f) // 60), who)), 'ha')
+        except Exception:                               # noqa: BLE001
+            pass
         # What only the node itself sees (as otp 1.0.242): its health row.
         for n in names:
             h = health.get(n) or {}

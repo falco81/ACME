@@ -83131,6 +83131,150 @@
   "z_4480": {
    "source": "certificate store",
    "text": "úložiště certifikátů"
+  },
+  "z_4481": {
+   "source": "Snapshots and disk backups",
+   "text": "Snapshoty a zálohy disku"
+  },
+  "z_4482": {
+   "source": "A node put back to a snapshot of its virtual machine (VMware, Hyper-V, Veeam) or to a disk backup comes back behind what the other node already took from it, and the two databases drift apart without an error anywhere. Each heartbeat carries a link of a chain the other node checks, so both nodes know within a minute.",
+   "text": "Uzel obnovený ze snapshotu svého virtuálního stroje (VMware, Hyper-V, Veeam) nebo ze zálohy disku se vrátí za to, co od něj druhý uzel už převzal, a obě databáze se bez jediné chyby začnou rozcházet. Každý heartbeat nese článek řetězu, který druhý uzel kontroluje, takže to oba uzly poznají do minuty."
+  },
+  "z_4483": {
+   "source": "this node went back",
+   "text": "tento uzel se vrátil"
+  },
+  "z_4484": {
+   "source": "neither node went back",
+   "text": "žádný uzel se nevrátil"
+  },
+  "z_4485": {
+   "source": "Put back to an older copy of its disk",
+   "text": "Obnoven ze starší kopie svého disku"
+  },
+  "z_4486": {
+   "source": "This node went back in time",
+   "text": "Tento uzel se vrátil v čase"
+  },
+  "z_4487": {
+   "source": "Still here",
+   "text": "Stále tu je"
+  },
+  "z_4488": {
+   "source": "Gone from this node",
+   "text": "Z tohoto uzlu zmizelo"
+  },
+  "z_4489": {
+   "source": "Then check",
+   "text": "Pak zkontrolujte"
+  },
+  "z_4490": {
+   "source": "This card turns green, and acme --ha-status says neither node went back.",
+   "text": "Tato karta zezelená a acme --ha-status napíše, že se žádný uzel nevrátil."
+  },
+  "z_4491": {
+   "source": "It was not put back…",
+   "text": "Nebyl obnoven ze zálohy…"
+  },
+  "z_4492": {
+   "source": "Only when you know this node was <b>not</b> put back to a snapshot or a disk backup - a clone of its disk started beside it, say, which is off again now.",
+   "text": "Jen pokud víte, že tento uzel <b>nebyl</b> obnoven ze snapshotu ani ze zálohy disku – například vedle něj běžel klon jeho disku, který je už zase vypnutý."
+  },
+  "z_4493": {
+   "source": "Set aside…",
+   "text": "Odložit…"
+  },
+  "z_4494": {
+   "source": "It was not put back",
+   "text": "Nebyl obnoven ze zálohy"
+  },
+  "z_4495": {
+   "source": "Begin both chains afresh",
+   "text": "Začít oba řetězy znovu"
+  },
+  "z_4496": {
+   "source": "Both nodes forget what they saw of each other’s heartbeats and begin new chains. If a node <b>was</b> put back, its databases stay apart - only a rebuild puts that right. Are you sure?",
+   "text": "Oba uzly zapomenou, co viděly z heartbeatů toho druhého, a začnou nové řetězy. Pokud uzel <b>byl</b> obnoven ze zálohy, databáze zůstanou rozejité – napraví to jen obnova z druhého uzlu. Opravdu?"
+  },
+  "z_4497": {
+   "source": "Begin afresh",
+   "text": "Začít znovu"
+  },
+  "z_4498": {
+   "source": "both chains begun afresh",
+   "text": "oba řetězy začaly znovu"
+  },
+  "z_4499": {
+   "source": "Heartbeat",
+   "text": "Heartbeat"
+  },
+  "z_4500": {
+   "source": "went back - see above",
+   "text": "vrátil se – viz výše"
+  },
+  "z_4501": {
+   "source": "its chain has not come over yet",
+   "text": "jeho řetěz sem ještě nepřišel"
+  },
+  "z_4502": {
+   "source": "nothing heard from it",
+   "text": "nic od něj nepřišlo"
+  },
+  "z_4503": {
+   "source": "its chain checked here",
+   "text": "jeho řetěz se kontroluje tady"
+  },
+  "z_4504": {
+   "source": "checked both ways",
+   "text": "kontrolováno oběma směry"
+  },
+  "z_4505": {
+   "source": "When a node finds it went back",
+   "text": "Když uzel zjistí, že se vrátil"
+  },
+  "z_4506": {
+   "source": "Warn",
+   "text": "Varovat"
+  },
+  "z_4507": {
+   "source": "as until now",
+   "text": "jako dosud"
+  },
+  "z_4508": {
+   "source": "Step aside until rebuilt",
+   "text": "Ustoupit stranou do obnovy"
+  },
+  "z_4509": {
+   "source": "An event, the problem on top of every page, a mail of the alerts and healthz?check=all degraded. Both nodes go on renewing and answering.",
+   "text": "Událost, problém nahoře na každé stránce, upozornění mailem a healthz?check=all degraded. Oba uzly dál obnovují a odpovídají."
+  },
+  "z_4510": {
+   "source": "All of that, and the node that went back is out of service: no renewals or deployments there, acme’s DNS server silent there, the VIP address to the other node - only while the other node answers. Over by itself once rebuilt.",
+   "text": "Všechno to, a uzel, který se vrátil, je mimo provoz: žádné obnovy ani nasazení na něm, DNS server acme na něm mlčí, adresa VIP přejde na druhý uzel – jen dokud druhý uzel odpovídá. Skončí samo po obnově z druhého uzlu."
+  },
+  "z_4511": {
+   "source": "When a node finds it went back to an older copy of its disk",
+   "text": "Když uzel zjistí, že se vrátil ke starší kopii svého disku"
+  },
+  "z_4512": {
+   "source": "A node of a replicated cluster put back to a snapshot of its virtual machine or to a disk backup: warn - an event, the problem on every page, an alert mail and /healthz?check=all degraded; step - also out of service until rebuilt, only while the other node answers (docs/snapshots.md).",
+   "text": "Uzel replikovaného clusteru obnovený ze snapshotu virtuálního stroje nebo ze zálohy disku: warn – událost, problém na každé stránce, upozornění mailem a /healthz?check=all degraded; sheartbeat – navíc mimo provoz až do obnovy, jen dokud druhý uzel odpovídá (docs/snapshots.md)."
+  },
+  "z_4513": {
+   "source": "stepped aside: this node went back to an older copy of its disk - rebuild it from the other node",
+   "text": "ustoupil stranou: tento uzel se vrátil ke starší kopii svého disku – obnovte ho z druhého uzlu"
+  },
+  "z_4514": {
+   "source": "the mode is warn or step",
+   "text": "režim je warn, nebo step"
+  },
+  "z_4515": {
+   "source": "asked twice: send sure=true",
+   "text": "potvrzuje se dvakrát: pošlete sure=true"
+  },
+  "z_4516": {
+   "source": "this node does not replicate with another one",
+   "text": "tento uzel se s žádným jiným nereplikuje"
   }
  },
  "patterns": {
@@ -115621,6 +115765,90 @@
   "pz_1586": {
    "source": "{0} d",
    "text": "{0} d"
+  },
+  "pz_1587": {
+   "source": "{0} went back",
+   "text": "{0} se vrátil"
+  },
+  "pz_1588": {
+   "source": "{0} had already taken heartbeat {1} from this node; this node remembers only {2}. At least {3} min of what was written here is not on it, and what {4} wrote since partly never comes over - the two databases drift apart.",
+   "text": "{0} už od tohoto uzlu převzal heartbeat {1}; tento uzel si pamatuje jen {2}. Nejméně {3} min toho, co se tu zapsalo, na něm chybí, a co {4} mezitím zapsal, sem zčásti nikdy nepřijde – obě databáze se rozcházejí."
+  },
+  "pz_1589": {
+   "source": "up to heartbeat {0}",
+   "text": "do heartbeatu {0}"
+  },
+  "pz_1590": {
+   "source": "heartbeats {0}",
+   "text": "heartbeaty {0}"
+  },
+  "pz_1591": {
+   "source": "at least {0} min",
+   "text": "nejméně {0} min"
+  },
+  "pz_1592": {
+   "source": "proved by the chain {0} holds",
+   "text": "doloženo řetězem, který drží {0}"
+  },
+  "pz_1593": {
+   "source": "stepped aside: {0} answers",
+   "text": "ustoupil stranou: odpovídá {0}"
+  },
+  "pz_1594": {
+   "source": "Rebuild this node from {0}",
+   "text": "Obnovit tento uzel z {0}"
+  },
+  "pz_1595": {
+   "source": "Its tables emptied and every row copied over from {0}, both directions made afresh. A copy of what is here is made first.",
+   "text": "Jeho tabulky se vyprázdní a všechny řádky se zkopírují z {0}, oba směry replikace se vytvoří znovu. Nejdřív se udělá kopie toho, co je tady."
+  },
+  "pz_1596": {
+   "source": "Rebuild this node from {0}…",
+   "text": "Obnovit tento uzel z {0}…"
+  },
+  "pz_1597": {
+   "source": "{0} went back to an older copy of its disk",
+   "text": "{0} se vrátil ke starší kopii svého disku"
+  },
+  "pz_1598": {
+   "source": "Its heartbeat came back as {0} after {1} had been seen here: what it wrote since partly does not reach this node, and what this node wrote meanwhile is not on it.",
+   "text": "Jeho heartbeat se vrátil na {0}, ačkoli tady už bylo vidět {1}: co od té doby zapsal, sem zčásti nedojde, a co mezitím zapsal tento uzel, na něm chybí."
+  },
+  "pz_1599": {
+   "source": "Rebuild it from this node - on {0}: Settings → High availability → Rebuild this node from the other (or acme --ha-resync --yes there).",
+   "text": "Obnovte ho z tohoto uzlu – na {0}: Nastavení → Vysoká dostupnost → Obnovit tento uzel z druhého (nebo tam acme --ha-resync --yes)."
+  },
+  "pz_1600": {
+   "source": "Only when you know {0} was <b>not</b> put back to a snapshot or a disk backup.",
+   "text": "Jen pokud víte, že {0} <b>nebyl</b> obnoven ze snapshotu ani ze zálohy disku."
+  },
+  "pz_1601": {
+   "source": "its chain checked by {0}",
+   "text": "jeho řetěz kontroluje {0}"
+  },
+  "pz_1602": {
+   "source": "this node went back to an older copy of its disk (a snapshot or a disk backup put back): {0} had already taken heartbeat {1} from it, it remembers only {2} - at least {3} min gone: rebuild it from {4} (Settings → High availability, or acme --ha-resync --yes)",
+   "text": "tento uzel se vrátil ke starší kopii svého disku (obnoven snapshot nebo záloha disku): {0} od něj už převzal heartbeat {1}, on si pamatuje jen {2} – chybí nejméně {3} min: obnovte ho z {4} (Nastavení → Vysoká dostupnost, nebo acme --ha-resync --yes)"
+  },
+  "pz_1603": {
+   "source": "{0} went back to an older copy of its disk (a snapshot or a disk backup put back): its heartbeat came back as {1} after {2} had been seen here - rebuild it from this node (on {3}: acme --ha-resync --yes)",
+   "text": "{0} se vrátil ke starší kopii svého disku (obnoven snapshot nebo záloha disku): jeho heartbeat se vrátil na {1}, ačkoli tady už bylo vidět {2} – obnovte ho z tohoto uzlu (na {3}: acme --ha-resync --yes)"
+  },
+  "pz_1604": {
+   "source": "{0} said no node was put back to an older copy of its disk: both chains begun afresh",
+   "text": "{0} uvedl, že žádný uzel nebyl obnoven ze starší kopie disku: oba řetězy začaly znovu"
+  },
+  "pz_1605": {
+   "source": "{0} chose what a node does when it finds it went back to an older copy of its disk: {1}",
+   "text": "{0} zvolil, co uzel udělá, když zjistí, že se vrátil ke starší kopii svého disku: {1}"
+  },
+  "pz_1606": {
+   "source": "the chain of the heartbeats: {0}",
+   "text": "řetěz heartbeatů: {0}"
+  },
+  "pz_1607": {
+   "source": "the chain of the heartbeats could not be begun afresh: {0}",
+   "text": "řetěz heartbeatů se nepodařilo začít znovu: {0}"
   }
  },
  "rich": {

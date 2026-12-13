@@ -113,6 +113,11 @@ problem of the key is solved for good.
 
 ## 2. The backup plan
 
+Snapshots of the virtual machine (Veeam without an agent, VMware, Hyper-V) are
+crash-consistent and need no script in the backup tool; in a cluster a node put back to
+one must be rebuilt from the other, and acme finds it by itself:
+[snapshots.md](snapshots.md).
+
 What acme does by itself:
 
 - a **copy** every night at `backup_at` (Settings → The database), the last

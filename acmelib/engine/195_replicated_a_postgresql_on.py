@@ -444,7 +444,14 @@ def ha_rebuild(local, remote, *args):
                 raise ValueError('the other node\'s own rebuild failed half way - its tables are '
                                  'not whole: it is rebuilt from this node first, never this one '
                                  'from it')
-        return _ha_rebuild(local, remote, *args)
+        got = _ha_rebuild(local, remote, *args)
+        # A new chain of the heartbeats (1.0.185): what the copy holds of this node is not
+        # judged against what the other saw of it before.
+        try:
+            snap_new_chain(snap_store_of(local))
+        except Exception as e:                          # noqa: BLE001
+            log('the chain of the heartbeats could not be begun afresh: %s' % e, 'warn')
+        return got
     finally:
         for db in held:
             try:

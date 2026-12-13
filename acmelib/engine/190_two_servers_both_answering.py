@@ -138,7 +138,13 @@ def heartbeat(store, daemon=None):
                     ha_pending_drop(store, x['address'])
     except Exception:                                   # noqa: BLE001
         pass
-    store.set_meta('node:' + node_name(), json.dumps(beat))
+    # The chain of the heartbeats (1.0.185): one lock around the link and its write.
+    with SNAP_LOCK:
+        try:
+            snap_stamp(store, beat)
+        except Exception as e:                          # noqa: BLE001
+            log_sparing('snap-stamp', 'the chain of the heartbeats: %s' % e, 'warn', every=600)
+        store.set_meta('node:' + node_name(), json.dumps(beat))
     return beat
 
 

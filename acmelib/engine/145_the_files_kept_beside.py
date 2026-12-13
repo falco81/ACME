@@ -734,6 +734,12 @@ def db_file_restore(store, path, by, key_file=None, from_name='', need_admin=Tru
         try:
             began = time.time()
             got = _db_file_restore(store, path, by, key_file, from_name, kind)
+            # A new chain of the heartbeats (1.0.185): the copy's links are older than what
+            # the other node saw - put back on purpose, not judged as a snapshot.
+            try:
+                snap_new_chain(store, everyone=True)
+            except Exception as e:                      # noqa: BLE001
+                log('the chain of the heartbeats could not be begun afresh: %s' % e, 'warn')
             # the agents' audit chains (1.0.139): the jobs sent after the backup was made are
             # not a stranger's
             try:

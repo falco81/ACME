@@ -7535,6 +7535,7 @@ function loadHa(live) {
     drawNodeSettings(d.nodes, live);
     HA = d;
     loadSplit(d);
+    loadSnap(d);
     var rep = !!(d.replication && d.replication.mode === 'replicated');
     if ($('ha-lede-shared')) { $('ha-lede-shared').hidden = rep; $('ha-lede-replicated').hidden = !rep; }
     var nodes = d.nodes || [];
@@ -7657,6 +7658,175 @@ var SPLITC_OPTS = [
    s: 'An alert while the nodes cannot reach each other; once together again, a report of what each did without the other knowing - renewals, revocations, signing, changes, sign-ins - and of anything done on both.'}
 ];
 
+/* ---- a node put back to an older copy of its disk (1.0.185, as otp 1.0.363) ---- */
+var SNAPC = {view: null};
+function loadSnap(ha) {
+  var card = $('ha-snap-card');
+  if (!card) return;
+  api('snap').then(function (v) {
+    SNAPC.view = v;
+    card.hidden = !v.active;
+    if (v.active) drawSnap();
+  }).catch(function () { /* the card stays as it was */ });
+}
+function snapNum(n) { return n === null || n === undefined ? '\u2013' : num(n); }
+function snapMin(s) { return Math.max(1, Math.round((s || 0) / 60)); }
+function snapPill(icon, words) {
+  var p = el('span', 'snap-pill');
+  p.innerHTML = iconMarkup(icon, 14);
+  p.appendChild(el('span', '', words));
+  return p;
+}
+function snapSetAside(words) {
+  confirmThen('It was not put back', words, 'Go on', function () {
+    confirmThen('Begin both chains afresh', 'Both nodes forget what they saw of each other\u2019s heartbeats and begin new chains. If a node <b>was</b> put back, its databases stay apart - only a rebuild puts that right. Are you sure?', 'Begin afresh', function () {
+      api('snap', {action: 'set_aside', sure: true}).then(function (r) { SNAPC.view = r.view; drawSnap(); toast(r.message); }).catch(oops);
+    });
+  });
+}
+function drawSnap() {
+  var host = $('ha-snap'), v = SNAPC.view;
+  if (!host || !v) return;
+  var may = !!ADMIN, me = v.me;
+  var other = ((v.nodes || []).filter(function (n) { return !n.me; })[0] || {}).name || 'the other node';
+  var st = $('ha-snap-state');
+  if (st) st.textContent = v.self ? 'this node went back' : v.peer ? v.peer.node + ' went back' : 'neither node went back';
+  $('ha-snap-card').classList.toggle('snap-bad', !!(v.self || v.peer));
+  clear(host);
+  /* ---- this node went back ---- */
+  if (v.self) {
+    var f = v.self, by = f.by || other;
+    var hero = el('div', 'snap-hero crit');
+    var ic = el('div', 'snap-hero-ic'); ic.innerHTML = iconMarkup('history', 28);
+    hero.appendChild(ic);
+    var body = el('div', 'snap-hero-b');
+    body.appendChild(el('div', 'snap-kick', 'Put back to an older copy of its disk'));
+    body.appendChild(el('h3', 'snap-title', 'This node went back in time'));
+    body.appendChild(el('p', 'snap-lead', by + ' had already taken heartbeat ' + num(f.to_s) + ' from this node; this node remembers only ' + num(f.from_s) + '. At least ' + snapMin(f.gone_s) + ' min of what was written here is not on it, and what ' + by + ' wrote since partly never comes over - the two databases drift apart.'));
+    var tot = Math.max(1, f.to_s), kept = Math.max(0, Math.min(f.from_s, tot));
+    var bar = el('div', 'snap-bar');
+    var a = el('div', 'snap-bar-kept'); a.style.width = Math.max(8, Math.min(92, kept / tot * 100)) + '%';
+    bar.appendChild(a); bar.appendChild(el('div', 'snap-bar-gone'));
+    body.appendChild(bar);
+    var leg = el('div', 'snap-legend');
+    var l1 = el('div', 'snap-leg kept');
+    l1.appendChild(el('div', 'snap-leg-h', 'Still here'));
+    l1.appendChild(el('div', 'snap-leg-n', 'up to heartbeat ' + num(f.from_s)));
+    var l2 = el('div', 'snap-leg gone');
+    l2.appendChild(el('div', 'snap-leg-h', 'Gone from this node'));
+    l2.appendChild(el('div', 'snap-leg-n', 'heartbeats ' + num(f.from_s + 1) + '\u2013' + num(f.to_s)));
+    l2.appendChild(el('div', 'snap-leg-m', 'at least ' + snapMin(f.gone_s) + ' min'));
+    leg.appendChild(l1); leg.appendChild(l2);
+    body.appendChild(leg);
+    var pills = el('div', 'snap-pills');
+    pills.appendChild(snapPill('clock', 'found ' + ago(f.at)));
+    pills.appendChild(snapPill('link', 'proved by the chain ' + by + ' holds'));
+    if (v.aside) pills.appendChild(snapPill('power', 'stepped aside: ' + by + ' answers'));
+    body.appendChild(pills);
+    var steps = el('ol', 'snap-steps');
+    [['Rebuild this node from ' + by, 'Its tables emptied and every row copied over from ' + by + ', both directions made afresh. A copy of what is here is made first.'],
+     ['Then check', 'This card turns green, and acme --ha-status says neither node went back.']].forEach(function (x) {
+      var li = el('li', '');
+      li.appendChild(el('b', '', x[0]));
+      li.appendChild(el('span', '', x[1]));
+      steps.appendChild(li);
+    });
+    body.appendChild(steps);
+    var row = el('div', 'btnrow');
+    var rb = cmdButton('Rebuild this node from ' + by + '\u2026', 'db', 'snap-danger');
+    rb.disabled = !may;
+    rb.onclick = function () { if ($('ha-resync')) $('ha-resync').click(); };
+    var nb = cmdButton('It was not put back\u2026', 'undo');
+    nb.disabled = !may;
+    nb.onclick = function () { snapSetAside('Only when you know this node was <b>not</b> put back to a snapshot or a disk backup - a clone of its disk started beside it, say, which is off again now.'); };
+    row.appendChild(rb); row.appendChild(nb);
+    body.appendChild(row);
+    hero.appendChild(body);
+    host.appendChild(hero);
+  } else if (v.peer) {
+    /* ---- the other node went back ---- */
+    var g = v.peer;
+    var hp = el('div', 'snap-hero warn');
+    var ic2 = el('div', 'snap-hero-ic'); ic2.innerHTML = iconMarkup('history', 28);
+    hp.appendChild(ic2);
+    var b2 = el('div', 'snap-hero-b');
+    b2.appendChild(el('div', 'snap-kick', 'The other node'));
+    b2.appendChild(el('h3', 'snap-title', g.node + ' went back to an older copy of its disk'));
+    b2.appendChild(el('p', 'snap-lead', 'Its heartbeat came back as ' + num(g.now_s || g.from_s) + ' after ' + num(g.to_s) + ' had been seen here: what it wrote since partly does not reach this node, and what this node wrote meanwhile is not on it.'));
+    b2.appendChild(el('p', 'snap-how', 'Rebuild it from this node - on ' + g.node + ': Settings \u2192 High availability \u2192 Rebuild this node from the other (or acme --ha-resync --yes there).'));
+    var p2 = el('div', 'snap-pills');
+    p2.appendChild(snapPill('clock', 'found ' + ago(g.at)));
+    b2.appendChild(p2);
+    var r2 = el('div', 'btnrow');
+    var sb = cmdButton('Set aside\u2026', 'undo');
+    sb.disabled = !may;
+    sb.onclick = function () { snapSetAside('Only when you know ' + g.node + ' was <b>not</b> put back to a snapshot or a disk backup.'); };
+    r2.appendChild(sb);
+    b2.appendChild(r2);
+    hp.appendChild(b2);
+    host.appendChild(hp);
+  }
+  /* ---- the two nodes ---- */
+  var now = el('div', 'split-now snap-now');
+  var bad = !!(v.self || v.peer);
+  (v.nodes || []).forEach(function (n, i) {
+    var wentBack = (n.me && v.self) || (!n.me && v.peer && v.peer.node === n.name);
+    var tile = el('div', 'split-node snap-node' + (wentBack ? ' back' : ''));
+    var top = el('div', 'split-node-top');
+    top.appendChild(el('b', '', n.name));
+    if (n.me) top.appendChild(el('span', 'tag info snap-here', 'this page'));
+    tile.appendChild(top);
+    var hb = el('div', 'snap-hb');
+    hb.appendChild(el('span', 'snap-hb-k', 'Heartbeat'));
+    hb.appendChild(el('span', 'snap-hb-n', snapNum(n.s)));
+    tile.appendChild(hb);
+    var line;
+    if (wentBack) {
+      line = el('div', 'split-line bad'); line.innerHTML = iconMarkup('close', 14);
+      line.appendChild(el('span', '', 'went back - see above'));
+    } else if (!n.chain) {
+      line = el('div', 'split-line muted'); line.innerHTML = iconMarkup('wait', 14);
+      line.appendChild(el('span', '', n.alive ? 'its chain has not come over yet' : 'nothing heard from it'));
+    } else {
+      line = el('div', 'split-line good'); line.innerHTML = iconMarkup('check', 14);
+      line.appendChild(el('span', '', n.me ? 'its chain checked by ' + other : 'its chain checked here'));
+    }
+    tile.appendChild(line);
+    now.appendChild(tile);
+    if (i === 0 && (v.nodes || []).length > 1) {
+      var link = el('div', 'split-link ' + (bad ? 'broken' : 'whole'));
+      link.innerHTML = iconMarkup('link', 18);
+      link.appendChild(el('span', 'small', bad ? 'apart' : 'checked both ways'));
+      now.appendChild(link);
+    }
+  });
+  host.appendChild(now);
+  /* ---- what is done ---- */
+  host.appendChild(el('h4', 'split-h snap-h', 'When a node finds it went back'));
+  var choices = el('div', 'split-choices snap-choices');
+  [{k: 'warn', icon: 'bell', t: 'Warn', s: 'An event, the problem on top of every page, a mail of the alerts and healthz?check=all degraded. Both nodes go on renewing and answering.'},
+   {k: 'step', icon: 'power', t: 'Step aside until rebuilt', s: 'All of that, and the node that went back is out of service: no renewals or deployments there, acme\u2019s DNS server silent there, the VIP address to the other node - only while the other node answers. Over by itself once rebuilt.'}].forEach(function (m) {
+    var b = el('button', 'split-choice snap-choice' + (v.mode === m.k ? ' on' : ''));
+    b.type = 'button';
+    b.disabled = !may;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', v.mode === m.k ? 'true' : 'false');
+    var head = el('div', 'split-choice-head');
+    var ic = el('span', 'snap-ic'); ic.innerHTML = iconMarkup(m.icon, 18);
+    head.appendChild(ic);
+    head.appendChild(el('span', 'split-choice-k', m.t));
+    if (m.k === 'warn') head.appendChild(el('span', 'snap-asis', 'as until now'));
+    head.appendChild(el('span', 'snap-radio'));
+    b.appendChild(head);
+    b.appendChild(el('div', 'split-choice-s', m.s));
+    b.onclick = function () {
+      if (v.mode === m.k) return;
+      api('snap', {action: 'mode', mode: m.k}).then(function (r) { SNAPC.view = r.view; drawSnap(); toast(r.message); }).catch(oops);
+    };
+    choices.appendChild(b);
+  });
+  host.appendChild(choices);
+}
 function loadSplit(ha) {
   var card = $('ha-split-card');
   if (!card) return;

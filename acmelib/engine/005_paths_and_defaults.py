@@ -375,6 +375,7 @@ DEFAULTS = {
     # When the two nodes lose each other (1.0.14, docs/split-brain.md): drawn
     # by the card of their own on High availability, saved through its save bar.
     'split_mode': 'off',
+    'snap_mode': 'warn',
     'split_prefer': '',
     'split_arbiter': '',
     'split_after_s': 20,
@@ -547,7 +548,7 @@ TUNABLE = {
     'sms_mode': ('off', 'http', 'spool', 'teltonika'), 'sms_method': ('POST', 'GET'),
     'sms_tel_https': (0, 1), 'sms_tel_verify': (0, 1), 'sms_tel_api': ('rest', 'cgi'),
     'sms_plain': (0, 1),
-    'split_mode': ('off', 'arbiter', 'priority'), 'split_after_s': (5, 300),
+    'split_mode': ('off', 'arbiter', 'priority'), 'snap_mode': ('warn', 'step'), 'split_after_s': (5, 300),
     'split_renew': (0, 1), 'split_halve': (0, 1), 'split_freeze': (0, 1), 'split_report': (0, 1),
     'clock_mode': ('off', 'watch', 'guard'), 'clock_warn_s': (1, 60), 'clock_aside_s': (5, 600),
     'clock_codes': (0, 1), 'clock_beat': (0, 1), 'clock_locks': (0, 1), 'health_dir': (0, 1),
@@ -931,6 +932,7 @@ NAMES = {
     'db_local_card': 'Show this machine’s database as a database server',
     'node_name': 'The name of this node',
     'split_mode': 'Who answers while the nodes are apart',
+    'snap_mode': 'When a node finds it went back',
     'split_prefer': 'The preferred node',
     'split_arbiter': 'The arbiter',
     'split_after_s': 'Apart after',
@@ -1750,6 +1752,10 @@ SAYS = {
                      'nothing of it is read, written or shown. Not for SQLite, nor with '
                      'acme-db-agent (which has a card of its own).',
     'node_name': 'What this server is called among the nodes of a cluster - in the list of nodes, in its events and on the pages it answers. Kept in config.json, since it belongs to this machine and not to the database both share. Empty: the machine\'s own name.',
+    'snap_mode': 'A node of a replicated cluster put back to a snapshot of its virtual machine or '
+                 'to a disk backup: warn - an event, the problem on every page, an alert mail '
+                 'and /healthz?check=all degraded; step - also out of service until rebuilt, only '
+                 'while the other node answers (docs/snapshots.md).',
     'split_mode': 'When the two nodes of a replicated cluster cannot reach each other: off - '
                   'both go on as before; arbiter - the node that reaches neither the other '
                   'node nor its arbiter steps aside; priority - only the preferred node goes '
@@ -1865,7 +1871,7 @@ PANES = {
            'db_timeout_s', 'db_tls', 'db_tls_ca', 'db_path', 'db_local_card', 'backup_daily',
            'backup_keep', 'backup_at',
            'retain_events_days'],
-    'ha': ['node_name', 'split_mode', 'split_prefer', 'split_arbiter', 'split_after_s',
+    'ha': ['node_name', 'snap_mode', 'split_mode', 'split_prefer', 'split_arbiter', 'split_after_s',
            'split_renew', 'split_halve', 'split_freeze', 'split_report'],
     'time': ['clock_mode', 'clock_warn_s', 'clock_aside_s', 'clock_ref', 'clock_codes',
              'clock_beat', 'clock_locks', 'health_dir'],
@@ -1916,7 +1922,7 @@ PANES = {
 # Settings a card of their own draws and saves (1.0.14): named on their pane (so
 # that they are on none else), left out of the boxes the panes draw (as otp
 # 1.0.219: drawn there they turned up under every pane, the card's rules aside).
-CARD_DRAWN = ('split_mode', 'split_prefer', 'split_arbiter', 'split_after_s', 'split_renew',
+CARD_DRAWN = ('snap_mode', 'split_mode', 'split_prefer', 'split_arbiter', 'split_after_s', 'split_renew',
               'split_halve', 'split_freeze', 'split_report',
               # Settings -> Time -> The clocks of the nodes (1.0.21, as otp 1.0.222)
               'clock_mode', 'clock_warn_s', 'clock_aside_s', 'clock_ref', 'clock_codes',
@@ -2633,7 +2639,19 @@ def write_replacing(path, text, mode=0o640, owner=None):
             os.fchown(fd, owner[0], owner[1])
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
             f.write(text)
+            # On the disk before the rename (1.0.185): a crash or a snapshot of the machine
+            # taken right after never finds an empty file under the name.
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, str(path))
+        try:
+            dfd = os.open(str(path.parent), os.O_RDONLY)
+            try:
+                os.fsync(dfd)
+            finally:
+                os.close(dfd)
+        except OSError:
+            pass
     except BaseException:
         try:
             os.unlink(tmp)

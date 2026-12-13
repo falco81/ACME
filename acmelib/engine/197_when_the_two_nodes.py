@@ -764,7 +764,7 @@ def split_issue_refused():
 # them: '/api/portal/cert' (the sign-in with a certificate) let every certificate of the
 # portal be asked for, approved, renewed and revoked on the node that was frozen.
 SPLIT_FREE_UNDER = ('/api/auth/', '/api/acme-push/', '/api/ha')
-SPLIT_FREE = ('/api/auth/', '/api/split', '/api/ha', '/api/power', '/api/acme-push/',
+SPLIT_FREE = ('/api/auth/', '/api/split', '/api/snap', '/api/ha', '/api/power', '/api/acme-push/',
               '/api/health', '/api/alerts', '/api/logs', '/api/portal/login',
               '/api/portal/kerberos', '/api/portal/cert', '/api/portal/sso',
               '/api/portal/logout', '/api/portal/mfa', '/api/portal/gate',

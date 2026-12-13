@@ -1666,7 +1666,7 @@ class Renewer(object):
         on = bool(E.CONFIG.get('dns_server'))
         # Stepped aside while the nodes cannot reach each other (1.0.14): no DNS answers
         # here - the NS records name both nodes, resolvers ask the other.
-        aside = on and (E.split_aside() or E.clock_aside())
+        aside = on and (E.split_aside() or E.clock_aside() or E.snap_aside())
         if aside:
             on = False
             if self.dns is not None:

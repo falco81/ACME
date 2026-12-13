@@ -3870,6 +3870,14 @@ def cli_main(argv=None):
             if rep.get('lost'):
                 print(pal.bad_line('the other node was away too long: rebuild it from this one '
                                    '(acme --ha-resync --yes, there)'))
+            # A node put back to an older copy of its disk (1.0.185).
+            said = snap_findings(store)
+            print(pal.head('snapshots and disk backups') + pal.dim(
+                '  (when a node finds it went back: %s)' % snap_mode()))
+            if not said:
+                print(pal.ok_line('neither node went back to an older copy of its disk'))
+            for _k, f in sorted(said.items()):
+                print(pal.bad_line(snap_words(f)))
         return 0
     out = lambda data: print(json.dumps(data, indent=2, default=str, ensure_ascii=False))
     who = cli_who()
