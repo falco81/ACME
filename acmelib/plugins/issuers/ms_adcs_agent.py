@@ -114,6 +114,14 @@ class MsAdcsAgentIssuer(Issuer):
                    'server once (an elevated prompt): acme-agent adcs-account set DOMAIN\\user - '
                    'its password stays with Windows (a gMSA, DOMAIN\\name$, has none) and acme '
                    'never sees it; the policy allows it with as=DOMAIN\\user on the CA\'s line.'),
+        field('account_via', 'Run as the account by', 'select', default='task', wide=True,
+              options=[['task', 'a scheduled task (as before)'],
+                       ['service', 'a helper service of the agent']],
+              help='Only with an account above. A scheduled task is started for each request; '
+                   'a helper service runs all the time as the account, started again by Windows '
+                   'if it stops (Log on as a service). Set up on the agent\'s server: '
+                   'acme-agent adcs-account set DOMAIN\\user - with --service for the helper '
+                   'service. Nothing is made on the server until that is run.'),
         field('timeout', 'Timeout (s)', 'number', default=120, advanced=True,
               help='How long the agent waits for the CA.'),
     ]
@@ -184,6 +192,9 @@ class MsAdcsAgentIssuer(Issuer):
                               'not %r' % t[:80], retry=False)
         return t
 
+    def _via(self):
+        return 'service' if str(self.config.get('account_via') or '') == 'service' else 'task'
+
     def _timeout(self):
         try:
             return max(10, min(int(self.c('timeout') or 120), 600))
@@ -201,15 +212,19 @@ class MsAdcsAgentIssuer(Issuer):
         name = self._agent()
         args = dict(args, timeout=self._timeout())
         acct = self._account()
+        via = self._via() if acct else 'task'
         if acct and args.get('action') != 'cas':
             args['as'] = acct                               # 1.0.186: asked as that account
+            if via == 'service':
+                args['via'] = 'service'                     # 1.0.189: its helper service
         got = call('adcs', args, timeout=self._timeout() + 60, target=name)
         if not got.get('ok'):
             said = got.get('said') or 'the agent refused'
             allow = [n.get('allow') for n in got.get('needs') or [] if n.get('allow')]
             if allow:
                 said += ' - allow it on %s (an elevated prompt): %s' % (name, '; '.join(allow))
-            elif acct and 'is not set up on this agent' in said:
+            elif acct and ('is not set up on this agent' in said or
+                           'has no helper service' in said):
                 said += ' (an elevated prompt on %s)' % name
             elif acct and ("'as'" in said or 'as=' in said and 'unknown' in said):
                 said += ' - the agent of %s is older than 1.0.186, which asks as an account: ' \
@@ -229,6 +244,11 @@ class MsAdcsAgentIssuer(Issuer):
                 acct.lower():
             raise PluginError('the agent of %s did not ask the CA as %s - it is older than '
                               '1.0.186: update it' % (name, acct), retry=False)
+        if acct and via == 'service' and args.get('action') != 'cas' and \
+                str(a.get('via') or '') != 'service':
+            raise PluginError('the agent of %s did not ask the CA through the helper service of '
+                              '%s - it is older than 1.0.189: update it' % (name, acct),
+                              retry=False)
         return a
 
     def test(self):

@@ -4,7 +4,14 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.189 - not released
+## 1.0.189 - 2026-12-14
+
+- AD CS through acme-agent, asked as an account: besides the scheduled task, a **helper service
+  of the agent** run as the account (or gMSA) - always running, started again by Windows if it
+  stops. The source's new *Run as the account by* chooses (default: the scheduled task, as
+  before); on the server `acme-agent adcs-account set DOMAIN\user --service`. Nothing is made on
+  a server until that is run there; an upgrade restarts the helper services there are, an
+  uninstall takes them away. Works from any member server of the domain (docs/ms-adcs-agent.md).
 
 ## 1.0.188 - 2026-12-14
 

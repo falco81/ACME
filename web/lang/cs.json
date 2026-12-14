@@ -83315,6 +83315,22 @@
   "z_4526": {
    "source": "Not deleted",
    "text": "Nesmazané"
+  },
+  "z_4527": {
+   "source": "Run as the account by",
+   "text": "Spouštět jako účet pomocí"
+  },
+  "z_4528": {
+   "source": "a scheduled task (as before)",
+   "text": "naplánované úlohy (jako dosud)"
+  },
+  "z_4529": {
+   "source": "a helper service of the agent",
+   "text": "pomocné služby agenta"
+  },
+  "z_4530": {
+   "source": "Only with an account above. A scheduled task is started for each request; a helper service runs all the time as the account, started again by Windows if it stops (Log on as a service). Set up on the agent's server: acme-agent adcs-account set DOMAIN\\user - with --service for the helper service. Nothing is made on the server until that is run.",
+   "text": "Jen s účtem výše. Naplánovaná úloha se spouští pro každou žádost; pomocná služba běží stále jako ten účet a Windows ji po zastavení znovu spustí (právo Log on as a service). Nastavení na serveru agenta: acme-agent adcs-account set DOMÉNA\\uživatel – s --service pro pomocnou službu. Dokud se to nespustí, na serveru se nic nevytvoří."
   }
  },
  "patterns": {
@@ -115921,6 +115937,10 @@
   "pz_1615": {
    "source": "The newest {0} of {1} are listed here.",
    "text": "Zobrazeno je nejnovějších {0} z {1}."
+  },
+  "pz_1616": {
+   "source": "the agent of {0} did not ask the CA through the helper service of {1} - it is older than 1.0.189: update it",
+   "text": "agent serveru {0} nežádal CA přes pomocnou službu účtu {1} – je starší než 1.0.189: aktualizujte ho"
   }
  },
  "rich": {

@@ -140,9 +140,10 @@ of its credentials (docs/target-agent.md). Run it in an elevated prompt (Run as 
   acme-agent allow probe HOST:PORT | probe local | connect HOST:PORT | self-update
   acme-agent allow discover [KIND,KIND]  acme may list the sites, roles and certificates here
   acme-agent discover [--kind K] [--json]   what such a discovery finds here (read-only)
-  acme-agent adcs-account set DOMAIN\\user | DOMAIN\\gmsa$   a Microsoft CA asked as that account
-                                         (a scheduled task; its password stays with Windows)
-  acme-agent adcs-account remove NAME | list
+  acme-agent adcs-account set DOMAIN\\user | DOMAIN\\gmsa$ [--service]   a Microsoft CA asked as
+                                         that account (a scheduled task, or --service a helper
+                                         service; its password stays with Windows)
+  acme-agent adcs-account remove NAME [--service] | list
   acme-agent limit files N | limit size BYTES
   acme-agent deny ...                    the same words: that entry taken away
   acme-agent version
@@ -3699,14 +3700,26 @@ def _no_services():
 
 
 def restart_both():
-    """The network side stopped, the root side restarted, the network side started."""
-    for step, name in (('stop', SERVICE), ('restart', ROOT_SERVICE), ('start', SERVICE)):
+    """The network side stopped, the root side restarted, the network side started - and the
+    CA helper services set up (1.0.189) restarted: they run the program files too."""
+    steps = [('stop', SERVICE), ('restart', ROOT_SERVICE), ('start', SERVICE)]
+    steps += [('restart', n) for n in ca_services()]
+    for step, name in steps:
         try:
             if W.service_state(name) is None:
                 continue
             getattr(W, 'service_' + step)(name)
         except OSError as e:
             A.audit(op='service', ok=False, said='%s %s: %s' % (step, name, str(e)[:200]))
+
+
+def ca_services():
+    """The helper services of the accounts a CA is asked as (1.0.189) - only those set up."""
+    try:
+        wc = A._wincert()
+        return [wc.adcs_svc_name(m['name']) for m in wc.adcs_as_modes(A) if m.get('service')]
+    except Exception:                                   # noqa: BLE001
+        return []
 
 
 def restart_services():
@@ -4074,7 +4087,7 @@ def windows_uninstall(argv):
         # a newer MSI takes this one's place: only the services stopped (their files are
         # replaced) - identity, policy, firewall rule, PATH and event source stay; the new
         # MSI's windows-install sets them again and starts the services
-        for n in (SERVICE, ROOT_SERVICE):
+        for n in [SERVICE, ROOT_SERVICE] + ca_services():
             try:
                 if W.service_state(n) not in (None, 'Stopped'):
                     W.service_stop(n)
@@ -4082,7 +4095,7 @@ def windows_uninstall(argv):
                 print('acme-agent: the service %s did not stop: %s' % (n, e))
         A.audit(op='uninstall', ok=True, said='stopped for an upgrade')
         return 0
-    for n in (SERVICE, ROOT_SERVICE):
+    for n in [SERVICE, ROOT_SERVICE] + ca_services():
         try:
             if W.service_state(n) not in (None, 'Stopped'):
                 W.service_stop(n)
@@ -4117,11 +4130,20 @@ def winservice(argv):
     if which == 'serve':
         UNDER_HOST['on'] = True
         return W.service_host(SERVICE, A.serve_net, stop_all)
+    if which == 'ca' and len(argv) == 2 and re.fullmatch(r'[0-9a-f]{16}', argv[1]):
+        # 1.0.189: the helper service of an account a Microsoft CA is asked as - it runs as
+        # that account, answers what the root side puts in its folder, and nothing else
+        wc = A._wincert()
+        d = wc.adcs_as_dir_key(A, argv[1])
+        stopping = threading.Event()
+        UNDER_HOST['on'] = True
+        return W.service_host('acme-agent-ca-' + argv[1],
+                              lambda: wc.adcs_svc_loop(A, d, stopping), stopping.set)
     if which == 'restart':
         time.sleep(2)
         restart_both()
         return 0
-    raise SystemExit('acme-agent winservice root|serve')
+    raise SystemExit('acme-agent winservice root|serve|ca KEY')
 
 
 def _out_never_fails():

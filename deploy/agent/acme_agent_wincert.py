@@ -48,6 +48,7 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 import time
 
 PFX_FORMATS = ('pfx', 'p12', 'p12-legacy')
@@ -1730,10 +1731,12 @@ def adcs_attrib(A, template, csr, san_attr):
     return '\n'.join(attrs)
 
 
-def adcs_run(A, values, timeout, account=None):
+def adcs_run(A, values, timeout, account=None, via='task'):
     """ADCS_PS run with `values` -> its answer (a dict), or Refused. With an account (1.0.186)
     it runs as that account: its scheduled task (acme-agent adcs-account set)."""
     if account:
+        if via == 'service':
+            return adcs_run_svc(A, values, timeout, account)
         return adcs_run_as(A, values, timeout, account)
     ok, objs, err = run(A, ADCS_PS, values, timeout=timeout)
     got = objs[-1] if objs and isinstance(objs[-1], dict) else None
@@ -1747,7 +1750,19 @@ def adcs_as_key(account):
 
 
 def adcs_as_dir(A, account):
-    return os.path.join(A.ROOT_STATE, ADCS_AS_DIR, adcs_as_key(account))
+    return adcs_as_dir_key(A, adcs_as_key(account))
+
+
+def adcs_as_dir_key(A, key):
+    return os.path.join(A.ROOT_STATE, ADCS_AS_DIR, key)
+
+
+def adcs_svc_name(account):
+    """1.0.189: the helper service run as the account (instead of its scheduled task)."""
+    return 'acme-agent-ca-%s' % adcs_as_key(account)
+
+
+ADCS_VIAS = ('task', 'service')
 
 
 def adcs_as_task(account):
@@ -1818,6 +1833,162 @@ def adcs_run_as(A, values, timeout, account):
     return got
 
 
+def adcs_run_svc(A, values, timeout, account):
+    """One ADCS_PS run by the account's helper service (1.0.189): in.json written (whole, by a
+    rename), the service answers in out.txt - one at a time an account."""
+    import threading
+    key = adcs_as_key(account)
+    lock = ADCS_AS_LOCKS.setdefault(key, threading.Lock())
+    d = adcs_as_dir(A, account)
+    name = adcs_svc_name(account)
+    try:
+        import sys as _sys
+        win = _sys.modules.get('acme_agent_win')
+        state = win.W.service_state(name) if win is not None and hasattr(win, 'W') else None
+    except Exception:                                   # noqa: BLE001
+        state = None
+    if not os.path.isdir(d) or not adcs_as_mode(A, account).get('service'):
+        raise A.Refused('the account %s has no helper service on this agent - in an elevated '
+                        'prompt: acme-agent adcs-account set %s --service'
+                        % (account, cmd_word(account)))
+    if state is not None and state != 'Running':
+        raise A.Refused('the helper service %s (as %s) is not running (%s) - start it: '
+                        'sc.exe start %s; does its password still hold? acme-agent '
+                        'adcs-account set %s --service' % (name, account, state, name,
+                                                           cmd_word(account)))
+    with lock:
+        for n in ('out.txt', 'out.tmp', 'in.json', 'in.tmp'):
+            _gone(os.path.join(d, n))
+        _new_file(os.path.join(d, 'in.tmp'), json.dumps(values).encode('utf-8'))
+        os.replace(os.path.join(d, 'in.tmp'), os.path.join(d, 'in.json'))
+        out = os.path.join(d, 'out.txt')
+        end = time.time() + int(timeout)
+        said = None
+        try:
+            while time.time() < end:
+                if os.path.exists(out):
+                    with open(out, 'rb') as f:
+                        said = f.read().decode('utf-8-sig', 'replace')
+                    break
+                time.sleep(0.2)
+        finally:
+            for n in ('in.json', 'in.tmp', 'out.txt', 'out.tmp'):
+                _gone(os.path.join(d, n))
+    if said is None:
+        raise A.Refused('the helper service %s (as %s) did not answer in %d s'
+                        % (name, account, int(timeout)))
+    objs = []
+    for line in said.splitlines():
+        line = line.strip()
+        if line.startswith('ACME {'):
+            try:
+                objs.append(json.loads(line[5:]))
+            except ValueError:
+                pass
+    if not objs or not isinstance(objs[-1], dict):
+        err = [x.strip()[11:] for x in said.splitlines() if x.strip().startswith('ACME-ERROR ')]
+        raise A.Refused('the CA was not asked as %s: %s' % (
+            account, (err[-1] if err else 'nothing said')[:300]))
+    return objs[-1]
+
+
+def adcs_svc_once(A, d, ps=None):
+    """The helper service's work (as the account): one in.json taken, ADCS_PS run on it, its
+    words into out.txt (whole, by a rename) -> True when there was one."""
+    src = os.path.join(d, 'in.json')
+    if not os.path.exists(src):
+        return False
+    env = dict(os.environ)
+    env.pop('ACME_PFX_PASSWORD', None)
+    env['ACME_WIN_IN'] = src
+    rc, said = (ps or powershell)(ADCS_PS, env, ADCS_TIMEOUT * 5)
+    if rc != 0 and 'ACME {' not in (said or ''):
+        said = (said or '') + '\nACME-ERROR PowerShell ended with %s' % rc
+    _gone(src)
+    tmp = os.path.join(d, 'out.tmp')
+    with open(tmp, 'wb') as f:
+        f.write((said or '').encode('utf-8'))
+    os.replace(tmp, os.path.join(d, 'out.txt'))
+    return True
+
+
+def adcs_svc_loop(A, d, stopping):
+    """The helper service's loop: in.json answered as it comes, until it is stopped."""
+    while not stopping.is_set():
+        try:
+            if not adcs_svc_once(A, d):
+                stopping.wait(0.2)
+        except Exception:                               # noqa: BLE001
+            stopping.wait(1.0)
+
+
+ADCS_SVC_SET = r"""$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$j = Get-Content -LiteralPath $env:ACME_WIN_IN -Raw -Encoding UTF8 | ConvertFrom-Json
+try {
+  New-Item -ItemType Directory -Force -Path $j.dir | Out-Null
+  & icacls.exe $j.dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' ($j.account + ':(OI)(CI)M') | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw ('icacls could not give ' + $j.account + ' the folder (is the name right?)') }
+  # Log on as a service (SeServiceLogonRight) for the account - as services.msc gives it
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Security.Principal;
+public static class AcmeLsa {
+  [StructLayout(LayoutKind.Sequential)] struct U { public ushort L; public ushort M; public IntPtr B; }
+  [StructLayout(LayoutKind.Sequential)] struct O { public int Len; public IntPtr R; public IntPtr N; public uint A; public IntPtr S; public IntPtr Q; }
+  [DllImport("advapi32.dll")] static extern uint LsaOpenPolicy(IntPtr s, ref O o, uint a, out IntPtr h);
+  [DllImport("advapi32.dll")] static extern uint LsaAddAccountRights(IntPtr h, byte[] sid, U[] r, uint n);
+  [DllImport("advapi32.dll")] static extern uint LsaClose(IntPtr h);
+  [DllImport("advapi32.dll")] static extern uint LsaNtStatusToWinError(uint s);
+  public static uint Grant(string account, string right) {
+    var sid = (SecurityIdentifier)new NTAccount(account).Translate(typeof(SecurityIdentifier));
+    var b = new byte[sid.BinaryLength]; sid.GetBinaryForm(b, 0);
+    var o = new O(); IntPtr h;
+    uint st = LsaOpenPolicy(IntPtr.Zero, ref o, 0x00000811, out h);
+    if (st != 0) return LsaNtStatusToWinError(st);
+    var u = new U[1]; u[0].B = Marshal.StringToHGlobalUni(right);
+    u[0].L = (ushort)(right.Length * 2); u[0].M = (ushort)(u[0].L + 2);
+    st = LsaAddAccountRights(h, b, u, 1);
+    Marshal.FreeHGlobal(u[0].B); LsaClose(h);
+    return st == 0 ? 0 : LsaNtStatusToWinError(st);
+  }
+}
+'@
+  $g = [AcmeLsa]::Grant($j.account, 'SeServiceLogonRight')
+  if ($g -ne 0) { throw ('Log on as a service could not be given to ' + $j.account + ' (error ' + $g + ')') }
+  $old = Get-Service -Name $j.name -ErrorAction SilentlyContinue
+  if ($old) {
+    if ($old.Status -ne 'Stopped') { Stop-Service -Name $j.name -Force }
+    & sc.exe delete $j.name | Out-Null
+    Start-Sleep -Seconds 2
+  }
+  if ($j.gmsa) {
+    & sc.exe create $j.name binPath= $j.cmdline obj= $j.account start= auto DisplayName= $j.display | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw ('sc.exe create ' + $j.name + ' ended with ' + $LASTEXITCODE + ' (may this server use the gMSA? Install-ADServiceAccount)') }
+  } else {
+    $pw = ConvertTo-SecureString $env:ACME_PFX_PASSWORD -AsPlainText -Force
+    $cred = New-Object System.Management.Automation.PSCredential($j.account, $pw)
+    New-Service -Name $j.name -BinaryPathName $j.cmdline -DisplayName $j.display -StartupType Automatic -Credential $cred | Out-Null
+  }
+  & sc.exe description $j.name ('acme-agent: a Microsoft CA asked as ' + $j.account + ' - nothing else') | Out-Null
+  & sc.exe failure $j.name reset= 86400 actions= restart/5000/restart/5000/restart/5000 | Out-Null
+  Start-Service -Name $j.name
+  Write-Output ('ACME ' + (@{ ok = $true } | ConvertTo-Json -Compress))
+} catch {
+  Write-Output ('ACME-ERROR ' + ($_.Exception.Message -replace '[\r\n]+', ' ')); exit 2
+}
+"""
+
+ADCS_SVC_DEL = r"""$ErrorActionPreference = 'Stop'
+$j = Get-Content -LiteralPath $env:ACME_WIN_IN -Raw -Encoding UTF8 | ConvertFrom-Json
+$old = Get-Service -Name $j.name -ErrorAction SilentlyContinue
+if ($old) {
+  if ($old.Status -ne 'Stopped') { try { Stop-Service -Name $j.name -Force } catch { } }
+  & sc.exe delete $j.name | Out-Null
+}
+Write-Output ('ACME ' + (@{ ok = $true } | ConvertTo-Json -Compress))
+"""
+
+
 ADCS_AS_SET = r"""$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $j = Get-Content -LiteralPath $env:ACME_WIN_IN -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -1852,16 +2023,35 @@ def _as_list_path(A):
     return os.path.join(A.ROOT_STATE, ADCS_AS_DIR, 'accounts.json')
 
 
-def adcs_as_list(A):
+def adcs_as_modes(A):
+    """The accounts set up -> [{name, task, service}] (1.0.186 kept bare names: a task each)."""
     try:
         with open(_as_list_path(A), 'rb') as f:
             have = json.loads(f.read().decode('utf-8') or '[]')
-        return [str(x) for x in have if isinstance(x, str)] if isinstance(have, list) else []
     except (OSError, ValueError):
         return []
+    out = []
+    for x in have if isinstance(have, list) else []:
+        if isinstance(x, str):
+            out.append({'name': x, 'task': True, 'service': False})
+        elif isinstance(x, dict) and isinstance(x.get('name'), str):
+            out.append({'name': x['name'], 'task': bool(x.get('task')),
+                        'service': bool(x.get('service'))})
+    return out
+
+
+def adcs_as_mode(A, account):
+    return next((m for m in adcs_as_modes(A) if m['name'].lower() == str(account).lower()), {})
+
+
+def adcs_as_list(A):
+    return [m['name'] for m in adcs_as_modes(A)]
 
 
 def _as_list_save(A, names):
+    """names: bare names (a task each) or {name, task, service}."""
+    names = [n if isinstance(n, dict) else {'name': n, 'task': True, 'service': False}
+             for n in names]
     p = _as_list_path(A)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = p + '.new'
@@ -1871,19 +2061,26 @@ def _as_list_save(A, names):
 
 
 def adcs_account_cli(A, argv, getpass=None):
-    """`acme-agent adcs-account set DOMAIN\\user | DOMAIN\\gmsa$`, `remove NAME`, `list`
-    (1.0.186): the account a Microsoft CA is asked as - a scheduled task run as it; its password
-    stays with Windows (a gMSA has none), acme never sees it."""
-    usage = ('acme-agent adcs-account set DOMAIN\\user (or DOMAIN\\gmsa$) | '
-             'adcs-account remove DOMAIN\\user | adcs-account list')
+    """`acme-agent adcs-account set DOMAIN\\user | DOMAIN\\gmsa$ [--service]`,
+    `remove NAME [--service]`, `list` (1.0.186; --service 1.0.189): the account a Microsoft CA is
+    asked as - a scheduled task run as it, or (--service) a helper service run as it. Its
+    password stays with Windows (a gMSA has none), acme never sees it. Nothing of it exists
+    until this is run: an agent that asks no CA as an account has no task and no service."""
+    usage = ('acme-agent adcs-account set DOMAIN\\user (or DOMAIN\\gmsa$) [--service] | '
+             'adcs-account remove DOMAIN\\user [--service] | adcs-account list')
+    svc = '--service' in argv
+    argv = [a for a in argv if a != '--service']
     if not argv or argv[0] not in ('set', 'remove', 'list'):
         raise SystemExit(usage)
     if argv[0] == 'list':
-        names = adcs_as_list(A)
-        if not names:
+        modes = adcs_as_modes(A)
+        if not modes:
             print('no account - the CAs are asked as this server\'s computer account')
-        for n in names:
-            print(n)
+        for m in modes:
+            how = [w for w, on in (('scheduled task', m['task']),
+                                   ('helper service %s' % adcs_svc_name(m['name']),
+                                    m['service'])) if on]
+            print('%s   (%s)' % (m['name'], ', '.join(how) or 'nothing set up'))
         return 0
     if len(argv) != 2:
         raise SystemExit(usage)
@@ -1893,17 +2090,34 @@ def adcs_account_cli(A, argv, getpass=None):
         account = adcs_account(argv[1], A)
     except A.Refused as e:
         raise SystemExit('acme-agent: %s' % e)
-    names = [n for n in adcs_as_list(A) if n.lower() != account.lower()]
+    others = [m for m in adcs_as_modes(A) if m['name'].lower() != account.lower()]
+    mine = adcs_as_mode(A, account) or {'name': account, 'task': False, 'service': False}
     d = adcs_as_dir(A, account)
+    key = adcs_as_key(account)
     vals = {'dir': d, 'path': ADCS_AS_TASKS, 'task': adcs_as_task(account), 'account': account,
-            'gmsa': account.endswith('$')}
+            'gmsa': account.endswith('$'), 'name': adcs_svc_name(account),
+            'display': 'acme-agent CA (%s)' % account,
+            'cmdline': '"%s" -I -B "%s" winservice ca %s' % (
+                sys.executable, os.path.join(A.lib_dir(), 'acme_agent.py'), key)}
+
+    def save(m):
+        _as_list_save(A, others + ([m] if (m['task'] or m['service']) else []))
+
     if argv[0] == 'remove':
-        run(A, ADCS_AS_DEL, vals, timeout=60)
-        import shutil
-        shutil.rmtree(d, ignore_errors=True)
-        _as_list_save(A, names)
-        print('removed: %s (its task and folder) - take it out of the policy too: acme-agent '
-              'deny adcs "HOST\\CA" as=%s' % (account, cmd_word(account)))
+        if svc or not mine.get('task'):
+            run(A, ADCS_SVC_DEL, vals, timeout=60)
+            mine['service'] = False
+        if not svc:
+            run(A, ADCS_AS_DEL, vals, timeout=60)
+            mine['task'] = False
+        if not (mine['task'] or mine['service']):
+            import shutil
+            shutil.rmtree(d, ignore_errors=True)
+        save(mine)
+        print('removed: %s (%s) - take it out of the policy too when nothing asks as it: '
+              'acme-agent deny adcs "HOST\\CA" as=%s' % (
+                  account, 'its helper service' if svc else 'its task and helper service',
+                  cmd_word(account)))
         return 0
     pw = None
     if not vals['gmsa']:
@@ -1913,12 +2127,19 @@ def adcs_account_cli(A, argv, getpass=None):
         pw = getpass('the password of %s: ' % account)
         if not pw or pw != getpass('again: '):
             raise SystemExit('acme-agent: the passwords are not the same (or empty)')
-    ok, objs, err = run(A, ADCS_AS_SET, vals, password=pw, timeout=120)
+    ok, objs, err = run(A, ADCS_SVC_SET if svc else ADCS_AS_SET, vals, password=pw,
+                        timeout=180)
     if not ok:
-        raise SystemExit('acme-agent: the task of %s was not set up: %s' % (account, err))
-    _as_list_save(A, names + [account])
-    print('set up: the CA is asked as %s where the policy says so - allow it per CA: '
-          'acme-agent allow adcs "HOST\\CA" template=... as=%s' % (account, cmd_word(account)))
+        raise SystemExit('acme-agent: the %s of %s was not set up: %s' % (
+            'helper service' if svc else 'task', account, err))
+    mine['service' if svc else 'task'] = True
+    save(mine)
+    print('set up: %s - the CA is asked as %s where a source says so (in acme: Asked as the '
+          'account, run by: %s); allow it per CA: acme-agent allow adcs "HOST\\CA" '
+          'template=... as=%s' % (
+              'the helper service %s, running' % vals['name'] if svc else 'its scheduled task',
+              account, 'the helper service' if svc else 'the scheduled task',
+              cmd_word(account)))
     return 0
 
 
@@ -1955,6 +2176,8 @@ def adcs(A, pol, args):
     if isinstance(got.get('adcs'), dict):
         got['adcs']['as'] = str(args.get('as') or '') if got['adcs'].get('action') != 'cas' \
             else ''
+        if got['adcs']['as']:
+            got['adcs']['via'] = str(args.get('via') or 'task')     # 1.0.189
     return got
 
 
@@ -1973,6 +2196,10 @@ def _adcs(A, pol, args):
     template = adcs_template(args.get('template') or (ADCS_NONE if args.get('standalone') else ''),
                              A) if act in ('submit', 'retrieve', 'issue') else ''
     account = adcs_account(args.get('as'), A) if (args.get('as') and act != 'cas') else ''
+    via = str(args.get('via') or 'task')                # 1.0.189: task (as before) or service
+    if via not in ADCS_VIAS:
+        raise A.Refused('%r is not how the CA is asked as an account (task or service)'
+                        % via[:20])
     needs = adcs_needs(pol, {'action': act, 'ca': ca, 'template': template, 'as': account})
     if needs:
         raise A.Refused('not allowed by the policy of this machine: %s' % needs[0]['what'], needs)
@@ -1997,7 +2224,7 @@ def _adcs(A, pol, args):
         return {'ok': True, 'adcs': {'action': 'cas', 'cas': cas},
                 'said': '%d CA%s' % (len(cas), '' if len(cas) == 1 else 's')}
     if act == 'ping':
-        got = adcs_run(A, {'action': 'ping', 'ca': ca}, timeout, account)
+        got = adcs_run(A, {'action': 'ping', 'ca': ca}, timeout, account, via)
         if got.get('error'):
             raise A.Refused('the CA %s does not answer: %s' % (ca, adcs_said(got)))
         try:
@@ -2007,7 +2234,7 @@ def _adcs(A, pol, args):
         return {'ok': True, 'adcs': {'action': 'ping', 'ca': ca, 'state': kind},
                 'said': 'the CA %s answers: a %s CA' % (ca, kind)}
     if act == 'templates':
-        got = adcs_run(A, {'action': 'templates', 'ca': ca}, timeout, account)
+        got = adcs_run(A, {'action': 'templates', 'ca': ca}, timeout, account, via)
         if got.get('error'):
             raise A.Refused('the templates of %s cannot be listed: %s' % (ca, adcs_said(got)))
         out = []
@@ -2024,7 +2251,7 @@ def _adcs(A, pol, args):
                 'said': '%d template%s the CA %s offers' % (len(out), '' if len(out) == 1
                                                              else 's', ca)}
     if act == 'revoke':
-        return adcs_revoke(A, ca, args, timeout, account)
+        return adcs_revoke(A, ca, args, timeout, account, via)
     if act == 'submit':
         values = {'action': 'submit', 'ca': ca, 'csr': str(args.get('csr') or ''),
                   'attrib': adcs_attrib(A, template, args.get('csr'), bool(args.get('san_attr')))}
@@ -2036,7 +2263,7 @@ def _adcs(A, pol, args):
         if act == 'issue' and not adcs_mine_has(A, ca, int(rid)):
             raise A.Refused('the request %s at the CA %s was not submitted by this agent - it '
                             'issues only its own' % (rid, ca))
-    got = adcs_run(A, values, timeout, account)
+    got = adcs_run(A, values, timeout, account, via)
     who = account or 'this server\'s LocalSystem'
     try:
         rid = int(got.get('req_id') or values.get('req_id') or 0)
@@ -2077,7 +2304,7 @@ def _adcs(A, pol, args):
     return {'ok': True, 'adcs': out, 'said': said}
 
 
-def adcs_revoke(A, ca, args, timeout, account=''):
+def adcs_revoke(A, ca, args, timeout, account='', via='task'):
     """Revokes at the CA a certificate this agent asked for (1.0.169): its serial looked up in
     the CA's database first - a request the agent submitted (kept since 1.0.168), or one asked
     for as this server's computer account (LocalSystem: DOMAIN\\HOST$); any other is refused."""
@@ -2091,7 +2318,7 @@ def adcs_revoke(A, ca, args, timeout, account=''):
     if reason not in ADCS_REVOKE_REASONS:
         raise A.Refused('%r is not a reason the agent revokes for (%s)' % (
             args.get('reason'), ', '.join(str(r) for r in ADCS_REVOKE_REASONS)))
-    got = adcs_run(A, {'action': 'certof', 'ca': ca, 'serial': serial}, timeout, account)
+    got = adcs_run(A, {'action': 'certof', 'ca': ca, 'serial': serial}, timeout, account, via)
     who_am = account or 'this server\'s LocalSystem'
     if got.get('error'):
         if adcs_code(got.get('code')) == '0x80070005':
@@ -2116,7 +2343,7 @@ def adcs_revoke(A, ca, args, timeout, account=''):
                                      'req_id': str(rid), 'serial': serial},
                 'said': 'the certificate %s is revoked at the CA %s already' % (serial, ca)}
     done = adcs_run(A, {'action': 'revoke', 'ca': ca, 'serial': serial, 'reason': reason},
-                    timeout, account)
+                    timeout, account, via)
     if done.get('error'):
         if adcs_code(done.get('code')) == '0x80070005':
             raise A.Refused('the CA %s did not let the agent revoke %s: %s is no '

@@ -146,6 +146,7 @@ class FakeCA(object):
         self.requester = 'EXAMPLE\\WIN1$'
         self.as_calls = []              # (account, task, action) run as an account (1.0.186)
         self.broken = set()             # accounts whose task never answers
+        self.svc_account = None         # the helper service's account (1.0.189)
 
     def __call__(self, script, env, timeout=300):
         self.account = None
@@ -164,7 +165,12 @@ class FakeCA(object):
         else:
             assert script == W.ADCS_PS, 'a script that is not the fixed one'
             path = env['ACME_WIN_IN']
-            assert os.path.dirname(path) == os.path.join(AG.ROOT_STATE, 'stage'), path
+            if self.svc_account:            # 1.0.189: the helper service, in its own folder
+                assert os.path.dirname(os.path.dirname(path)) == os.path.join(
+                    AG.ROOT_STATE, W.ADCS_AS_DIR), path
+                self.account = self.svc_account
+            else:
+                assert os.path.dirname(path) == os.path.join(AG.ROOT_STATE, 'stage'), path
             with open(path) as fh:
                 v = json.load(fh)
         self.calls.append(v)
@@ -780,9 +786,104 @@ class AsAccount(Base):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             W.adcs_account_cli(AG, ['list'])
-        self.assertEqual(buf.getvalue().strip(), self.ACCT)
+        self.assertEqual(buf.getvalue().strip(), '%s   (scheduled task)' % self.ACCT)
         with self.assertRaises(SystemExit):
             W.adcs_account_cli(AG, ['set', 'svc'])
+
+
+class AsAccountService(AsAccount):
+    """1.0.189: the same account asked through a helper service (instead of a scheduled task);
+    the task stays the default."""
+
+    def setUp(self):
+        super().setUp()
+        import threading
+        self.ca.svc_account = self.ACCT
+        W._as_list_save(AG, [{'name': self.ACCT, 'task': True, 'service': True}])
+        self.stop = threading.Event()
+        self.th = threading.Thread(target=W.adcs_svc_loop, args=(AG, self.made, self.stop),
+                                   daemon=True)
+        self.th.start()
+
+    def tearDown(self):
+        self.stop.set()
+        self.th.join(5)
+        super().tearDown()
+
+    def svc(self, **cfg):
+        return source(self.ctx, account=self.ACCT, account_via='service', **cfg)
+
+    def test_issued_by_the_service(self):
+        self.pol_text = 'allow adcs "%s" template=WebServer as=%s\n' % (CA, self.ACCT)
+        got = self.svc().issue(new_req())
+        self.assertIn('BEGIN CERTIFICATE', got.cert_pem)
+        self.assertEqual(self.ca.as_calls, [], 'no scheduled task was started')
+        self.assertEqual(self.ctx.jobs[-1][1]['via'], 'service')
+        self.assertEqual(sorted(os.listdir(self.made)), [])
+        # the default is the task, as before: no `via` sent
+        source(self.ctx, account=self.ACCT).issue(new_req())
+        self.assertNotIn('via', self.ctx.jobs[-1][1])
+        self.assertEqual([a for _, _, a in self.ca.as_calls], ['submit'])
+
+    def test_issue_and_revoke_as_the_account(self):
+        self.pol_text = 'allow adcs "%s" template=Approve issue=yes as=%s\n' % (CA, self.ACCT)
+        src = self.svc(template='Approve', ca_issue='agent')
+        got = src.issue(new_req())
+        serial = SC_.serial_hex(got.cert_pem).lower()
+        self.assertEqual(self.ca.by_serial[serial]['requester'], self.ACCT)
+        src.revoke(got.cert_pem, 'superseded')
+        self.assertEqual(self.ca.by_serial[serial]['revoked'], 4)
+        self.assertEqual(self.ca.as_calls, [])
+
+    def test_no_service_set_up(self):
+        W._as_list_save(AG, [{'name': self.ACCT, 'task': True, 'service': False}])
+        self.pol_text = 'allow adcs "%s" template=WebServer as=%s\n' % (CA, self.ACCT)
+        with self.assertRaises(PluginError) as e:
+            self.svc().issue(new_req())
+        self.assertIn('--service', str(e.exception))
+        self.assertEqual(self.ca.calls, [])
+
+    def test_service_that_does_not_answer(self):
+        self.stop.set()
+        self.th.join(5)
+        self.pol_text = 'allow adcs "%s" template=WebServer as=%s\n' % (CA, self.ACCT)
+        with self.assertRaises(PluginError) as e:
+            self.svc(timeout=2).issue(new_req())
+        self.assertIn('did not answer', str(e.exception))
+        self.assertEqual(sorted(os.listdir(self.made)), [], 'nothing is left in its folder')
+
+    def test_an_older_agent_is_not_trusted(self):
+        self.pol_text = 'allow adcs "%s" template=WebServer as=%s\n' % (CA, self.ACCT)
+        real = W.adcs
+
+        def old(A_, pol, args):
+            got = real(A_, pol, dict(args, via='task'))
+            got['adcs'].pop('via', None)
+            return got
+        W.adcs = old
+        try:
+            with self.assertRaises(PluginError) as e:
+                self.svc().issue(new_req())
+        finally:
+            W.adcs = real
+        self.assertIn('older than 1.0.189', str(e.exception))
+
+    def test_bad_via(self):
+        self.assertIn('task or service', AG_call(self, {'action': 'ping', 'ca': CA,
+                                                        'as': self.ACCT, 'via': 'x;y'}))
+
+    def test_list_says_how(self):
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            W.adcs_account_cli(AG, ['list'])
+        self.assertIn('scheduled task, helper service %s' % W.adcs_svc_name(self.ACCT),
+                      buf.getvalue())
+
+    # the task's own cases do not apply to the service
+    test_issued_as_the_account = test_task_that_does_not_answer = None
+    test_list_of_accounts = None
 
 
 class Linux(unittest.TestCase):
@@ -990,7 +1091,7 @@ class NoSecrets(unittest.TestCase):
                           if f.get('type') in ('secret', 'pem', 'sshkey') or f.get('secret')])
         keys = {f['key'] for f in MA.MsAdcsAgentIssuer.fields}
         self.assertEqual(keys, {'agent', 'ca_kind', 'ca', 'template', 'key_kinds', 'san_attr',
-                                'ca_issue', 'account', 'timeout'})
+                                'ca_issue', 'account', 'account_via', 'timeout'})
 
     def test_job_holds_no_key(self):
         ctx = Ctx(AG)

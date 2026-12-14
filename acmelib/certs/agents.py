@@ -1742,7 +1742,7 @@ def clean_adcs(a):
     the certificate and its chain as base64 (DER, PKCS#7), the lists cut to size."""
     out = {}
     for k, n in (('action', 20), ('ca', 400), ('template', 64), ('state', 30), ('code', 12),
-                 ('said', 600), ('as', 130)):
+                 ('said', 600), ('as', 130), ('via', 10)):
         if a.get(k) is not None:
             out[k] = _txt(a[k], n)
     if re.fullmatch(r'[0-9]{1,10}', str(a.get('req_id') or '')):

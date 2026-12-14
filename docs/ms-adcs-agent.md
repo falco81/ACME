@@ -261,7 +261,26 @@ acme-agent allow adcs "ca01.example.local\Example Issuing CA" template=acmeWebSe
   computer account can then lose them.
 - The agent revokes only certificates it asked for: its own request ids, or a requester that is
   the computer account or the account it runs as.
-- `acme-agent adcs-account list`, `acme-agent adcs-account remove EXAMPLE\svc-acme-enroll`;
+- **A scheduled task or a helper service** (1.0.189): the source's *Run as the account by*
+  chooses. *A scheduled task* (the default, as in 1.0.186) is started for each request. *A
+  helper service of the agent* runs all the time as the account and is started again by
+  Windows if it stops - set it up with `--service`:
+
+  ```bat
+  acme-agent adcs-account set EXAMPLE\gmsa-acme$ --service
+  ```
+
+  It makes the service `acme-agent-ca-…` (*acme-agent CA (EXAMPLE\gmsa-acme$)*), gives the
+  account *Log on as a service* and starts it. It does nothing but answer what the agent's root
+  side puts in the account's folder (the CA asked, issued, revoked) - it reaches no file, key or
+  service of the server. Both can be set up for one account; `adcs-account list` says which.
+- **Nothing is made until you ask**: an agent installed or upgraded has no task and no helper
+  service; they exist only after `adcs-account set` on the server that asks the CA. An upgrade
+  stops and starts the helper services there are; an uninstall takes them away.
+- **Any member server of the domain**: the CA is reached over the network (DCOM, Kerberos as the
+  account) - the agent does not have to run on the CA's own server.
+- `acme-agent adcs-account list`, `acme-agent adcs-account remove EXAMPLE\svc-acme-enroll`
+  (`--service`: only its helper service);
   `acme-agent deny adcs "HOST\CA Name" as=EXAMPLE\svc-acme-enroll` takes it off the CA's line.
 - A password changed in the domain: run `adcs-account set` again. A task that does not answer
   (wrong or expired password, no batch logon) is said in the job with its last result.
