@@ -113,7 +113,9 @@ class MsAdcsAgentIssuer(Issuer):
                    'Manage Certificates are given to that account alone. Set it up on the agent\'s '
                    'server once (an elevated prompt): acme-agent adcs-account set DOMAIN\\user - '
                    'its password stays with Windows (a gMSA, DOMAIN\\name$, has none) and acme '
-                   'never sees it; the policy allows it with as=DOMAIN\\user on the CA\'s line.'),
+                   'never sees it; the policy allows it with as=DOMAIN\\user on the CA\'s line. '
+                   'A CA outside the domain: the agent runs on the CA\'s own server and the '
+                   'account is a local one of it (CA2\\user, no gMSA there).'),
         field('account_via', 'Run as the account by', 'select', default='task', wide=True,
               options=[['task', 'a scheduled task (as before)'],
                        ['service', 'a helper service of the agent']],

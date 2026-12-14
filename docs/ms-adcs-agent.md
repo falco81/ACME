@@ -287,6 +287,14 @@ acme-agent allow adcs "ca01.example.local\Example Issuing CA" template=acmeWebSe
 - Needs acme-agent 1.0.186 or later. An older agent would ignore the account, so acme refuses
   its answer (*older than 1.0.186: update it*).
 
+- The policy designer of the target (What the deployments need) shows the `as=` line and,
+  beside it, the one-off `acme-agent adcs-account set ACCOUNT [--service]` to run on the
+  agent's server, each with a Copy button (1.0.190).
+- A standalone CA outside the domain: the agent runs on the CA's own server and the account
+  is a local one of it (`CA2\user`) - a task or a helper service as above, no gMSA (that
+  needs a domain). It needs Request Certificates on the CA, and Issue and Manage
+  Certificates for `issue=yes`.
+
 ## In acme's other places
 
 - **What happens** (the run plan) of a certificate of this source shows *Sends a signed

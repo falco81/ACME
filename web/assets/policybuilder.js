@@ -1765,6 +1765,21 @@ function build(row, d, opts) {
         refs.needs.push({it: it, r: r, mk: mk, b: b, why: why});
         c.appendChild(r);
       });
+      /* 1.0.190: what is run once on the server beside the policy (not a line of it) - the
+         account a CA is asked as, its task or helper service */
+      if (arr(dep.setup).length) {
+        var su = el('div', 'pb-dep-setup');
+        su.appendChild(el('span', 'pb-k', 'Also once on the server (an elevated prompt) - not a policy line'));
+        arr(dep.setup).forEach(function (cmd) {
+          var line = el('div', 'pb-dep-setup-l');
+          line.appendChild(mono(cmd));
+          var cp = cmdButton('Copy', 'copy', 'small ghost');
+          cp.onclick = function () { try { navigator.clipboard.writeText(cmd); toast(tr('Copied'), 'good'); } catch (e) { /* ignore */ } };
+          line.appendChild(cp);
+          su.appendChild(line);
+        });
+        c.appendChild(su);
+      }
       s.body.appendChild(c);
     });
     return s.node;

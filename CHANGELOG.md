@@ -4,7 +4,15 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.190 - not released
+## 1.0.190 - 2026-12-14
+
+- Agents: the policy designer's "What the deployments need" card shows, beside the
+  `allow adcs … as=ACCOUNT` line of a source asked as an account, the one-off command for
+  the agent's server - `acme-agent adcs-account set ACCOUNT` (with `--service` when the
+  source runs it by the helper service) - with a Copy button. It is not a policy line.
+- Microsoft AD CS via acme-agent: the account help says a CA outside the domain takes a
+  local account of the CA's own server (`CA2\user`).
+
 
 ## 1.0.189 - 2026-12-14
 

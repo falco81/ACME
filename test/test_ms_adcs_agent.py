@@ -1157,6 +1157,26 @@ class FromAcme(unittest.TestCase):
         AG.policy_load = self._pl
         G.call = self._call
 
+    def test_policy_card_says_the_account_setup(self):
+        # 1.0.190: the source asking as an account - its as= line, and the command run once on
+        # the server beside it (not a policy line)
+        from acmelib.certs import agent_policy as AP, api as A, store as S
+        A.family_save(self.st, 'issuer', {'name': 'corp-as', 'kind': 'ms_adcs_agent', 'config': {
+            'agent': 'win1', 'ca': CA, 'template': 'WebServer', 'account': 'EXAMPLE\\gmsa-acme$',
+            'account_via': 'service'}, 'enabled': 1}, 'tester')
+        try:
+            got = {n['source']: n for n in AP.source_needs(self.st, S.plugin_row(self.st,
+                                                                                 'target', 'win1'))}
+            one = got['corp-as']
+            self.assertEqual(one['setup'], ['acme-agent adcs-account set EXAMPLE\\gmsa-acme$ '
+                                            '--service'])
+            self.assertIn('as=EXAMPLE\\gmsa-acme$', one['items'][0]['allow'])
+            self.assertEqual(one['items'][0]['as'], 'EXAMPLE\\gmsa-acme$')
+            self.assertNotIn('setup', got['corp-ca'], 'no account: nothing to set up')
+            self.assertNotIn('as=', got['corp-ca']['items'][0]['allow'])
+        finally:
+            self.st.db.run("DELETE FROM cert_issuers WHERE name = 'corp-as'")
+
     def test_api_route(self):
         from acmelib.certs import api_agents
 

@@ -83331,6 +83331,14 @@
   "z_4530": {
    "source": "Only with an account above. A scheduled task is started for each request; a helper service runs all the time as the account, started again by Windows if it stops (Log on as a service). Set up on the agent's server: acme-agent adcs-account set DOMAIN\\user - with --service for the helper service. Nothing is made on the server until that is run.",
    "text": "Jen s účtem výše. Naplánovaná úloha se spouští pro každou žádost; pomocná služba běží stále jako ten účet a Windows ji po zastavení znovu spustí (právo Log on as a service). Nastavení na serveru agenta: acme-agent adcs-account set DOMÉNA\\uživatel – s --service pro pomocnou službu. Dokud se to nespustí, na serveru se nic nevytvoří."
+  },
+  "z_4531": {
+   "source": "Also once on the server (an elevated prompt) - not a policy line",
+   "text": "Navíc jednou na serveru (v příkazovém řádku jako správce) – není to řádek politiky"
+  },
+  "z_4532": {
+   "source": "Empty (as before): the agent asks the CA as this server's computer account (LocalSystem: DOMAIN\\HOST$) - the template's Security gives it Read and Enroll. An account here: the agent asks as it - requests, issuing what the CA holds and revoking - so the template, autoenrollment and the CA's Issue and Manage Certificates are given to that account alone. Set it up on the agent's server once (an elevated prompt): acme-agent adcs-account set DOMAIN\\user - its password stays with Windows (a gMSA, DOMAIN\\name$, has none) and acme never sees it; the policy allows it with as=DOMAIN\\user on the CA's line. A CA outside the domain: the agent runs on the CA's own server and the account is a local one of it (CA2\\user, no gMSA there).",
+   "text": "Prázdné (jako dosud): agent žádá CA jako účet počítače tohoto serveru (LocalSystem: DOMÉNA\\SERVER$) – v zabezpečení šablony má Read a Enroll. Vyplněný účet: agent žádá jako on – žádosti, vydání čekajících žádostí i odvolání – takže práva na šabloně, autoenrollment i Issue and Manage Certificates na CA dostane jen tento účet. Na serveru agenta ho jednou nastavíte (v příkazovém řádku jako správce): acme-agent adcs-account set DOMÉNA\\uživatel – heslo zůstává ve Windows (gMSA, DOMÉNA\\jméno$, žádné nemá) a acme ho nikdy nevidí; politika ho povolí pomocí as=DOMÉNA\\uživatel na řádku CA. CA mimo doménu: agent běží přímo na serveru CA a účet je jeho místní účet (CA2\\uživatel, gMSA tam nejde)."
   }
  },
  "patterns": {
