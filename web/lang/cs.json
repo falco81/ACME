@@ -83295,6 +83295,26 @@
   "z_4521": {
    "source": "DOMAIN\\svc-acme-enroll or DOMAIN\\gmsa-acme$ - empty: the computer account",
    "text": "DOMÉNA\\svc-acme-enroll nebo DOMÉNA\\gmsa-acme$ – prázdné: účet počítače"
+  },
+  "z_4522": {
+   "source": "Find a name, a person, a team",
+   "text": "Najít jméno, osobu, tým"
+  },
+  "z_4523": {
+   "source": "Another filter or other words.",
+   "text": "Zkuste jiný filtr nebo jiná slova."
+  },
+  "z_4524": {
+   "source": "Yesterday",
+   "text": "Včera"
+  },
+  "z_4525": {
+   "source": "This week",
+   "text": "Tento týden"
+  },
+  "z_4526": {
+   "source": "Not deleted",
+   "text": "Nesmazané"
   }
  },
  "patterns": {
@@ -115893,6 +115913,14 @@
   "pz_1613": {
    "source": "the account {0} is not set up on this agent - in an elevated prompt: acme-agent adcs-account set {1}",
    "text": "účet {0} není na tomto agentovi nastavený – v příkazovém řádku jako správce: acme-agent adcs-account set {1}"
+  },
+  "pz_1614": {
+   "source": "Show {0} more",
+   "text": "Zobrazit dalších {0}"
+  },
+  "pz_1615": {
+   "source": "The newest {0} of {1} are listed here.",
+   "text": "Zobrazeno je nejnovějších {0} z {1}."
   }
  },
  "rich": {

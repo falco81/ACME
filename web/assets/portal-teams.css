@@ -722,3 +722,22 @@ body.pw-on .wrap.portal{max-width:1400px}
 .pw-tool-s{font-size:13px;color:var(--tx-dim);line-height:1.45}
 .pw-tool-go{flex:none;color:var(--tx-mut);transition:transform .15s,color .15s}
 .pw-tool:hover .pw-tool-go{transform:translateX(3px);color:var(--t)}
+/* the page's own scrollbar (1.0.188): thin, in the page's colours, its track invisible */
+#portal{scrollbar-width:thin;scrollbar-color:rgba(139,148,163,.35) transparent}
+#portal::-webkit-scrollbar{width:10px}
+#portal::-webkit-scrollbar-track{background:transparent}
+#portal::-webkit-scrollbar-thumb{background:rgba(139,148,163,.28);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+#portal::-webkit-scrollbar-thumb:hover{background:rgba(139,148,163,.5);background-clip:padding-box}
+/* the history of requests as a browser (1.0.188) */
+.pw-hist-bar{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin-bottom:4px}
+.pw-hist-bar .pw-search{max-width:340px}
+.pw-hist-n{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(139,148,163,.16);color:var(--tx-dim);font-variant-numeric:tabular-nums}
+.pw-pill.on .pw-hist-n{background:rgba(88,166,255,.22);color:var(--tx)}
+.pw-hist-list{display:flex;flex-direction:column;gap:8px}
+.pw-hist-day{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--tx-mut)}
+.pw-hist-day::after{content:'';flex:1;height:1px;background:var(--line)}
+.pw-hist-list > .pw-hist-day:first-child{margin-top:2px}
+.pw-hist-more{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px}
+.pw-hist-more:empty{display:none}
+.pw-hist-cap{text-align:center;margin:2px 0 0}
+@media (max-width:640px){.pw-hist-bar .pw-search{max-width:none;flex-basis:100%}}

@@ -4,7 +4,12 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.188 - not released
+## 1.0.188 - 2026-12-14
+
+- The portal's *History of requests* as a browser: filters with their counts (all, not deleted,
+  failed, deleted), a search once there are more than 10, the days as headings and 10 at a time
+  with *Show more* - a long history no longer makes the page a long scroll. The portal's own
+  scrollbar is thin and in the page's colours.
 
 ## 1.0.187 - 2026-12-14
 

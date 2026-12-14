@@ -1109,7 +1109,7 @@ function viewInbox(main) {
     var rows = arr(d && d.rows);
     if (rows.length) cardRight(hist, noI18n(el('span', 'pw-badge', String(d.total || rows.length))));
     if (!rows.length) { hl.appendChild(emptyState('history', 'No request yet', 'What is asked for on the portal - yours and your team\u2019s - is listed here, with its jobs and their log.')); return; }
-    rows.forEach(function (r) { hl.appendChild(historyRow(r)); });
+    historyBrowser(hl, rows, d.total || rows.length);
     /* everything else the team did - its whole log (1.0.170) */
     var av = VIEWS.filter(function (x) { return x.id === 'activity'; })[0];
     if (av && av.may()) {
@@ -1138,6 +1138,80 @@ function viewInbox(main) {
     arr(d.asked_actions).forEach(function (a) { ml.appendChild(actionCard(a, false)); });
     explainWhatWasDrawn(main);
   });
+}
+/* the history as a browser (1.0.188): a search, filters with their counts, days as headings and
+   10 at a time - a long history no longer makes the page a long scroll */
+var HIST_STEP = 10;
+function histDate(v) {
+  if (v === null || v === undefined || v === '') return null;
+  var n = Number(v);
+  var d = isFinite(n) && String(v).trim() !== '' ? new Date(n < 1e12 ? n * 1000 : n) : new Date(String(v).replace(' ', 'T'));
+  return isNaN(d.getTime()) ? null : d;
+}
+function histDay(d) {
+  if (!d) return 'Earlier';
+  var t = new Date(); t.setHours(0, 0, 0, 0);
+  var x = new Date(d.getTime()); x.setHours(0, 0, 0, 0);
+  var diff = Math.round((t - x) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  if (diff < 7) return 'This week';
+  return 'older';
+}
+function histFailed(r) { var j = arr(r.jobs)[0]; return !!(j && !j.ok && j.state !== 'running' && j.state !== 'queued'); }
+function historyBrowser(box, rows, total) {
+  var F = {q: '', kind: 'all', shown: HIST_STEP};
+  var kinds = {
+    all: function () { return true; },
+    live: function (r) { return !r.gone; },
+    failed: histFailed,
+    gone: function (r) { return !!r.gone; }
+  };
+  var bar = el('div', 'pw-hist-bar');
+  var count = function (k) { return rows.filter(kinds[k]).length; };
+  var pl = pills([['all', 'All'], ['live', 'Not deleted', 'ok'], ['failed', 'Failed', 'crit'], ['gone', 'Deleted', 'dim']]
+    .filter(function (p) { return p[0] === 'all' || count(p[0]); }), 'all', function (k) { F.kind = k; F.shown = HIST_STEP; draw(); });
+  Array.prototype.forEach.call(pl.children, function (b, i) {
+    var k = ['all', 'live', 'failed', 'gone'].filter(function (x) { return x === 'all' || count(x); })[i];
+    b.appendChild(noI18n(el('span', 'pw-hist-n', String(count(k)))));
+  });
+  bar.appendChild(pl);
+  if (rows.length > HIST_STEP) bar.appendChild(searchBox('', 'Find a name, a person, a team', function (q) { F.q = q.toLowerCase(); F.shown = HIST_STEP; draw(); }));
+  box.appendChild(bar);
+  var list = el('div', 'pw-hist-list');
+  box.appendChild(list);
+  var more = el('div', 'pw-hist-more');
+  box.appendChild(more);
+  if (total > rows.length) box.appendChild(el('p', 'muted small pw-hist-cap', 'The newest ' + rows.length + ' of ' + total + ' are listed here.'));
+  function match(r) {
+    if (!F.q) return true;
+    return [r.name, r.owner, r.profile, r.asked_by, r.deleted_by].concat(arr(r.names)).join(' ').toLowerCase().indexOf(F.q) >= 0;
+  }
+  function draw() {
+    clear(list); clear(more);
+    var got = rows.filter(function (r) { return kinds[F.kind](r) && match(r); });
+    if (!got.length) { list.appendChild(emptyState('search', 'Nothing matches', 'Another filter or other words.')); return; }
+    var last = null;
+    got.slice(0, F.shown).forEach(function (r) {
+      var d = histDate(r.at), day = histDay(d);
+      var head = day === 'older' && d ? d.toLocaleDateString(document.documentElement.lang || undefined, {day: 'numeric', month: 'long', year: 'numeric'}) : day;
+      if (head !== last) {
+        var h = el('div', 'pw-hist-day');
+        h.appendChild(day === 'older' ? noI18n(el('span', '', head)) : el('span', '', head));
+        list.appendChild(h);
+        last = head;
+      }
+      list.appendChild(historyRow(r));
+    });
+    var left = got.length - F.shown;
+    if (left > 0) {
+      var b = cmdButton('Show ' + Math.min(left, HIST_STEP) + ' more', 'unfold', 'small');
+      b.onclick = function () { F.shown += HIST_STEP; draw(); };
+      more.appendChild(b);
+      more.appendChild(noI18n(el('span', 'muted small', Math.min(F.shown, got.length) + ' / ' + got.length)));
+    }
+  }
+  draw();
 }
 var JOB_KIND = {issue: 'issued', renew: 'renewed', revoke: 'revoked', deploy: 'deployed', 'delete': 'deleted'};
 function historyRow(r) {
