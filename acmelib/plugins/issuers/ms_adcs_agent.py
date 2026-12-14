@@ -104,7 +104,7 @@ class MsAdcsAgentIssuer(Issuer):
                    'a certificate manager of the CA (on the CA\'s own server: its '
                    'Administrators are). acme\'s own approval (the request profile, the team) '
                    'comes first.'),
-        field('account', 'Asked as the account', 'text', default='',
+        field('account', 'Asked as the account', 'text', default='', wide=True,
               placeholder='DOMAIN\\svc-acme-enroll or DOMAIN\\gmsa-acme$',
               help='Empty (as before): the agent asks the CA as this server\'s computer account '
                    '(LocalSystem: DOMAIN\\HOST$) - the template\'s Security gives it Read and '

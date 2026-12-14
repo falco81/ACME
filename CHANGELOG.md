@@ -4,7 +4,9 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.187 - not released
+## 1.0.187 - 2026-12-14
+
+- The source's *Asked as the account* field spans the whole form, as the fields around it.
 
 ## 1.0.186 - 2026-12-14
 
