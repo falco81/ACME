@@ -4,7 +4,15 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.186 - not released
+## 1.0.186 - 2026-12-14
+
+- AD CS through acme-agent: a source can ask the CA as an account of your choice - a domain
+  service account or a gMSA - instead of the server's computer account (**Asked as the
+  account**). On the server: `acme-agent adcs-account set DOMAIN\user` (a scheduled task run as
+  it; its password stays with Windows, a gMSA has none) and `as=DOMAIN\user` on the CA's
+  policy line. Requests, issuing held requests and revoking all run as it, so an enterprise
+  CA's template rights and autoenrollment go to that account alone. Empty: as before. The
+  policy designer, the plan and the agent's policy view know `as=` (docs/ms-adcs-agent.md).
 
 ## 1.0.185 - 2026-12-13
 

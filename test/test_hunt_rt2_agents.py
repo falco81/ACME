@@ -258,6 +258,8 @@ allow discover
 allow adcs "ca01.example.local\\Example CA" template=WebServer,Web2
 allow adcs "ca02.example.local\\Other" template=*
 allow adcs "ca03.example.local\\Third CA" template="Web Server (v2),Other"
+allow adcs "ca04.example.local\\Fourth" template=- issue=yes as=EXAMPLE\\svc-enroll,EXAMPLE\\gmsa-acme$
+allow adcs "ca05.example.local\\Fifth" template=WebServer as="EXAMPLE\\acme enroll"
 allow adcs-read
 limit files 30
 limit size 2048""" % ('c' * 64, 'd' * 64)
@@ -288,6 +290,11 @@ class DesignerRoundTrip(unittest.TestCase):
             self.assertEqual(g['text'], c['want'])
         self.assertIn('allow adcs "ca03.example.local\\Third CA" template="Web Server (v2),Other"',
                       got[1]['pol'])
+        # 1.0.186: the accounts a CA is asked as (as=), quoted when one has a space
+        self.assertIn('allow adcs "ca04.example.local\\Fourth" template=- issue=yes '
+                      'as=EXAMPLE\\svc-enroll,EXAMPLE\\gmsa-acme$', got[1]['pol'])
+        self.assertIn('allow adcs "ca05.example.local\\Fifth" template=WebServer '
+                      'as="EXAMPLE\\acme enroll"', got[1]['pol'])
 
 
 if __name__ == '__main__':

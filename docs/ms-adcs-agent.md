@@ -222,6 +222,52 @@ keeps the request in acme until it is approved, and only then does the agent sub
   (*Request Certificates*).
 - `acme-agent deny adcs "HOST\CA Name" issue=yes` takes it away again (the line stays).
 
+## Asked as an account of your choice (1.0.186)
+
+By default the agent asks the CA as **this server's computer account**: its root side runs as
+LocalSystem, which the domain sees as `EXAMPLE\WIN1$` (Kerberos). That account then needs
+*Read* and *Enroll* on the template, *Request Certificates* on the CA - and, for the agent
+to issue what the CA holds or to revoke, *Issue and Manage Certificates*.
+
+An enterprise CA decides everything by its templates and their *Security*. To give those rights
+to **one account of yours** instead of the computer account - a service account or a gMSA,
+used by nothing else, with autoenrollment and template rights of its own - set the source's
+**Asked as the account** (`EXAMPLE\svc-acme-enroll`, or a gMSA `EXAMPLE\gmsa-acme$`).
+
+On the agent's server, once (an elevated prompt):
+
+```bat
+acme-agent adcs-account set EXAMPLE\svc-acme-enroll
+acme-agent allow adcs "ca01.example.local\Example Issuing CA" template=acmeWebServer as=EXAMPLE\svc-acme-enroll
+```
+
+- `adcs-account set` asks for the password twice and registers a scheduled task
+  (`\acme-agent\adcs-…`) run as that account. **Windows Task Scheduler keeps the password**;
+  acme and the agent's files never hold it. A gMSA (its name ends in `$`) has no password: the
+  server must be allowed to use it (`PrincipalsAllowedToRetrieveManagedPassword`,
+  `Install-ADServiceAccount gmsa-acme`).
+- The account needs **Log on as a batch job** on the server (Task Scheduler grants it when the
+  task is registered with its password; a domain policy that sets that right must list it).
+- Every request, issue and revoke of that source then runs as the account: the agent writes the
+  values into the account's own folder (SYSTEM, Administrators and the account only), starts its
+  task and reads its answer. Nothing else of the agent runs as it.
+- The policy decides which accounts a CA may be asked as: `as=` on the CA's line (several:
+  `as=EXAMPLE\a,EXAMPLE\gmsa$`). A source asking as an account the line does not list is
+  refused with the line that allows it. Without `as=` only the computer account is used, as
+  before.
+- Give the account on the CA what the computer account had: *Read* + *Enroll* (and
+  *Autoenroll* if you want it) on the template, *Request Certificates* on the CA, and *Issue and
+  Manage Certificates* where the agent issues held requests (`issue=yes`) or revokes. The
+  computer account can then lose them.
+- The agent revokes only certificates it asked for: its own request ids, or a requester that is
+  the computer account or the account it runs as.
+- `acme-agent adcs-account list`, `acme-agent adcs-account remove EXAMPLE\svc-acme-enroll`;
+  `acme-agent deny adcs "HOST\CA Name" as=EXAMPLE\svc-acme-enroll` takes it off the CA's line.
+- A password changed in the domain: run `adcs-account set` again. A task that does not answer
+  (wrong or expired password, no batch logon) is said in the job with its last result.
+- Needs acme-agent 1.0.186 or later. An older agent would ignore the account, so acme refuses
+  its answer (*older than 1.0.186: update it*).
+
 ## In acme's other places
 
 - **What happens** (the run plan) of a certificate of this source shows *Sends a signed

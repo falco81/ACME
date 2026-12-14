@@ -104,6 +104,16 @@ class MsAdcsAgentIssuer(Issuer):
                    'a certificate manager of the CA (on the CA\'s own server: its '
                    'Administrators are). acme\'s own approval (the request profile, the team) '
                    'comes first.'),
+        field('account', 'Asked as the account', 'text', default='',
+              placeholder='DOMAIN\\svc-acme-enroll or DOMAIN\\gmsa-acme$',
+              help='Empty (as before): the agent asks the CA as this server\'s computer account '
+                   '(LocalSystem: DOMAIN\\HOST$) - the template\'s Security gives it Read and '
+                   'Enroll. An account here: the agent asks as it - requests, issuing what the CA '
+                   'holds and revoking - so the template, autoenrollment and the CA\'s Issue and '
+                   'Manage Certificates are given to that account alone. Set it up on the agent\'s '
+                   'server once (an elevated prompt): acme-agent adcs-account set DOMAIN\\user - '
+                   'its password stays with Windows (a gMSA, DOMAIN\\name$, has none) and acme '
+                   'never sees it; the policy allows it with as=DOMAIN\\user on the CA\'s line.'),
         field('timeout', 'Timeout (s)', 'number', default=120, advanced=True,
               help='How long the agent waits for the CA.'),
     ]
@@ -165,6 +175,15 @@ class MsAdcsAgentIssuer(Issuer):
                               'name: WebServer)' % t[:80], retry=False)
         return t
 
+    def _account(self):
+        """The account the CA is asked as (1.0.186), '' = the computer account."""
+        t = str(self.config.get('account') or '').strip()
+        if t and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,62}\\[A-Za-z0-9][A-Za-z0-9 ._-]'
+                                  r'{0,62}\$?', t):
+            raise PluginError('"Asked as the account" is DOMAIN\\name (a gMSA: DOMAIN\\name$), '
+                              'not %r' % t[:80], retry=False)
+        return t
+
     def _timeout(self):
         try:
             return max(10, min(int(self.c('timeout') or 120), 600))
@@ -181,12 +200,20 @@ class MsAdcsAgentIssuer(Issuer):
             raise PluginError('this acme cannot reach agents', retry=False)
         name = self._agent()
         args = dict(args, timeout=self._timeout())
+        acct = self._account()
+        if acct and args.get('action') != 'cas':
+            args['as'] = acct                               # 1.0.186: asked as that account
         got = call('adcs', args, timeout=self._timeout() + 60, target=name)
         if not got.get('ok'):
             said = got.get('said') or 'the agent refused'
             allow = [n.get('allow') for n in got.get('needs') or [] if n.get('allow')]
             if allow:
                 said += ' - allow it on %s (an elevated prompt): %s' % (name, '; '.join(allow))
+            elif acct and 'is not set up on this agent' in said:
+                said += ' (an elevated prompt on %s)' % name
+            elif acct and ("'as'" in said or 'as=' in said and 'unknown' in said):
+                said += ' - the agent of %s is older than 1.0.186, which asks as an account: ' \
+                        'update it' % name
             elif 'not an operation' in said:
                 said += ' - the agent of %s is older than 1.0.125: update it' % name
             elif ('not an action of adcs' in said or "'-' is not the name of a template" in said) \
@@ -198,6 +225,10 @@ class MsAdcsAgentIssuer(Issuer):
         if not isinstance(a, dict):
             raise PluginError('the agent of %s did not answer about the CA (an agent older '
                               'than 1.0.125?)' % name, retry=False)
+        if acct and args.get('action') != 'cas' and str(a.get('as') or '').lower() != \
+                acct.lower():
+            raise PluginError('the agent of %s did not ask the CA as %s - it is older than '
+                              '1.0.186: update it' % (name, acct), retry=False)
         return a
 
     def test(self):

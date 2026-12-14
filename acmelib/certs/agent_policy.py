@@ -484,15 +484,17 @@ def source_needs(store, row):
         if str(cfg.get('agent') or '') != row['name'] or not cfg.get('ca'):
             continue
         issue = str(cfg.get('ca_issue') or '') == 'agent'      # 1.0.168
+        acct = str(cfg.get('account') or '').strip()             # 1.0.186
+        more = {'as': acct} if acct else {}
         if str(cfg.get('ca_kind') or '') == 'standalone':
             # no template (1.0.165): a standalone CA, the policy's template=-
             out.append({'id': 'source:%s' % r['name'], 'cert': 'the source %s' % r['name'],
                         'enabled': r.get('enabled') is None or bool(int(r.get('enabled') or 0)),
                         'source': r['name'], 'items': [{
                             'kind': 'adcs', 'ca': str(cfg['ca']), 'template': wc.ADCS_NONE,
-                            **({'issue': True} if issue else {}),
+                            **({'issue': True} if issue else {}), **more,
                             'allow': wc.allow_adcs_words(str(cfg['ca']), [wc.ADCS_NONE],
-                                                         issue)}]})
+                                                         issue, [acct] if acct else None)}]})
             continue
         tpls = [str(cfg.get('template') or '')]
         for c in store.db.rows('SELECT profile FROM certs WHERE issuer = ?', (r['name'],))[:500]:
@@ -502,8 +504,9 @@ def source_needs(store, row):
         items = []
         for t in [x for x in tpls if x][:32]:
             items.append(dict({'kind': 'adcs', 'ca': str(cfg['ca']), 'template': t,
-                               'allow': wc.allow_adcs_words(str(cfg['ca']), [t], issue)},
-                              **({'issue': True} if issue else {})))
+                               'allow': wc.allow_adcs_words(str(cfg['ca']), [t], issue,
+                                                            [acct] if acct else None)},
+                              **({'issue': True} if issue else {}), **more))
         out.append({'id': 'source:%s' % r['name'], 'cert': 'the source %s' % r['name'],
                     'enabled': r.get('enabled') is None or bool(int(r.get('enabled') or 0)),
                     'source': r['name'], 'items': items})

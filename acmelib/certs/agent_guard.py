@@ -642,6 +642,8 @@ def policy_items(pol):
             out.append('adcs %s %s' % (a.get('ca'), ','.join(a.get('templates') or [])))
             if a.get('issue'):
                 out.append('adcs %s issue' % a.get('ca'))     # 1.0.168: issued by the agent
+            for who in a.get('accounts') or []:
+                out.append('adcs %s as %s' % (a.get('ca'), who))   # 1.0.186: asked as it
     if pol.get('adcs_read'):
         out.append('adcs-read')
     return sorted(set(out))

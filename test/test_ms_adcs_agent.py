@@ -144,13 +144,29 @@ class FakeCA(object):
         self.no_manager = False         # LocalSystem not a certificate manager (issue refused)
         self.by_serial = {}             # serial (lower hex) -> {rid, requester, revoked} (1.0.169)
         self.requester = 'EXAMPLE\\WIN1$'
+        self.as_calls = []              # (account, task, action) run as an account (1.0.186)
+        self.broken = set()             # accounts whose task never answers
 
     def __call__(self, script, env, timeout=300):
-        assert script == W.ADCS_PS, 'a script that is not the fixed one'
-        path = env['ACME_WIN_IN']
-        assert os.path.dirname(path) == os.path.join(AG.ROOT_STATE, 'stage'), path
-        with open(path) as fh:
-            v = json.load(fh)
+        self.account = None
+        if script == W.ADCS_AS_START:
+            # 1.0.186: root starts the account's task - it runs run.ps1 (ADCS_PS) on in.json
+            with open(env['ACME_WIN_IN']) as fh:
+                st = json.load(fh)
+            if st['account'].lower() in self.broken:
+                return 4, 'ACME-ERROR the task of %s did not answer in 5 s' % st['account']
+            with open(os.path.join(st['dir'], 'run.ps1'), encoding='utf-8-sig') as fh:
+                assert W.ADCS_PS in fh.read(), 'run.ps1 is not ADCS_PS'
+            with open(os.path.join(st['dir'], 'in.json')) as fh:
+                v = json.load(fh)
+            self.account = st['account']
+            self.as_calls.append((st['account'], st['task'], v['action']))
+        else:
+            assert script == W.ADCS_PS, 'a script that is not the fixed one'
+            path = env['ACME_WIN_IN']
+            assert os.path.dirname(path) == os.path.join(AG.ROOT_STATE, 'stage'), path
+            with open(path) as fh:
+                v = json.load(fh)
         self.calls.append(v)
         act = v['action']
         out = {'action': act}
@@ -175,7 +191,8 @@ class FakeCA(object):
             out.update(self._answer(int(v['req_id'])))
         elif act == 'certof':                       # 1.0.169: ICertView by the serial
             one = self.by_serial.get(v['serial'])
-            out.update({'found': bool(one), 'me': ['EXAMPLE\\WIN1$', 'WIN1\\WIN1$']})
+            out.update({'found': bool(one), 'me': ['EXAMPLE\\WIN1$', 'WIN1\\WIN1$'] +
+                        ([self.account] if self.account else ['EXAMPLE\\WIN1$'])})
             if one:
                 out.update({'req_id': one['rid'], 'requester': one['requester'],
                             'disposition': 21 if one['revoked'] else 20})
@@ -213,7 +230,7 @@ class FakeCA(object):
         pem = '-----BEGIN CERTIFICATE-----\n%s\n-----END CERTIFICATE-----\n' % \
             base64.b64encode(leaf).decode()
         self.by_serial.setdefault(SC.serial_hex(pem).lower(), {
-            'rid': rid, 'requester': self.requester, 'revoked': None})
+            'rid': rid, 'requester': self.account or self.requester, 'revoked': None})
         return {'disposition': 3, 'req_id': rid, 'status': '0x00000000',
                 'message': 'Issued', 'cert': base64.b64encode(leaf).decode(),
                 'chain': base64.b64encode(p7_chain(leaf)).decode()}
@@ -631,6 +648,143 @@ class Standalone(Base):
             os.environ.pop('ACME_AGENT_FAKE_WINDOWS', None)
 
 
+class AsAccount(Base):
+    """1.0.186: the CA asked as a chosen domain account (or gMSA) - its scheduled task."""
+    ACCT = 'EXAMPLE\\svc-enroll'
+
+    def setUp(self):
+        super().setUp()
+        self.made = W.adcs_as_dir(AG, self.ACCT)
+        os.makedirs(self.made, exist_ok=True)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(os.path.join(AG.ROOT_STATE, W.ADCS_AS_DIR), ignore_errors=True)
+        super().tearDown()
+
+    def test_policy_line_keeps_the_accounts(self):
+        pol = AG.parse_policy('allow adcs "%s" template=WebServer as=EXAMPLE\\svc-enroll,'
+                              'EXAMPLE\\gmsa-acme$\n' % CA)
+        self.assertEqual(pol['problems'], [])
+        self.assertEqual(pol['adcs'], [{'ca': CA, 'templates': ['WebServer'],
+                                        'accounts': ['EXAMPLE\\svc-enroll',
+                                                     'EXAMPLE\\gmsa-acme$']}])
+        again = AG.parse_policy('\n'.join(AG.policy_lines(pol)))
+        self.assertEqual(again['adcs'], pol['adcs'])
+        # said on two lines: the accounts of both
+        pol = AG.parse_policy('allow adcs "%s" template=WebServer as=EXAMPLE\\a\n'
+                              'allow adcs "%s" template=Other as=EXAMPLE\\b\n' % (CA, CA))
+        self.assertEqual(pol['adcs'][0]['accounts'], ['EXAMPLE\\a', 'EXAMPLE\\b'])
+        for bad in ('as=svc', 'as=EXAMPLE\\', 'as="EXAMPLE\\a;b"', 'as=EX AMPLE\\a'):
+            self.assertTrue(AG.parse_policy('allow adcs "%s" template=X %s' % (CA, bad))[
+                'problems'], bad)
+        # the old lines read as before: no account
+        self.assertNotIn('accounts', AG.parse_policy(POLICY)['adcs'][0])
+
+    def test_issued_as_the_account(self):
+        self.pol_text = 'allow adcs "%s" template=WebServer as=%s\n' % (CA, self.ACCT)
+        got = source(self.ctx, account=self.ACCT).issue(new_req())
+        self.assertIn('BEGIN CERTIFICATE', got.cert_pem)
+        self.assertEqual(self.ca.as_calls, [(self.ACCT, W.adcs_as_task(self.ACCT), 'submit')])
+        self.assertEqual(self.ctx.jobs[-1][1]['as'], self.ACCT)
+        # nothing of the request is left in the account's folder (run.ps1 only)
+        self.assertEqual(sorted(os.listdir(self.made)), ['run.ps1'])
+        # no account: as before - the computer account (LocalSystem), the fixed script
+        self.ca.as_calls[:] = []
+        self.pol_text = POLICY
+        got = source(self.ctx).issue(new_req())
+        self.assertEqual(self.ca.as_calls, [])
+        self.assertNotIn('as', self.ctx.jobs[-1][1])
+
+    def test_account_not_in_the_policy(self):
+        self.pol_text = POLICY
+        with self.assertRaises(PluginError) as e:
+            source(self.ctx, account=self.ACCT).issue(new_req())
+        self.assertIn('as=%s' % self.ACCT, str(e.exception))
+        self.assertIn('template=WebServer,Approve,Denied', str(e.exception))
+        self.assertEqual(self.ca.calls, [], 'the CA was not asked')
+        # another account than the policy's
+        self.pol_text = 'allow adcs "%s" template=WebServer as=EXAMPLE\\other\n' % CA
+        with self.assertRaises(PluginError) as e:
+            source(self.ctx, account=self.ACCT).issue(new_req())
+        self.assertIn('as=EXAMPLE\\other,%s' % self.ACCT, str(e.exception))
+        self.assertEqual(self.ca.calls, [])
+
+    def test_account_not_set_up(self):
+        import shutil
+        shutil.rmtree(self.made)
+        self.pol_text = 'allow adcs "%s" template=WebServer as=%s\n' % (CA, self.ACCT)
+        with self.assertRaises(PluginError) as e:
+            source(self.ctx, account=self.ACCT).issue(new_req())
+        self.assertIn('acme-agent adcs-account set', str(e.exception))
+        self.assertEqual(self.ca.calls, [])
+
+    def test_task_that_does_not_answer(self):
+        self.ca.broken.add(self.ACCT.lower())
+        self.pol_text = 'allow adcs "%s" template=WebServer as=%s\n' % (CA, self.ACCT)
+        with self.assertRaises(PluginError) as e:
+            source(self.ctx, account=self.ACCT).issue(new_req())
+        self.assertIn('did not answer', str(e.exception))
+        self.assertEqual(sorted(os.listdir(self.made)), ['run.ps1'])
+
+    def test_bad_account_never_reaches_the_agent(self):
+        for bad in ('svc', 'EXAMPLE\\a;b', '"EXAMPLE\\a"', 'EXAMPLE\\a\\b', 'EX AMPLE\\a'):
+            with self.assertRaises(PluginError):
+                source(self.ctx, account=bad).issue(new_req())
+        self.assertEqual(self.ctx.jobs, [])
+        self.assertIn('not an account', AG_call(self, {'action': 'submit', 'ca': CA,
+                                                       'template': 'WebServer',
+                                                       'as': 'EXAMPLE\\a;b', 'csr': 'x'}))
+
+    def test_an_older_agent_is_not_trusted(self):
+        # an agent older than 1.0.186 ignored as= and asked as the computer account
+        self.pol_text = 'allow adcs "%s" template=WebServer as=%s\n' % (CA, self.ACCT)
+        real = W.adcs
+        W.adcs = lambda A_, pol, args: W._adcs(A_, pol, dict(args, **{'as': ''}))
+        try:
+            with self.assertRaises(PluginError) as e:
+                source(self.ctx, account=self.ACCT).issue(new_req())
+        finally:
+            W.adcs = real
+        self.assertIn('older than 1.0.186', str(e.exception))
+
+    def test_issue_and_revoke_as_the_account(self):
+        self.pol_text = 'allow adcs "%s" template=Approve issue=yes as=%s\n' % (CA, self.ACCT)
+        src = source(self.ctx, account=self.ACCT, template='Approve', ca_issue='agent')
+        got = src.issue(new_req())
+        self.assertIn('BEGIN CERTIFICATE', got.cert_pem)
+        self.assertEqual([a for _, _, a in self.ca.as_calls], ['submit', 'issue'])
+        serial = SC_.serial_hex(got.cert_pem).lower()
+        self.assertEqual(self.ca.by_serial[serial]['requester'], self.ACCT)
+        src.revoke(got.cert_pem, 'superseded')
+        self.assertEqual(self.ca.by_serial[serial]['revoked'], 4)
+        self.assertEqual([a for _, _, a in self.ca.as_calls][-2:], ['certof', 'revoke'])
+
+    def test_needs_and_words(self):
+        pol = AG.parse_policy(POLICY)
+        need = W.adcs_needs(pol, {'action': 'templates', 'ca': CA, 'as': self.ACCT})
+        self.assertIn('as=%s' % self.ACCT, need[0]['allow'])
+        self.assertEqual(W.adcs_needs(pol, {'action': 'templates', 'ca': CA}), [])
+        self.assertEqual(W.allow_adcs_words(CA, ['-'], True, ['EXAMPLE\\a b']),
+                         'acme-agent allow adcs "%s" template=- issue=yes as="EXAMPLE\\a b"'
+                         % CA)
+
+    def test_list_of_accounts(self):
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            W.adcs_account_cli(AG, ['list'])
+        self.assertIn('computer account', buf.getvalue())
+        W._as_list_save(AG, [self.ACCT])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            W.adcs_account_cli(AG, ['list'])
+        self.assertEqual(buf.getvalue().strip(), self.ACCT)
+        with self.assertRaises(SystemExit):
+            W.adcs_account_cli(AG, ['set', 'svc'])
+
+
 class Linux(unittest.TestCase):
     def test_linux_agent_refuses(self):
         ctx = Ctx(LX)
@@ -836,7 +990,7 @@ class NoSecrets(unittest.TestCase):
                           if f.get('type') in ('secret', 'pem', 'sshkey') or f.get('secret')])
         keys = {f['key'] for f in MA.MsAdcsAgentIssuer.fields}
         self.assertEqual(keys, {'agent', 'ca_kind', 'ca', 'template', 'key_kinds', 'san_attr',
-                                'ca_issue', 'timeout'})
+                                'ca_issue', 'account', 'timeout'})
 
     def test_job_holds_no_key(self):
         ctx = Ctx(AG)

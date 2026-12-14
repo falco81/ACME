@@ -1285,6 +1285,11 @@ def keygen_check(A, pol):
 # its text.
 ADCS_CA_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}\\[^\x00-\x1f\x7f"\\/:*?<>|]{1,128}\Z')
 ADCS_TEMPLATE_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _.()-]{0,63}\Z')
+# 1.0.186: a domain account (or a gMSA, its name ending in $) the CA is asked as - DOMAIN\name
+ADCS_ACCOUNT_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9.-]{0,62}\\[A-Za-z0-9][A-Za-z0-9 ._-]{0,62}'
+                             r'\$?\Z')
+ADCS_AS_DIR = 'adcs-as'
+ADCS_AS_TASKS = '\\acme-agent\\'
 ADCS_ACTIONS = ('submit', 'retrieve', 'templates', 'cas', 'ping', 'issue', 'revoke')
 # the reasons a certificate is revoked for (CRL_REASON_*, as RFC 5280): not CA compromise, not
 # a hold (1.0.169)
@@ -1344,10 +1349,24 @@ def pol_adcs_read(pol):
     return bool((pol or {}).get('adcs_read'))
 
 
+def adcs_account(text, A=None):
+    """`DOMAIN\\user` or `DOMAIN\\gmsa$` (1.0.186), or Refused."""
+    t = str(text or '').strip()
+    if not ADCS_ACCOUNT_RE.match(t) or t.endswith(' ') or '\\ ' in t:
+        err = A.Refused if A is not None else ValueError
+        raise err('%r is not an account: DOMAIN\\name (a gMSA: DOMAIN\\name$)' % t[:80])
+    return t
+
+
+def adcs_accounts_of(rule):
+    return [str(x) for x in (rule or {}).get('accounts') or []]
+
+
 def adcs_entry(rest, A):
-    """The words after `allow adcs` -> {'ca', 'templates'[, 'issue': True]} (a line a CA,
-    template= needed; issue=yes: the agent issues what the CA holds of its own requests)."""
-    kv, rest = A._kv(rest, ('template', 'issue'))
+    """The words after `allow adcs` -> {'ca', 'templates'[, 'issue': True][, 'accounts']} (a
+    line a CA, template= needed; issue=yes: the agent issues what the CA holds of its own
+    requests; as=DOMAIN\\user,...: the accounts the CA may be asked as, 1.0.186)."""
+    kv, rest = A._kv(rest, ('template', 'issue', 'as'))
     issue = str(kv.get('issue') or 'no').lower()
     if issue not in ('yes', 'no'):
         raise A.Refused('issue= is yes or no (yes: the agent issues the requests it submitted '
@@ -1355,6 +1374,14 @@ def adcs_entry(rest, A):
     entry = _adcs_entry(kv, rest, A)
     if issue == 'yes':
         entry['issue'] = True
+    if kv.get('as'):
+        accts = []
+        for x in [y.strip() for y in str(kv['as']).split(',') if y.strip()][:16]:
+            x = adcs_account(x, A)
+            if x.lower() not in [y.lower() for y in accts]:
+                accts.append(x)
+        if accts:
+            entry['accounts'] = accts
     return entry
 
 
@@ -1401,17 +1428,26 @@ def adcs_add(pol, entry):
                         x['templates'].append(t)
             if entry.get('issue'):
                 x['issue'] = True
+            for a in adcs_accounts_of(entry):
+                if a.lower() not in [y.lower() for y in adcs_accounts_of(x)]:
+                    x['accounts'] = adcs_accounts_of(x) + [a]
             return
-    have.append(dict({'ca': entry['ca'], 'templates': list(entry['templates'])},
-                     **({'issue': True} if entry.get('issue') else {})))
+    one = dict({'ca': entry['ca'], 'templates': list(entry['templates'])},
+               **({'issue': True} if entry.get('issue') else {}))
+    if adcs_accounts_of(entry):
+        one['accounts'] = adcs_accounts_of(entry)
+    have.append(one)
 
 
 def adcs_line(entry):
     """An entry as the line of the policy (and of `acme-agent allow`). Template names with a
     space or brackets are quoted: unquoted, the policy's own line read back (or typed in a
     prompt) split the name into words and the whole line was refused."""
-    return 'adcs "%s" template=%s%s' % (entry['ca'], adcs_names_word(entry['templates']),
-                                        ' issue=yes' if entry.get('issue') else '')
+    accts = ','.join(adcs_accounts_of(entry))
+    return 'adcs "%s" template=%s%s%s' % (
+        entry['ca'], adcs_names_word(entry['templates']),
+        ' issue=yes' if entry.get('issue') else '',
+        (' as="%s"' % accts if ' ' in accts else ' as=%s' % accts) if accts else '')
 
 
 def adcs_names_word(templates):
@@ -1422,9 +1458,17 @@ def adcs_names_word(templates):
     return names
 
 
-def allow_adcs_words(ca, templates, issue=False):
-    return 'acme-agent allow %s' % adcs_line(dict({'ca': ca, 'templates': list(templates)},
-                                                  **({'issue': True} if issue else {})))
+def allow_adcs_words(ca, templates, issue=False, accounts=None):
+    one = dict({'ca': ca, 'templates': list(templates)}, **({'issue': True} if issue else {}))
+    if accounts:
+        one['accounts'] = list(accounts)
+    return 'acme-agent allow %s' % adcs_line(one)
+
+
+def adcs_as_ok(rule, account):
+    """No account: the computer account (LocalSystem), always; one: only when the CA's line
+    lists it (as=)."""
+    return not account or str(account).lower() in [a.lower() for a in adcs_accounts_of(rule)]
 
 
 def adcs_rule(pol, ca):
@@ -1454,6 +1498,13 @@ def adcs_needs(pol, args):
         return [{'kind': 'adcs-read', 'what': 'the list of the CAs of the domain',
                  'allow': 'acme-agent allow adcs-read'}]
     if act in ('templates', 'ping'):
+        acct = str((args or {}).get('as') or '')
+        if acct and not adcs_as_ok(adcs_rule(pol, ca), acct):
+            rule = adcs_rule(pol, ca)
+            return [{'kind': 'adcs', 'what': 'asking the CA %s as %s' % (ca, acct),
+                     'allow': allow_adcs_words(ca, rule['templates'] if rule else [ADCS_NONE],
+                                               bool(rule and rule.get('issue')),
+                                               adcs_accounts_of(rule) + [acct])}]
         if pol_adcs_read(pol) or adcs_rule(pol, ca):
             return []
         return [{'kind': 'adcs-read', 'what': 'the templates of the CA %s' % ca if
@@ -1461,6 +1512,11 @@ def adcs_needs(pol, args):
                  'allow': 'acme-agent allow adcs-read'}]
     template = str((args or {}).get('template') or '') or ADCS_NONE
     rule = adcs_rule(pol, ca)
+    account = str((args or {}).get('as') or '')
+    if account and rule and not adcs_as_ok(rule, account):
+        return [{'kind': 'adcs', 'what': 'asking the CA %s as %s' % (ca, account),
+                 'allow': allow_adcs_words(ca, rule['templates'], bool(rule.get('issue')),
+                                           adcs_accounts_of(rule) + [account])}]
     if act == 'revoke':
         # 1.0.169: revoking at the CA a certificate the agent asked for - as issuing, a
         # certificate manager's work: allowed by the same issue=yes
@@ -1469,19 +1525,22 @@ def adcs_needs(pol, args):
         return [{'kind': 'adcs', 'what': 'revoking at the CA %s a certificate the agent asked '
                                          'for' % ca,
                  'allow': allow_adcs_words(ca, rule['templates'] if rule else [ADCS_NONE],
-                                           True)}]
+                                           True, adcs_accounts_of(rule) or
+                                           ([account] if account else None))}]
     if adcs_allowed(pol, ca, template):
         if act != 'issue' or rule.get('issue'):
             return []
         return [{'kind': 'adcs', 'what': 'issuing at the CA %s what it holds of the agent\'s '
                                          'requests' % ca,
-                 'allow': allow_adcs_words(ca, rule['templates'], True)}]
+                 'allow': allow_adcs_words(ca, rule['templates'], True,
+                                           adcs_accounts_of(rule))}]
     want = (list(rule['templates']) + [template]) if rule else [template]
     return [{'kind': 'adcs', 'what': ('a certificate without a template (a standalone CA) from '
                                       'the CA %s' % ca) if template == ADCS_NONE else
              'a certificate of the template %s from the CA %s' % (template, ca),
              'allow': allow_adcs_words(ca, want, act == 'issue' or bool(
-                 rule and rule.get('issue')))}]
+                 rule and rule.get('issue')), adcs_accounts_of(rule) or
+                 ([account] if account else None))}]
 
 
 ADCS_PS = r"""$ErrorActionPreference = 'Stop'
@@ -1551,7 +1610,8 @@ try {
         elseif ($n -eq 'Request.Disposition') { $out.disposition = [int]$x }
       }
     }
-    $out.me = @(('{0}\{1}$' -f $env:USERDOMAIN, $env:COMPUTERNAME), ('{0}\{0}$' -f $env:COMPUTERNAME))
+    $out.me = @(('{0}\{1}$' -f $env:USERDOMAIN, $env:COMPUTERNAME), ('{0}\{0}$' -f $env:COMPUTERNAME),
+                ('{0}\{1}' -f $env:USERDOMAIN, $env:USERNAME))
   } elseif ($j.action -eq 'revoke') {
     # ICertAdmin::RevokeCertificate - as certutil -revoke
     $adm = New-Object -ComObject CertificateAuthority.Admin
@@ -1670,13 +1730,196 @@ def adcs_attrib(A, template, csr, san_attr):
     return '\n'.join(attrs)
 
 
-def adcs_run(A, values, timeout):
-    """ADCS_PS run with `values` -> its answer (a dict), or Refused."""
+def adcs_run(A, values, timeout, account=None):
+    """ADCS_PS run with `values` -> its answer (a dict), or Refused. With an account (1.0.186)
+    it runs as that account: its scheduled task (acme-agent adcs-account set)."""
+    if account:
+        return adcs_run_as(A, values, timeout, account)
     ok, objs, err = run(A, ADCS_PS, values, timeout=timeout)
     got = objs[-1] if objs and isinstance(objs[-1], dict) else None
     if got is None:
         raise A.Refused('PowerShell did not answer (%s)' % (err or 'nothing said'))
     return got
+
+
+def adcs_as_key(account):
+    return hashlib.sha256(str(account).lower().encode('utf-8')).hexdigest()[:16]
+
+
+def adcs_as_dir(A, account):
+    return os.path.join(A.ROOT_STATE, ADCS_AS_DIR, adcs_as_key(account))
+
+
+def adcs_as_task(account):
+    return 'adcs-%s' % adcs_as_key(account)
+
+
+# the script the account's task runs (written by root before every start): ADCS_PS with its
+# answer into out.txt beside in.json - the account reads in.json and writes out.txt only
+ADCS_AS_RUN = r"""$env:ACME_WIN_IN = Join-Path $PSScriptRoot 'in.json'
+$o = Join-Path $PSScriptRoot 'out.tmp'
+try { $said = & { %s } 2>&1 | Out-String } catch { $said = 'ACME-ERROR ' + ($_.Exception.Message -replace '[\r\n]+', ' ') }
+Set-Content -LiteralPath $o -Value $said -Encoding UTF8
+Move-Item -LiteralPath $o -Destination (Join-Path $PSScriptRoot 'out.txt') -Force
+"""
+
+# root (SYSTEM) starts the account's task and waits for its answer
+ADCS_AS_START = r"""$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+$j = Get-Content -LiteralPath $env:ACME_WIN_IN -Raw -Encoding UTF8 | ConvertFrom-Json
+$out = Join-Path $j.dir 'out.txt'
+try {
+  $t = Get-ScheduledTask -TaskPath $j.path -TaskName $j.task -ErrorAction Stop
+} catch {
+  Write-Output ('ACME-ERROR the account ' + $j.account + ' is not set up on this agent: acme-agent adcs-account set ' + $j.account); exit 3
+}
+Start-ScheduledTask -TaskPath $j.path -TaskName $j.task
+$end = (Get-Date).AddSeconds([int]$j.timeout)
+while (-not (Test-Path -LiteralPath $out)) {
+  if ((Get-Date) -gt $end) {
+    try { Stop-ScheduledTask -TaskPath $j.path -TaskName $j.task } catch { }
+    $i = Get-ScheduledTaskInfo -TaskPath $j.path -TaskName $j.task
+    Write-Output ('ACME-ERROR the task of ' + $j.account + ' did not answer in ' + $j.timeout + ' s (its last result: 0x{0:x8} - a wrong or expired password, or no right to log on as a batch job: acme-agent adcs-account set ' -f ([int64]$i.LastTaskResult -band 0xffffffffL)) + $j.account + ')'); exit 4
+  }
+  Start-Sleep -Milliseconds 300
+}
+Get-Content -LiteralPath $out -Raw -Encoding UTF8
+"""
+
+ADCS_AS_LOCKS = {}
+
+
+def adcs_run_as(A, values, timeout, account):
+    """One ADCS_PS run as the account (its task, one at a time an account)."""
+    import threading
+    key = adcs_as_key(account)
+    lock = ADCS_AS_LOCKS.setdefault(key, threading.Lock())
+    d = adcs_as_dir(A, account)
+    if not os.path.isdir(d):
+        raise A.Refused('the account %s is not set up on this agent - in an elevated prompt: '
+                        'acme-agent adcs-account set %s' % (account, cmd_word(account)))
+    with lock:
+        for n in ('out.txt', 'out.tmp', 'in.json'):
+            _gone(os.path.join(d, n))
+        with open(os.path.join(d, 'run.ps1'), 'w', encoding='utf-8-sig') as f:
+            f.write(ADCS_AS_RUN.replace('%s', ADCS_PS, 1))
+        _new_file(os.path.join(d, 'in.json'), json.dumps(values).encode('utf-8'))
+        try:
+            ok, objs, err = run(A, ADCS_AS_START, {
+                'dir': d, 'path': ADCS_AS_TASKS, 'task': adcs_as_task(account),
+                'account': account, 'timeout': int(timeout)}, timeout=int(timeout) + 30)
+        finally:
+            for n in ('in.json', 'out.txt', 'out.tmp'):
+                _gone(os.path.join(d, n))
+    got = objs[-1] if objs and isinstance(objs[-1], dict) else None
+    if got is None:
+        raise A.Refused('the CA was not asked as %s: %s' % (account, err or 'nothing said'))
+    return got
+
+
+ADCS_AS_SET = r"""$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$j = Get-Content -LiteralPath $env:ACME_WIN_IN -Raw -Encoding UTF8 | ConvertFrom-Json
+try {
+  New-Item -ItemType Directory -Force -Path $j.dir | Out-Null
+  # SYSTEM and Administrators: full; the account: modify (it reads in.json, writes out.txt)
+  & icacls.exe $j.dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' ($j.account + ':(OI)(CI)M') | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw ('icacls could not give ' + $j.account + ' the folder (is the name right?)') }
+  $a = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\WindowsPowerShell1.0\powershell.exe') -Argument ('-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $j.dir 'run.ps1') + '"')
+  $set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+  try { Unregister-ScheduledTask -TaskPath $j.path -TaskName $j.task -Confirm:$false -ErrorAction Stop } catch { }
+  if ($j.gmsa) {
+    $p = New-ScheduledTaskPrincipal -UserId $j.account -LogonType Password -RunLevel Limited
+    Register-ScheduledTask -TaskPath $j.path -TaskName $j.task -Action $a -Settings $set -Principal $p -Description ('acme-agent: a Microsoft CA asked as ' + $j.account) | Out-Null
+  } else {
+    Register-ScheduledTask -TaskPath $j.path -TaskName $j.task -Action $a -Settings $set -User $j.account -Password $env:ACME_PFX_PASSWORD -RunLevel Limited -Description ('acme-agent: a Microsoft CA asked as ' + $j.account) | Out-Null
+  }
+  Write-Output ('ACME ' + (@{ ok = $true } | ConvertTo-Json -Compress))
+} catch {
+  Write-Output ('ACME-ERROR ' + ($_.Exception.Message -replace '[\r\n]+', ' ')); exit 2
+}
+"""
+
+ADCS_AS_DEL = r"""$ErrorActionPreference = 'Stop'
+$j = Get-Content -LiteralPath $env:ACME_WIN_IN -Raw -Encoding UTF8 | ConvertFrom-Json
+try { Unregister-ScheduledTask -TaskPath $j.path -TaskName $j.task -Confirm:$false -ErrorAction Stop } catch { }
+Write-Output ('ACME ' + (@{ ok = $true } | ConvertTo-Json -Compress))
+"""
+
+
+def _as_list_path(A):
+    return os.path.join(A.ROOT_STATE, ADCS_AS_DIR, 'accounts.json')
+
+
+def adcs_as_list(A):
+    try:
+        with open(_as_list_path(A), 'rb') as f:
+            have = json.loads(f.read().decode('utf-8') or '[]')
+        return [str(x) for x in have if isinstance(x, str)] if isinstance(have, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _as_list_save(A, names):
+    p = _as_list_path(A)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + '.new'
+    with open(tmp, 'wb') as f:
+        f.write(json.dumps(names).encode('utf-8'))
+    os.replace(tmp, p)
+
+
+def adcs_account_cli(A, argv, getpass=None):
+    """`acme-agent adcs-account set DOMAIN\\user | DOMAIN\\gmsa$`, `remove NAME`, `list`
+    (1.0.186): the account a Microsoft CA is asked as - a scheduled task run as it; its password
+    stays with Windows (a gMSA has none), acme never sees it."""
+    usage = ('acme-agent adcs-account set DOMAIN\\user (or DOMAIN\\gmsa$) | '
+             'adcs-account remove DOMAIN\\user | adcs-account list')
+    if not argv or argv[0] not in ('set', 'remove', 'list'):
+        raise SystemExit(usage)
+    if argv[0] == 'list':
+        names = adcs_as_list(A)
+        if not names:
+            print('no account - the CAs are asked as this server\'s computer account')
+        for n in names:
+            print(n)
+        return 0
+    if len(argv) != 2:
+        raise SystemExit(usage)
+    if not is_windows(A):
+        raise SystemExit('acme-agent: a Microsoft CA is asked only on Windows')
+    try:
+        account = adcs_account(argv[1], A)
+    except A.Refused as e:
+        raise SystemExit('acme-agent: %s' % e)
+    names = [n for n in adcs_as_list(A) if n.lower() != account.lower()]
+    d = adcs_as_dir(A, account)
+    vals = {'dir': d, 'path': ADCS_AS_TASKS, 'task': adcs_as_task(account), 'account': account,
+            'gmsa': account.endswith('$')}
+    if argv[0] == 'remove':
+        run(A, ADCS_AS_DEL, vals, timeout=60)
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+        _as_list_save(A, names)
+        print('removed: %s (its task and folder) - take it out of the policy too: acme-agent '
+              'deny adcs "HOST\\CA" as=%s' % (account, cmd_word(account)))
+        return 0
+    pw = None
+    if not vals['gmsa']:
+        if getpass is None:
+            import getpass as _gp
+            getpass = _gp.getpass
+        pw = getpass('the password of %s: ' % account)
+        if not pw or pw != getpass('again: '):
+            raise SystemExit('acme-agent: the passwords are not the same (or empty)')
+    ok, objs, err = run(A, ADCS_AS_SET, vals, password=pw, timeout=120)
+    if not ok:
+        raise SystemExit('acme-agent: the task of %s was not set up: %s' % (account, err))
+    _as_list_save(A, names + [account])
+    print('set up: the CA is asked as %s where the policy says so - allow it per CA: '
+          'acme-agent allow adcs "HOST\\CA" template=... as=%s' % (account, cmd_word(account)))
+    return 0
 
 
 def adcs_code(v):
@@ -1705,7 +1948,17 @@ def adcs_said(got):
 
 
 def adcs(A, pol, args):
-    """The job of op `adcs` (the root side, LocalSystem) -> its answer."""
+    """The job of op `adcs` (the root side, LocalSystem) -> its answer; `as` in it says which
+    account the CA was asked as ('' the computer account) - acme refuses an answer without it
+    when it asked for an account (an agent older than 1.0.186 ignored the word)."""
+    got = _adcs(A, pol, args)
+    if isinstance(got.get('adcs'), dict):
+        got['adcs']['as'] = str(args.get('as') or '') if got['adcs'].get('action') != 'cas' \
+            else ''
+    return got
+
+
+def _adcs(A, pol, args):
     if not is_windows(A):
         raise A.Refused('a Microsoft CA is asked only by acme-agent on Windows (a member server '
                         'of the domain) - this agent runs on %s' % getattr(A, 'PLATFORM', 'Linux'))
@@ -1719,7 +1972,8 @@ def adcs(A, pol, args):
     ca = adcs_ca(args.get('ca'), A) if act != 'cas' else ''
     template = adcs_template(args.get('template') or (ADCS_NONE if args.get('standalone') else ''),
                              A) if act in ('submit', 'retrieve', 'issue') else ''
-    needs = adcs_needs(pol, {'action': act, 'ca': ca, 'template': template})
+    account = adcs_account(args.get('as'), A) if (args.get('as') and act != 'cas') else ''
+    needs = adcs_needs(pol, {'action': act, 'ca': ca, 'template': template, 'as': account})
     if needs:
         raise A.Refused('not allowed by the policy of this machine: %s' % needs[0]['what'], needs)
     if act == 'cas':
@@ -1743,7 +1997,7 @@ def adcs(A, pol, args):
         return {'ok': True, 'adcs': {'action': 'cas', 'cas': cas},
                 'said': '%d CA%s' % (len(cas), '' if len(cas) == 1 else 's')}
     if act == 'ping':
-        got = adcs_run(A, {'action': 'ping', 'ca': ca}, timeout)
+        got = adcs_run(A, {'action': 'ping', 'ca': ca}, timeout, account)
         if got.get('error'):
             raise A.Refused('the CA %s does not answer: %s' % (ca, adcs_said(got)))
         try:
@@ -1753,7 +2007,7 @@ def adcs(A, pol, args):
         return {'ok': True, 'adcs': {'action': 'ping', 'ca': ca, 'state': kind},
                 'said': 'the CA %s answers: a %s CA' % (ca, kind)}
     if act == 'templates':
-        got = adcs_run(A, {'action': 'templates', 'ca': ca}, timeout)
+        got = adcs_run(A, {'action': 'templates', 'ca': ca}, timeout, account)
         if got.get('error'):
             raise A.Refused('the templates of %s cannot be listed: %s' % (ca, adcs_said(got)))
         out = []
@@ -1770,7 +2024,7 @@ def adcs(A, pol, args):
                 'said': '%d template%s the CA %s offers' % (len(out), '' if len(out) == 1
                                                              else 's', ca)}
     if act == 'revoke':
-        return adcs_revoke(A, ca, args, timeout)
+        return adcs_revoke(A, ca, args, timeout, account)
     if act == 'submit':
         values = {'action': 'submit', 'ca': ca, 'csr': str(args.get('csr') or ''),
                   'attrib': adcs_attrib(A, template, args.get('csr'), bool(args.get('san_attr')))}
@@ -1782,18 +2036,18 @@ def adcs(A, pol, args):
         if act == 'issue' and not adcs_mine_has(A, ca, int(rid)):
             raise A.Refused('the request %s at the CA %s was not submitted by this agent - it '
                             'issues only its own' % (rid, ca))
-    got = adcs_run(A, values, timeout)
+    got = adcs_run(A, values, timeout, account)
+    who = account or 'this server\'s LocalSystem'
     try:
         rid = int(got.get('req_id') or values.get('req_id') or 0)
     except (TypeError, ValueError):
         rid = 0
     if got.get('error') and got.get('disposition') is None:
         if act == 'issue' and adcs_code(got.get('code')) == '0x80070005':
-            raise A.Refused('the CA %s did not let the agent issue request %s: this server\'s '
-                            'LocalSystem is no certificate manager of the CA (the CA - '
-                            'Properties - Security: Issue and Manage Certificates for SYSTEM or '
-                            'Administrators; Certificate Managers: not restricted, or SYSTEM)'
-                            % (ca, values.get('req_id')))
+            raise A.Refused('the CA %s did not let the agent issue request %s: %s is no '
+                            'certificate manager of the CA (the CA - Properties - Security: '
+                            'Issue and Manage Certificates for it; Certificate Managers: not '
+                            'restricted, or it)' % (ca, values.get('req_id'), who))
         raise A.Refused('the CA %s: %s' % (ca, adcs_said(got)))
     if act == 'submit' and rid > 0:
         adcs_mine_add(A, ca, rid)
@@ -1823,7 +2077,7 @@ def adcs(A, pol, args):
     return {'ok': True, 'adcs': out, 'said': said}
 
 
-def adcs_revoke(A, ca, args, timeout):
+def adcs_revoke(A, ca, args, timeout, account=''):
     """Revokes at the CA a certificate this agent asked for (1.0.169): its serial looked up in
     the CA's database first - a request the agent submitted (kept since 1.0.168), or one asked
     for as this server's computer account (LocalSystem: DOMAIN\\HOST$); any other is refused."""
@@ -1837,12 +2091,13 @@ def adcs_revoke(A, ca, args, timeout):
     if reason not in ADCS_REVOKE_REASONS:
         raise A.Refused('%r is not a reason the agent revokes for (%s)' % (
             args.get('reason'), ', '.join(str(r) for r in ADCS_REVOKE_REASONS)))
-    got = adcs_run(A, {'action': 'certof', 'ca': ca, 'serial': serial}, timeout)
+    got = adcs_run(A, {'action': 'certof', 'ca': ca, 'serial': serial}, timeout, account)
+    who_am = account or 'this server\'s LocalSystem'
     if got.get('error'):
         if adcs_code(got.get('code')) == '0x80070005':
-            raise A.Refused('the CA %s did not let the agent read its certificates: this '
-                            'server\'s LocalSystem is no certificate manager of the CA (the CA - '
-                            'Properties - Security: Issue and Manage Certificates)' % ca)
+            raise A.Refused('the CA %s did not let the agent read its certificates: %s is no '
+                            'certificate manager of the CA (the CA - Properties - Security: '
+                            'Issue and Manage Certificates)' % (ca, who_am))
         raise A.Refused('the CA %s: %s' % (ca, adcs_said(got)))
     if not got.get('found'):
         raise A.Refused('the CA %s has no certificate with the serial %s' % (ca, serial))
@@ -1861,13 +2116,12 @@ def adcs_revoke(A, ca, args, timeout):
                                      'req_id': str(rid), 'serial': serial},
                 'said': 'the certificate %s is revoked at the CA %s already' % (serial, ca)}
     done = adcs_run(A, {'action': 'revoke', 'ca': ca, 'serial': serial, 'reason': reason},
-                    timeout)
+                    timeout, account)
     if done.get('error'):
         if adcs_code(done.get('code')) == '0x80070005':
-            raise A.Refused('the CA %s did not let the agent revoke %s: this server\'s '
-                            'LocalSystem is no certificate manager of the CA (the CA - '
-                            'Properties - Security: Issue and Manage Certificates)'
-                            % (ca, serial))
+            raise A.Refused('the CA %s did not let the agent revoke %s: %s is no '
+                            'certificate manager of the CA (the CA - Properties - Security: '
+                            'Issue and Manage Certificates)' % (ca, serial, who_am))
         raise A.Refused('the CA %s did not revoke %s: %s' % (ca, serial, adcs_said(done)))
     return {'ok': True, 'adcs': {'action': 'revoke', 'ca': ca, 'state': 'revoked',
                                  'req_id': str(rid), 'serial': serial},

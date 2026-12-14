@@ -414,3 +414,5 @@
 .pb-sudo.on{color:var(--tx)}
 .pb-sudo.on .pb-sudo-mk{background:var(--info);border-color:var(--info)}
 .pb-out-bar{align-items:center}
+.pb-adcs-as{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}
+.pb-adcs-as .pb-k{white-space:nowrap}

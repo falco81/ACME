@@ -1742,7 +1742,7 @@ def clean_adcs(a):
     the certificate and its chain as base64 (DER, PKCS#7), the lists cut to size."""
     out = {}
     for k, n in (('action', 20), ('ca', 400), ('template', 64), ('state', 30), ('code', 12),
-                 ('said', 600)):
+                 ('said', 600), ('as', 130)):
         if a.get(k) is not None:
             out[k] = _txt(a[k], n)
     if re.fullmatch(r'[0-9]{1,10}', str(a.get('req_id') or '')):
@@ -1815,7 +1815,9 @@ def clean_policy(p):
     # 1.0.125: a Windows agent's Microsoft CAs and their templates (allow adcs, adcs-read)
     adcs = [dict({'ca': s(x.get('ca'), 400), 'templates': [s(t, 64) for t in x['templates'][:64]
                                                            if isinstance(t, str)]},
-                 **({'issue': True} if x.get('issue') is True else {}))   # 1.0.168
+                 **({'issue': True} if x.get('issue') is True else {}),   # 1.0.168
+                 **({'accounts': [s(a, 130) for a in x['accounts'][:16] if isinstance(a, str)]}
+                    if isinstance(x.get('accounts'), list) and x['accounts'] else {}))  # 1.0.186
             for x in lst('adcs')[:64] if isinstance(x, dict) and isinstance(x.get('ca'), str)
             and isinstance(x.get('templates'), list)]
     if adcs:

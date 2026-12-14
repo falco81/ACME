@@ -99,6 +99,9 @@ POLICY_HEAD_WIN = """# C:\\ProgramData\\acme-agent\\etc\\policy - what acme may 
 #                                                template=-: none - a standalone CA, 1.0.165)
 #                                                issue=yes: what the CA holds of the agent's own
 #                                                requests the agent issues (1.0.168)
+#                                                as=DOMAIN\\user,DOMAIN\\gmsa$: the CA may be asked
+#                                                as these accounts too (acme-agent adcs-account
+#                                                set; 1.0.186) - none: the computer account only
 #   allow adcs-read                              the CAs of the domain and their templates listed
 #   allow from ADDRESS[/BITS]                    passive: acme only from there
 #   allow probe HOST:PORT | allow probe local    a test of what HOST:PORT serves, from here
@@ -137,6 +140,9 @@ of its credentials (docs/target-agent.md). Run it in an elevated prompt (Run as 
   acme-agent allow probe HOST:PORT | probe local | connect HOST:PORT | self-update
   acme-agent allow discover [KIND,KIND]  acme may list the sites, roles and certificates here
   acme-agent discover [--kind K] [--json]   what such a discovery finds here (read-only)
+  acme-agent adcs-account set DOMAIN\\user | DOMAIN\\gmsa$   a Microsoft CA asked as that account
+                                         (a scheduled task; its password stays with Windows)
+  acme-agent adcs-account remove NAME | list
   acme-agent limit files N | limit size BYTES
   acme-agent deny ...                    the same words: that entry taken away
   acme-agent version
@@ -3044,7 +3050,8 @@ def policy_words(words):
         if what == 'adcs':
             if not rest:
                 raise SystemExit('acme-agent allow adcs "HOST\\CA Name" template=NAME,NAME '
-                                 '(or template=*; template=- for a standalone CA) [issue=yes]')
+                                 '(or template=*; template=- for a standalone CA) [issue=yes] '
+                                 '[as=DOMAIN\\user]')
             return 'allow %s' % A._wincert().adcs_line(A._wincert().adcs_entry(rest, A))
         if what == 'adcs-read':
             return 'allow adcs-read'
@@ -3079,13 +3086,20 @@ def adcs_edit(add, words):
                                                            for w in rest)
     if no_issue:
         rest = [w for w in rest if w != 'issue=yes']
+    # 1.0.186: `deny adcs "HOST\\CA" as=DOMAIN\\user` - that account no longer
+    no_as = []
+    if not add and any(w.startswith('as=') for w in rest) and \
+            not any(w.startswith('template=') for w in rest):
+        for w in [w for w in rest if w.startswith('as=')]:
+            no_as += [x.strip().lower() for x in w[3:].strip('"').split(',') if x.strip()]
+        rest = [w for w in rest if not w.startswith('as=')]
     try:
         if add or any(w.startswith('template=') for w in rest):
             entry = wc.adcs_entry(rest, A)
         else:
             if len(rest) != 1:
                 raise SystemExit('acme-agent deny adcs "HOST\\CA Name" [template=NAME,NAME | '
-                                 'issue=yes]')
+                                 'issue=yes | as=DOMAIN\\user]')
             entry = {'ca': wc.adcs_ca(rest[0], A), 'templates': None}
     except Refused as e:
         raise SystemExit('acme-agent: %s' % e)
@@ -3099,6 +3113,8 @@ def adcs_edit(add, words):
             if have is None:
                 have = dict({'ca': rule['ca'], 'templates': list(rule['templates'])},
                             **({'issue': True} if rule.get('issue') else {}))
+                if wc.adcs_accounts_of(rule):
+                    have['accounts'] = wc.adcs_accounts_of(rule)
             else:
                 wc.adcs_add({'adcs': [have]}, rule)
             continue
@@ -3112,8 +3128,15 @@ def adcs_edit(add, words):
     else:
         if have is None:
             raise SystemExit('acme-agent: no such entry in the policy: adcs %s' % entry['ca'])
-        if no_issue:
-            now = {'ca': have['ca'], 'templates': list(have['templates'])}
+        if no_as:
+            now = dict(have)
+            left = [a for a in wc.adcs_accounts_of(have) if a.lower() not in no_as]
+            now.pop('accounts', None)
+            if left:
+                now['accounts'] = left
+        elif no_issue:
+            now = dict(have)
+            now.pop('issue', None)
         elif entry['templates'] is None:
             now = None
         elif entry['templates'] == ['*']:
@@ -4122,6 +4145,10 @@ def main(argv):
         return windows_uninstall(argv[1:])
     if cmd == 'winservice':
         return winservice(argv[1:])
+    if cmd == 'adcs-account':
+        # 1.0.186: the account a Microsoft CA is asked as (a scheduled task run as it)
+        need_root('the accounts are root\'s: run it in an elevated prompt')
+        return A._wincert().adcs_account_cli(A, argv[1:])
     if cmd == 'adcs':
         # 1.0.125: the CAs of the domain and their templates, for the policy (read-only)
         return A._wincert().adcs_cli(A, argv[1:])

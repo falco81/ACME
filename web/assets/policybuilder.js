@@ -393,6 +393,9 @@ function adcsRows(x) {
     var t = Array.isArray(r.templates) ? r.templates : String(r.templates || '').split(',');
     var o = {ca: String(r.ca || ''), templates: t.map(function (y) { return String(y).trim(); }).filter(Boolean)};
     if (r.issue === true || r.issue === 'yes') o.issue = true;   /* 1.0.168: issue=yes */
+    var ac = Array.isArray(r.accounts) ? r.accounts : String(r.accounts || '').split(',');
+    ac = ac.map(function (y) { return String(y).trim(); }).filter(Boolean);
+    if (ac.length) o.accounts = ac;                              /* 1.0.186: as= */
     return o;
   });
 }
@@ -629,6 +632,8 @@ function check(s) {
 /** The state checked as a Windows server's agent checks it (acme_agent_win.py): folders with
     their readers, services, PowerShell scripts, the machine store, IIS sites, Remote Desktop. */
 var ADCS_CA = /^[A-Za-z0-9][A-Za-z0-9.-]{0,252}\\[^\x00-\x1f\x7f"\\\/:*?<>|]{1,128}$/, ADCS_T = /^[A-Za-z0-9][A-Za-z0-9 _.()-]{0,63}$/;
+/* 1.0.186: an account the CA is asked as - DOMAIN\name (a gMSA: DOMAIN\name$) */
+var ADCS_AS = /^[A-Za-z0-9][A-Za-z0-9.-]{0,62}\\[A-Za-z0-9][A-Za-z0-9 ._-]{0,62}\$?$/;
 function checkWin(s) {
   var R = {files: [], units: [], tests: [], scripts: [], hashes: [], from: [], probe: [], connect: [], iis: [], roles: [], key_read: [], adcs: [], limits: {}, pins: []};
   var pol = {files: [], units: {}, tests: [], scripts: [], hashes: [], from: [], probe: [], connect: [], iis: [], store: !!s.store, rdp: !!s.rdp, roles: {}, key_read: [], adcs: []};
@@ -807,7 +812,12 @@ function checkWin(s) {
       if (have.templates[0] === '*' || mine[0] === '*') have.templates = ['*'].concat(keepNone ? ['-'] : []);
       else mine.forEach(function (t) { if (!have.templates.some(function (y) { return y.toLowerCase() === t.toLowerCase(); })) have.templates.push(t); });
       if (r.issue) have.issue = true;
-    } else pol.adcs.push(r.issue ? {ca: ca, templates: mine, issue: true} : {ca: ca, templates: mine});
+    } else { have = r.issue ? {ca: ca, templates: mine, issue: true} : {ca: ca, templates: mine}; pol.adcs.push(have); }
+    var accts = arr(r.accounts).map(function (y) { return String(y).trim(); }).filter(Boolean);
+    var badA = accts.filter(function (y) { return !ADCS_AS.test(y) || / $/.test(y); });
+    if (badA.length) { R.adcs.push(verdict([msg('bad', 'unread', JSON.stringify(badA[0]) + ' is not an account: DOMAIN\\name (a gMSA: DOMAIN\\name$)')])); return; }
+    accts.forEach(function (y) { have.accounts = arr(have.accounts); if (!have.accounts.some(function (z) { return z.toLowerCase() === y.toLowerCase(); })) have.accounts.push(y); });
+    if (accts.length) m.push(msg('info', 'as', 'asked as ' + accts.join(', ') + ' where a source says so (acme-agent adcs-account set on the server)'));
     if (r.issue) m.push(msg('info', 'issue', 'the agent issues what the CA holds of its own requests'));
     if (mine[0] === '*') m.push(msg('info', 'any', 'any template this CA offers'));
     if (none) m.push(msg('info', 'none', 'without a template: a standalone CA'));
@@ -843,7 +853,7 @@ function checkWin(s) {
   pol.guard = guardCheck(s, R, L);
   /* template names with a space or brackets quoted, as the agent's adcs_names_word (hunt R t2:
      unquoted, the agent refused the whole line) */
-  pol.adcs.forEach(function (x) { var n = x.templates.join(','); L.push('allow adcs "' + x.ca + '" template=' + (/[^A-Za-z0-9_.,*-]/.test(n) ? '"' + n + '"' : n) + (x.issue ? ' issue=yes' : '')); });
+  pol.adcs.forEach(function (x) { var n = x.templates.join(','); L.push('allow adcs "' + x.ca + '" template=' + (/[^A-Za-z0-9_.,*-]/.test(n) ? '"' + n + '"' : n) + (x.issue ? ' issue=yes' : '') + (arr(x.accounts).length ? (/ /.test(x.accounts.join(',')) ? ' as="' + x.accounts.join(',') + '"' : ' as=' + x.accounts.join(',')) : '')); });
   if (s.adcs_read) L.push('allow adcs-read');
   if (R.limits.files.level === 'ok' && Number(s.limits.files) !== F.limits.files) L.push('limit files ' + Number(s.limits.files));
   if (R.limits.size.level === 'ok' && Number(s.limits.size) !== F.limits.size) L.push('limit size ' + Number(s.limits.size));
@@ -1008,7 +1018,7 @@ function coversWin(s, R, it) {
   }
   if (it.kind === 'key-read') return R.pol.key_read.some(function (y) { return y.toLowerCase() === String(it.account).toLowerCase(); }) ? 'yes' : 'no';
   /* template - (1.0.165): no template, a standalone CA - only template=- allows it, not * */
-  if (it.kind === 'adcs') return R.pol.adcs.some(function (x) { return x.ca.toLowerCase() === String(it.ca).toLowerCase() && (!it.issue || x.issue) && ((x.templates[0] === '*' && it.template !== '-') || x.templates.some(function (t) { return t.toLowerCase() === String(it.template).toLowerCase(); })); }) ? 'yes' : 'no';
+  if (it.kind === 'adcs') return R.pol.adcs.some(function (x) { return x.ca.toLowerCase() === String(it.ca).toLowerCase() && (!it.issue || x.issue) && (!it.as || arr(x.accounts).some(function (a) { return a.toLowerCase() === String(it.as).toLowerCase(); })) && ((x.templates[0] === '*' && it.template !== '-') || x.templates.some(function (t) { return t.toLowerCase() === String(it.template).toLowerCase(); })); }) ? 'yes' : 'no';
   if (it.kind === 'file') {
     var path;
     try { path = normWin(it.path); } catch (e) { return e.words || 'not a path'; }
@@ -1093,6 +1103,7 @@ function addNeed(s, it) {
       var ar = s.adcs.filter(function (x) { return String(x.ca).toLowerCase() === String(it.ca).toLowerCase(); })[0];
       if (!ar) { ar = {ca: it.ca, templates: []}; s.adcs.push(ar); }
       if (it.issue) ar.issue = true;
+      if (it.as && !arr(ar.accounts).some(function (a) { return a.toLowerCase() === String(it.as).toLowerCase(); })) ar.accounts = arr(ar.accounts).concat([it.as]);
       if (it.template === '-') { if (ar.templates.indexOf('-') < 0) ar.templates.push('-'); }
       else if (ar.templates[0] !== '*' && (it.template === '*' || !ar.templates.some(function (t) { return String(t).toLowerCase() === String(it.template).toLowerCase(); }))) {
         if (it.template === '*') ar.templates = ['*'].concat(ar.templates.indexOf('-') >= 0 ? ['-'] : []); else ar.templates.push(it.template);
@@ -1152,7 +1163,7 @@ function addTemplate(s, t) {
     arr(t.iis).forEach(function (x) { addNeed(s, {kind: 'iis', site: x}); });
     roleRows(t.roles).forEach(function (r) { addNeed(s, {kind: 'role', role: r.role, extra: r.extra}); });
     arr(t.key_read).forEach(function (a) { addNeed(s, {kind: 'key-read', account: a}); });
-    adcsRows(t.adcs).forEach(function (r) { r.templates.forEach(function (x) { addNeed(s, r.issue ? {kind: 'adcs', ca: r.ca, template: x, issue: true} : {kind: 'adcs', ca: r.ca, template: x}); }); });
+    adcsRows(t.adcs).forEach(function (r) { r.templates.forEach(function (x) { addNeed(s, r.issue ? {kind: 'adcs', ca: r.ca, template: x, issue: true} : {kind: 'adcs', ca: r.ca, template: x}); }); arr(r.accounts).forEach(function (a) { addNeed(s, {kind: 'adcs', ca: r.ca, template: r.templates[0] || '-', as: a}); }); });
     if (t.adcs_read) s.adcs_read = true;
     Object.keys(t.units || {}).forEach(function (u) { t.units[u].forEach(function (v) { addNeed(s, {kind: 'unit', unit: u, verb: v}); }); });
     if (t.probe_local) s.probe_local = true;
@@ -1347,7 +1358,7 @@ function build(row, d, opts) {
           else if (w[1] === 'iis') s.iis.push(wr[0]);
           else if (w[1] === 'role') s.roles.push({role: wr[0], extra: wkv.path || wkv.msi || ''});
           else if (w[1] === 'key-read') s.key_read.push(wr[0]);
-          else if (w[1] === 'adcs') s.adcs.push(wkv.issue === 'yes' ? {ca: wr[0], templates: String(wkv.template || '').split(','), issue: true} : {ca: wr[0], templates: String(wkv.template || '').split(',')});
+          else if (w[1] === 'adcs') { var aro = wkv.issue === 'yes' ? {ca: wr[0], templates: String(wkv.template || '').split(','), issue: true} : {ca: wr[0], templates: String(wkv.template || '').split(',')}; if (wkv.as) aro.accounts = String(wkv.as).replace(/^"|"$/g, '').split(',').map(function (y) { return y.trim(); }).filter(Boolean); s.adcs.push(aro); }
           else if (w[1] === 'adcs-read') s.adcs_read = true;
           else if (w[1] === 'discover') addNeed(s, {kind: 'discover', kinds: wr[0] ? wr[0].split(',') : ['*']});
           return;
@@ -2240,6 +2251,13 @@ function build(row, d, opts) {
       s.body.appendChild(o.row);
       /* 1.0.168: issue=yes - the agent issues its own requests the CA holds */
       o.row.appendChild(switcher(!!r.issue, 'The agent issues what this CA holds of its own requests (issue=yes) - acme approved them already', function (on) { if (on) r.issue = true; else delete r.issue; refresh(); }));
+      /* 1.0.186: as= - the accounts the CA may be asked as (else the computer account only) */
+      var asl = el('div', 'pb-adcs-as');
+      asl.appendChild(el('span', 'pb-k', 'Asked as'));
+      var asi = input(arr(r.accounts).join(','), 'DOMAIN\\svc-acme-enroll or DOMAIN\\gmsa-acme$ - empty: the computer account', 'mono pb-addr');
+      asi.oninput = function () { var v = asi.value.split(',').map(function (y) { return y.trim(); }).filter(Boolean); if (v.length) r.accounts = v; else delete r.accounts; refresh(); };
+      asl.appendChild(asi);
+      o.row.appendChild(asl);
     });
     if (!arr(S.adcs).length) s.body.appendChild(el('p', 'pb-empty', 'No CA - the agent asks none.'));
     return s.node;
