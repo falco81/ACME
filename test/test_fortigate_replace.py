@@ -932,6 +932,23 @@ class ApiReplaceTest(Base):
         self.assertEqual(len(self.fg.find('POST', r'/local/import')), 1)
         self.assertEqual(der(self.fg.local['manualy.example']['certificate']), der(b.cert_pem))
 
+    def test_empty_name_is_acme_name(self):
+        """1.0.194: replace in place with no name typed: acme-<certificate name> (as the
+        NetScaler's certkey) - made by the first deployment, replaced in place after it."""
+        t, ctx = make(self.fg)
+        b = Bundle()
+        want = 'acme-' + C.label_of(b, {}, 30)
+        got = t.deploy(b, dict(REPLACE, replace_name=''))
+        self.assertIn('created %s' % want, got)
+        self.assertEqual(self.fg.find('POST', r'/local/import')[-1]['body']['certname'], want)
+        self.fg.local[want]['certificate'] = PEMS['other']
+        t, ctx = make(self.fg)
+        t.deploy(b, dict(REPLACE, replace_name='  ', force=True))
+        self.assertEqual(len(self.fg.find('PUT', r'/local/%s$' % re.escape(want))), 1)
+        self.assertEqual(der(self.fg.local[want]['certificate']), der(b.cert_pem))
+        # a name typed wins
+        self.assertEqual(FG.FortiGateTarget.replace_name_of(b, {'replace_name': ' mine '}), 'mine')
+
     def test_missing_name_too_long(self):
         e, ctx, b = self.fails(opts={'replace_name': 'x' * 36})
         self.assertIn('FortiOS takes names of 35 characters at most - nothing was changed',
@@ -1751,9 +1768,11 @@ class SshReplaceTest(Base):
 
     def test_empty_and_factory_refused(self):
         t, ctx = make(self.fg)
+        # 1.0.194: an empty name is acme-<certificate name>; not there and "stop": refused
         with self.assertRaises(PluginError) as e:
-            t.deploy(Bundle(), {'mode': 'replace', 'replace_via': 'ssh', 'replace_name': ' '})
-        self.assertIn('no certificate on the FortiGate is chosen', str(e.exception))
+            t.deploy(Bundle(), {'mode': 'replace', 'replace_via': 'ssh', 'replace_name': ' ',
+                                'replace_missing': 'stop'})
+        self.assertIn('there is no local certificate acme-', str(e.exception))
         with self.assertRaises(PluginError) as e:
             t.deploy(Bundle(), {'mode': 'replace', 'replace_via': 'ssh', 'replace_name': 'Fortinet_SSL'})
         self.assertIn('Fortinet factory certificate', str(e.exception))

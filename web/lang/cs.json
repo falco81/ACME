@@ -83431,6 +83431,10 @@
   "z_4555": {
    "source": "Each of these is chosen for this agent alone and is off until it is switched on - the agent and acme then talk as before. One its agents’ group sets is locked here: the group decides it, and this agent’s own choice counts again once the group lets go.",
    "text": "Každé z nich se volí jen pro tohoto agenta a je vypnuté, dokud ho nezapnete – agent a acme pak spolu mluví jako dosud. Co nastavuje skupina agentů, je tu zamčené: rozhoduje skupina a vlastní volba tohoto agenta znovu platí, jakmile ho skupina pustí."
+  },
+  "z_4556": {
+   "source": "a local certificate (System → Certificates) - found on the device or typed by hand; its certificate and key are replaced, its name stays. Empty: acme-<certificate name>, kept across renewals",
+   "text": "místní certifikát (System → Certificates) – nalezený na zařízení nebo zadaný ručně; nahradí se jeho certifikát a klíč, jméno zůstane. Prázdné: acme-<jméno certifikátu>, stejné při každé obnově"
   }
  },
  "patterns": {

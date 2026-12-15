@@ -986,7 +986,10 @@ the setup guides.
 default since 1.0.130, SSH the other way): the deployment option *Certificate on the
 FortiGate* - `mode` `new` (default: a new `acme-...` certificate each time, as above) or
 `replace` - with *The certificate on the FortiGate* (`replace_name`) and *How to replace*
-(`replace_via`: `api`, the default, or `ssh`). For a certificate already bound to policies,
+(`replace_via`: `api`, the default, or `ssh`). *The certificate on the FortiGate* left empty
+(1.0.194, as the NetScaler's certkey): `acme-<certificate name>` - the same name at every
+renewal, made by the first deployment (*When it is not there*: create) and replaced in place
+after it; a name typed or found on the device is used as it is. For a certificate already bound to policies,
 VIPs, ZTNA, user authentication and the like that should only be swapped:
 
 - *Find on the device* (a list field, `catalog` `local_certs`) reads `GET cmdb

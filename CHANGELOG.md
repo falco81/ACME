@@ -4,7 +4,13 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.194 - not released
+## 1.0.194 - 2026-12-15
+
+- FortiGate, replace in place: *The certificate on the FortiGate* left empty is
+  `acme-<certificate name>` (as the NetScaler's certkey) - the same name at every renewal,
+  made by the first deployment and replaced in place after it; before, an empty name stopped
+  the deployment. A name typed or found on the device is used as before.
+
 
 ## 1.0.193 - 2026-12-15
 

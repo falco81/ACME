@@ -88,7 +88,7 @@ from acmelib.plugins.base import Plugin
 from acmelib.plugins.targets._common import (
     HttpTarget, PluginError, field, lines, as_bool, object_name, name_prefix, prune,
     http_fields, tls_fields, verify_fields, keep_field, chain_list, random_password, text, ours, SEG_PATTERN,
-    pem_to_der, pem_blocks, fp_of, norm_fp, family_of, ssh_fields, ssh_conn)
+    pem_to_der, pem_blocks, fp_of, norm_fp, family_of, ssh_fields, ssh_conn, label_of)
 
 # The REST addresses of replace in place (1.0.130)
 LOCAL = '/api/v2/cmdb/vpn.certificate/local'
@@ -274,8 +274,10 @@ class FortiGateTarget(HttpTarget):
         field('replace_name', 'The certificate on the FortiGate', 'catalog',
               catalog='local_certs', autoload=False, pattern=SEG_PATTERN,
               load_label='Find on the device', show_if={'mode': ['replace']},
+              placeholder='acme-<certificate name>',
               help='a local certificate (System → Certificates) - found on the device or '
-                   'typed by hand; its certificate and key are replaced, its name stays'),
+                   'typed by hand; its certificate and key are replaced, its name stays. '
+                   'Empty: acme-<certificate name>, kept across renewals'),
         # How (1.0.130): the REST API by default - what 1.0.128 failed at was a duplicate, not
         # the API; SSH (the FortiOS CLI, 1.0.129) kept as the other way
         field('replace_via', 'How to replace', 'select', default='api',
@@ -682,11 +684,16 @@ class FortiGateTarget(HttpTarget):
         return 'HTTP %s, error %s: %s' % (st, d.get('error', '?'),
                                          '; '.join(lines_[:4]) or '-')
 
+    @staticmethod
+    def replace_name_of(bundle, options):
+        """The certificate replaced in place: the name chosen or typed, else (1.0.194, as the
+        NetScaler's certkey) acme-<certificate name> - the same name at every renewal, made by
+        the first deployment ("When it is not there": create), replaced in place after it."""
+        name = text((options or {}).get('replace_name')).strip()
+        return name or 'acme-' + label_of(bundle, options, 30)
+
     def deploy_replace(self, bundle, options, vdom):
-        name = text(options.get('replace_name')).strip()
-        if not name:
-            raise PluginError('replace in place: no certificate on the FortiGate is chosen - '
-                              'find it on the device or type its name', retry=False)
+        name = self.replace_name_of(bundle, options)
         if self.factory(name):
             raise PluginError('%s is a Fortinet factory certificate - it is not replaced; '
                               'choose a certificate of your own' % name, retry=False)
