@@ -83371,6 +83371,66 @@
   "z_4540": {
    "source": "SSLmarket (DigiCert, Thawte, GeoTrust) validates the registered domain: its order page says e.g. \"example.cz TXT _abc…\" for www.example.cz too. The registered domain itself: the TXT goes at example.cz - its zone has to be written by the DNS validation chosen (a CNAME cannot be there; other TXT records such as SPF stay). Under the label: at _dnsauth.example.cz (Label above), which a CNAME can send to a delegated zone.",
    "text": "SSLmarket (DigiCert, Thawte, GeoTrust) ověřuje registrovanou doménu: na stránce objednávky je např. „example.cz TXT _abc…“ i pro www.example.cz. Přímo registrovaná doména: TXT jde na example.cz – do její zóny musí zapisovat zvolené DNS ověření (CNAME tam být nemůže; ostatní TXT záznamy jako SPF zůstanou). Pod štítkem: na _dnsauth.example.cz (štítek výše), který jde CNAME přesměrovat do delegované zóny."
+  },
+  "z_4541": {
+   "source": "What the group sets for its agents",
+   "text": "Co skupina nastavuje svým agentům"
+  },
+  "z_4542": {
+   "source": "Watching this agent, the same on every member. What an agent has set on its card is kept as it was: it counts again once the group lets go - the agent taken out, the group deleted, or “Each its own” here.",
+   "text": "Hlídání agenta, stejné pro všechny členy. Co má agent nastavené na své kartě, zůstává beze změny: znovu platí, jakmile ho skupina pustí – agent vyjmutý ze skupiny, skupina smazaná, nebo zde „Každý svoje“."
+  },
+  "z_4543": {
+   "source": "Every job the agent takes, does or refuses, in a chain of hashes compared with what acme sent.",
+   "text": "Každá úloha, kterou agent přijme, provede nebo odmítne, v řetězu hashů porovnaném s tím, co acme poslal."
+  },
+  "z_4544": {
+   "source": "A new network, its policy changed or widened, drift, its clock, silence, an older version.",
+   "text": "Nová síť, změněná nebo rozšířená politika, odchylka, hodiny, ticho, starší verze."
+  },
+  "z_4545": {
+   "source": "acme’s command key and the agent’s key for secrets changed on a schedule.",
+   "text": "Příkazový klíč acme a klíč agenta pro tajemství se mění podle plánu."
+  },
+  "z_4546": {
+   "source": "After a deployment and every six hours: which certificate the service itself serves.",
+   "text": "Po nasazení a každých šest hodin: jaký certifikát služba sama vydává."
+  },
+  "z_4547": {
+   "source": "Each its own",
+   "text": "Každý svoje"
+  },
+  "z_4548": {
+   "source": "An agent in more groups: the first one that sets a setting decides it - the canary ring first, then by name. Switched on by the group, the audit chain is compared from that moment.",
+   "text": "Agent ve více skupinách: rozhoduje první skupina, která nastavení určuje – nejdřív kanárková, pak podle jména. Auditní řetěz zapnutý skupinou se porovnává od té chvíle."
+  },
+  "z_4549": {
+   "source": "watching: each agent its own",
+   "text": "hlídání: každý agent svoje"
+  },
+  "z_4550": {
+   "source": "Set by the group",
+   "text": "Nastavuje skupina"
+  },
+  "z_4551": {
+   "source": "Its own:",
+   "text": "Vlastní:"
+  },
+  "z_4552": {
+   "source": "It counts again once the group lets go.",
+   "text": "Znovu platí, jakmile ho skupina pustí."
+  },
+  "z_4553": {
+   "source": "Also set by:",
+   "text": "Nastavuje také:"
+  },
+  "z_4554": {
+   "source": "- the first group decides",
+   "text": "– rozhoduje první skupina"
+  },
+  "z_4555": {
+   "source": "Each of these is chosen for this agent alone and is off until it is switched on - the agent and acme then talk as before. One its agents’ group sets is locked here: the group decides it, and this agent’s own choice counts again once the group lets go.",
+   "text": "Každé z nich se volí jen pro tohoto agenta a je vypnuté, dokud ho nezapnete – agent a acme pak spolu mluví jako dosud. Co nastavuje skupina agentů, je tu zamčené: rozhoduje skupina a vlastní volba tohoto agenta znovu platí, jakmile ho skupina pustí."
   }
  },
  "patterns": {

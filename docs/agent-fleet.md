@@ -119,6 +119,32 @@ For other code (the agents' drift alerts): `acmelib/certs/fleet.py`
 
 `agent_id` is the target's id, its name or the agent's id (`ag-…`).
 
+## What a group sets for its agents (1.0.193)
+
+A group can set "Watching this agent" for all its members at once: *Audit chain*,
+*Anomaly alerts*, *Key rotation* (with its interval) and *What the service serves*. In the
+group's window (Settings → Agent fleet → a group → the pencil), *What the group sets for its
+agents* has three choices for each: **Each its own** (the default - nothing changes),
+**On** or **Off**. The group's card shows what it sets.
+
+- **Nothing an agent has is overwritten.** What is set on an agent's card is kept as it was;
+  the group's value is laid over it while the agent is in the group. Once the group lets go -
+  the agent taken out, the group deleted, or *Each its own* chosen again - the agent's own
+  choice counts again, exactly as before the group.
+- On the agent's card a setting its group decides is locked, with the group's name, the
+  group's value and the agent's own value. Changing it there is refused with the group named
+  (the API too); the other settings stay the agent's own.
+- **An agent in more groups:** the first group that sets a setting decides it - the canary
+  ring first, then the groups by name. The card names the other groups that set it too.
+- Switched on or off by a group, a setting does what it does from the card: the audit chain
+  is compared from that moment (what the agent says first is taken as known), the anomalies
+  are evaluated again, what is served is asked afresh. Each change is in Events with the
+  group's name.
+- A group with nothing set, an upgrade from before 1.0.193, and every agent in no group work
+  as before.
+- API: `POST /api/fleet/group_save {…, settings: {audit, anomaly, rotate, rotate_days,
+  health}}` - a key left out or `null` is each agent's own.
+
 ## Actions on many agents
 
 **Ask now** (a certificate administrator) and **Update** (a full administrator) run as one job

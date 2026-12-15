@@ -151,7 +151,55 @@ def _later(what, tid, fn, *args):
 
 
 # ---- the target's choices ------------------------------------------------------------------------
-def opts(store, tid):
+CENTRAL_KEYS = ('audit', 'anomaly', 'rotate', 'health')
+
+
+def central_of(store, tid, gs=None):
+    """1.0.193: what the agents' groups of this target set for it -> {key: {'value', 'group',
+    'group_id', 'others': [names of later groups that set it too]}} ('rotate' carries
+    'rotate_days'). The first group (the canary ring first, then by name) that sets a key decides
+    it; the target's own choices are kept as they were and count again once no group sets it."""
+    from acmelib.certs import fleet as FL
+    tid = int(tid)
+    out = {}
+    for g in (gs if gs is not None else FL.groups(store)):
+        if tid not in (g.get('members') or []):
+            continue
+        cs = FL.clean_settings(g.get('settings'))
+        for k in CENTRAL_KEYS:
+            if k not in cs:
+                continue
+            if k in out:
+                out[k]['others'].append(g.get('name') or '?')
+                continue
+            out[k] = {'value': cs[k], 'group': g.get('name') or '?', 'group_id': g.get('id'),
+                      'others': []}
+            if k == 'rotate' and cs.get('rotate_days'):
+                out[k]['rotate_days'] = cs['rotate_days']
+    return out
+
+
+def own_opts(store, tid):
+    """The target's own choices, as set on its card - without its groups (1.0.193)."""
+    return _own(store, tid)
+
+
+def opts(store, tid, gs=None):
+    """The choices in force: the target's own, each one a group sets taken from the group
+    (1.0.193) - every reader of the choices goes through here."""
+    out = _own(store, tid)
+    try:
+        cen = central_of(store, tid, gs)
+    except Exception:                                   # noqa: BLE001 - never stop a reader
+        cen = {}
+    for k, c in cen.items():
+        out[k] = c['value']
+        if k == 'rotate' and c.get('rotate_days'):
+            out['rotate_days'] = c['rotate_days']
+    return out
+
+
+def _own(store, tid):
     got = _obj(store, M_OPT % int(tid))
     out = dict(DEFAULTS)
     for k in ('audit', 'anomaly', 'rotate'):
@@ -189,6 +237,16 @@ def set_opts(store, row, body, by):
     health} - each one only when given."""
     if not isinstance(body, dict):
         raise ValueError('the choices are an object')
+    cen = central_of(store, row['id'])
+    for k in body:
+        c = cen.get('rotate' if k == 'rotate_days' else k)
+        if c:
+            raise ValueError('"%s" of this agent is set by its group %s - change it there, or '
+                             'take the agent out of the group' % (
+                                 {'audit': 'Audit chain', 'anomaly': 'Anomaly alerts',
+                                  'rotate': 'Key rotation', 'rotate_days': 'Key rotation',
+                                  'health': 'What the service serves'}.get(k, k), c['group']))
+    before = opts(store, row['id'])
     key = M_OPT % int(row['id'])
     have = _obj(store, key)
     now = time.time()
@@ -218,26 +276,41 @@ def set_opts(store, row, body, by):
         have['health'] = body['health']
     have['at'], have['by'] = now, _txt(by, 120)
     _put(store, key, have)
-    for k in changed:
+    took_effect(store, row, before, by)
+    return opts(store, row['id'])
+
+
+def took_effect(store, row, before, by, via=''):
+    """What a change of the choices in force does (the card, or a group - 1.0.193): `before`
+    are the choices in force before it; each one that changed is switched on or off here."""
+    now = time.time()
+    after = opts(store, row['id'])
+    who = ('%s (the group %s)' % (by, via)) if via else by
+    for k in CENTRAL_KEYS:
+        if (before.get(k) == 'on' if k == 'health' else bool(before.get(k))) == \
+                (after.get(k) == 'on' if k == 'health' else bool(after.get(k))):
+            continue
+        on = after.get('health') == 'on' if k == 'health' else bool(after[k])
         if k == 'audit':
             # compared from now on: what the agent says first is taken as known - and the jobs
             # waiting for an active agent's poll now are acme's
-            _put(store, M_AUDIT % int(row['id']), {'enabled_at': now} if have[k] else {})
-            if have[k]:
+            _put(store, M_AUDIT % int(row['id']), {'enabled_at': now} if on else {})
+            if on:
                 for r in store.db.rows('SELECT k FROM meta WHERE k LIKE ?',
                                        ('agentq:%d:%%' % int(row['id']),)):
                     store.set_meta(SENT % (int(row['id']), r['k'].rsplit(':', 1)[1]),
                                    json.dumps({'op': '?', 'at': now, 'node': E.node_name()}))
-        if k == 'health' and have.get('health') != 'on':
+        if k == 'health' and not on:
             store.db.run('DELETE FROM meta WHERE k = ?', (M_SERVED % int(row['id']),))
         if k == 'anomaly':
             store.db.run('DELETE FROM meta WHERE k = ?', (M_ANOM % int(row['id']),))
-            if have[k]:
-                evaluate(store, row, _G().state(store, row['id']))
-        on = have.get('health') == 'on' if k == 'health' else bool(have[k])
-        _event(store, WORDS_ON[k][0 if on else 1] % (row['name'], by), who=by,
+            if on:
+                try:
+                    evaluate(store, row, _G().state(store, row['id']))
+                except Exception:                       # noqa: BLE001
+                    pass
+        _event(store, WORDS_ON[k][0 if on else 1] % (row['name'], who), who=by,
                action='agent_guard', target=row['name'], what=k, on=1 if on else 0)
-    return opts(store, row['id'])
 
 
 def forget(store, row, gone=False):
@@ -1362,7 +1435,12 @@ def view(store, row):
     """The card's "Watching this agent" (GET /api/agents/guard)."""
     G = _G()
     st = G.state(store, row['id'])
+    cen = central_of(store, row['id'])
     return {'id': row['id'], 'name': row['name'], 'opts': opts(store, row['id']),
+            'own': own_opts(store, row['id']),
+            'central': {k: {x: c[x] for x in ('value', 'group', 'group_id', 'others',
+                                               'rotate_days') if x in c}
+                        for k, c in cen.items()},
             'joined': bool(st.get('cert_fp')), 'features': st.get('features'),
             'platform': st.get('platform') or ('windows' if row.get('kind') == 'agent_windows'
                                                else 'linux'),

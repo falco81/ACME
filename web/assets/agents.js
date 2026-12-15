@@ -2689,6 +2689,45 @@ function gSwitch(on, label, go) {
   }
   return sw;
 }
+/* 1.0.193: a setting its group decides - the switch locked, the group named, the agent's own
+   choice shown (it counts again once the group lets go) */
+function lockByGroup(grid, g) {
+  var cen = g.central || {}, own = g.own || {};
+  [['audit', 'audit'], ['anomaly', 'anomaly'], ['keys', 'rotate'], ['served', 'health']].forEach(function (p) {
+    var c = cen[p[1]];
+    if (!c) return;
+    var card = grid.querySelector('.ag-gd-f.' + p[0]);
+    if (!card) return;
+    card.classList.add('locked');
+    Array.prototype.forEach.call(card.querySelectorAll('.ag-gd-sw input, select.ag-gd-days'), function (i) {
+      i.disabled = true;
+      i.title = tr('Set by the group');
+    });
+    var on = p[1] === 'health' ? c.value === 'on' : !!c.value;
+    var mine = p[1] === 'health' ? own.health === 'on' : !!own[p[1]];
+    var strip = el('div', 'ag-gd-lock');
+    var top = el('div', 'ag-gd-lock-t');
+    top.appendChild(icon('lock', 13));
+    top.appendChild(el('span', '', 'Set by the group'));
+    top.appendChild(data('b', '', c.group));
+    top.appendChild(el('span', 'ag-gd-lock-v ' + (on ? 'on' : 'off'), on ? (p[1] === 'rotate' && c.rotate_days ? tr('{0} days').replace('{0}', c.rotate_days) : 'on') : 'off'));
+    strip.appendChild(top);
+    var o = el('span', 'ag-gd-lock-o');
+    o.appendChild(el('span', '', 'Its own:'));
+    o.appendChild(el('b', '', mine ? (p[1] === 'rotate' ? tr('{0} days').replace('{0}', own.rotate_days || 90) : 'on') : 'off'));
+    strip.appendChild(o);
+    strip.appendChild(el('span', 'ag-gd-lock-h', 'It counts again once the group lets go.'));
+    if (arr(c.others).length) {
+      var x = el('span', 'ag-gd-lock-o warn');
+      x.appendChild(el('span', '', 'Also set by:'));
+      x.appendChild(data('b', '', arr(c.others).join(', ')));
+      x.appendChild(el('span', '', '- the first group decides'));
+      strip.appendChild(x);
+    }
+    var top2 = card.querySelector('.ag-gd-f-top');
+    if (top2 && top2.nextSibling) card.insertBefore(strip, top2.nextSibling); else card.appendChild(strip);
+  });
+}
 function gRow(k, v) {
   var r = el('div', 'ag-gd-kv');
   r.appendChild(el('span', 'k', k));
@@ -2712,7 +2751,7 @@ function guardBox(row, a, reload) {
   var sum = el('span', 'ag-gd-sum');
   head.appendChild(sum);
   box.appendChild(head);
-  var lead = el('p', 'note small ag-gd-lead', 'Each of these is chosen for this agent alone and is off until it is switched on - the agent and acme then talk as before.');
+  var lead = el('p', 'note small ag-gd-lead', 'Each of these is chosen for this agent alone and is off until it is switched on - the agent and acme then talk as before. One its agents’ group sets is locked here: the group decides it, and this agent’s own choice counts again once the group lets go.');
   box.appendChild(lead);
   var body = el('div', 'ag-gd-body');
   body.appendChild(el('p', 'muted small', 'Asking…'));
@@ -2760,6 +2799,7 @@ function guardBox(row, a, reload) {
     grid.appendChild(anomalyFeat(g, an));
     grid.appendChild(keysFeat(g, ks));
     grid.appendChild(servedFeat(g, sv));
+    lockByGroup(grid, g);
     body.appendChild(grid);
     if (au.on) body.appendChild(timeline(g, au));
     explainWhatWasDrawn(body);

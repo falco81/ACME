@@ -407,6 +407,14 @@ function groupCard(g) {
   else vf.appendChild(el('span', 'muted', 'no version said'));
   if (g.newer) vf.appendChild(el('span', 'tag info', cnt(g.newer, 'to update', 'to update')));
   facts.appendChild(vf);
+  if (!g.loose) {
+    var cf = el('div', 'fl-fact fl-cen-fact');
+    cf.appendChild(icon('eye', 14));
+    var chips = centralChips(g.settings || {});
+    if (chips.length) chips.forEach(function (x) { cf.appendChild(x); });
+    else cf.appendChild(el('span', 'muted', 'watching: each agent its own'));
+    facts.appendChild(cf);
+  }
   c.appendChild(facts);
   /* actions on all of it */
   var acts = el('div', 'fl-group-a');
@@ -444,7 +452,8 @@ function openAgent(a) {
 function groupEdit(g) {
   var d = V.d || {};
   var F = {name: g ? g.name : '', color: g ? g.color || 'blue' : 'blue', note: g ? g.note || '' : '', template: g ? g.template || '' : '',
-    canary: g ? !!g.canary : false, members: g ? arr(g.members).slice() : []};
+    canary: g ? !!g.canary : false, members: g ? arr(g.members).slice() : [],
+    settings: Object.assign({}, g && g.settings || {})};
   modal(g ? 'Group ' + g.name : 'New group', function (body) {
     var f = el('div', 'fl-form');
     var nl = el('label', 'fl-field');
@@ -499,6 +508,7 @@ function groupEdit(g) {
     cy.appendChild(el('span', '', 'The canary ring: updated first in an update rollout'));
     f.appendChild(cy);
     body.appendChild(f);
+    body.appendChild(centralEditor(F.settings));
     /* the members, chosen */
     var mh = el('div', 'fl-mem-h');
     mh.appendChild(el('b', '', 'Members'));
@@ -545,13 +555,116 @@ function groupEdit(g) {
       if (!String(F.name).trim()) { toast(tr('a group needs a name'), 'bad'); return; }
       busy(b, true);
       ask('fleet/group_save', {id: g ? g.id : '', name: F.name, color: F.color, note: F.note, template: F.template, canary: F.canary,
-        members: F.members}).then(function () {
+        members: F.members, settings: F.settings}).then(function () {
         toast(tr('the group is saved'), 'good');
         closeModal();
         again();
       }).catch(oops).then(function () { busy(b, false); });
     }}
   ], 'fl-box');
+}
+/* ---- what a group sets for its agents (1.0.193) ------------------------------------------- */
+var CENTRAL = [
+  {key: 'audit', icon: 'history', title: 'Audit chain', words: 'Every job the agent takes, does or refuses, in a chain of hashes compared with what acme sent.'},
+  {key: 'anomaly', icon: 'bell', title: 'Anomaly alerts', words: 'A new network, its policy changed or widened, drift, its clock, silence, an older version.'},
+  {key: 'rotate', icon: 'key', title: 'Key rotation', words: 'acme’s command key and the agent’s key for secrets changed on a schedule.'},
+  {key: 'health', icon: 'pulse', title: 'What the service serves', words: 'After a deployment and every six hours: which certificate the service itself serves.'}
+];
+var CENTRAL_DAYS = [30, 60, 90, 180, 365];
+function centralOn(st, k) { return k === 'health' ? st[k] === 'on' : st[k] === true; }
+function centralSet(st, k) { return k === 'health' ? (st[k] === 'on' || st[k] === 'off') : typeof st[k] === 'boolean'; }
+function centralEditor(S) {
+  var box = el('section', 'fl-cen');
+  var h = el('div', 'fl-cen-h');
+  var hi = el('span', 'fl-cen-hi');
+  hi.appendChild(icon('shield', 17));
+  h.appendChild(hi);
+  var hw = el('div', 'fl-cen-hw');
+  hw.appendChild(el('b', '', 'What the group sets for its agents'));
+  hw.appendChild(el('span', 'muted small', 'Watching this agent, the same on every member. What an agent has set on its card is kept as it was: it counts again once the group lets go - the agent taken out, the group deleted, or “Each its own” here.'));
+  h.appendChild(hw);
+  box.appendChild(h);
+  var list = el('div', 'fl-cen-l');
+  CENTRAL.forEach(function (c) {
+    var r = el('div', 'fl-cen-r');
+    var paint = function () {
+      var set = centralSet(S, c.key), on = set && centralOn(S, c.key);
+      r.className = 'fl-cen-r ' + (set ? (on ? 'on' : 'off') : 'own');
+    };
+    var ic = el('span', 'fl-cen-ic');
+    ic.appendChild(icon(c.icon, 16));
+    r.appendChild(ic);
+    var w = el('div', 'fl-cen-w');
+    w.appendChild(el('b', '', c.title));
+    w.appendChild(el('span', 'muted small', c.words));
+    r.appendChild(w);
+    var ctl = el('div', 'fl-cen-c');
+    var seg = el('div', 'fl-seg fl-cen-seg');
+    seg.setAttribute('role', 'radiogroup');
+    seg.setAttribute('aria-label', tr(c.title));
+    var days = null;
+    var pick = function (v) {
+      if (v === '') delete S[c.key];
+      else S[c.key] = c.key === 'health' ? v : v === 'on';
+      if (c.key === 'rotate' && v !== 'on') delete S.rotate_days;
+      if (c.key === 'rotate' && v === 'on' && !S.rotate_days) S.rotate_days = 90;
+      Array.prototype.forEach.call(seg.children, function (b) {
+        var y = b._v === v;
+        b.classList.toggle('on', y);
+        b.setAttribute('aria-checked', y ? 'true' : 'false');
+      });
+      if (days) { days.hidden = v !== 'on'; days._sel.value = String(S.rotate_days || 90); }
+      paint();
+    };
+    var cur = centralSet(S, c.key) ? (centralOn(S, c.key) ? 'on' : 'off') : '';
+    [['', 'Each its own'], ['on', 'On'], ['off', 'Off']].forEach(function (x) {
+      var b = el('button', 'fl-seg-b ' + (x[0] || 'own'), x[1]);
+      b.type = 'button';
+      b._v = x[0];
+      b.setAttribute('role', 'radio');
+      b.onclick = function () { pick(x[0]); };
+      seg.appendChild(b);
+    });
+    ctl.appendChild(seg);
+    if (c.key === 'rotate') {
+      days = el('label', 'fl-cen-days');
+      days.appendChild(el('span', 'muted small', 'every'));
+      var sel = el('select', '');
+      sel.setAttribute('aria-label', tr('Change every'));
+      var have = Number(S.rotate_days || 90);
+      (CENTRAL_DAYS.indexOf(have) >= 0 ? CENTRAL_DAYS : CENTRAL_DAYS.concat([have]).sort(function (a, b) { return a - b; })).forEach(function (d) {
+        var o = el('option', '', d + ' days');
+        o.value = String(d);
+        sel.appendChild(o);
+      });
+      sel.onchange = function () { S.rotate_days = Number(sel.value); };
+      days._sel = sel;
+      days.appendChild(sel);
+      ctl.appendChild(days);
+    }
+    r.appendChild(ctl);
+    list.appendChild(r);
+    pick(cur);
+  });
+  box.appendChild(list);
+  var foot = el('p', 'fl-cen-foot muted small');
+  foot.appendChild(icon('info', 13));
+  foot.appendChild(el('span', '', 'An agent in more groups: the first one that sets a setting decides it - the canary ring first, then by name. Switched on by the group, the audit chain is compared from that moment.'));
+  box.appendChild(foot);
+  return box;
+}
+function centralChips(st) {
+  var out = [];
+  CENTRAL.forEach(function (c) {
+    if (!centralSet(st, c.key)) return;
+    var on = centralOn(st, c.key);
+    var x = el('span', 'fl-cen-chip ' + (on ? 'on' : 'off'));
+    x.appendChild(icon(c.icon, 12));
+    x.appendChild(el('span', '', c.title));
+    x.appendChild(el('b', '', on ? (c.key === 'rotate' && st.rotate_days ? tr('{0} days').replace('{0}', st.rotate_days) : tr('on')) : tr('off')));
+    out.push(x);
+  });
+  return out;
 }
 function tplSelect(value, platform, change) {
   var s = el('select', '');

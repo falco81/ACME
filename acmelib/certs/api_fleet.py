@@ -14,7 +14,10 @@ The pages ask them as fleet, fleet/templates, fleet/act ... (admin/index.php rel
     POST /api/fleet/template_save {ref?, title, note, platform, text, design_state}
                                                                              full administrator
     POST /api/fleet/template_delete {ref}                                    full administrator
-    POST /api/fleet/group_save {id?, name, color, note, members, template, canary}
+    POST /api/fleet/group_save {id?, name, color, note, members, template, canary,
+                               settings: {audit, anomaly, rotate, rotate_days, health} - what
+                               the group sets for its agents' "Watching this agent" (1.0.193);
+                               a key left out or null is each agent's own choice, kept as it was}
                                                                              full administrator
     POST /api/fleet/group_delete {id}                                        full administrator
     POST /api/fleet/assign {ids, template}  the template these agents follow  full administrator

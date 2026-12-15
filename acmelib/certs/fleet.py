@@ -420,6 +420,84 @@ def template_delete(store, ref, by):
 
 
 # ---- groups ------------------------------------------------------------------------------------
+SETTING_KEYS = ('audit', 'anomaly', 'rotate', 'health')
+
+
+def clean_settings(v):
+    """1.0.193: what a group sets for its agents' "Watching this agent" -> {audit, anomaly,
+    rotate: bool, rotate_days: int (with rotate on), health: 'on'|'off'}; a key left out is each
+    agent's own choice. Wrong values are left out (an old or edited row never stops a reader)."""
+    out = {}
+    if not isinstance(v, dict):
+        return out
+    for k in ('audit', 'anomaly', 'rotate'):
+        if isinstance(v.get(k), bool):
+            out[k] = v[k]
+    if v.get('health') in ('on', 'off'):
+        out['health'] = v['health']
+    if out.get('rotate') is True:
+        try:
+            d = int(v.get('rotate_days') or 0)
+        except (TypeError, ValueError):
+            d = 0
+        if 7 <= d <= 730:
+            out['rotate_days'] = d
+    return out
+
+
+def _settings_in(v):
+    """The settings a person sent - checked, with words for what is wrong."""
+    if v is None:
+        return {}
+    if not isinstance(v, dict):
+        raise ValueError('settings is an object')
+    for k in v:
+        if k not in SETTING_KEYS + ('rotate_days',):
+            raise ValueError('settings: %s is not a setting of a group' % k)
+    for k in ('audit', 'anomaly', 'rotate'):
+        if k in v and v[k] is not None and not isinstance(v[k], bool):
+            raise ValueError('settings: %s is true, false or null (each agent its own)' % k)
+    if v.get('health') not in (None, 'on', 'off'):
+        raise ValueError('settings: health is on, off or null (each agent its own)')
+    if v.get('rotate') is True and v.get('rotate_days') not in (None, ''):
+        try:
+            d = int(v['rotate_days'])
+        except (TypeError, ValueError):
+            raise ValueError('settings: rotate_days is a number of days')
+        if not 7 <= d <= 730:
+            raise ValueError('settings: the keys are changed every 7 to 730 days')
+    return clean_settings(v)
+
+
+def _guard_before(store, ids):
+    """The choices in force of these agents now - to switch on and off afterwards only what a
+    group change really changed (1.0.193)."""
+    from acmelib.certs import agent_guard as AG
+    out = {}
+    for i in ids:
+        try:
+            out[int(i)] = AG.opts(store, int(i))
+        except Exception:                               # noqa: BLE001
+            pass
+    return out
+
+
+def _guard_after(store, before, by, via):
+    from acmelib.certs import agent_guard as AG
+    G = _G()
+    for tid, b in before.items():
+        try:
+            row = G.target_row(store, tid)
+        except (LookupError, ValueError, TypeError):
+            continue
+        try:
+            AG.took_effect(store, row, b, by, via)
+        except Exception as e:                          # noqa: BLE001 - the others go on
+            store.add_event('certificates', 'the group %s changed what acme watches on %s, '
+                            'but switching it failed: %s' % (via, row.get('name'), e), 'warn',
+                            who=by)
+
+
 def groups(store):
     out = []
     for r in _rows_like(store, GROUP_PREFIX):
@@ -475,7 +553,9 @@ def group_save(store, b, by):
     if not old and len(others) >= GROUPS_MOST:
         raise ValueError('%d groups at most' % GROUPS_MOST)
     g = dict(old or {'id': _new_id('g'), 'members': [], 'template': '', 'canary': False,
-                     'color': 'blue', 'note': ''})
+                     'color': 'blue', 'note': '', 'settings': {}})
+    # 1.0.193: the agents whose choices in force may change - the members before and after
+    touched = set(int(x) for x in (old or {}).get('members') or [] if str(x).isdigit())
     g['name'] = name
     if 'color' in b:
         g['color'] = b.get('color') if b.get('color') in COLORS else 'blue'
@@ -493,6 +573,16 @@ def group_save(store, b, by):
         if ref and not template_get(store, ref):
             raise ValueError('there is no such template')
         g['template'] = ref
+    if 'settings' in b:
+        g['settings'] = _settings_in(b.get('settings'))
+    touched |= set(g['members'])
+    # the canary ring decides first among an agent's groups: a change of it touches every
+    # member of the group that loses it too
+    if 'canary' in b and bool(b.get('canary')) != bool(g.get('canary')):
+        for o in others:
+            if o.get('canary') or bool(b.get('canary')):
+                touched |= set(o.get('members') or [])
+    before = _guard_before(store, touched)
     if 'canary' in b:
         g['canary'] = bool(b.get('canary'))
         if g['canary']:
@@ -502,6 +592,7 @@ def group_save(store, b, by):
                     _put(store, GROUP_PREFIX + o['id'], o)
     g['at'], g['by'] = time.time(), _txt(by, 120)
     _put(store, GROUP_PREFIX + g['id'], g)
+    _guard_after(store, before, by, name)
     store.add_event('certificates', 'the agents\' group %s was %s by %s (%d member(s))' % (
         name, 'changed' if old else 'made', by, len(g['members'])), who=by)
     return g
@@ -511,7 +602,10 @@ def group_delete(store, gid, by):
     g = group_get(store, gid)
     if not g:
         raise LookupError('there is no such group')
+    # 1.0.193: its agents take their own choices again (or another group's) - kept all along
+    before = _guard_before(store, [x for x in g.get('members') or [] if str(x).isdigit()])
     _drop(store, GROUP_PREFIX + g['id'])
+    _guard_after(store, before, by, g.get('name') or '?')
     store.add_event('certificates', 'the agents\' group %s was deleted by %s' % (g['name'], by),
                     'warn', who=by)
 
@@ -743,6 +837,7 @@ def view(store):
             if a['version']:
                 gv[a['version']] = gv.get(a['version'], 0) + 1
         out_groups.append(dict(g, members=[a['id'] for a in mem], health=hc,
+                               settings=clean_settings(g.get('settings')),
                                template_title=t['title'] if t else '',
                                drifted=len([a for a in mem if (a['drift'] or {}).get('state') ==
                                             'differs']),

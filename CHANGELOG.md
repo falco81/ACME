@@ -4,7 +4,18 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.193 - not released
+## 1.0.193 - 2026-12-15
+
+- Agent fleet: a group can set "Watching this agent" (audit chain, anomaly alerts, key
+  rotation with its interval, what the service serves) for all its agents - *Each its own*,
+  *On* or *Off* in the group's window, shown on its card. Nothing on the agents is
+  overwritten: their own choices are kept and count again once the group lets go (the agent
+  taken out, the group deleted, the setting left to each). On the agent's card such a setting
+  is locked with the group named, the group's and the agent's own value; an agent in more
+  groups follows the first that sets it (the canary ring first, then by name). A change works
+  as from the card (the audit chain compared from then on, anomalies evaluated again) and is
+  in Events. Default: nothing set - everything as before.
+
 
 - Docs (SSLmarket): DigiCert accepts the DCV record at `_dnsauth.<registered domain>`
   through a CNAME to a delegated zone, though SSLmarket's own test button says it is not set.

@@ -299,6 +299,89 @@ class GroupsAndDrift(unittest.TestCase):
 
 
 # ---- B3: update rings ------------------------------------------------------------------------------
+class CentralSettings(unittest.TestCase):
+    """1.0.193: a group sets "Watching this agent" for its agents; each agent's own choices are
+    kept as they were and count again once no group sets them (the group deleted, the agent
+    taken out, the setting left to each agent)."""
+    @classmethod
+    def setUpClass(cls):
+        from acmelib.certs import agent_guard as AG
+        cls.AG = AG
+        cls.x = target('cs-one', text=NGINX)
+        cls.y = target('cs-two', text=NGINX)
+
+    def own(self, row, **kw):
+        return self.AG.set_opts(STORE, row, kw, 'tester')
+
+    def test_overlay_and_back(self):
+        AG = self.AG
+        self.own(self.x, audit=True, rotate=True, rotate_days=30, health='on')
+        self.own(self.y, anomaly=True)
+        own_x = AG.own_opts(STORE, self.x['id'])
+        g = FL.group_save(STORE, {'name': 'Central', 'members': [self.x['id'], self.y['id']],
+                                  'settings': {'audit': False, 'anomaly': True, 'rotate': True,
+                                               'rotate_days': 60, 'health': None}}, 'tester')
+        self.assertEqual(g['settings'], {'audit': False, 'anomaly': True, 'rotate': True,
+                                         'rotate_days': 60})
+        ox, oy = AG.opts(STORE, self.x['id']), AG.opts(STORE, self.y['id'])
+        self.assertEqual((ox['audit'], ox['anomaly'], ox['rotate'], ox['rotate_days'],
+                          ox['health']), (False, True, True, 60, 'on'))    # health: its own
+        self.assertEqual((oy['audit'], oy['anomaly'], oy['rotate'], oy['rotate_days']),
+                         (False, True, True, 60))
+        # the agent's own choices are untouched
+        self.assertEqual(AG.own_opts(STORE, self.x['id']), own_x)
+        # the audit chain switched off by the group: acme's record of it is gone
+        self.assertEqual(STORE.get_meta(AG.M_AUDIT % self.x['id']) in (None, '', '{}'), True)
+        # the card refuses a setting the group decides, and says which group
+        with self.assertRaises(ValueError) as e:
+            self.own(self.x, audit=True)
+        self.assertIn('Central', str(e.exception))
+        with self.assertRaises(ValueError):
+            self.own(self.x, rotate_days=14)
+        self.own(self.x, health='off')                 # not set by the group: its own
+        self.own(self.x, health='on')
+        v = AG.view(STORE, self.x)
+        self.assertEqual(sorted(v['central']), ['anomaly', 'audit', 'rotate'])
+        self.assertEqual(v['central']['rotate']['group'], 'Central')
+        self.assertEqual(v['own']['audit'], True)
+        # a second group: the first decides, the other is named
+        g2 = FL.group_save(STORE, {'name': 'Zeta', 'members': [self.x['id']],
+                                   'settings': {'audit': True}}, 'tester')
+        c = AG.central_of(STORE, self.x['id'])
+        self.assertEqual((c['audit']['group'], c['audit']['others']), ('Central', ['Zeta']))
+        self.assertFalse(AG.opts(STORE, self.x['id'])['audit'])
+        # the canary ring decides first
+        FL.group_save(STORE, {'id': g2['id'], 'canary': True}, 'tester')
+        self.assertTrue(AG.opts(STORE, self.x['id'])['audit'])
+        self.assertTrue(STORE.get_meta(AG.M_AUDIT % self.x['id']))   # compared from now on
+        FL.group_delete(STORE, g2['id'], 'tester')
+        self.assertFalse(AG.opts(STORE, self.x['id'])['audit'])
+        # y taken out: its own choices again
+        FL.group_members(STORE, g['id'], remove=[self.y['id']], by='tester')
+        oy = AG.opts(STORE, self.y['id'])
+        self.assertEqual((oy['anomaly'], oy['rotate'], oy['rotate_days']), (True, False, 90))
+        # a setting left to each agent again
+        FL.group_save(STORE, {'id': g['id'], 'settings': {'anomaly': True}}, 'tester')
+        self.assertEqual(AG.opts(STORE, self.x['id'])['audit'], True)      # its own again
+        # the group deleted: everything as it was before the group
+        FL.group_delete(STORE, g['id'], 'tester')
+        ox = AG.opts(STORE, self.x['id'])
+        self.assertEqual({k: ox[k] for k in AG.DEFAULTS}, {k: own_x[k] for k in AG.DEFAULTS})
+        self.assertEqual(AG.central_of(STORE, self.x['id']), {})
+
+    def test_bad_settings(self):
+        for bad in ({'audit': 'yes'}, {'health': 'maybe'}, {'nope': True}, 'x',
+                    {'rotate': True, 'rotate_days': 3}):
+            with self.assertRaises(ValueError):
+                FL.group_save(STORE, {'name': 'Bad %r' % (bad,), 'settings': bad}, 'tester')
+        # an old or edited row never stops a reader
+        self.assertEqual(FL.clean_settings({'audit': 'x', 'health': 'maybe', 'rotate': False,
+                                            'rotate_days': 9}), {'rotate': False})
+        g = FL.group_save(STORE, {'name': 'Plain'}, 'tester')
+        self.assertEqual(g['settings'], {})
+        FL.group_delete(STORE, g['id'], 'tester')
+
+
 class Rings(unittest.TestCase):
     def setUp(self):
         self.rows = [target('ring%d' % i, text=NGINX + 'allow self-update\n', version='1.0.130')
