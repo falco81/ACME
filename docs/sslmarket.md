@@ -214,7 +214,9 @@ The specification leaves these open; how acme reads them:
   `www.example.cz`, `mint.example.cz`… - what SSLmarket checks (its order page says
   "example.cz TXT _…" for every name). With a zone delegated for the records, the
   registered domain needs its own CNAME once: `_dnsauth.example.cz CNAME
-  _dnsauth.example.cz.acme.example.net`. The default stays each name, as before; a job
+  _dnsauth.example.cz.acme.example.net`. Seen in use: DigiCert (Thawte) accepts
+  `_dnsauth.example.cz` through such a CNAME and issues in minutes, although the test
+  button on SSLmarket's order page looks at `example.cz` alone and says "Nenastaveno". The default stays each name, as before; a job
   that waits with records on sub-names says to switch it. Whatever it is, it is
   shown in the job - words acme cannot read are left to be done by hand.
 * The reissue's `csr` is "in Base64": the PEM request is sent (base64 inside its

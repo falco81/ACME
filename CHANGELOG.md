@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.193 - not released
 
+- Docs (SSLmarket): DigiCert accepts the DCV record at `_dnsauth.<registered domain>`
+  through a CNAME to a delegated zone, though SSLmarket's own test button says it is not set.
+
+
 ## 1.0.192 - 2026-12-15
 
 - SSLmarket: *DNS record for* can also be *the registered domain itself* - the TXT at
