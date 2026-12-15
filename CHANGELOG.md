@@ -4,7 +4,17 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.191 - not released
+## 1.0.191 - 2026-12-15
+
+- SSLmarket: new setting *DNS record for* - each name (as before) or the registered domain.
+  SSLmarket (DigiCert, Thawte, GeoTrust) checks the registered domain: for
+  `mint.example.cz` its order page wants `example.cz TXT _…`, so a record at
+  `_dnsauth.mint.example.cz` was never seen and the order waited. With the registered
+  domain the record goes once at `_dnsauth.example.cz`. The validation step shows the
+  right record name (it showed the bare name before), a changed setting puts the records of
+  a waiting order in place again, and a waiting order with records on sub-names says to
+  switch it.
+
 
 ## 1.0.190 - 2026-12-14
 

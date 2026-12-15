@@ -773,6 +773,25 @@ class TestPieces(Base):
         self.assertEqual((f[0]['path'], f[0]['value']), ('/.well-known/pki-validation/AB12.txt',
                                                          'line1\nline2'))
         self.assertEqual(iss.dcv_records('some words that are not a value', 'DNS', names), [])
+
+    def test_dcv_for_the_registered_domain(self):
+        # 1.0.191: SSLmarket checks the registered domain ("example.cz TXT _tok" on its order
+        # page for www.example.cz too) - the setting puts the record there, once.
+        reg = self.issuer(dcv_scope='base_domain')
+        names = ['mint.example.cz', 'mintt.example.cz', '*.shop.firma.co.uk']
+        self.assertEqual(reg.dcv_records('_tok', 'DNS', names), [
+            {'domain': 'example.cz', 'type': 'txt', 'fqdn': '_dnsauth.example.cz', 'value': '_tok'},
+            {'domain': 'firma.co.uk', 'type': 'txt', 'fqdn': '_dnsauth.firma.co.uk', 'value': '_tok'}])
+        self.assertEqual(SM.SslmarketIssuer.dcv_where({'dcv_scope': 'base_domain'},
+                                                      'mint.example.cz', 'txt-any'),
+                         '_dnsauth.example.cz')
+        self.assertEqual(SM.SslmarketIssuer.dcv_where({}, 'mint.example.cz', 'txt-any'),
+                         '_dnsauth.mint.example.cz')
+        self.assertEqual(SM.SslmarketIssuer.dcv_where({'txt_label': '@', 'dcv_scope': 'base_domain'},
+                                                      'www.example.cz', 'txt-any'), 'example.cz')
+        # the default stays as before - each name
+        self.assertEqual([r['fqdn'] for r in self.issuer().dcv_records('_tok', 'DNS', names[:2])],
+                         ['_dnsauth.mint.example.cz', '_dnsauth.mintt.example.cz'])
         st = SslmarketIssuer
         self.assertTrue(st.failed({'state': 'Cancelled'}))
         self.assertTrue(st.failed({'state': 'Zamítnuto'}))

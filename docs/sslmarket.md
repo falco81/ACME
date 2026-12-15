@@ -206,7 +206,13 @@ The specification leaves these open; how acme reads them:
   record line (`NAME [TTL] [IN] TXT|CNAME VALUE`), JSON with name/value, a URL
   and the file's content, a path and content, or a bare value are understood. A
   bare value goes to TXT `_dnsauth.NAME` (DigiCert; *Label of the DNS TXT record*)
-  or `/.well-known/pki-validation/fileauth.txt` (DigiCert). Whatever it is, it is
+  or `/.well-known/pki-validation/fileauth.txt` (DigiCert). *DNS record for*
+  (1.0.191) = *the registered domain*: one record at `_dnsauth.example.cz` for
+  `www.example.cz`, `mint.example.cz`… - what SSLmarket checks (its order page says
+  "example.cz TXT _…" for every name). With a zone delegated for the records, the
+  registered domain needs its own CNAME once: `_dnsauth.example.cz CNAME
+  _dnsauth.example.cz.acme.example.net`. The default stays each name, as before; a job
+  that waits with records on sub-names says to switch it. Whatever it is, it is
   shown in the job - words acme cannot read are left to be done by hand.
 * The reissue's `csr` is "in Base64": the PEM request is sent (base64 inside its
   lines).

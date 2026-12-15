@@ -480,6 +480,14 @@ class SslmarketIssuer(_Common, Issuer):
               advanced=True,
               help='Where the TXT record goes when dv_auth_content is only the value: '
                    'LABEL.NAME (DigiCert: _dnsauth; @ for NAME itself).'),
+        field('dcv_scope', 'DNS record for', 'select', default='fqdn',
+              options=[['fqdn', 'each name of the certificate (as before)'],
+                       ['base_domain', 'the registered domain (example.cz for '
+                                       'www.example.cz) - what SSLmarket checks']],
+              help='SSLmarket (DigiCert, Thawte, GeoTrust) validates the registered domain: '
+                   'its order page says e.g. "example.cz TXT _abc…" for www.example.cz too. '
+                   'The registered domain: the record goes at _dnsauth.example.cz (Label '
+                   'above) - with a delegated zone, a CNAME of it to that zone once.'),
         field('wait_issue', 'Wait for the certificate (s)', 'number', default=600, advanced=True,
               help='How long a try waits for the CA (DV: minutes). Longer: the order is asked '
                    'for again at the next try (OV/EV: days).'),
@@ -876,9 +884,32 @@ class SslmarketIssuer(_Common, Issuer):
         placer = _dcv.Placer(self)
         held['dcv'] = placer.place_all(req, recs)
         held['placed'] = True
+        held['scope'] = self.c('dcv_scope') or 'fqdn'
         self._put(slot, held, ttl_s=120 * 86400)
         if held['dcv']:
             placer.wait_visible(req, held['dcv'])
+
+    @staticmethod
+    def dcv_domain(config, name):
+        """The domain a DCV record of `name` is for: the name itself (as before) or its
+        registered domain (1.0.191, the setting dcv_scope)."""
+        b = _base(name)
+        if b and str((config or {}).get('dcv_scope') or 'fqdn') == 'base_domain':
+            from acmelib.plugins.challenges import _dns as D
+            b = D.registrable(b) or b
+        return b
+
+    @classmethod
+    def dcv_where(cls, config, name, proof):
+        """Where the DCV record or file of `name` goes (the validation step shows it)."""
+        d = cls.dcv_domain(config, name)
+        if proof == 'http-file-any':
+            return '/.well-known/pki-validation/'
+        if proof == 'txt-any':
+            label = str((config or {}).get('txt_label') if (config or {}).get('txt_label')
+                        is not None else '_dnsauth').strip().strip('.')
+            return d if label in ('', '@') else '%s.%s' % (label, d)
+        return Issuer.dcv_where.__func__(cls, config, name, proof)
 
     def dcv_records(self, content, method, names):
         """[{'domain', 'type': 'txt'|'cname'|'file', 'fqdn'|'path', 'value'}] out of
@@ -888,7 +919,7 @@ class SslmarketIssuer(_Common, Issuer):
         text = str(content or '').strip()
         bases = []
         for n in names:
-            b = _base(n)
+            b = self.dcv_domain(self.config, n)
             if b and b not in bases:
                 bases.append(b)
         try:
@@ -984,6 +1015,12 @@ class SslmarketIssuer(_Common, Issuer):
                     if key_pem.strip() != (req.key_pem or '').strip():
                         out.key_pem = key_pem   # the key the waiting order was made with
                     return out
+            scope = self.c('dcv_scope') or 'fqdn'
+            if held.get('placed') and held.get('dcv') and (held.get('scope') or 'fqdn') != scope:
+                self._say('"DNS record for" was changed - the DCV records are put in place again',
+                          'warn')
+                _dcv.Placer(self).cleanup(req, held.get('dcv') or [])
+                held['placed'], held['dcv'] = False, []
             if not held.get('placed'):
                 self._dcv(req, slot, held, order_id)
             if self.ctx.cancelled():
@@ -995,6 +1032,13 @@ class SslmarketIssuer(_Common, Issuer):
                            'confirmed; "Send the DCV e-mail again" sends it once more)'
                 elif any(p.get('how') == 'manual' for p in held.get('dcv') or []):
                     more = ' (the DCV record said in the job has to be put in place by hand)'
+                elif self.c('dcv') != 'FILE' and (self.c('dcv_scope') or 'fqdn') == 'fqdn':
+                    regs = sorted({self.dcv_domain({'dcv_scope': 'base_domain'}, n)
+                                   for n in req.names} - {_base(n) for n in req.names})
+                    if regs:
+                        more = (' (SSLmarket validates the registered domain - %s: set "DNS '
+                                'record for" of the source to the registered domain, the record '
+                                'goes at _dnsauth.%s)' % (', '.join(regs), regs[0]))
                 raise PluginError('the order %s waits at SSLmarket (%s%s)%s; acme asks for the '
                                   'certificate again at the next try - nothing is ordered again '
                                   '(OV/EV: the CA checks the organisation, it may take days)' % (

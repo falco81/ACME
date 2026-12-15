@@ -83339,6 +83339,26 @@
   "z_4532": {
    "source": "Empty (as before): the agent asks the CA as this server's computer account (LocalSystem: DOMAIN\\HOST$) - the template's Security gives it Read and Enroll. An account here: the agent asks as it - requests, issuing what the CA holds and revoking - so the template, autoenrollment and the CA's Issue and Manage Certificates are given to that account alone. Set it up on the agent's server once (an elevated prompt): acme-agent adcs-account set DOMAIN\\user - its password stays with Windows (a gMSA, DOMAIN\\name$, has none) and acme never sees it; the policy allows it with as=DOMAIN\\user on the CA's line. A CA outside the domain: the agent runs on the CA's own server and the account is a local one of it (CA2\\user, no gMSA there).",
    "text": "Prázdné (jako dosud): agent žádá CA jako účet počítače tohoto serveru (LocalSystem: DOMÉNA\\SERVER$) – v zabezpečení šablony má Read a Enroll. Vyplněný účet: agent žádá jako on – žádosti, vydání čekajících žádostí i odvolání – takže práva na šabloně, autoenrollment i Issue and Manage Certificates na CA dostane jen tento účet. Na serveru agenta ho jednou nastavíte (v příkazovém řádku jako správce): acme-agent adcs-account set DOMÉNA\\uživatel – heslo zůstává ve Windows (gMSA, DOMÉNA\\jméno$, žádné nemá) a acme ho nikdy nevidí; politika ho povolí pomocí as=DOMÉNA\\uživatel na řádku CA. CA mimo doménu: agent běží přímo na serveru CA a účet je jeho místní účet (CA2\\uživatel, gMSA tam nejde)."
+  },
+  "z_4533": {
+   "source": "DNS record for",
+   "text": "DNS záznam pro"
+  },
+  "z_4534": {
+   "source": "each name of the certificate (as before)",
+   "text": "každé jméno certifikátu (jako dosud)"
+  },
+  "z_4535": {
+   "source": "the registered domain (example.cz for www.example.cz) - what SSLmarket checks",
+   "text": "registrovanou doménu (example.cz pro www.example.cz) – tu SSLmarket kontroluje"
+  },
+  "z_4536": {
+   "source": "SSLmarket (DigiCert, Thawte, GeoTrust) validates the registered domain: its order page says e.g. \"example.cz TXT _abc…\" for www.example.cz too. The registered domain: the record goes at _dnsauth.example.cz (Label above) - with a delegated zone, a CNAME of it to that zone once.",
+   "text": "SSLmarket (DigiCert, Thawte, GeoTrust) ověřuje registrovanou doménu: na stránce objednávky je např. „example.cz TXT _abc…“ i pro www.example.cz. Registrovaná doména: záznam jde na _dnsauth.example.cz (štítek výše) – při delegované zóně na něj jednou nastavte CNAME do té zóny."
+  },
+  "z_4537": {
+   "source": "\"DNS record for\" was changed - the DCV records are put in place again",
+   "text": "„DNS záznam pro“ se změnil – záznamy DCV se vkládají znovu"
   }
  },
  "patterns": {
