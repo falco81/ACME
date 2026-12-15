@@ -207,7 +207,10 @@ The specification leaves these open; how acme reads them:
   and the file's content, a path and content, or a bare value are understood. A
   bare value goes to TXT `_dnsauth.NAME` (DigiCert; *Label of the DNS TXT record*)
   or `/.well-known/pki-validation/fileauth.txt` (DigiCert). *DNS record for*
-  (1.0.191) = *the registered domain*: one record at `_dnsauth.example.cz` for
+  (1.0.192) = *the registered domain itself*: the TXT at `example.cz` exactly as
+  SSLmarket's order page says - its zone written by the DNS validation chosen (no CNAME
+  at the domain itself; only acme's value is taken away later, SPF stays). Or (1.0.191)
+  *the registered domain under the label*: one record at `_dnsauth.example.cz` for
   `www.example.cz`, `mint.example.cz`… - what SSLmarket checks (its order page says
   "example.cz TXT _…" for every name). With a zone delegated for the records, the
   registered domain needs its own CNAME once: `_dnsauth.example.cz CNAME

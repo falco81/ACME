@@ -789,6 +789,11 @@ class TestPieces(Base):
                          '_dnsauth.mint.example.cz')
         self.assertEqual(SM.SslmarketIssuer.dcv_where({'txt_label': '@', 'dcv_scope': 'base_domain'},
                                                       'www.example.cz', 'txt-any'), 'example.cz')
+        apex = self.issuer(dcv_scope='base_apex')
+        self.assertEqual(apex.dcv_records('_tok', 'DNS', names[:2]), [
+            {'domain': 'example.cz', 'type': 'txt', 'fqdn': 'example.cz', 'value': '_tok'}])
+        self.assertEqual(SM.SslmarketIssuer.dcv_where({'dcv_scope': 'base_apex'},
+                                                      'mint.example.cz', 'txt-any'), 'example.cz')
         # the default stays as before - each name
         self.assertEqual([r['fqdn'] for r in self.issuer().dcv_records('_tok', 'DNS', names[:2])],
                          ['_dnsauth.mint.example.cz', '_dnsauth.mintt.example.cz'])

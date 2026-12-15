@@ -482,12 +482,17 @@ class SslmarketIssuer(_Common, Issuer):
                    'LABEL.NAME (DigiCert: _dnsauth; @ for NAME itself).'),
         field('dcv_scope', 'DNS record for', 'select', default='fqdn',
               options=[['fqdn', 'each name of the certificate (as before)'],
-                       ['base_domain', 'the registered domain (example.cz for '
-                                       'www.example.cz) - what SSLmarket checks']],
+                       ['base_apex', 'the registered domain itself (example.cz TXT) - as '
+                                     'SSLmarket\'s order page says'],
+                       ['base_domain', 'the registered domain under the label '
+                                       '(_dnsauth.example.cz)']],
               help='SSLmarket (DigiCert, Thawte, GeoTrust) validates the registered domain: '
                    'its order page says e.g. "example.cz TXT _abc…" for www.example.cz too. '
-                   'The registered domain: the record goes at _dnsauth.example.cz (Label '
-                   'above) - with a delegated zone, a CNAME of it to that zone once.'),
+                   'The registered domain itself: the TXT goes at example.cz - its zone has '
+                   'to be written by the DNS validation chosen (a CNAME cannot be there; '
+                   'other TXT records such as SPF stay). Under the label: at '
+                   '_dnsauth.example.cz (Label above), which a CNAME can send to a delegated '
+                   'zone.'),
         field('wait_issue', 'Wait for the certificate (s)', 'number', default=600, advanced=True,
               help='How long a try waits for the CA (DV: minutes). Longer: the order is asked '
                    'for again at the next try (OV/EV: days).'),
@@ -894,7 +899,7 @@ class SslmarketIssuer(_Common, Issuer):
         """The domain a DCV record of `name` is for: the name itself (as before) or its
         registered domain (1.0.191, the setting dcv_scope)."""
         b = _base(name)
-        if b and str((config or {}).get('dcv_scope') or 'fqdn') == 'base_domain':
+        if b and str((config or {}).get('dcv_scope') or 'fqdn') in ('base_domain', 'base_apex'):
             from acmelib.plugins.challenges import _dns as D
             b = D.registrable(b) or b
         return b
@@ -908,6 +913,8 @@ class SslmarketIssuer(_Common, Issuer):
         if proof == 'txt-any':
             label = str((config or {}).get('txt_label') if (config or {}).get('txt_label')
                         is not None else '_dnsauth').strip().strip('.')
+            if str((config or {}).get('dcv_scope') or '') == 'base_apex':
+                label = '@'
             return d if label in ('', '@') else '%s.%s' % (label, d)
         return Issuer.dcv_where.__func__(cls, config, name, proof)
 
@@ -981,6 +988,8 @@ class SslmarketIssuer(_Common, Issuer):
         if not re.match(r'^\S+$', text):
             return []           # words acme cannot read: shown in the job, done by hand
         label = self._s('txt_label').strip('.')
+        if (self.c('dcv_scope') or 'fqdn') == 'base_apex':
+            label = '@'
         return [{'domain': b, 'type': 'txt',
                  'fqdn': '%s.%s' % (label, b) if label and label != '@' else b, 'value': text}
                 for b in bases]
@@ -1037,8 +1046,8 @@ class SslmarketIssuer(_Common, Issuer):
                                    for n in req.names} - {_base(n) for n in req.names})
                     if regs:
                         more = (' (SSLmarket validates the registered domain - %s: set "DNS '
-                                'record for" of the source to the registered domain, the record '
-                                'goes at _dnsauth.%s)' % (', '.join(regs), regs[0]))
+                                'record for" of the source to the registered domain itself, the '
+                                'TXT goes at %s)' % (', '.join(regs), regs[0]))
                 raise PluginError('the order %s waits at SSLmarket (%s%s)%s; acme asks for the '
                                   'certificate again at the next try - nothing is ordered again '
                                   '(OV/EV: the CA checks the organisation, it may take days)' % (

@@ -4,7 +4,14 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.192 - not released
+## 1.0.192 - 2026-12-15
+
+- SSLmarket: *DNS record for* can also be *the registered domain itself* - the TXT at
+  `example.cz` exactly as SSLmarket's order page says (`leasaplus.cz TXT _…`), beside the
+  registered domain under the label (`_dnsauth.example.cz`). Its zone is written by the DNS
+  validation chosen (no CNAME can be at the domain itself); only acme's TXT value is taken
+  away afterwards, SPF and others stay. The hint of a waiting order says this one.
+
 
 ## 1.0.191 - 2026-12-15
 

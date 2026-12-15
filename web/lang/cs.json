@@ -83359,6 +83359,18 @@
   "z_4537": {
    "source": "\"DNS record for\" was changed - the DCV records are put in place again",
    "text": "„DNS záznam pro“ se změnil – záznamy DCV se vkládají znovu"
+  },
+  "z_4538": {
+   "source": "the registered domain itself (example.cz TXT) - as SSLmarket's order page says",
+   "text": "přímo registrovanou doménu (example.cz TXT) – jak píše stránka objednávky SSLmarketu"
+  },
+  "z_4539": {
+   "source": "the registered domain under the label (_dnsauth.example.cz)",
+   "text": "registrovanou doménu pod štítkem (_dnsauth.example.cz)"
+  },
+  "z_4540": {
+   "source": "SSLmarket (DigiCert, Thawte, GeoTrust) validates the registered domain: its order page says e.g. \"example.cz TXT _abc…\" for www.example.cz too. The registered domain itself: the TXT goes at example.cz - its zone has to be written by the DNS validation chosen (a CNAME cannot be there; other TXT records such as SPF stay). Under the label: at _dnsauth.example.cz (Label above), which a CNAME can send to a delegated zone.",
+   "text": "SSLmarket (DigiCert, Thawte, GeoTrust) ověřuje registrovanou doménu: na stránce objednávky je např. „example.cz TXT _abc…“ i pro www.example.cz. Přímo registrovaná doména: TXT jde na example.cz – do její zóny musí zapisovat zvolené DNS ověření (CNAME tam být nemůže; ostatní TXT záznamy jako SPF zůstanou). Pod štítkem: na _dnsauth.example.cz (štítek výše), který jde CNAME přesměrovat do delegované zóny."
   }
  },
  "patterns": {
