@@ -552,8 +552,9 @@ class OldDatabase(unittest.TestCase):
             out = json.loads(got.stdout.strip().splitlines()[-1])
             self.assertTrue(out['cols'])
             self.assertEqual(out['gov'], {'hooks': {'teams': False, 'slack': False}})
+            # tools.use (1.0.170): every built-in role has the Tools of the pages
             self.assertEqual(out['caps'], ['cert.view', 'deploy.view', 'target.view',
-                                           'team.view'])
+                                           'team.view', 'tools.use'])
             self.assertEqual(out['grants'], [])
             self.assertEqual(out['health'], 1)
             self.assertTrue(out['tables'])
