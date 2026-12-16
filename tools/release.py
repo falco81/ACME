@@ -345,6 +345,13 @@ def build(version, key, force=False, epoch=None):
     if page_version() != version:
         return None, ('web/acme-page.php says ACME_VERSION %s, acmelib/__init__.py %s - '
                       'make them the same (--bump writes both)' % (page_version(), version))
+    # The Spectro look's stylesheets follow the classic ones (1.0.195): what changed in a classic
+    # stylesheet since the last sync is merged into its Spectro copy before the package is made.
+    look = os.path.join(ROOT, 'tools', 'look_sync.py')
+    if os.path.isfile(look):
+        r = subprocess.run([sys.executable, look], cwd=ROOT)
+        if r.returncode:
+            return None, ('the Spectro look could not take the classic stylesheets\' changes - see above')
     files = [f for f in tree_files() if not AGENT_PKG_RE.match(f)]
     if not checks_before(version, files):
         return None, 'CHANGELOG.md has no "## %s" section - write what changed first' % version

@@ -213,7 +213,9 @@ function loadOne(f) {
   LOADED[f] = new Promise(function (resolve, reject) {
     var css = /\.css$/.test(f);
     var n = document.createElement(css ? 'link' : 'script');
-    if (css) { n.rel = 'stylesheet'; n.href = '/assets/' + f + version(); } else { n.src = '/assets/' + f + version(); }
+    /* the Spectro look has its own copy of every stylesheet (1.0.195) */
+    var look = (window.ACME_LOOK || {}).look === 'spectro' ? 'looks/spectro/' : '';
+    if (css) { n.rel = 'stylesheet'; n.href = '/assets/' + look + f + version(); } else { n.src = '/assets/' + f + version(); }
     n.onload = function () { resolve(f); };
     n.onerror = function () { delete LOADED[f]; reject(new Error(tr('a part of the page could not be loaded - try again'))); };
     document.head.appendChild(n);

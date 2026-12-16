@@ -1093,6 +1093,29 @@ function showMe() {
     };
     lsec.appendChild(formField('The language of these pages', lang));
 
+    /* The look (1.0.195): one's own, as Settings → Appearance has it - for everybody too, who may
+       not see Settings. Kept with the account; the page is drawn again in it. */
+    var asec = el('div', 'me-sec');
+    asec.appendChild(el('h3', '', 'Appearance'));
+    body.appendChild(asec);
+    var L = window.ACME_LOOK || {};
+    var meLook = lookChooser(L.own || {look: '', theme: ''}, {withServer: true, server: L.server || {look: 'classic', theme: 'dark'},
+      onChange: function () { if (meLookSave) meLookSave.disabled = false; }});
+    meLook.classList.add('lk-compact');
+    asec.appendChild(meLook);
+    var meLookSave = el('button', 'btn primary', 'Use it for me');
+    meLookSave.type = 'button';
+    meLookSave.disabled = true;
+    meLookSave.onclick = function () {
+      var g = meLook._get();
+      busy(meLookSave, true);
+      api('prefs', {look: g.look, theme: g.look ? g.theme : ''}).then(function () { location.reload(); })
+        .catch(function (e) { busy(meLookSave, false); oops(e); });
+    };
+    var ab = el('div', 'lk-bar1');
+    ab.appendChild(meLookSave);
+    asec.appendChild(ab);
+
     /* Passkeys - Face ID, Touch ID (1.0.53): while a passkey is a way of the second step, the
        account's own - listed, renamed, taken away, one of this device added. */
     if (ME.passkeys_on) body.appendChild(meSecPasskeys());
@@ -2037,6 +2060,7 @@ function showPane(name, opts) {
   if (name === 'texts') loadTexts();
   if (name === 'isemon') loadIsemon();
   if (name === 'about') drawAbout();
+  if (name === 'look') drawLook();
   if (name === 'upgrade') { loadUpgrade(); attLoad(); }
   if (name === 'web') loadWeb();
   if (name === 'fw') loadFw();
@@ -2656,8 +2680,12 @@ function saysClamped(words) {
   var box = saysBlock(words);
   box.classList.add('clamp');
   box.addEventListener('click', function () { box.classList.toggle('open'); });
-  /* Marked once drawn, so only a text that is cut looks like one. */
-  setTimeout(function () { if (box.scrollHeight > box.clientHeight + 2) box.classList.add('cut'); }, 0);
+  /* Marked once it is seen (and again when its width changes), so only a text
+     that is cut looks like one - at drawing time it is not on the page yet. */
+  foldMeasured(box, function () {
+    if (!box.isConnected || !box.clientHeight || box.classList.contains('open')) return;
+    box.classList.toggle('cut', box.scrollHeight > box.clientHeight + 2);
+  });
   return box;
 }
 function settingItem(s) {
@@ -6464,6 +6492,218 @@ $('ex-file').onchange = function () {
 };
 
 /* ---- about ---------------------------------------------------------------- */
+/* Settings → Appearance (1.0.195): the pages' look - Classic (as before) or Spectro (the
+   spectro-ui fork's: flat cards, Zalando Sans, a light and a dark scheme) - for everybody (the
+   settings ui_look and ui_theme) and for oneself (the account's own, kept with it). A choice
+   takes effect on the next page drawn: the page is drawn again at once. */
+function lkTr(w) { try { return (typeof i18nText === 'function' && i18nText(w)) || w; } catch (e) { return w; } }
+var LOOKS = [
+  {id: 'classic', name: 'Classic', says: 'The look acme has always had: dark, with the system face.'},
+  {id: 'spectro', name: 'Spectro', says: 'Flat cards, the Zalando Sans face, sentence case; dark, light or as the device is set.'}];
+var LOOK_SCHEMES = [['dark', 'Dark'], ['light', 'Light'], ['system', 'As the device']];
+function lookWords(look, theme) {
+  var l = LOOKS.filter(function (x) { return x.id === look; })[0] || LOOKS[0];
+  if (l.id !== 'spectro') return lkTr(l.name);
+  var t = LOOK_SCHEMES.filter(function (x) { return x[0] === theme; })[0] || LOOK_SCHEMES[0];
+  return lkTr(l.name) + ' · ' + lkTr(t[1]).toLowerCase();
+}
+/* A small picture of a look: a header, the tabs, two tiles and a list - in the look's own colours,
+   whatever look the page is in now. */
+function lookPreview(look, theme) {
+  var box = el('div', 'lk-prev lk-' + look + (look === 'spectro' ? ' lk-' + (theme === 'light' ? 'light' : 'dark') : ''));
+  if (look === 'spectro' && theme === 'system') box.classList.add('lk-split');
+  var draw = function (host) {
+    var bar = el('div', 'lk-bar');
+    bar.appendChild(el('span', 'lk-logo'));
+    bar.appendChild(el('span', 'lk-ln w40'));
+    bar.appendChild(el('span', 'lk-pill'));
+    host.appendChild(bar);
+    var tabs = el('div', 'lk-tabs');
+    for (var i = 0; i < 4; i++) tabs.appendChild(el('span', 'lk-tab' + (i === 0 ? ' on' : '')));
+    host.appendChild(tabs);
+    var tiles = el('div', 'lk-tiles');
+    ['ok', 'warn', 'crit'].forEach(function (k) {
+      var t = el('div', 'lk-tile');
+      t.appendChild(el('span', 'lk-dot ' + k));
+      t.appendChild(el('span', 'lk-num ' + k));
+      t.appendChild(el('span', 'lk-ln w60'));
+      tiles.appendChild(t);
+    });
+    host.appendChild(tiles);
+    var list = el('div', 'lk-list');
+    for (var j = 0; j < 3; j++) {
+      var r = el('div', 'lk-row');
+      r.appendChild(el('span', 'lk-ln w50'));
+      r.appendChild(el('span', 'lk-tag ' + ['ok', 'info', 'warn'][j]));
+      list.appendChild(r);
+    }
+    host.appendChild(list);
+  };
+  if (box.classList.contains('lk-split')) {
+    ['dark', 'light'].forEach(function (k) { var half = el('div', 'lk-half lk-' + k); draw(half); box.appendChild(half); });
+  } else {
+    draw(box);
+  }
+  return box;
+}
+/* One choice of a look and its colours: two cards (Classic, Spectro), and under Spectro the
+   scheme. withServer: a first card "As the server", for a person's own choice. */
+function lookChooser(cur, opts) {
+  var wrap = el('div', 'lk-choose');
+  var state = {look: cur.look || '', theme: cur.theme || ''};
+  var cards = el('div', 'lk-cards');
+  var schemes = el('div', 'lk-schemes');
+  var schemeSeg = el('div', 'seg lk-seg');
+  wrap.appendChild(cards);
+  wrap.appendChild(schemes);
+  var server = opts.server || {look: 'classic', theme: 'dark'};
+  var rows = (opts.withServer ? [{id: '', name: 'As the server', says: ''}] : []).concat(LOOKS);
+  var btns = [];
+  rows.forEach(function (l) {
+    var b = el('button', 'lk-card');
+    b.type = 'button';
+    b.disabled = !!opts.readOnly;
+    var lk = l.id || server.look, th = l.id ? (state.theme || server.theme) : server.theme;
+    b._look = l.id;
+    b._prev = lookPreview(lk, lk === 'spectro' ? th : 'dark');
+    b.appendChild(b._prev);
+    var cap = el('div', 'lk-cap');
+    var nm = el('div', 'lk-name');
+    nm.appendChild(el('span', 'lk-radio'));
+    nm.appendChild(el('b', '', l.name));
+    cap.appendChild(nm);
+    cap.appendChild(l.id ? el('div', 'lk-says', l.says) : noI18n(el('div', 'lk-says', lkTr('now') + ': ' + lookWords(server.look, server.theme))));
+    b.appendChild(cap);
+    b.onclick = function () { state.look = l.id; draw(); };
+    cards.appendChild(b);
+    btns.push(b);
+  });
+  schemes.appendChild(el('div', 'lk-sch-h', 'The colours of the Spectro look'));
+  var segBtns = LOOK_SCHEMES.map(function (x) {
+    var b = el('button', '', x[1]);
+    b.type = 'button';
+    b.disabled = !!opts.readOnly;
+    b.insertBefore(el('span', 'lk-sw lk-sw-' + x[0]), b.firstChild);
+    b.onclick = function () { state.theme = x[0]; draw(); };
+    schemeSeg.appendChild(b);
+    return [x[0], b];
+  });
+  schemes.appendChild(schemeSeg);
+  var schNote = el('div', 'muted small lk-sch-n', '');
+  schemes.appendChild(schNote);
+  function draw() {
+    var effLook = state.look || server.look;
+    var effTheme = state.theme || (opts.withServer && !state.look ? server.theme : (state.theme || server.theme || 'dark'));
+    btns.forEach(function (b) {
+      var on = b._look === state.look;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (b._look === 'spectro') {
+        var np = lookPreview('spectro', effTheme);
+        b.replaceChild(np, b._prev);
+        b._prev = np;
+      }
+    });
+    var spectroOn = effLook === 'spectro';
+    schemes.classList.toggle('off', !spectroOn);
+    segBtns.forEach(function (x) {
+      x[1].classList.toggle('on', x[0] === effTheme);
+      x[1].disabled = !!opts.readOnly || !spectroOn || (opts.withServer && !state.look);
+    });
+    schNote.textContent = !spectroOn ? lkTr('Classic is always dark.')
+      : (opts.withServer && !state.look) ? lkTr('As the server has it - choose Spectro yourself to pick other colours.')
+      : effTheme === 'system' ? lkTr('Light or dark as the device is set, and it changes with it.') : '';
+    if (opts.onChange && wrap._ready) opts.onChange({look: state.look, theme: state.look ? (state.theme || '') : ''});
+  }
+  draw();
+  wrap._ready = true;
+  wrap._get = function () { return {look: state.look, theme: state.look === 'spectro' ? (state.theme || 'dark') : (state.look ? 'dark' : '')}; };
+  return wrap;
+}
+function drawLook() {
+  var host = $('look-host');
+  clear(host);
+  var L = window.ACME_LOOK || {};
+  var server = L.server || {look: 'classic', theme: 'dark'};
+  var own = L.own || {look: '', theme: ''};
+  var hero = el('div', 'card full lk-hero');
+  var hi = el('div', 'lk-hero-ic');
+  hi.innerHTML = iconMarkup('eye', 22);
+  hero.appendChild(hi);
+  var ht = el('div', '');
+  ht.appendChild(el('h2', '', 'How the pages look'));
+  ht.appendChild(el('p', 'muted', 'Classic is the look acme has always had. Spectro is the look of the spectro-ui fork: flat cards, the Zalando Sans face, a light and a dark scheme. Everything works the same in both - only the look differs.'));
+  var now = el('div', 'lk-now');
+  now.appendChild(el('span', 'muted', 'Shown to you now:'));
+  now.appendChild(noI18n(el('span', 'tag info', lookWords(L.look || 'classic', L.theme || 'dark'))));
+  ht.appendChild(now);
+  hero.appendChild(ht);
+  host.appendChild(hero);
+
+  /* for everybody: the server's */
+  var c1 = el('div', 'card full lk-sec');
+  var h1 = el('h3', '', 'For everybody');
+  c1.appendChild(h1);
+  c1.appendChild(el('p', 'muted small', 'The look every page opens in - the administration, the portal and the sign-in pages - until somebody chooses their own below. On the server: acme --set ui_look=spectro, acme --set ui_theme=light.'));
+  var allC = lookChooser(server, {readOnly: !FULLADMIN_OK(), server: server, onChange: function () { mark1(); }});
+  c1.appendChild(allC);
+  var bar1 = el('div', 'lk-bar1');
+  var save1 = el('button', 'btn primary', 'Use it for everybody');
+  save1.type = 'button';
+  bar1.appendChild(save1);
+  var s1n = el('span', 'muted small', '');
+  bar1.appendChild(s1n);
+  if (FULLADMIN_OK()) c1.appendChild(bar1);
+  else c1.appendChild(el('p', 'muted small', 'Only a full administrator changes this.'));
+  function mark1() {
+    var g = allC._get();
+    var same = g.look === server.look && (g.look !== 'spectro' || g.theme === server.theme);
+    save1.disabled = same;
+    s1n.textContent = same ? lkTr('as it is now') : '';
+  }
+  mark1();
+  save1.onclick = function () {
+    var g = allC._get();
+    busy(save1, true);
+    api('settings', {settings: {ui_look: g.look, ui_theme: g.look === 'spectro' ? g.theme : server.theme}}).then(function (d) {
+      toast(d.message || lkTr('saved'), 'good');
+      if (!own.look) setTimeout(function () { location.reload(); }, 400);
+      else { busy(save1, false); L.server = server = {look: g.look, theme: g.look === 'spectro' ? g.theme : server.theme}; drawLook(); }
+    }).catch(function (e) { busy(save1, false); oops(e); });
+  };
+  host.appendChild(c1);
+
+  /* for oneself */
+  var c2 = el('div', 'card full lk-sec');
+  c2.appendChild(el('h3', '', 'For you alone'));
+  c2.appendChild(el('p', 'muted small', 'Kept with your account, on every device you sign in on; this browser remembers it for the sign-in page and the portal too. "As the server" follows what is set for everybody.'));
+  var meC = lookChooser(own, {withServer: true, server: server, onChange: function () { mark2(); }});
+  c2.appendChild(meC);
+  var bar2 = el('div', 'lk-bar1');
+  var save2 = el('button', 'btn primary', 'Use it for me');
+  save2.type = 'button';
+  bar2.appendChild(save2);
+  var s2n = el('span', 'muted small', '');
+  bar2.appendChild(s2n);
+  c2.appendChild(bar2);
+  function mark2() {
+    var g = meC._get();
+    var same = g.look === (own.look || '') && (g.look !== 'spectro' || g.theme === (own.theme || 'dark'));
+    save2.disabled = same;
+    s2n.textContent = same ? lkTr('as it is now') : '';
+  }
+  mark2();
+  save2.onclick = function () {
+    var g = meC._get();
+    busy(save2, true);
+    api('prefs', {look: g.look, theme: g.look ? g.theme : ''}).then(function () {
+      location.reload();
+    }).catch(function (e) { busy(save2, false); oops(e); });
+  };
+  host.appendChild(c2);
+}
+function FULLADMIN_OK() { return !!ADMIN; }
+
 function drawAbout() {
   var s = STATUS || {};
   var host = $('about-state');
@@ -14271,7 +14511,7 @@ function txEditable(ed, f, doc) {
       ed.style.outline = on ? '2px solid #2563eb' : (ed._hover ? '1px dashed #60a5fa' : (changed ? '1px dashed #f59e0b' : '1px dashed transparent'));
       ed.style.outlineOffset = '3px';
       ed.style.borderRadius = '3px';
-      ed.style.background = on ? 'rgba(37,99,235,.06)' : '';
+      ed.style.background = on ? 'color-mix(in oklch, var(--accent) 6%, transparent)' : '';
     }
     ed.classList.toggle('tx-changed', changed);
     if (ed._mark2) ed._mark2(changed);

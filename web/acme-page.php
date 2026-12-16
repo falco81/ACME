@@ -204,6 +204,68 @@ function acme_lang_pick(?array $me, string $default): string
     return ($want !== '' && isset($langs[$want])) ? $want : 'en';
 }
 
+/** The pages' look (1.0.195): "classic" (the default, as before) or "spectro" (the spectro-ui
+    fork's), and the Spectro look's colours: "dark", "light" or "system". The person's own choice,
+    then this browser's cookie, then the server's (Settings → Appearance). Returned as
+    ['look' => ..., 'theme' => ...]. */
+function acme_look_pick(?array $me, array $server, bool $cookie = true): array
+{
+    $out = [];
+    foreach (['look' => ['classic', 'spectro'], 'theme' => ['dark', 'light', 'system']] as $k => $ok) {
+        $want = '';
+        if ($me && isset($me['prefs']) && is_array($me['prefs'])) {
+            $want = (string) ($me['prefs'][$k] ?? '');
+        }
+        if ($want === '' && !$me && $cookie) {
+            $want = (string) ($_COOKIE['acme_' . $k] ?? '');
+        }
+        if ($want === '' || !in_array($want, $ok, true)) {
+            $want = (string) ($server[$k] ?? '');
+        }
+        $out[$k] = in_array($want, $ok, true) ? $want : $ok[0];
+    }
+    return $out;
+}
+
+/** A person's own look and colours as kept with the account ('' each: as the server). The
+    account's prefs can come as an object (an empty one) - never read as an array then. */
+function acme_look_own(?array $me): array
+{
+    $p = ($me && isset($me['prefs']) && is_array($me['prefs'])) ? $me['prefs'] : [];
+    $look = (string) ($p['look'] ?? '');
+    $theme = (string) ($p['theme'] ?? '');
+    return ['look' => in_array($look, ['classic', 'spectro'], true) ? $look : '',
+            'theme' => in_array($theme, ['dark', 'light', 'system'], true) ? $theme : ''];
+}
+
+/** Keep this browser's cookies in step with a signed-in person's look, so the pages drawn
+    before anybody signs in (and the portal) come in it too. */
+function acme_look_remember(?array $me, array $look): void
+{
+    if (!$me) {
+        return;
+    }
+    foreach ($look as $k => $v) {
+        if (($_COOKIE['acme_' . $k] ?? '') !== $v) {
+            setcookie('acme_' . $k, $v, ['expires' => time() + 365 * 86400, 'path' => '/',
+                      'secure' => acme_https(), 'httponly' => false, 'samesite' => 'Strict']);
+        }
+    }
+}
+
+/** Where a stylesheet of the pages is for a look: the Spectro look has its own copy of each
+    (web/assets/looks/spectro/, tools/look_sync.py keeps them in step); the classic look, or a
+    sheet Spectro has no copy of, is the one in assets/. */
+function acme_css(string $file, string $look, string $base = '/'): string
+{
+    $dir = __DIR__ . '/assets/';
+    $rel = 'assets/' . $file;
+    if ($look === 'spectro' && is_file($dir . 'looks/spectro/' . $file)) {
+        $rel = 'assets/looks/spectro/' . $file;
+    }
+    return $base . $rel . '?v=' . ACME_VERSION . '-' . (int) @filemtime(__DIR__ . '/' . $rel);
+}
+
 /** Answer `?api=lang` - one language's texts as a script - and stop. */
 function acme_serve_lang(): void
 {
@@ -283,9 +345,12 @@ function acme_guard_post(): void
     }
 }
 
-/** The head of a page: the language, the words-swapper, the style. */
-function acme_head(string $title, string $lang, bool $load, string $nonce, string $base): void
+/** The head of a page: the language, the words-swapper, the style. $look is acme_look_pick()'s:
+    the Spectro look puts its tokens (theme.css) first and its own acme.css (1.0.195). */
+function acme_head(string $title, string $lang, bool $load, string $nonce, string $base,
+                   array $look = ['look' => 'classic', 'theme' => 'dark']): void
 {
+    $spectro = ($look['look'] ?? '') === 'spectro';
     $langs = acme_langs();
     $v = ACME_VERSION . '-' . (int) @filemtime(__DIR__ . '/assets/acme.css')
        . '-' . (int) @filemtime(__DIR__ . '/assets/core.js');
@@ -304,7 +369,21 @@ function acme_head(string $title, string $lang, bool $load, string $nonce, strin
     echo '<meta name="apple-mobile-web-app-capable" content="yes">' . "\n";
     echo '<meta name="mobile-web-app-capable" content="yes">' . "\n";
     echo '<meta name="apple-mobile-web-app-status-bar-style" content="black">' . "\n";
-    echo '<meta name="theme-color" content="#161b22">' . "\n";
+    if (!$spectro) {
+        echo '<meta name="theme-color" content="#161b22">' . "\n";
+    } else {
+        // the browser's chrome in the colour of a Spectro card, light and dark
+        $chrome = ['dark' => '#1c2024', 'light' => '#f6f9fb'];
+        if (($look['theme'] ?? '') === 'system') {
+            foreach ($chrome as $scheme => $hex) {
+                echo '<meta name="theme-color" media="(prefers-color-scheme: ' . $scheme . ')" content="'
+                   . $hex . '">' . "\n";
+            }
+        } else {
+            echo '<meta name="theme-color" content="' . $chrome[($look['theme'] ?? '') === 'light' ? 'light' : 'dark']
+               . '">' . "\n";
+        }
+    }
     if ($load) {
         echo '<script nonce="' . h($nonce) . '" src="?api=lang&amp;code=' . h(rawurlencode($lang))
            . '&amp;v=' . (int) ($langs[$lang]['mtime'] ?? 0) . '"></script>' . "\n";
@@ -314,6 +393,13 @@ function acme_head(string $title, string $lang, bool $load, string $nonce, strin
        . '; window.ACME_LANG = ' . json_encode($lang) . ";</script>\n";
     echo '<script nonce="' . h($nonce) . '" src="' . h($base) . 'assets/i18n.js?v=' . h($v)
        . '"></script>' . "\n";
-    echo '<link rel="stylesheet" nonce="' . h($nonce) . '" href="' . h($base) . 'assets/acme.css?v='
-       . h($v) . '">' . "\n";
+    if ($spectro) {
+        echo '<link rel="stylesheet" nonce="' . h($nonce) . '" href="'
+           . h(acme_css('theme.css', 'spectro', $base)) . '">' . "\n";
+    }
+    echo '<link rel="stylesheet" nonce="' . h($nonce) . '" href="'
+       . h(acme_css('acme.css', $look['look'] ?? 'classic', $base)) . '">' . "\n";
+    // what the scripts load later (the portal's need()) and the Appearance pane read
+    echo '<script nonce="' . h($nonce) . '">window.ACME_LOOK = '
+       . json_encode(['look' => $look['look'] ?? 'classic', 'theme' => $look['theme'] ?? 'dark']) . ";</script>\n";
 }

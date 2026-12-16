@@ -559,6 +559,7 @@ def _portal_info(h):
             'art': art_read(h.store, 'portal'), 'admin_art': art_read(h.store, 'admin'),
             'hint': CONFIG.get('portal_hint') or '', 'help': CONFIG.get('portal_help') or '',
             'lang': CONFIG.get('ui_lang') or 'cs',
+            'look': CONFIG.get('ui_look') or 'classic', 'theme': CONFIG.get('ui_theme') or 'dark',
             'site': CONFIG.get('site_name') or short_host(),
             # Signed in by the balancer in front (otp 1.0.239): which header the page reads the
             # name from - only while it is switched on.

@@ -390,9 +390,17 @@ function tookWords(ms) {
   if (ms < 60000) return (Math.round(ms / 100) / 10).toLocaleString(window.ACME_LANG || 'en') + ' s';
   return span(ms / 1000);
 }
+/* A colour variable as the colour it is now, read through an element's own colour: the Spectro
+   look's colours are light-dark() pairs, which an SVG attribute cannot take - the computed colour
+   is the one the scheme in force picks (from the spectro-ui fork, 1.0.195). */
 function cssVar(name, fallback) {
   try {
-    var v = getComputedStyle(document.documentElement).getPropertyValue(name);
+    var probe = document.createElement('span');
+    probe.style.display = 'none';
+    probe.style.color = 'var(' + name + ')';
+    document.body.appendChild(probe);
+    var v = getComputedStyle(probe).color;
+    probe.remove();
     return (v && v.trim()) || fallback;
   } catch (e) { return fallback; }
 }

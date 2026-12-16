@@ -316,6 +316,10 @@ def list_position(v):
 
 # Letters of any language (1.0.153): an administrator from the directory whose
 # account is called žofie could not sign in - the name was refused.
+# The pages' looks and the Spectro look's colours a person can choose (prefs, 1.0.195); '' is the
+# server's own (ui_look, ui_theme). web/acme-page.php knows them too.
+UI_LOOKS = ('', 'classic', 'spectro')
+UI_THEMES = ('', 'dark', 'light', 'system')
 ACCOUNT_NAME_RE = re.compile(r'[^\W_][\w.@\\-]{0,120}\Z')
 
 
@@ -758,6 +762,12 @@ class Storage(object):
             if str(prefs['lang']) not in ('cs', 'en'):
                 raise ValueError('no such language here: %s' % prefs['lang'])
             out['lang'] = str(prefs['lang'])
+        # The pages' look and colours (1.0.195); empty is the server's (Settings → Appearance).
+        for k, allowed in (('look', UI_LOOKS), ('theme', UI_THEMES)):
+            if k in prefs:
+                if str(prefs[k] or '') not in allowed:
+                    raise ValueError('%s is one of %s' % (k, ', '.join(a or '(the server\'s)' for a in allowed)))
+                out[k] = str(prefs[k] or '')
         # The performance meter in the header (1.0.48): its look and the style of its details;
         # off unless chosen.
         for k, allowed in (('hload', HLOAD_LOOKS), ('hpanel', HLOAD_PANELS)):

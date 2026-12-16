@@ -395,6 +395,9 @@ DEFAULTS = {
     'health_dir': 0,
     'site_name': '',
     'ui_lang': 'cs',
+    # The pages' look (1.0.195): the classic one, or Spectro (the spectro-ui fork's) in a scheme
+    'ui_look': 'classic',
+    'ui_theme': 'dark',
     'api_port': 9861,
     'debug': False,
     'perf_meter': False,             # the performance meter in the header (1.0.48): off unless switched on
@@ -532,7 +535,8 @@ TUNABLE = {
                           'hmac-md5'),
     'acme_dns_wait': (0, 600),
     'db_engine': ('sqlite', 'mariadb', 'postgres'), 'db_port': (0, 65535),
-    'db_timeout_s': (1, 300), 'ui_lang': ('cs', 'en'), 'api_port': (1024, 65535),
+    'db_timeout_s': (1, 300), 'ui_lang': ('cs', 'en'), 'ui_look': ('classic', 'spectro'),
+    'ui_theme': ('dark', 'light', 'system'), 'api_port': (1024, 65535),
     'debug_ldap': (0, 1), 'debug_api': (0, 1), 'debug_codes': (0, 1),
     'mail_mode': ('off', 'smtp', 'direct'), 'smtp_port': (0, 65535),
     'smtp_security': ('starttls', 'tls', 'starttls-if', 'none'),
@@ -617,6 +621,8 @@ CHOICE_WORDS = {
     'db_engine': {'sqlite': 'a file on this machine (SQLite)', 'mariadb': 'MariaDB / MySQL',
                   'postgres': 'PostgreSQL'},
     'ui_lang': {'cs': 'Čeština', 'en': 'English'},
+    'ui_look': {'classic': 'Classic', 'spectro': 'Spectro'},
+    'ui_theme': {'dark': 'Dark', 'light': 'Light', 'system': 'As the device'},
     'report_every': {'daily': 'every day, of the day before',
                      'weekly': 'every week, of the week before',
                      'monthly': 'every month, of the month before'},
@@ -950,6 +956,8 @@ NAMES = {
     'health_dir': 'Step aside when the directory cannot be reached',
     'site_name': 'What to call this installation',
     'ui_lang': 'Language of the pages',
+    'ui_look': 'The look of the pages',
+    'ui_theme': 'The colours of the Spectro look',
     'api_port': 'API port (localhost)',
     'debug': 'Debug log',
     'perf_meter': 'The performance meter in the header',
@@ -1794,6 +1802,11 @@ SAYS = {
                  'own name.',
     'ui_lang': 'The language every page opens in until somebody chooses another for '
                'themselves.',
+    'ui_look': 'How every page looks until somebody chooses another for themselves: Classic '
+               '(as before 1.0.195) or Spectro - flat cards, the Zalando Sans face, light or dark. '
+               'Settings → Appearance.',
+    'ui_theme': 'Dark, light, or as the device is set - for the Spectro look; Classic is always '
+                'dark.',
     'api_port': 'The port on 127.0.0.1 the web pages ask this daemon on. The pages read it '
                 'from <code>/run/acme/api-port</code>, written when the daemon starts - a new one '
                 'takes effect after <code>systemctl restart acme</code>.',
@@ -1915,6 +1928,8 @@ PANES = {
              'mail_from_name', 'mail_reply_to', 'mail_helo', 'mail_lang',
              'mail_retry_hours', 'mail_keep_days'],
     'upgrade': ['upgrade_check', 'upgrade_url', 'upgrade_downgrade'],
+    # Settings → Appearance (1.0.195): drawn by its own card (CARD_DRAWN)
+    'look': ['ui_look', 'ui_theme'],
     'about': ['site_name', 'ui_lang', 'perf_meter', 'api_port', 'debug', 'debug_ldap',
               'debug_api', 'debug_codes'],
 }
@@ -1922,7 +1937,7 @@ PANES = {
 # Settings a card of their own draws and saves (1.0.14): named on their pane (so
 # that they are on none else), left out of the boxes the panes draw (as otp
 # 1.0.219: drawn there they turned up under every pane, the card's rules aside).
-CARD_DRAWN = ('snap_mode', 'split_mode', 'split_prefer', 'split_arbiter', 'split_after_s', 'split_renew',
+CARD_DRAWN = ('ui_look', 'ui_theme', 'snap_mode', 'split_mode', 'split_prefer', 'split_arbiter', 'split_after_s', 'split_renew',
               'split_halve', 'split_freeze', 'split_report',
               # Settings -> Time -> The clocks of the nodes (1.0.21, as otp 1.0.222)
               'clock_mode', 'clock_warn_s', 'clock_aside_s', 'clock_ref', 'clock_codes',

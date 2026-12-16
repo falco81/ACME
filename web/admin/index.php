@@ -663,68 +663,71 @@ $site    = (string) ($initial['site'] ?? '');
 $title   = $site !== '' ? $site . ' · ACME' : 'acme';
 $lang    = acme_lang_pick($me, (string) ($health['lang'] ?? 'cs'));
 $load    = $lang !== 'en' && acme_lang_pack($lang) !== null;
+$look    = acme_look_pick($me, is_array($health) ? $health : []);
+acme_look_remember($me, $look);
 if ($me && ($_COOKIE['acme_lang'] ?? '') !== $lang) {
     setcookie('acme_lang', $lang, ['expires' => time() + 365 * 86400, 'path' => '/',
               'secure' => acme_https(), 'httponly' => false, 'samesite' => 'Strict']);
 }
 ?>
 <!doctype html>
-<html lang="<?= h($lang) ?>" class="app-shell-root<?= $load ? ' i18n-wait' : '' ?>">
+<html lang="<?= h($lang) ?>" data-look="<?= h($look['look']) ?>" data-theme="<?= h($look['theme']) ?>" class="app-shell-root<?= $load ? ' i18n-wait' : '' ?>">
 <head>
-<?php acme_head($title, $lang, $load, $nonce, '/'); ?>
+<?php acme_head($title, $lang, $load, $nonce, '/', $look); ?>
+<script nonce="<?= h($nonce) ?>">window.ACME_LOOK.own = <?= json_encode(acme_look_own($me)) ?>; window.ACME_LOOK.server = <?= json_encode(acme_look_pick(null, is_array($health) ? $health : [], false)) ?>;</script>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/certs.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/certs.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/certs.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('certs.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/dnssets.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/dnssets.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/dnssets.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('dnssets.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/teams.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/teams.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/teams.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('teams.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/reqprofiles.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/reqprofiles.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/reqprofiles.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('reqprofiles.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/agents.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/agents.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/agents.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('agents.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/fleet.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/fleet.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/fleet.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('fleet.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/agentkeys.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/agentkeys.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/agentkeys.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('agentkeys.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/policybuilder.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/policybuilder.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/policybuilder.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('policybuilder.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/sshkey.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/sshkey.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/sshkey.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('sshkey.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/certview.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/certview.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/certview.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('certview.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/runplan.css')): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/runplan.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/runplan.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('runplan.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/history.css')): /* trash, history, saved views (1.0.138) */ ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/history.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/history.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('history.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/ctxmenu.css')): /* the right button's menu, Ctrl+K (1.0.138) */ ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/ctxmenu.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/ctxmenu.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('ctxmenu.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/search.css')): /* the search of Ctrl+K and of the header (1.0.140) */ ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/search.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/search.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('search.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/calendar.css')): /* the expiry calendar (1.0.140) */ ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/calendar.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/calendar.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('calendar.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/rptemplates.css')): /* request profiles from a template (1.0.140) */ ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/rptemplates.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/rptemplates.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('rptemplates.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/helpdesk.css')): /* Settings → Helpdesk (Jira) (1.0.152) */ ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/helpdesk.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/helpdesk.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('helpdesk.css', $look['look'])) ?>">
 <?php endif; ?>
 <?php if ($me && is_file(dirname(__DIR__) . '/assets/reports.css')): /* Settings → Reports, a team's digest (1.0.140) */ ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/reports.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/reports.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('reports.css', $look['look'])) ?>">
 <?php endif; ?>
 </head>
 <body class="app-shell fold-words<?= $me ? ' framed' : '' ?>">
@@ -1029,6 +1032,7 @@ if ($me && ($_COOKIE['acme_lang'] ?? '') !== $lang) {
     <button type="button" class="fulladmin-only" data-pane="siem" data-icon="log" title="Every event and every sign-in to a syslog server or a SIEM - UDP, TCP or TLS; JSON, CEF or RFC 5424.">Syslog and SIEM</button>
     <button type="button" class="fulladmin-only" data-pane="osup" data-icon="download" title="The operating system's packages updated, one node at a time, the VIP address moved out of the way first; a restart offered when one is needed.">System updates</button>
     <button type="button" class="fulladmin-only" data-pane="upgrade" data-icon="up" title="A new version, put in from here; nodes in and out of service.">Upgrades and maintenance <span class="nav-badge bad" id="att-badge" hidden title="Steps waiting for a person - listed at the top of this part"></span></button>
+    <button type="button" data-pane="look" data-icon="eye" title="How the pages look: Classic or Spectro, dark or light - for everybody, and for you alone.">Appearance</button>
     <button type="button" data-pane="about" data-icon="info" title="Version, what is running, the language, the debug log.">About</button>
   </nav>
 
@@ -2044,6 +2048,11 @@ acme --upgrade-status                       # an upgrade started on these pages<
     </div>
   </div>
 
+  <div class="ctl-pane" id="pane-look" hidden>
+    <div class="ctl-head"><h2 class="ctl-title">Appearance</h2></div>
+    <div id="look-host"></div>
+  </div>
+
   <div class="ctl-pane" id="pane-about" hidden>
     <div class="ctl-head"><h2 class="ctl-title">About</h2></div>
     <div class="card full"><div id="about-state"></div></div>
@@ -2083,7 +2092,7 @@ var PHP_SAFETY = <?= ($me['role'] ?? '') === 'fulladmin' ? json_encode(acme_php_
 <script nonce="<?= h($nonce) ?>" src="/assets/cols.js?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/cols.js')) ?>"></script>
 <script nonce="<?= h($nonce) ?>" src="/assets/admin.js?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/admin.js')) ?>"></script>
 <?php if (($me['role'] ?? '') === 'fulladmin' && !empty($me['perf_meter'])): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/hload.css?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/hload.css')) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css('hload.css', $look['look'])) ?>">
 <script nonce="<?= h($nonce) ?>" src="/assets/hload.js?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(dirname(__DIR__) . '/assets/hload.js')) ?>"></script>
 <?php endif; ?>
 <?php if (is_file(dirname(__DIR__) . '/assets/certs.js')): ?>

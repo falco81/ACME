@@ -590,6 +590,8 @@ def _health(h):
         HEALTH_SEEN['db'] = (time.time(), (users, db_ok, maint))
     out = {'ok': True, 'database': {'ok': db_ok},
            'lang': CONFIG.get('ui_lang') or 'cs',
+           # The pages' look and colours until a person chooses (1.0.195)
+           'look': CONFIG.get('ui_look') or 'classic', 'theme': CONFIG.get('ui_theme') or 'dark',
            'maintenance': maint,
            # What the sign-in page offers of Windows (Kerberos, 1.0.99): the button, tried by
            # itself, no password at all - nothing more (no realm, no name).

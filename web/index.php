@@ -349,6 +349,8 @@ if ($gate !== null) {
 }
 $lang = acme_lang_pick(null, (string) ($info['lang'] ?? 'cs'));
 $load = $lang !== 'en' && acme_lang_pack($lang) !== null;
+// The look (1.0.195): this browser's (the administration keeps it in step), else the server's.
+$look = acme_look_pick(null, is_array($info) ? $info : []);
 $title = (string) ($info['title'] ?? '');
 /* Signing in with Windows (1.0.99): the button, tried by itself, or no password at all. */
 $krb = ($alive && is_array($info['kerberos'] ?? null)) ? $info['kerberos'] : [];
@@ -371,14 +373,14 @@ if ($title_ours) {
 }
 ?>
 <!doctype html>
-<html lang="<?= h($lang) ?>" class="app-shell-root<?= $load ? ' i18n-wait' : '' ?>">
+<html lang="<?= h($lang) ?>" data-look="<?= h($look['look']) ?>" data-theme="<?= h($look['theme']) ?>" class="app-shell-root<?= $load ? ' i18n-wait' : '' ?>">
 <head>
-<?php acme_head($title, $lang, $load, $nonce, '/'); ?>
+<?php acme_head($title, $lang, $load, $nonce, '/', $look); ?>
 <?php if ($me && is_file(__DIR__ . '/assets/certs-portal.js')):
     /* The certificate manager's own pieces (names, days left, states), as the administration has them. */
     foreach (['certs.css', 'certs-portal.css', 'portal-teams.css', 'ctxmenu.css', 'calendar.css'] as $css):
         if (is_file(__DIR__ . '/assets/' . $css)): ?>
-<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="/assets/<?= h($css) ?>?v=<?= h(ACME_VERSION . '-' . (int) @filemtime(__DIR__ . '/assets/' . $css)) ?>">
+<link rel="stylesheet" nonce="<?= h($nonce) ?>" href="<?= h(acme_css($css, $look['look'])) ?>">
 <?php endif; endforeach; endif; ?>
 </head>
 <body class="app-shell">

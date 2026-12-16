@@ -6,6 +6,19 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.195 - not released
 
+- Looks of the pages: **Settings → Appearance**. *Classic* (the default - nothing changes) or
+  *Spectro*, the look of the spectro-ui fork (RadomirNadvornik/ACME): flat cards, the Zalando
+  Sans face, sentence case, in a dark, a light or the device's own scheme. For everybody
+  (`ui_look`, `ui_theme`; `acme --set ui_look=spectro`) and for oneself (kept with the account,
+  also under one's name → Your account); the sign-in pages and the portal follow it through the
+  browser's cookie. The Spectro look has its own copy of every stylesheet
+  (`web/assets/looks/spectro/`), kept in step with the classic ones by `tools/look_sync.py`,
+  which the release tool runs. docs/ui.md.
+- The overview chart reads its colours as computed (works with the Spectro look's light-dark()
+  colours); a cut setting's text is marked once it is seen (it was measured before it was on the
+  page) - both from the fork.
+
+
 ## 1.0.194 - 2026-12-15
 
 - FortiGate, replace in place: *The certificate on the FortiGate* left empty is

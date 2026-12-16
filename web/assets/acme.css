@@ -4695,3 +4695,86 @@ details.lb-guide + p.note{margin-top:12px}
   .snap-hero{grid-template-columns:1fr;padding:18px}
   .snap-leg.gone{align-items:flex-start;text-align:left}
 }
+
+/* Settings → Appearance (1.0.195): the looks, each as a small picture of a page in its own
+   colours. */
+/* ui-lint: off - the pictures show each look's own colours, whatever look the page is in */
+.lk-hero{display:flex;gap:16px;align-items:flex-start}
+.lk-hero h2{margin:0 0 4px}
+.lk-hero p{margin:0 0 10px;max-width:760px}
+.lk-hero-ic{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;
+  background:var(--info-bg);color:var(--info)}
+.lk-now{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lk-sec h3{margin:0 0 4px}
+.lk-sec > p{margin:0 0 14px;max-width:820px}
+.lk-choose{display:flex;flex-direction:column;gap:16px}
+.lk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.lk-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;border-radius:12px;
+  border:1.5px solid var(--line);background:var(--panel2);overflow:hidden;transition:border-color .15s,box-shadow .15s,transform .15s}
+.lk-card:hover:not(:disabled){border-color:color-mix(in oklch, var(--info) 55%, var(--line));transform:translateY(-1px)}
+.lk-card:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.lk-card.on{border-color:var(--info);box-shadow:0 0 0 3px color-mix(in oklch, var(--info) 22%, transparent)}
+.lk-card:disabled{cursor:default}
+.lk-cap{padding:11px 13px 13px;display:flex;flex-direction:column;gap:3px}
+.lk-name{display:flex;align-items:center;gap:8px;font-size:15px}
+.lk-radio{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--tx-mut);box-sizing:border-box}
+.lk-card.on .lk-radio{border-color:var(--info);background:radial-gradient(circle,var(--info) 0 4px,transparent 4.5px)}
+.lk-says{color:var(--tx-dim);font-size:13px;line-height:1.4}
+.lk-schemes{display:flex;flex-direction:column;gap:7px;transition:opacity .15s}
+.lk-schemes.off{opacity:.55}
+.lk-sch-h{font-weight:600;font-size:13px;color:var(--tx-dim)}
+.lk-seg{align-self:flex-start;display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:12px;
+  background:var(--panel2);border:1px solid var(--line)}
+.lk-seg button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px;
+  border-radius:9px;cursor:pointer;color:var(--tx-dim);font-size:13.5px;font-weight:600}
+.lk-seg button.on{background:var(--panel);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.lk-seg button:disabled{cursor:default}
+.lk-seg button:focus-visible{outline:2px solid var(--info);outline-offset:1px}
+.lk-sw{width:16px;height:16px;border-radius:50%;border:1px solid rgba(128,128,128,.5);flex:none}
+.lk-sw-dark{background:#22272e}
+.lk-sw-light{background:#f4f6f8}
+.lk-sw-system{background:linear-gradient(135deg,#22272e 0 50%,#f4f6f8 50% 100%)}
+.lk-sch-n:empty{display:none}
+.lk-bar1{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+
+/* the pictures */
+.lk-prev{--p-bg:#0d1117;--p-pan:#161b22;--p-pan2:#1c222b;--p-ln:#262c37;--p-tx:#e6e9ef;--p-dim:#5b6472;
+  --p-ok:#3fb950;--p-warn:#d29922;--p-crit:#f85149;--p-info:#58a6ff;--p-r:7px;--p-r2:4px;
+  height:150px;padding:10px;background:var(--p-bg);display:flex;flex-direction:column;gap:7px;border-bottom:1px solid var(--line)}
+.lk-prev.lk-spectro.lk-dark{--p-bg:#0e1216;--p-pan:#1b1f23;--p-pan2:#22272c;--p-ln:#2d3339;--p-tx:#f0f3f6;--p-dim:#9aa4ae;
+  --p-ok:#5cd08a;--p-warn:#ecb85b;--p-crit:#f2836f;--p-info:#6db6f5;--p-r:5px;--p-r2:3px}
+.lk-prev.lk-spectro.lk-light,.lk-half.lk-light{--p-bg:#e7ecf1;--p-pan:#fbfcfd;--p-pan2:#f1f4f7;--p-ln:#d5dce3;--p-tx:#1d2329;--p-dim:#5e6770;
+  --p-ok:#2e8a4b;--p-warn:#9c6a12;--p-crit:#c43c2f;--p-info:#2a6fcb;--p-r:5px;--p-r2:3px}
+.lk-half.lk-dark{--p-bg:#0e1216;--p-pan:#1b1f23;--p-pan2:#22272c;--p-ln:#2d3339;--p-tx:#f0f3f6;--p-dim:#9aa4ae;
+  --p-ok:#5cd08a;--p-warn:#ecb85b;--p-crit:#f2836f;--p-info:#6db6f5;--p-r:5px;--p-r2:3px}
+.lk-prev.lk-split{flex-direction:row;padding:0;gap:0}
+.lk-half{flex:1 1 0;min-width:0;padding:10px;background:var(--p-bg);display:flex;flex-direction:column;gap:7px}
+.lk-bar{display:flex;align-items:center;gap:6px;height:16px}
+.lk-logo{width:14px;height:14px;border-radius:4px;background:var(--p-info)}
+.lk-pill{margin-left:auto;width:26px;height:9px;border-radius:9px;background:var(--p-pan2);border:1px solid var(--p-ln)}
+.lk-ln{display:block;height:6px;border-radius:3px;background:var(--p-dim);opacity:.6}
+.lk-ln.w40{width:40%}.lk-ln.w50{width:50%}.lk-ln.w60{width:60%}
+.lk-tabs{display:flex;gap:5px}
+.lk-tab{width:28px;height:7px;border-radius:7px;background:var(--p-pan2)}
+.lk-tab.on{background:var(--p-info)}
+.lk-spectro .lk-tab.on,.lk-half .lk-tab.on{border-radius:2px;height:3px;margin-top:4px}
+.lk-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.lk-tile{background:var(--p-pan);border:1px solid var(--p-ln);border-radius:var(--p-r);padding:6px;display:flex;flex-direction:column;gap:4px}
+.lk-dot{width:6px;height:6px;border-radius:50%}
+.lk-num{display:block;width:55%;height:9px;border-radius:3px}
+.lk-classic .lk-tile{background:linear-gradient(180deg,var(--p-pan2),var(--p-pan))}
+.lk-dot.ok,.lk-num.ok{background:var(--p-ok)}.lk-dot.warn,.lk-num.warn{background:var(--p-warn)}.lk-dot.crit,.lk-num.crit{background:var(--p-crit)}
+.lk-spectro .lk-num.ok,.lk-half .lk-num.ok{background:var(--p-tx)}
+.lk-list{flex:1;background:var(--p-pan);border:1px solid var(--p-ln);border-radius:var(--p-r);padding:5px 7px;display:flex;flex-direction:column;justify-content:space-around}
+.lk-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lk-tag{width:22px;height:7px;border-radius:7px;opacity:.85}
+.lk-tag.ok{background:var(--p-ok)}.lk-tag.info{background:var(--p-info)}.lk-tag.warn{background:var(--p-warn)}
+@media (max-width:640px){.lk-hero{flex-direction:column}.lk-cards{grid-template-columns:1fr}}
+/* ui-lint: on */
+/* the account's dialog: the same choice, smaller */
+.lk-compact .lk-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lk-compact .lk-prev{height:96px;padding:7px;gap:5px}
+.lk-compact .lk-half{padding:7px;gap:5px}
+.lk-compact .lk-list{display:none}
+.lk-compact .lk-says{font-size:12px}
+@media (max-width:640px){.lk-compact .lk-cards{grid-template-columns:1fr}}

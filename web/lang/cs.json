@@ -83435,6 +83435,118 @@
   "z_4556": {
    "source": "a local certificate (System → Certificates) - found on the device or typed by hand; its certificate and key are replaced, its name stays. Empty: acme-<certificate name>, kept across renewals",
    "text": "místní certifikát (System → Certificates) – nalezený na zařízení nebo zadaný ručně; nahradí se jeho certifikát a klíč, jméno zůstane. Prázdné: acme-<jméno certifikátu>, stejné při každé obnově"
+  },
+  "z_4557": {
+   "source": "Appearance",
+   "text": "Vzhled"
+  },
+  "z_4558": {
+   "source": "How the pages look: Classic or Spectro, dark or light - for everybody, and for you alone.",
+   "text": "Jak stránky vypadají: Klasický nebo Spectro, tmavé nebo světlé – pro všechny a jen pro vás."
+  },
+  "z_4559": {
+   "source": "Classic",
+   "text": "Klasický"
+  },
+  "z_4560": {
+   "source": "Spectro",
+   "text": "Spectro"
+  },
+  "z_4561": {
+   "source": "The look acme has always had: dark, with the system face.",
+   "text": "Vzhled, který acme měl vždycky: tmavý, s písmem systému."
+  },
+  "z_4562": {
+   "source": "Flat cards, the Zalando Sans face, sentence case; dark, light or as the device is set.",
+   "text": "Ploché karty, písmo Zalando Sans, bez verzálek; tmavé, světlé nebo podle zařízení."
+  },
+  "z_4563": {
+   "source": "Dark",
+   "text": "Tmavé"
+  },
+  "z_4564": {
+   "source": "Light",
+   "text": "Světlé"
+  },
+  "z_4565": {
+   "source": "As the device",
+   "text": "Podle zařízení"
+  },
+  "z_4566": {
+   "source": "As the server",
+   "text": "Jako server"
+  },
+  "z_4567": {
+   "source": "The colours of the Spectro look",
+   "text": "Barvy vzhledu Spectro"
+  },
+  "z_4568": {
+   "source": "Classic is always dark.",
+   "text": "Klasický vzhled je vždy tmavý."
+  },
+  "z_4569": {
+   "source": "As the server has it - choose Spectro yourself to pick other colours.",
+   "text": "Jak to má server – vyberte si Spectro sami, chcete-li jiné barvy."
+  },
+  "z_4570": {
+   "source": "Light or dark as the device is set, and it changes with it.",
+   "text": "Světlé nebo tmavé podle nastavení zařízení, a mění se s ním."
+  },
+  "z_4571": {
+   "source": "How the pages look",
+   "text": "Jak stránky vypadají"
+  },
+  "z_4572": {
+   "source": "Classic is the look acme has always had. Spectro is the look of the spectro-ui fork: flat cards, the Zalando Sans face, a light and a dark scheme. Everything works the same in both - only the look differs.",
+   "text": "Klasický je vzhled, který acme měl vždycky. Spectro je vzhled z forku spectro-ui: ploché karty, písmo Zalando Sans, světlé i tmavé barvy. Vše funguje v obou stejně – liší se jen vzhled."
+  },
+  "z_4573": {
+   "source": "Shown to you now:",
+   "text": "Teď se vám zobrazuje:"
+  },
+  "z_4574": {
+   "source": "The look every page opens in - the administration, the portal and the sign-in pages - until somebody chooses their own below. On the server: acme --set ui_look=spectro, acme --set ui_theme=light.",
+   "text": "Vzhled, ve kterém se otevře každá stránka – administrace, portál i přihlášení – dokud si někdo nevybere vlastní níže. Na serveru: acme --set ui_look=spectro, acme --set ui_theme=light."
+  },
+  "z_4575": {
+   "source": "Use it for everybody",
+   "text": "Použít pro všechny"
+  },
+  "z_4576": {
+   "source": "as it is now",
+   "text": "jak je teď"
+  },
+  "z_4577": {
+   "source": "Only a full administrator changes this.",
+   "text": "Tohle mění jen plný administrátor."
+  },
+  "z_4578": {
+   "source": "For you alone",
+   "text": "Jen pro vás"
+  },
+  "z_4579": {
+   "source": "Kept with your account, on every device you sign in on; this browser remembers it for the sign-in page and the portal too. \"As the server\" follows what is set for everybody.",
+   "text": "Uloženo u vašeho účtu, na každém zařízení, kde se přihlásíte; tento prohlížeč si ho pamatuje i pro přihlašovací stránku a portál. „Jako server“ se řídí tím, co je nastaveno pro všechny."
+  },
+  "z_4580": {
+   "source": "Use it for me",
+   "text": "Použít pro mě"
+  },
+  "z_4581": {
+   "source": "The look of the pages",
+   "text": "Vzhled stránek"
+  },
+  "z_4582": {
+   "source": "The colours of the Spectro look ",
+   "text": "Barvy vzhledu Spectro "
+  },
+  "z_4583": {
+   "source": "How every page looks until somebody chooses another for themselves: Classic (as before 1.0.195) or Spectro - flat cards, the Zalando Sans face, light or dark. Settings → Appearance.",
+   "text": "Jak vypadá každá stránka, dokud si někdo nevybere jiný vzhled sám: Klasický (jako před 1.0.195) nebo Spectro – ploché karty, písmo Zalando Sans, světlé nebo tmavé. Nastavení → Vzhled."
+  },
+  "z_4584": {
+   "source": "Dark, light, or as the device is set - for the Spectro look; Classic is always dark.",
+   "text": "Tmavé, světlé nebo podle zařízení – pro vzhled Spectro; Klasický je vždy tmavý."
   }
  },
  "patterns": {
