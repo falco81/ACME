@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.195 - not released
+## 1.0.195 - 2026-12-16
 
 - Looks of the pages: **Settings → Appearance**. *Classic* (the default - nothing changes) or
   *Spectro*, the look of the spectro-ui fork (RadomirNadvornik/ACME): flat cards, the Zalando
