@@ -413,6 +413,20 @@ def _members_of(group_dn, seen=None):
     return out
 
 
+def _members_of_ci(group_dn, seen=None):
+    """_members_of, with each group found whatever the case of its DN."""
+    seen = seen if seen is not None else set()
+    if group_dn.lower() in seen:
+        return set()
+    seen.add(group_dn.lower())
+    by = {k.lower(): v for k, v in GROUPS.items()}
+    out = set()
+    for one in by.get(group_dn.lower(), {}).get('member', []):
+        out.add(one)
+        out |= _members_of_ci(one, seen)
+    return out
+
+
 def _matches(dn, attrs, want):
     op = want.get('op')
     if op == 'and':
@@ -456,9 +470,11 @@ def _matches(dn, attrs, want):
         # groups that run the domain" came back empty against this and the
         # check that asked it could not tell that from a domain with nobody
         # in them.
+        # Distinguished names compared as Active Directory compares them: whatever the case
+        # of their letters (1.0.196 - "CN=Jan Novak" in one group and "cn=jan novak" in another).
         if want.get('attr', '').lower() == 'memberof':
-            return dn in _members_of(want['value'])
-        return want['value'] in _members_of(dn)
+            return dn.lower() in {m.lower() for m in _members_of_ci(want['value'])}
+        return want['value'].lower() in {m.lower() for m in _members_of_ci(dn)}
     return False
 
 

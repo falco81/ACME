@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.196 - not released
 
+- Faster sign-ins against Active Directory: the groups of the account (nested too) are walked
+  up from it one level at a time - `(member=<dn>)`, read from AD's index - instead of one
+  search of the whole domain with the in-chain rule, which took seconds on a domain with
+  thousands of groups at every sign-in (password, Kerberos, certificate, the enrolment pages).
+  The same groups as before in every case (tested against the old search); where the walk
+  cannot finish (deeper than 40 levels, more than 5000 groups, refused) the old search is
+  taken. The directory's cache is trimmed oldest first instead of emptied at once.
+  docs/directory-groups.md.
+
 ## 1.0.195 - 2026-12-16
 
 - Looks of the pages: **Settings → Appearance**. *Classic* (the default - nothing changes) or

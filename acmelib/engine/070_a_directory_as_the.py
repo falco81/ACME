@@ -372,8 +372,7 @@ class Directory(object):
                      'many': len(rows) > 1}
         with self.lock:
             self.cache[key] = (time.time(), entry)
-            if len(self.cache) > 5000:
-                self.cache.clear()
+            self._cache_trim()
         return entry
 
     def groups_of(self, entry, nested=True):
@@ -389,21 +388,86 @@ class Directory(object):
             got = self.cache.get(key)
             if got and time.time() - got[0] < self.CACHE_S:
                 return got[1]
-        def do(link):
-            link.PAGES_MOST = 20        # a sign-in's groups, not a census (1.0.59)
-            # From the root of the domain (1.0.153), as group_dns looks: a base
-            # for the people (OU=Users,...) left out every group kept beside
-            # it (OU=Groups,...), and nobody was in any group.
-            return link.search(self.domain_root(), ldap_and(ldap_equal('objectClass', 'group'),
-                                                   ldap_in_chain('member', entry['dn'])),
-                               ('cn',), scope=2, limit=5000, paged=True)
-        rows = self.asked(do)
+        rows = None
+        if self.GROUP_WALK:
+            try:
+                rows = self.asked(lambda link: self._groups_walk(link, entry['dn']))
+            except LdapUnreachable:
+                raise
+            except LdapError as e:
+                # Not answered as walked: asked the way it always was (1.0.196).
+                log_sparing('dir-group-walk', 'the groups of %s in %s were asked the old way: %s'
+                            % (entry['dn'], self.name, e), 'warn', every=3600)
+                rows = None
+        if rows is None:
+            rows = self.asked(lambda link: self._groups_in_chain(link, entry['dn']))
         out = [(r['dn'], (r['attrs'].get('cn') or [cn_of(r['dn'])])[0]) for r in rows]
         with self.lock:
-            if len(self.cache) > 5000:            # as find_user keeps it (1.0.209)
-                self.cache.clear()
             self.cache[key] = (time.time(), out)
+            self._cache_trim()
         return out
+
+    # The groups of a sign-in (1.0.196): walked up from the account, one level at a time -
+    # (&(objectClass=group)(|(member=<dn>)...)) - rather than one search of the whole domain with
+    # the in-chain rule. Both give the same groups (each group whose members hold the account,
+    # at any depth, under the root of the domain - neither the primary group, which AD never
+    # lists in member); the in-chain search over the domain makes a domain controller walk the
+    # chain of every group in it, seconds on a domain of thousands of groups at each sign-in,
+    # while an equality on member is read from the link table's index: milliseconds a level.
+    # Anything the walk cannot finish as it should - too deep, too many - is asked the old way.
+    GROUP_WALK = True
+    WALK_DEPTH_MOST = 40
+    WALK_GROUPS_MOST = 5000
+    WALK_CHUNK = 40
+
+    def _groups_walk(self, link, dn):
+        link.PAGES_MOST = 20
+        root = self.domain_root()
+        found = {}                                   # lower-case DN -> row, the order kept
+        level = [dn]
+        asked = {dn_norm(dn)}
+        for _ in range(self.WALK_DEPTH_MOST):
+            nxt = []
+            for i in range(0, len(level), self.WALK_CHUNK):
+                part = level[i:i + self.WALK_CHUNK]
+                said = [ldap_equal('member', x) for x in part]
+                flt = ldap_and(ldap_equal('objectClass', 'group'),
+                               said[0] if len(said) == 1 else ldap_or(*said))
+                for row in link.search(root, flt, ('cn',), scope=2, limit=5000, paged=True):
+                    k = dn_norm(row['dn'])
+                    if k in found:
+                        continue
+                    found[k] = row
+                    if len(found) > self.WALK_GROUPS_MOST:
+                        raise LdapError('more than %d groups' % self.WALK_GROUPS_MOST)
+                    if k not in asked:
+                        asked.add(k)
+                        nxt.append(row['dn'])
+            if not nxt:
+                return list(found.values())
+            level = nxt
+        raise LdapError('groups nested deeper than %d' % self.WALK_DEPTH_MOST)
+
+    def _groups_in_chain(self, link, dn):
+        link.PAGES_MOST = 20        # a sign-in's groups, not a census (1.0.59)
+        # From the root of the domain (1.0.153), as group_dns looks: a base
+        # for the people (OU=Users,...) left out every group kept beside
+        # it (OU=Groups,...), and nobody was in any group.
+        return link.search(self.domain_root(), ldap_and(ldap_equal('objectClass', 'group'),
+                                                         ldap_in_chain('member', dn)),
+                           ('cn',), scope=2, limit=5000, paged=True)
+
+    CACHE_MOST = 5000
+
+    def _cache_trim(self):
+        """Held under self.lock: past CACHE_MOST entries the oldest tenth goes (1.0.196) - never
+        the whole cache at once, which sent every sign-in to the directory together."""
+        if len(self.cache) <= self.CACHE_MOST:
+            return
+        old = sorted(self.cache.items(), key=lambda kv: kv[1][0] if isinstance(kv[1], tuple)
+                     and kv[1] and isinstance(kv[1][0], (int, float)) else 0)
+        for k, _v in old[:max(1, len(old) // 10)]:
+            self.cache.pop(k, None)
 
     # The domain's own names as AD has them (1.0.110): kept an hour, a failure five minutes - the
     # Kerberos card asks on every look.
@@ -538,9 +602,8 @@ class Directory(object):
                         'answers to %d groups in %s (%s): none of them is taken - give it as '
                         'its full DN' % (said, len(pick), self.name, '; '.join(pick[:4])), 'warn')
         with self.lock:
-            if len(self.cache) > 5000:
-                self.cache.clear()
             self.cache[key] = (time.time(), out)
+            self._cache_trim()
         return out
 
     def password_ok(self, entry, password):
