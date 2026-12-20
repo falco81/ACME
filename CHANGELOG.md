@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.197 - not released
+## 1.0.197 - 2026-12-20
 
 - A replication that does not go is now said, after OTP 1.0.370: a slot not taken for 3 min, with the
   other node alive, is read through (peeked, nothing moved on) every 10 min; PostgreSQL refusing it
