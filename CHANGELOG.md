@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.198 - not released
+## 1.0.198 - 2026-12-20
 
 - **Data checksums: the card shows, and they are switched on from the pages.** The card of 1.0.197
   never showed on a real server: the PHP front had no `dbsums` in its lists and said "unknown
