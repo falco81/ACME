@@ -214,10 +214,12 @@ the size of the database, and any page found changed. `acme --pg-checksums`
 says the same on the command line.
 
 Switching them on rewrites every page, with PostgreSQL stopped - a few seconds
-for a database of acme's size. As root:
+for a database of acme's size. From the pages (1.0.198): **Switch on** at a node
+in that card, by a full administrator - or as root on the node (no `sudo` in
+front: on RHEL sudo does not look in `/usr/local/bin`):
 
 ```bash
-sudo acme --pg-checksums on --yes
+acme --pg-checksums on --yes
 ```
 
 - **A single server**: acme and PostgreSQL are stopped cleanly, `pg_checksums
@@ -233,6 +235,37 @@ sudo acme --pg-checksums on --yes
   `pg_checksums --enable` there, by PostgreSQL's own tools.
 
 Nothing in acme changes with them: the same rows, the same replication.
+
+### Switched on from the pages (1.0.198)
+
+The page may be on another node than the one switched on, and the web side is
+not root, so it goes in four steps:
+
+1. `POST /api/dbsums {action: on, node}` writes an ask into a row of the
+   database (`sums:want:NODE@@ASKER`); it replicates to the node.
+2. That node's daemon takes it up within seconds and asks its root helper
+   (`pgsums.ask`, watched by `acme-web.path`).
+3. The helper runs `acme --pg-checksums on --yes` in a unit of its own
+   (`systemd-run`, so it outlives acme being stopped), reads its lines and marks
+   the steps: out of service, PostgreSQL stopped, checksums written, PostgreSQL
+   started, replication back (a cluster), back in service.
+4. The daemon copies the steps and the lines into the node's own row
+   (`sums:node:NODE`), which every node's page shows: the steps, the time, who
+   asked ("tester (pages, on node1)", in the events too), what the command
+   said. When it is the page's own node, the page goes quiet for those seconds
+   and carries on by itself.
+
+The button says why where it may not: one node at a time; not while an upgrade,
+an update of the system, a restart or a rebuild goes on (and those wait for it);
+in a cluster not while the other node is not in service or the replication is
+broken or does not go both ways. The node to do first is marked: the other one,
+so the page stays up. A run that fails says where and why, leaves the node in
+maintenance, and the database is as it was.
+
+Until 1.0.198 the card stayed hidden: the PHP front did not let `dbsums`
+through ("unknown endpoint"). And `acme --pg-checksums` itself read the
+database before the configuration, so it said "the database is sqlite" on
+PostgreSQL nodes.
 
 ## How long things are kept
 

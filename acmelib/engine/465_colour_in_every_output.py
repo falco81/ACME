@@ -1773,6 +1773,9 @@ def cli_pg_checksums(args, pal):
     """The data checksums of this node's PostgreSQL (1.0.197): said, or switched on - PostgreSQL
     stopped cleanly a moment, pg_checksums --enable over its files, started again. In a cluster
     one node at a time: this one in maintenance, the other answering meanwhile."""
+    # The configuration read first (1.0.198): open_db() before it was this machine's SQLite, and
+    # the command said "the database is sqlite" on every node of PostgreSQL.
+    load_config(saved=None)
     try:
         store = Storage(open_db())
     except DbError as e:
@@ -1798,11 +1801,10 @@ def cli_pg_checksums(args, pal):
                 if n.get('failures') else '')
             print((pal.ok_line if n.get('on') and not n.get('failures') else pal.bad_line)(line))
         if not all(n.get('on') for n in rows):
-            print(pal.dim('  switch them on, one node at a time: sudo acme --pg-checksums on --yes'))
+            print(pal.dim('  switch them on, one node at a time, as root: acme --pg-checksums on --yes'))
         return 0
     if os.geteuid() != 0:
-        raise SystemExit('acme: --pg-checksums on is run as root '
-                         '(sudo acme --pg-checksums on --yes)')
+        raise SystemExit('acme: --pg-checksums on is run as root: acme --pg-checksums on --yes')
     if db_agent_here():
         raise SystemExit('acme: PostgreSQL of this node is on its database server (%s): switch '
                          'the checksums on there, by PostgreSQL\'s own pg_checksums --enable'
@@ -1905,12 +1907,16 @@ def cli_pg_checksums(args, pal):
                       % node_name()))
         return 1
     if ha:
+        back = False
         for _ in range(30):     # replication back before the node is (it reconnects in seconds)
             st = ha_repl_state(store)
             if st.get('incoming') and all(x.get('running') for x in st['incoming']) and \
                     st.get('outgoing') and all(x.get('active') for x in st['outgoing']):
+                back = True
                 break
             time.sleep(2)
+        print(pal.dim('  the replication goes both ways again' if back else
+                      '  the replication is not back yet - it catches up by itself'))
     if not was_maint:
         maintenance_set(store, False, by=who)
         print(pal.ok_line('%s: back in service' % node_name()))
@@ -1918,7 +1924,7 @@ def cli_pg_checksums(args, pal):
                     who=who)
     print(pal.ok_line('the data checksums of %s are on' % node_name()))
     if ha:
-        print(pal.dim('  now the other node, on it: sudo acme --pg-checksums on --yes'))
+        print(pal.dim('  now the other node, on it as root: acme --pg-checksums on --yes'))
     return 0
 
 
@@ -2479,6 +2485,12 @@ def ha_joining_words():
 def cli_who():
     """Who did it, for the events: the command line - and, run through sudo (the console of a
     normal user, 1.0.240), whose sudo it was."""
+    # Run by the root helper for the pages (1.0.198): who asked there - root only, and a name of
+    # the safe signs only ("admin (pages, on node1)", its comma too).
+    asked = os.environ.get('ACME_ASKED_BY') or ''
+    root0 = CLI_STARTED_ROOT[0] if CLI_STARTED_ROOT[0] is not None else os.geteuid() == 0
+    if root0 and asked and re.match(r'^[\w .,@()\-]{1,140}$', asked):
+        return asked
     by = os.environ.get('SUDO_USER') or ''
     # Root as it was started (1.0.44): asked after the switch to the service's account,
     # geteuid() was never 0 any more, and "(sudo alice)" never came.

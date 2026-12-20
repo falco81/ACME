@@ -6,6 +6,18 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.198 - not released
 
+- **Data checksums: the card shows, and they are switched on from the pages.** The card of 1.0.197
+  never showed on a real server: the PHP front had no `dbsums` in its lists and said "unknown
+  endpoint". `acme --pg-checksums` read the database before the configuration and said "the
+  database is sqlite". Both fixed. New: **Switch on** at each node in Settings → The database →
+  Data checksums (full administrator): the node's root helper runs `acme --pg-checksums on --yes`
+  in a unit of its own, the card follows six steps (five on a single server), who asked is in
+  the events, a failure says where and why. One node at a time; refused with its reason while an
+  upgrade, update, restart or rebuild goes on, and those wait for it. `acme-web.path` watches
+  `pgsums.ask` (install.sh puts it in). Without `sudo` in the hints (RHEL's sudo does not look in
+  /usr/local/bin). Test: test/test_pgsums_pages.py - every api() of the admin pages in the PHP
+  lists, the real PHP front, and switched on for real (PostgreSQL 16, the helper, the CLI).
+
 ## 1.0.197 - 2026-12-20
 
 - A replication that does not go is now said, after OTP 1.0.370: a slot not taken for 3 min, with the

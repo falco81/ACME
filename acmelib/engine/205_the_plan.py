@@ -119,6 +119,10 @@ def upgrade_checks(store, meta, pages=False):
             why.append('the system is being updated - wait for it to end')
         if power_busy(store):
             why.append('a restart or power-off is going on - wait for it to end')
+        # A node's data checksums being switched on (1.0.198): its PostgreSQL stops a moment.
+        n = sums_busy(store)
+        if n:
+            why.append('the data checksums of %s are being switched on - wait for it to end' % n)
     except NameError:
         pass
     return not why, why

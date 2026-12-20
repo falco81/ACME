@@ -83683,6 +83683,106 @@
   "z_4618": {
    "source": "broken - see the event before",
    "text": "poškozená - viz předchozí událost"
+  },
+  "z_4619": {
+   "source": "Out of service",
+   "text": "Mimo provoz"
+  },
+  "z_4620": {
+   "source": "PostgreSQL stopped",
+   "text": "PostgreSQL zastaven"
+  },
+  "z_4621": {
+   "source": "Checksums written",
+   "text": "Součty zapsány"
+  },
+  "z_4622": {
+   "source": "PostgreSQL started",
+   "text": "PostgreSQL spuštěn"
+  },
+  "z_4623": {
+   "source": "Replication back",
+   "text": "Replikace běží"
+  },
+  "z_4624": {
+   "source": "Switch on here",
+   "text": "Zapnout zde"
+  },
+  "z_4625": {
+   "source": "Switching on",
+   "text": "Zapíná se"
+  },
+  "z_4626": {
+   "source": "being switched on",
+   "text": "zapínají se"
+  },
+  "z_4627": {
+   "source": "Or as root on the node",
+   "text": "Nebo jako root na uzlu"
+  },
+  "z_4628": {
+   "source": "first - the page stays up meanwhile",
+   "text": "nejdřív – stránka mezitím běží dál"
+  },
+  "z_4629": {
+   "source": "then the other node",
+   "text": "pak druhý uzel"
+  },
+  "z_4630": {
+   "source": "A checksum is being written into every page",
+   "text": "Do každé stránky se zapisuje kontrolní součet"
+  },
+  "z_4631": {
+   "source": "Waiting for the replication to go both ways again",
+   "text": "Čeká se, až replikace znovu poběží oběma směry"
+  },
+  "z_4632": {
+   "source": "acme on this node is restarting its database - the page carries on by itself in a few seconds",
+   "text": "acme na tomto uzlu restartuje svou databázi – stránka za pár sekund pokračuje sama"
+  },
+  "z_4633": {
+   "source": "A single server: acme and these pages do not answer meanwhile - seconds for a database this size.",
+   "text": "Samostatný server: acme ani tyto stránky mezitím neodpovídají – u databáze této velikosti jde o sekundy."
+  },
+  "z_4634": {
+   "source": "It is the node of this page: the page goes quiet for those seconds and carries on by itself.",
+   "text": "Je to uzel této stránky: stránka na těch pár sekund ztichne a pak pokračuje sama."
+  },
+  "z_4635": {
+   "source": "it ended without saying why",
+   "text": "skončilo bez udání důvodu"
+  },
+  "z_4636": {
+   "source": "they are on already",
+   "text": "už jsou zapnuté"
+  },
+  "z_4637": {
+   "source": "no other node is in service to answer meanwhile",
+   "text": "žádný jiný uzel není v provozu, aby mezitím odpovídal"
+  },
+  "z_4638": {
+   "source": "the replication between the nodes is broken - rebuild first",
+   "text": "replikace mezi uzly je poškozená – nejdřív uzel přestavte"
+  },
+  "z_4639": {
+   "source": "the replication between the nodes does not go both ways now",
+   "text": "replikace mezi uzly teď neběží oběma směry"
+  },
+  "z_4640": {
+   "source": "the root helper of this node is not set up (acme-web.path)",
+   "text": "pomocník s právy roota není na tomto uzlu nastavený (acme-web.path)"
+  },
+  "z_4641": {
+   "source": "acme is being upgraded - wait for it to end",
+   "text": "acme se právě aktualizuje – počkejte, až to skončí"
+  },
+  "z_4642": {
+   "source": "a restart or a power-off is under way - wait for it to end",
+   "text": "probíhá restart nebo vypnutí – počkejte, až to skončí"
+  },
+  "z_4643": {
+   "source": "the data checksums are being switched on already",
+   "text": "kontrolní součty dat se už zapínají"
   }
  },
  "patterns": {
@@ -116481,6 +116581,94 @@
   "pz_1663": {
    "source": "the replication is not running both ways{0} - see Settings - High availability",
    "text": "replikace neběží oběma směry{0} - viz Nastavení - Vysoká dostupnost"
+  },
+  "pz_1664": {
+   "source": "Switch the data checksums of {0} on",
+   "text": "Zapnout kontrolní součty dat na {0}"
+  },
+  "pz_1665": {
+   "source": "Switching on the data checksums of {0}",
+   "text": "Zapínají se kontrolní součty dat na {0}"
+  },
+  "pz_1666": {
+   "source": "The data checksums of {0} are on",
+   "text": "Kontrolní součty dat na {0} jsou zapnuté"
+  },
+  "pz_1667": {
+   "source": "The data checksums of {0} were not switched on",
+   "text": "Kontrolní součty dat na {0} se nezapnuly"
+  },
+  "pz_1668": {
+   "source": "{0} takes it up within a few seconds",
+   "text": "{0} se do toho pustí během pár sekund"
+  },
+  "pz_1669": {
+   "source": "{0} goes out of service - the other node answers",
+   "text": "{0} jde mimo provoz – odpovídá druhý uzel"
+  },
+  "pz_1670": {
+   "source": "{0} goes out of service",
+   "text": "{0} jde mimo provoz"
+  },
+  "pz_1671": {
+   "source": "PostgreSQL of {0} is stopped cleanly, every write on disk first",
+   "text": "PostgreSQL na {0} se čistě zastavuje, nejdřív se vše zapíše na disk"
+  },
+  "pz_1672": {
+   "source": "PostgreSQL of {0} is started again",
+   "text": "PostgreSQL na {0} se znovu spouští"
+  },
+  "pz_1673": {
+   "source": "{0} comes back into service",
+   "text": "{0} se vrací do provozu"
+  },
+  "pz_1674": {
+   "source": "Each page PostgreSQL reads on {0} is checked against its checksum from now on.",
+   "text": "Každá stránka, kterou PostgreSQL na {0} přečte, se od teď ověřuje podle svého kontrolního součtu."
+  },
+  "pz_1675": {
+   "source": "{0} stays in maintenance until it is put right - then Settings → Maintenance, or on it: acme --maintenance off. The database is as it was.",
+   "text": "{0} zůstává v údržbě, dokud se problém neodstraní – pak Nastavení → Údržba, nebo na něm: acme --maintenance off. Databáze je beze změny."
+  },
+  "pz_1676": {
+   "source": "{0} is put out of service, acme and PostgreSQL there are stopped cleanly, a checksum is written into every page of its database ({1}), and both are started again. Nothing in the database changes.",
+   "text": "{0} se dá mimo provoz, acme a PostgreSQL se na něm čistě zastaví, do každé stránky jeho databáze ({1}) se zapíše kontrolní součet a obojí se znovu spustí. V databázi se nic nezmění."
+  },
+  "pz_1677": {
+   "source": "{0} is put out of service, acme and PostgreSQL there are stopped cleanly, a checksum is written into every page of its database, and both are started again. Nothing in the database changes.",
+   "text": "{0} se dá mimo provoz, acme a PostgreSQL se na něm čistě zastaví, do každé stránky jeho databáze se zapíše kontrolní součet a obojí se znovu spustí. V databázi se nic nezmění."
+  },
+  "pz_1678": {
+   "source": "{0} answers meanwhile; {1} is back in service once the replication goes both ways again - well under a minute for a database this size.",
+   "text": "Mezitím odpovídá {0}; {1} se vrátí do provozu, jakmile replikace znovu poběží oběma směry – u databáze této velikosti za necelou minutu."
+  },
+  "pz_1679": {
+   "source": "the checksums of {0} are being switched on - one node at a time",
+   "text": "na {0} se právě zapínají kontrolní součty – vždy jen jeden uzel"
+  },
+  "pz_1680": {
+   "source": "the data checksums of {0} are being switched on - wait for it to end",
+   "text": "na {0} se zapínají kontrolní součty dat – počkejte, až to skončí"
+  },
+  "pz_1681": {
+   "source": "{0} has not said yet whether they are on - it does within a few minutes of 1.0.198 there",
+   "text": "{0} zatím nenahlásil, jestli je má zapnuté – udělá to do pár minut, jakmile na něm poběží 1.0.198"
+  },
+  "pz_1682": {
+   "source": "PostgreSQL of {0} is on its database server - switch them on there",
+   "text": "PostgreSQL uzlu {0} běží na databázovém serveru – zapněte je tam"
+  },
+  "pz_1683": {
+   "source": "{0} is going on - wait for it to end",
+   "text": "{0} právě probíhá – počkejte, až skončí"
+  },
+  "pz_1684": {
+   "source": "the root helper of {0} said nothing about it - is acme-web.path running?",
+   "text": "pomocník s právy roota na {0} o tom nic nehlásí – běží acme-web.path?"
+  },
+  "pz_1685": {
+   "source": "asked by {0} (pages, on {1})",
+   "text": "spustil {0} (ze stránek na {1})"
   }
  },
  "rich": {

@@ -1298,6 +1298,212 @@ def db_sums_view(store):
     return out
 
 
+# ---- the data checksums switched on from the pages (1.0.198, as otp 1.0.371) -------------------
+# Asked of a node in a row of the asking node's own ('sums:want:NODE@@ASKER', node_key), answered by
+# the node in a row of its own ('sums:node:NODE'). The work is acme --pg-checksums on --yes, run as
+# root by that node's root helper in a unit of its own - it stops acme and PostgreSQL there, so the
+# daemon that asked for it may be gone a moment and picks it up again when it is back.
+SUMS_ASK_S = 600
+SUMS_MARKS = ('maint', 'stopped', 'written', 'started', 'repl', 'back')
+SUMS = {'busy': False}
+
+
+def _sums_f(v):
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def sums_row(store, name):
+    got = _meta_json(store, 'sums:node:' + name)
+    return got if isinstance(got, dict) else {}
+
+
+def sums_put(store, row, **kw):
+    row.update(kw, at=time.time())
+    store.set_meta('sums:node:' + node_name(), json.dumps(row))
+    return row
+
+
+def sums_asks(store, name):
+    """The asks for `name` not taken up by it yet, fresh."""
+    row = sums_row(store, name)
+    out = []
+    for r in node_key_rows(store, 'sums:want', name):
+        a = _jobj(r['v'])
+        if a.get('id') and a['id'] not in (row.get('asked') or []) and \
+                time.time() - _sums_f(a.get('at')) < SUMS_ASK_S:
+            out.append(a)
+    return out
+
+
+def sums_busy(store):
+    """The node whose checksums are being switched on now, or asked to be, or ''."""
+    if store.db.engine != 'postgres':
+        return ''
+    for n in host_nodes(store):
+        r = sums_row(store, n)
+        if r.get('state') == 'running' and time.time() - _sums_f(r.get('at')) < 1800:
+            return n
+        if sums_asks(store, n):
+            return n
+    return ''
+
+
+def sums_other_work(store):
+    """Other work of the cluster that a node's PostgreSQL stopped a moment would cut, or ''."""
+    try:
+        plan = upgrade_plan(store)
+        if plan and plan.get('state') == 'running':
+            return 'acme is being upgraded'
+    except Exception:                                   # noqa: BLE001
+        pass
+    try:
+        if (osup_plan(store) or {}).get('state') == 'running':
+            return 'the system is being updated'
+    except Exception:                                   # noqa: BLE001
+        pass
+    try:
+        if power_busy(store):
+            return 'a restart or a power-off is under way'
+    except Exception:                                   # noqa: BLE001
+        pass
+    if HA_REBUILDING.is_set() or (DB_JOB.get('running') and DB_JOB.get('what')):
+        return '%s is going on' % (DB_JOB.get('what') or 'a rebuild of this node')
+    return ''
+
+
+def sums_why_not(store, name, view=None):
+    """Why the checksums of `name` cannot be switched on from the pages now, or ''."""
+    if store.db.engine != 'postgres':
+        return 'the database is %s - data checksums are PostgreSQL\'s' % store.db.engine
+    nodes = host_nodes(store)
+    if name not in nodes:
+        return 'there is no node called %s' % name
+    view = view if view is not None else (db_sums_view(store) or [])
+    me = next((v for v in view if v.get('name') == name), {})
+    if me.get('on'):
+        return 'they are on already'
+    if me.get('unknown') or me.get('error'):
+        return '%s has not said yet whether they are on - it does within a few minutes of ' \
+               '1.0.198 there' % name
+    if me.get('here') is False:
+        return 'PostgreSQL of %s is on its database server - switch them on there' % name
+    busy = sums_busy(store)
+    if busy:
+        return 'the checksums of %s are being switched on - one node at a time' % busy
+    other = sums_other_work(store)
+    if other:
+        return '%s - wait for it to end' % other
+    if len(nodes) > 1:
+        alive = host_alive(store)
+        if not alive.get(name):
+            return '%s is not heard from' % name
+        answering = [n for n in nodes if n != name and alive.get(n) and
+                     not (maintenance_row(store, n) or {}).get('on')]
+        if not answering:
+            return 'no other node is in service to answer meanwhile'
+        if CONFIG.get('ha_mode') == 'replicated':
+            try:
+                rep = ha_repl_state(store)
+            except Exception:                           # noqa: BLE001
+                rep = {}
+            if rep.get('broken'):
+                return 'the replication between the nodes is broken - rebuild first'
+            if not rep.get('healthy'):
+                return 'the replication between the nodes does not go both ways now'
+    elif not WEB_DIR.is_dir():
+        return 'the root helper of this node is not set up (acme-web.path)'
+    return ''
+
+
+def sums_ask(store, name, by):
+    why = sums_why_not(store, name)
+    if why:
+        raise ValueError(why)
+    a = {'id': secrets.token_hex(6), 'by': str(by)[:100], 'at': time.time(), 'from': node_name()}
+    store.set_meta(node_key('sums:want', name), json.dumps(a))
+    store.add_event('settings', '%s asked for the data checksums of %s to be switched on%s' % (
+        by, name, '' if name == node_name() else ' (from %s)' % node_name()), 'warn', who=by)
+    return a
+
+
+def _sums_read():
+    try:
+        got = json.loads((WEB_DIR / 'pgsums.json').read_text())
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def sums_tick(daemon):
+    """Every few seconds: an ask for this node taken up; the work the helper does followed."""
+    store = daemon.store
+    if SUMS['busy'] or store.db.engine != 'postgres':
+        return
+    me = node_name()
+    row = sums_row(store, me)
+    if row.get('state') == 'running':
+        got = _sums_read()
+        if not row.get('job') or got.get('id') != row.get('job'):
+            if time.time() - _sums_f(row.get('began')) > 900:
+                sums_put(store, row, state='failed', ended=time.time(),
+                         said='the root helper of %s said nothing about it - is acme-web.path '
+                              'running?' % me)
+            return
+        marks = [m for m in SUMS_MARKS if m in (got.get('marks') or [])]
+        upd = {'marks': marks, 'lines': [str(x)[:300] for x in (got.get('lines') or [])][-60:]}
+        if got.get('state') in ('done', 'failed'):
+            PG_SUMS['at'] = -1e12
+            ALERT_WORK['at'] = -1e12                    # its health row says it now, not in a minute
+            sums_put(store, row, state=got['state'], ended=_sums_f(got.get('ended')) or time.time(),
+                     said=str(got.get('said') or '')[:400], **upd)
+        elif upd['marks'] != row.get('marks') or upd['lines'] != row.get('lines') or \
+                time.time() - _sums_f(row.get('at')) > 3:
+            sums_put(store, row, **upd)
+        return
+    for a in sums_asks(store, me):
+        SUMS['busy'] = True
+        threading.Thread(target=_sums_go, args=(daemon, a), name='acme-sums', daemon=True).start()
+        return
+
+
+def _sums_go(daemon, a):
+    store = daemon.store
+    me = node_name()
+    try:
+        row = sums_row(store, me)
+        asked = (list(row.get('asked') or []) + [a['id']])[-20:]
+        by = '%s (pages, on %s)' % (a.get('by') or '?', a.get('from') or me)
+        base = {'id': a['id'], 'by': by, 'who': a.get('by'), 'from': a.get('from'), 'asked': asked,
+                'began': time.time(), 'marks': [], 'lines': [], 'said': ''}
+        try:
+            got = root_ask('pgsums.ask', 'pgsums.ans', {'do': 'run', 'by': by}, 60)
+            sums_put(store, dict(base, state='running', job=str((got or {}).get('job') or '')))
+        except (ValueError, OSError) as e:
+            sums_put(store, dict(base, state='failed', ended=time.time(), said=str(e)[:400]))
+            store.add_event('settings', 'the data checksums of %s could not be switched on: %s'
+                            % (me, e), 'bad')
+    except Exception as e:                              # noqa: BLE001
+        log('the data checksums: %s' % e, 'warn')
+    finally:
+        SUMS['busy'] = False
+
+
+def sums_jobs(store):
+    """Each node's last switching on, for the pages: its row, or 'asked' while an ask waits."""
+    out = {}
+    for n in host_nodes(store):
+        r = sums_row(store, n)
+        if sums_asks(store, n):
+            r = {'state': 'asked', 'at': time.time()}
+        if r and time.time() - _sums_f(r.get('ended') or r.get('at')) < 86400:
+            out[n] = {k: r.get(k) for k in ('state', 'by', 'from', 'began', 'ended', 'marks',
+                                            'lines', 'said', 'at')}
+    return out
+
+
 def ha_resync_job(store, by):
     """This node rebuilt from the other, as a job the pages can follow."""
     if CONFIG.get('ha_mode') != 'replicated':

@@ -4860,6 +4860,71 @@ details.lb-guide + p.note{margin-top:12px}
 .ds-node.off .ds-big{color:var(--warn)}
 .ds-node.unknown .ds-big{font-size:16px;color:var(--tx-mut);font-weight:500}
 .ds-how{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+/* ---- the data checksums switched on from the pages (1.0.198) ---------------------------- */
+.ds-node.ds-going{border-color:color-mix(in srgb,var(--info) 55%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--info) 12%,transparent),transparent 65%)}
+.ds-node.ds-going .ds-big{color:var(--info)}
+.ds-node.ds-going .ds-ic{color:var(--info)}
+.ds-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.ds-why{font-size:12px;color:var(--tx-dim);line-height:1.35}
+.ds-job{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:4px 0 16px;background:var(--panel2);
+  box-shadow:0 1px 0 color-mix(in srgb,var(--tx) 4%,transparent) inset}
+.ds-job.running,.ds-job.asked{border-color:color-mix(in srgb,var(--info) 50%,transparent);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--info) 10%,transparent),transparent 60%),var(--panel2)}
+.ds-job.done{border-color:color-mix(in srgb,var(--ok) 50%,transparent);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--ok) 11%,transparent),transparent 60%),var(--panel2)}
+.ds-job.failed{border-color:color-mix(in srgb,var(--crit) 55%,transparent);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--crit) 11%,transparent),transparent 60%),var(--panel2)}
+.ds-job-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.ds-job-ic{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;flex:none;
+  background:color-mix(in srgb,var(--info) 16%,transparent);color:var(--info)}
+.ds-job.done .ds-job-ic{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.ds-job.failed .ds-job-ic{background:color-mix(in srgb,var(--crit) 16%,transparent);color:var(--crit)}
+.ds-job.running .ds-job-ic,.ds-job.asked .ds-job-ic{animation:ds-pulse 1.6s ease-in-out infinite}
+@keyframes ds-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--info) 35%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
+.ds-job-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ds-job-title b{font-size:16px}
+.ds-job-time{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--tx-dim);font-size:13px;white-space:nowrap}
+.ds-steps{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:0;counter-reset:none}
+.ds-step{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;padding:0 4px}
+.ds-step::before{content:'';position:absolute;top:13px;left:calc(-50% + 16px);right:calc(50% + 16px);height:2px;background:var(--line);border-radius:999px}
+.ds-step:first-child::before{display:none}
+.ds-step.done::before,.ds-step.now::before{background:var(--ok)}
+.ds-dot{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;
+  border:2px solid var(--line);color:var(--tx-dim);background:var(--panel);position:relative;z-index:1}
+.ds-step.done .ds-dot{border-color:var(--ok);background:var(--ok);color:var(--panel)}
+.ds-step.now .ds-dot{border-color:var(--info);color:var(--info);box-shadow:0 0 0 4px color-mix(in srgb,var(--info) 18%,transparent)}
+.ds-step.now .ds-dot::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px solid transparent;border-top-color:var(--info);animation:ds-spin 1s linear infinite}
+.ds-step.bad .ds-dot{border-color:var(--crit);background:var(--crit);color:var(--panel)}
+@keyframes ds-spin{to{transform:rotate(360deg)}}
+.ds-step-l{font-size:12px;color:var(--tx-dim);line-height:1.3}
+.ds-step.done .ds-step-l{color:var(--tx)}
+.ds-step.now .ds-step-l{color:var(--info);font-weight:600}
+.ds-step.bad .ds-step-l{color:var(--crit);font-weight:600}
+.ds-job-words{font-size:13px;color:var(--tx-dim);margin-top:8px}
+.ds-job-words.good{color:var(--ok)}
+.ds-job-bad{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:10px 12px;border-radius:12px;
+  background:color-mix(in srgb,var(--crit) 10%,transparent);border:1px solid color-mix(in srgb,var(--crit) 35%,transparent)}
+.ds-job-bad b{color:var(--crit);font-weight:600}
+.ds-job-bad span{font-size:13px;color:var(--tx-dim)}
+.ds-lines{margin-top:10px}
+.ds-lines summary{cursor:pointer;color:var(--tx-dim);font-size:13px}
+.ds-lines pre,.ds-pre{white-space:pre-wrap;word-break:break-word;margin:6px 0 0;font-size:12px;max-height:240px;overflow:auto}
+.ds-quiet{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 12px;border-radius:12px;font-size:13px;
+  background:color-mix(in srgb,var(--info) 10%,transparent);border:1px solid color-mix(in srgb,var(--info) 35%,transparent);color:var(--tx)}
+.ds-quiet-ic{color:var(--info);animation:ds-spin 1.2s linear infinite}
+details.ds-how{border-top:1px solid var(--line);padding-top:12px}
+details.ds-how > summary{cursor:pointer;font-weight:600;margin-bottom:10px}
+.ds-foot{margin-top:12px}
+@media (max-width:640px){
+  .ds-steps{grid-template-columns:1fr;gap:10px}
+  .ds-step{flex-direction:row;text-align:left;align-items:center}
+  .ds-step::before{display:none}
+  .ds-job-head{align-items:flex-start}
+  .ds-job-title{flex:1}
+  .ds-job-ic{width:32px;height:32px}
+  .ds-job-time{padding-top:4px}
+}
+.ds-bar{margin:0 0 4px}
 @media (max-width: 760px){
   .rpl-flow{grid-template-columns:1fr;gap:10px}
   .rpl-lanes{padding:4px 2px}

@@ -575,6 +575,8 @@ def osup_start(store, nodes, reboot, by, security=False):
         raise ValueError('an upgrade of acme is going on - wait for it to end')
     if power_busy(store):
         raise ValueError('a restart or a power off is going on - wait for it to end')
+    if sums_busy(store):     # its PostgreSQL stopped a moment (1.0.198)
+        raise ValueError('the data checksums of %s are being switched on - wait for it to end' % sums_busy(store))
     known = host_nodes(store)
     alive = host_alive(store)
     nodes = [n for n in known if n in (nodes or known)]

@@ -37,6 +37,8 @@ def power_ask(store, how, targets, order, by, keep_service=False):
         order = 'together'
     if power_busy(store):
         raise ValueError('a restart or a power-off is under way already')
+    if sums_busy(store):     # its PostgreSQL stopped a moment (1.0.198)
+        raise ValueError('the data checksums of %s are being switched on - wait for it to end' % sums_busy(store))
     for t in targets:
         if net_job_active(_meta_json(store, 'net:job:' + t)):
             raise ValueError('%s is changing its network' % t)

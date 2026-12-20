@@ -44,9 +44,40 @@ def _sums_safe(store):
 
 @route('GET', '/api/dbsums')
 def _db_sums(h):
-    h.me()
-    return {'checksums': _sums_safe(h.store), 'mode': CONFIG.get('ha_mode') or '',
-            'engine': h.store.db.engine}
+    s = h.me()
+    view = _sums_safe(h.store)
+    out = {'checksums': view, 'mode': CONFIG.get('ha_mode') or '', 'engine': h.store.db.engine}
+    # Switched on from the pages (1.0.198): what each node's last run said, and why not where not.
+    if h.store.db.engine == 'postgres' and view is not None:
+        try:
+            out['jobs'] = sums_jobs(h.store)
+            alive = host_alive(h.store)
+            full = s.get('role') == 'fulladmin'
+            for n in view:
+                n['alive'] = bool(alive.get(n.get('name')))
+                n['maint'] = bool((maintenance_row(h.store, n.get('name')) or {}).get('on'))
+                if full and not n.get('on'):
+                    n['why_not'] = sums_why_not(h.store, n.get('name'), view)
+            out['cluster'] = len(host_nodes(h.store)) > 1
+            out['helper'] = WEB_DIR.is_dir()
+        except Exception as e:                          # noqa: BLE001
+            out['jobs_error'] = str(e).split('\n')[0][:200]
+    return out
+
+
+@route('POST', '/api/dbsums')
+def _db_sums_do(h):
+    s = h.me('fulladmin')
+    b = h.body()
+    if str(b.get('action') or '') != 'on':
+        raise ApiError(400, 'on only')
+    name = str(b.get('node') or node_name())[:100]
+    try:
+        a = sums_ask(h.store, name, s['name'])
+    except ValueError as e:
+        raise ApiError(409, str(e))
+    return {'message': 'asked - %s takes it up within a few seconds' % name, 'id': a['id'],
+            'node': name}
 
 
 def ha_local_held(store):

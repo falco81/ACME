@@ -506,6 +506,7 @@ if (isset($_GET['api'])) {
         'kerberos' => '/api/kerberos',              /* signing in with Windows (1.0.99) */
         'certlogin' => '/api/certlogin',            /* ...with a certificate (1.0.100) */
         'dbtls' => '/api/dbtls', 'metrics' => '/api/metrics', 'snmp' => '/api/snmp',
+        'dbsums' => '/api/dbsums',                  /* the data checksums (1.0.197; missing until 1.0.198) */
         'db-agent' => '/api/db-agent',              /* the database on a server of its own (1.0.112) */
         'acme-push' => '/api/acme-push',
         'osroots' => '/api/osroots',                /* the system's trusted roots (1.0.59) */
@@ -533,6 +534,7 @@ if (isset($_GET['api'])) {
         'certlogin' => '/api/certlogin',            /* ...with a certificate (1.0.100) */
         'cert-lost' => '/api/certlogin/lost',       /* ...its card's check not made: the handshake failed (1.0.113) */
         'dbtls' => '/api/dbtls', 'metrics' => '/api/metrics', 'snmp' => '/api/snmp',
+        'dbsums' => '/api/dbsums',                  /* the data checksums (1.0.197; missing until 1.0.198) */
         'db-agent' => '/api/db-agent',              /* the database on a server of its own (1.0.112) */
         'acme-push' => '/api/acme-push',
         'osroots' => '/api/osroots',                /* the system's trusted roots (1.0.59) */
