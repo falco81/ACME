@@ -1363,6 +1363,15 @@ if ($me && ($_COOKIE['acme_lang'] ?? '') !== $lang) {
         key beside it.</p></div>
     <div class="card full"><div id="sect-db"></div></div>
 
+    <div class="card full" id="db-sums-card" hidden>
+      <h2>Data checksums <span class="right" id="db-sums-said"></span></h2>
+      <p class="note">With them PostgreSQL checks every page it reads against a checksum written
+        with it, and says so when the storage changed a page under it - a lost or torn write
+        after a power cut, a write cache that said written too early. Without them such a page is
+        read as it is, and nothing tells.</p>
+      <div id="db-sums"></div>
+    </div>
+
     <div class="card full" id="db-tls-card" hidden>
       <h2>Encryption to the database server</h2>
       <p class="note">This daemon’s own connection to its database - on every node, moved over

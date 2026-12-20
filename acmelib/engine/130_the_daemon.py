@@ -833,6 +833,16 @@ class Daemon(object):
                     log_sparing('rbackup-tick', 'the scheduled backup: %s' % e, 'warn', every=600)
                 if CONFIG.get('ha_mode') == 'replicated':
                     try:
+                        repl_slot_probe(self.store)     # a slot not taken, or broken (1.0.197)
+                    except Exception as e:      # noqa: BLE001
+                        log_sparing('repl-probe', 'looking at the replication slots: %s' % e,
+                                    'warn', every=3600)
+                    try:
+                        ha_rebuild_serve(self)          # asked by the other node (1.0.197)
+                    except Exception as e:      # noqa: BLE001
+                        log_sparing('rebuild-serve', 'a rebuild asked by the other node: %s' % e,
+                                    'warn', every=600)
+                    try:
                         hatls_tick(self.store)  # the link between the databases (1.0.104)
                     except Exception as e:      # noqa: BLE001
                         log_sparing('hatls-tick', 'the link between the databases: %s' % e,

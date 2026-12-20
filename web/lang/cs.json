@@ -83547,6 +83547,142 @@
   "z_4584": {
    "source": "Dark, light, or as the device is set - for the Spectro look; Classic is always dark.",
    "text": "Tmavé, světlé nebo podle zařízení – pro vzhled Spectro; Klasický je vždy tmavý."
+  },
+  "z_4585": {
+   "source": "Replication broken",
+   "text": "Replikace je poškozená"
+  },
+  "z_4586": {
+   "source": "Replication waits",
+   "text": "Replikace čeká"
+  },
+  "z_4587": {
+   "source": "What PostgreSQL says",
+   "text": "Co říká PostgreSQL"
+  },
+  "z_4588": {
+   "source": "Look at the storage",
+   "text": "Prověřte úložiště"
+  },
+  "z_4589": {
+   "source": "A write lost after a clean shutdown points at a write cache: the battery of a RAID controller, or a disk array or NAS that says written before it is. The same can hurt any database on it.",
+   "text": "Zápis ztracený po čistém vypnutí ukazuje na zápisovou cache: baterii RAID řadiče, nebo diskové pole či NAS, které hlásí zapsáno dřív, než to zapsané je. Totéž může poškodit kteroukoli databázi na tom úložišti."
+  },
+  "z_4590": {
+   "source": "broken - nothing comes over",
+   "text": "poškozená - nic nepřichází"
+  },
+  "z_4591": {
+   "source": "goes over",
+   "text": "běží"
+  },
+  "z_4592": {
+   "source": "does not come here",
+   "text": "sem nepřichází"
+  },
+  "z_4593": {
+   "source": "the other way does not go either",
+   "text": "ani opačný směr neběží"
+  },
+  "z_4594": {
+   "source": "Both directions were made afresh - this card turns green within a minute.",
+   "text": "Oba směry jsou založené znovu - karta do minuty zezelená."
+  },
+  "z_4595": {
+   "source": "broken - rebuild this node",
+   "text": "poškozená - přestavte tento uzel"
+  },
+  "z_4596": {
+   "source": "broken - rebuild the other node",
+   "text": "poškozená - přestavte druhý uzel"
+  },
+  "z_4597": {
+   "source": "Errors - what? below says what PostgreSQL said. A node that was only away goes on by itself.",
+   "text": "Co PostgreSQL hlásil, ukáže tlačítko Chyby níže. Uzel, který byl jen chvíli pryč, pokračuje sám."
+  },
+  "z_4598": {
+   "source": "BROKEN: PostgreSQL on the other node cannot read its own log where this node stands - a write its storage lost. It does not go on by itself: rebuild this node from the other (Settings → High availability → Rebuild).",
+   "text": "POŠKOZENO: PostgreSQL na druhém uzlu nedokáže přečíst svůj vlastní log v místě, kde stojí tento uzel - jeho úložiště ztratilo zápis. Samo se to nespraví: přestavte tento uzel z druhého (Nastavení → Vysoká dostupnost → Přestavět)."
+  },
+  "z_4599": {
+   "source": "Nothing was changed on any node yet. Stop it below, put the cause right, and start it again.",
+   "text": "Na žádném uzlu se zatím nic nezměnilo. Zastavte upgrade níže, odstraňte příčinu a spusťte ho znovu."
+  },
+  "z_4600": {
+   "source": "Data checksums",
+   "text": "Kontrolní součty dat"
+  },
+  "z_4601": {
+   "source": "With them PostgreSQL checks every page it reads against a checksum written with it, and says so when the storage changed a page under it - a lost or torn write after a power cut, a write cache that said written too early. Without them such a page is read as it is, and nothing tells.",
+   "text": "S nimi PostgreSQL u každé přečtené stránky ověří kontrolní součet zapsaný spolu s ní a ohlásí, když mu úložiště stránku změnilo - ztracený nebo napůl provedený zápis po výpadku proudu, zápisová cache, která ohlásila zapsáno příliš brzy. Bez nich se taková stránka přečte, jak je, a nic na to neupozorní."
+  },
+  "z_4602": {
+   "source": "its health row says it within a few minutes once it runs this version",
+   "text": "jeho řádek stavu to řekne do pár minut poté, co poběží na této verzi"
+  },
+  "z_4603": {
+   "source": "each page read is checked against its checksum",
+   "text": "každá přečtená stránka se ověří proti svému kontrolnímu součtu"
+  },
+  "z_4604": {
+   "source": "a page the storage changed is read as it is, unsaid",
+   "text": "stránka změněná úložištěm se přečte, jak je, bez upozornění"
+  },
+  "z_4605": {
+   "source": "Switching them on, one node at a time",
+   "text": "Zapnutí, vždy jeden uzel"
+  },
+  "z_4606": {
+   "source": "Switching them on",
+   "text": "Zapnutí"
+  },
+  "z_4607": {
+   "source": "As root on one node",
+   "text": "Jako root na jednom uzlu"
+  },
+  "z_4608": {
+   "source": "As root on this server",
+   "text": "Jako root na tomto serveru"
+  },
+  "z_4609": {
+   "source": "It puts that node in maintenance, stops acme and PostgreSQL cleanly, writes a checksum into every page, starts both again and waits for the replication before it is back in service. The other node answers meanwhile.",
+   "text": "Dá uzel do údržby, čistě zastaví acme a PostgreSQL, zapíše kontrolní součet do každé stránky, oba znovu spustí a počká na replikaci, než uzel vrátí do provozu. Mezitím odpovídá druhý uzel."
+  },
+  "z_4610": {
+   "source": "It stops acme and PostgreSQL cleanly, writes a checksum into every page and starts both again. The pages do not answer for that while - seconds for a database this size.",
+   "text": "Čistě zastaví acme a PostgreSQL, zapíše kontrolní součet do každé stránky a oba znovu spustí. Stránky po tu dobu neodpovídají - u databáze této velikosti jde o sekundy."
+  },
+  "z_4611": {
+   "source": "Then on the other node",
+   "text": "Pak na druhém uzlu"
+  },
+  "z_4612": {
+   "source": "The same command there, once the first is back in service.",
+   "text": "Tentýž příkaz tam, až bude první uzel zpět v provozu."
+  },
+  "z_4613": {
+   "source": "Nothing in acme changes: the same rows, the same replication. Without a battery-backed write cache, or on a disk array that may say written before it is, the checksums are what tell you a page went wrong.",
+   "text": "V acme se nic nemění: stejné řádky, stejná replikace. Bez zápisové cache s baterií, nebo na diskovém poli, které může hlásit zapsáno dřív, než to zapsané je, jsou to právě kontrolní součty, co prozradí poškozenou stránku."
+  },
+  "z_4614": {
+   "source": "on every node",
+   "text": "zapnuto na všech uzlech"
+  },
+  "z_4615": {
+   "source": "this node has not begun yet - it waits for the other nodes to be in service",
+   "text": "tento uzel ještě nezačal - čeká, až budou ostatní uzly v provozu"
+  },
+  "z_4616": {
+   "source": "This card turns green, and acme --ha-compare says the same on both nodes.",
+   "text": "Tato karta zezelená a acme --ha-compare ukáže na obou uzlech totéž."
+  },
+  "z_4617": {
+   "source": "taken again",
+   "text": "znovu přebíráno"
+  },
+  "z_4618": {
+   "source": "broken - see the event before",
+   "text": "poškozená - viz předchozí událost"
   }
  },
  "patterns": {
@@ -116157,6 +116293,194 @@
   "pz_1616": {
    "source": "the agent of {0} did not ask the CA through the helper service of {1} - it is older than 1.0.189: update it",
    "text": "agent serveru {0} nežádal CA přes pomocnou službu účtu {1} – je starší než 1.0.189: aktualizujte ho"
+  },
+  "pz_1617": {
+   "source": "Nothing comes over from {0} to {1}",
+   "text": "Z {0} do {1} nic nepřichází"
+  },
+  "pz_1618": {
+   "source": "PostgreSQL on {0} cannot read its own log at the place where {1} stands. It happens when the storage lost a write PostgreSQL had been told was safe - a host or a disk array switched off with its write cache not yet written. Trying again does not help: {2} has to be rebuilt from {3}.",
+   "text": "PostgreSQL na {0} nedokáže přečíst svůj vlastní log v místě, kde stojí {1}. Stane se to, když úložiště ztratí zápis, o kterém PostgreSQL dostal potvrzení, že je bezpečně uložený - hostitel nebo diskové pole vypnuté dřív, než se zapsala jeho zápisová cache. Opakování nepomůže: {2} je potřeba přestavět z {3}."
+  },
+  "pz_1619": {
+   "source": "cannot read its own log for {0}",
+   "text": "nedokáže přečíst svůj log pro {0}"
+  },
+  "pz_1620": {
+   "source": "writes, and keeps what {0} has not taken",
+   "text": "zapisuje a drží, co {0} ještě nepřevzal"
+  },
+  "pz_1621": {
+   "source": "misses what {0} wrote since",
+   "text": "chybí mu, co {0} od té doby zapsal"
+  },
+  "pz_1622": {
+   "source": "takes what {0} writes",
+   "text": "přebírá, co {0} zapisuje"
+  },
+  "pz_1623": {
+   "source": "not taken for {0} · {1} waiting",
+   "text": "nepřevzato {0} · čeká {1}"
+  },
+  "pz_1624": {
+   "source": "not taken for {0}",
+   "text": "nepřevzato {0}"
+  },
+  "pz_1625": {
+   "source": "the other way goes: {0} has everything {1} wrote",
+   "text": "opačný směr běží: {0} má vše, co {1} zapsal"
+  },
+  "pz_1626": {
+   "source": "Rebuild {0} from {1}",
+   "text": "Přestavět {0} z {1}"
+  },
+  "pz_1627": {
+   "source": "Rebuild {0} from {1}…",
+   "text": "Přestavět {0} z {1}…"
+  },
+  "pz_1628": {
+   "source": "{0} copies what it has first, empties its tables and takes every row from {1}; both directions are made afresh. It is out of service for the minute it takes - {2} answers.",
+   "text": "{0} si nejdřív zkopíruje, co má, vyprázdní své tabulky a převezme všechny řádky z {1}; oba směry se založí znovu. Po tu minutu je mimo provoz - odpovídá {2}."
+  },
+  "pz_1629": {
+   "source": "Or as root on {0}:",
+   "text": "Nebo jako root na {0}:"
+  },
+  "pz_1630": {
+   "source": "{0} does not take what {1} writes",
+   "text": "{0} nepřebírá, co {1} zapisuje"
+  },
+  "pz_1631": {
+   "source": "What {0} writes does not come here",
+   "text": "Co {0} zapisuje, sem nepřichází"
+  },
+  "pz_1632": {
+   "source": "{0} has not taken what this node writes for {1}",
+   "text": "{0} nepřevzal, co tento uzel zapisuje, už {1}"
+  },
+  "pz_1633": {
+   "source": "what {0} writes does not come here (not running)",
+   "text": "co {0} zapisuje, sem nepřichází (neběží)"
+  },
+  "pz_1634": {
+   "source": "what {0} writes does not come here (paused)",
+   "text": "co {0} zapisuje, sem nepřichází (pozastaveno)"
+  },
+  "pz_1635": {
+   "source": "It is kept here for {0} and comes over by itself once it is taken again - a restart or a short cut is nothing. Longer than that, look at {1}: is acme and its PostgreSQL running there, and what does acme --ha-status say on it?",
+   "text": "Drží se tu pro {0} a přejde samo, jakmile ho zase začne přebírat - restart nebo krátký výpadek nevadí. Trvá-li to déle, podívejte se na {1}: běží tam acme a jeho PostgreSQL a co tam říká acme --ha-status?"
+  },
+  "pz_1636": {
+   "source": "Asked of {0}",
+   "text": "Požádáno na {0}"
+  },
+  "pz_1637": {
+   "source": "{0} is being rebuilt from {1}",
+   "text": "{0} se přestavuje z {1}"
+  },
+  "pz_1638": {
+   "source": "{0} was rebuilt from {1}",
+   "text": "{0} je přestavěný z {1}"
+  },
+  "pz_1639": {
+   "source": "The rebuild of {0} failed",
+   "text": "Přestavba {0} selhala"
+  },
+  "pz_1640": {
+   "source": "{0} did not rebuild itself",
+   "text": "{0} se nepřestavěl"
+  },
+  "pz_1641": {
+   "source": "asked - {0} takes it up within a few seconds",
+   "text": "požádáno - {0} začne během pár sekund"
+  },
+  "pz_1642": {
+   "source": "{0} takes the rows of {1} as it should - not rebuilt on a word from there. If it is meant, rebuild it on its own pages.",
+   "text": "{0} přebírá řádky z {1}, jak má - na pokyn odtamtud se nepřestaví. Pokud to tak má být, přestavte ho na jeho vlastních stránkách."
+  },
+  "pz_1643": {
+   "source": "begun on {0}",
+   "text": "zahájeno na {0}"
+  },
+  "pz_1644": {
+   "source": "{0} has not begun its part for {1}",
+   "text": "{0} svou část nezačal už {1}"
+  },
+  "pz_1645": {
+   "source": "the upgrade has not reached {0}: {1} does not take what {2} writes - see Settings → High availability",
+   "text": "upgrade se na {0} nedostal: {1} nepřebírá, co {2} zapisuje - viz Nastavení → Vysoká dostupnost"
+  },
+  "pz_1646": {
+   "source": "{0} has not been heard from for {1} - it cannot begin",
+   "text": "{0} se neozval už {1} - nemůže začít"
+  },
+  "pz_1647": {
+   "source": "{0} has not taken up its part yet",
+   "text": "{0} svou část ještě nezačal"
+  },
+  "pz_1648": {
+   "source": "{0} damaged page(s) found",
+   "text": "nalezeno poškozených stránek: {0}"
+  },
+  "pz_1649": {
+   "source": "on {0} of {1} nodes",
+   "text": "zapnuto na {0} z {1} uzlů"
+  },
+  "pz_1650": {
+   "source": "{0} page(s) PostgreSQL found changed by the storage - see docs/the-database.md",
+   "text": "stránek, které PostgreSQL našel změněné úložištěm: {0} - viz docs/the-database.md"
+  },
+  "pz_1651": {
+   "source": "what this node writes cannot be read for {0}: {1}",
+   "text": "co tento uzel zapisuje, nejde pro {0} přečíst: {1}"
+  },
+  "pz_1652": {
+   "source": "what {0} writes does not come here: {1}",
+   "text": "co {0} zapisuje, sem nepřichází: {1}"
+  },
+  "pz_1653": {
+   "source": "the upgrade never reached {0}: the replication from {1} to {2} is broken - stop the upgrade, rebuild {3} (Settings → High availability), then start it again",
+   "text": "upgrade se na {0} nikdy nedostal: replikace z {1} do {2} je poškozená - zastavte upgrade, přestavte {3} (Nastavení → Vysoká dostupnost) a spusťte ho znovu"
+  },
+  "pz_1654": {
+   "source": "Everything in the database of <b>{0}</b> is replaced by what <b>{1}</b> holds: its tables emptied, every row copied over, and both directions made afresh. {2} makes a copy of what it has first, and is out of service for the minute it takes - {3} answers meanwhile.<br><br>It is done only if what comes into {4} really does not go; otherwise {5} refuses it.",
+   "text": "Vše v databázi <b>{0}</b> se nahradí tím, co drží <b>{1}</b>: jeho tabulky se vyprázdní, všechny řádky se zkopírují a oba směry se založí znovu. {2} si nejdřív udělá kopii toho, co má, a po tu minutu je mimo provoz - mezitím odpovídá {3}.<br><br>Provede se jen tehdy, když to, co do {4} přichází, opravdu neběží; jinak to {5} odmítne."
+  },
+  "pz_1655": {
+   "source": "Rebuild {0}",
+   "text": "Přestavět {0}"
+  },
+  "pz_1656": {
+   "source": "{0} has not taken what this node writes for {1} - is its subscription running?",
+   "text": "{0} nepřevzal, co tento uzel zapisuje, už {1} - běží jeho odběr?"
+  },
+  "pz_1657": {
+   "source": "the replication from {0} to {1} is broken: PostgreSQL on {2} cannot read its own log where {3} stands ({4}) - nothing comes over until {5} is rebuilt from {6} (Settings → High availability, or on {7}: acme --ha-resync --yes)",
+   "text": "replikace z {0} do {1} je poškozená: PostgreSQL na {2} nedokáže přečíst svůj log v místě, kde stojí {3} ({4}) - nic nepřejde, dokud {5} nepřestavíte z {6} (Nastavení → Vysoká dostupnost, nebo na {7}: acme --ha-resync --yes)"
+  },
+  "pz_1658": {
+   "source": "the replication from {0} to {1} goes again ({2})",
+   "text": "replikace z {0} do {1} znovu běží ({2})"
+  },
+  "pz_1659": {
+   "source": "{0} asked {1} to rebuild itself from {2}",
+   "text": "{0} požádal {1}, aby se přestavěl z {2}"
+  },
+  "pz_1660": {
+   "source": "a rebuild of {0} asked by {1} on {2} was not done: what comes in from it goes as it should",
+   "text": "přestavba {0}, o kterou požádal {1} na {2}, se neprovedla: to, co odtud přichází, běží, jak má"
+  },
+  "pz_1661": {
+   "source": "{0} switched the data checksums of {1} on",
+   "text": "{0} zapnul kontrolní součty dat na {1}"
+  },
+  "pz_1662": {
+   "source": "{0} could not switch the data checksums of {1} on: {2}",
+   "text": "{0} nemohl zapnout kontrolní součty dat na {1}: {2}"
+  },
+  "pz_1663": {
+   "source": "the replication is not running both ways{0} - see Settings - High availability",
+   "text": "replikace neběží oběma směry{0} - viz Nastavení - Vysoká dostupnost"
   }
  },
  "rich": {

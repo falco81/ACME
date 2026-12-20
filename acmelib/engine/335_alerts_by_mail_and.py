@@ -118,6 +118,12 @@ def health_publish(daemon):
         'SELECT COUNT(*) AS n FROM certs', (), 0) or 0)))
     row['name_clash'] = str(said(name_clash_words) or '')[:300]
     row['ntp_problem'] = str(said(ntp_problem) or '')[:300]
+    # Found by this node (1.0.197): the other node reads it here - its subscription takes from them.
+    if REPL_BROKEN:
+        row['repl_broken'] = {k: dict(v) for k, v in REPL_BROKEN.items()}
+    cs = said(lambda: pg_checksums_state(daemon.store))
+    if cs:
+        row['pg_checksums'] = cs
     # The guard against writes to the database (db_guard): the rows refused in the last hour.
     guard = globals().get('DBGUARD')
     on = globals().get('dbguard_on')
@@ -363,11 +369,32 @@ def alert_problems(store, lang='en'):
             except Exception:                           # noqa: BLE001
                 rs = {}
             if rs and not rs.get('healthy', True):
-                add('repl', 'bad', node_name(),
-                    _al(lang, 'Replikace databáze neběží', 'The database replication is down'),
-                    _al(lang, 'Změny z jednoho uzlu se nedostávají na druhý%s.',
-                        'Changes on one node do not reach the other%s.') % (
-                        ' (%s)' % rs['trouble'] if rs.get('trouble') else ''), 'ha')
+                b0 = next((x.get('broken') for x in (rs.get('outgoing') or []) +
+                           (rs.get('incoming') or []) if isinstance(x, dict) and
+                           isinstance(x.get('broken'), dict)), None)
+                if b0:
+                    # Broken (1.0.197): what to do said, not only that it does not go.
+                    src, dst = b0.get('publisher') or '?', b0.get('subscriber') or '?'
+                    add('repl', 'bad', node_name(),
+                        _al(lang, 'Replikace z %s do %s je poškozená' % (src, dst),
+                            'The replication from %s to %s is broken' % (src, dst)),
+                        _al(lang, 'PostgreSQL na %s nedokáže přečíst svůj log v místě, kde %s '
+                                  'skončil (%s). Nic z %s se na %s nedostane, dokud %s nepřestavíte '
+                                  'z %s: Nastavení → Vysoká dostupnost, nebo na %s acme --ha-resync '
+                                  '--yes.',
+                            'PostgreSQL on %s cannot read its own log where %s stopped (%s). '
+                            'Nothing from %s reaches %s until %s is rebuilt from %s: Settings → '
+                            'High availability, or on %s acme --ha-resync --yes.') % (
+                            src, dst, str(b0.get('why') or '')[:200], src, dst, dst, src, dst),
+                        'ha')
+                else:
+                    words = '; '.join(str(x.get('words') or '') for x in rs.get('stalled') or [])
+                    add('repl', 'bad', node_name(),
+                        _al(lang, 'Replikace databáze neběží', 'The database replication is down'),
+                        _al(lang, 'Změny z jednoho uzlu se nedostávají na druhý%s.',
+                            'Changes on one node do not reach the other%s.') % (
+                            ' (%s)' % (rs['trouble'] if rs.get('trouble') else words[:300])
+                            if rs.get('trouble') or words else ''), 'ha')
         # Each node's own (1.0.186): db_trouble() was called with nothing to
         # look at - it raised, and this never said a word.
         for n in names:

@@ -269,6 +269,16 @@ own), and the checks of *what waits for a person* are not made on a node until
 root has written that its part ended - the new daemon starts before
 `install.sh` has finished.
 
+### A node that never begins (1.0.197)
+
+A node takes its turn from the plan, which reaches it by replication. When the
+replication to it does not go, it never sees the plan, and its row said
+*waiting* for good. After 2 min (`ACME_UPGRADE_STUCK_S`) the plan says why, as far as this node can tell - the replication to it broken, not
+taken, the node not heard from - and that nothing was changed on any node yet.
+Stop it (*Stop it*, or `acme --upgrade-cancel`), put the cause right
+([high-availability.md](high-availability.md)), and start it again. An upgrade
+is not started at all while the replication is broken or not taken.
+
 ## Going back to an older version
 
 Only to a version it is safe to go back to, and never by putting a database

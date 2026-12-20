@@ -6,6 +6,22 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.197 - not released
 
+- A replication that does not go is now said, after OTP 1.0.370: a slot not taken for 3 min, with the
+  other node alive, is read through (peeked, nothing moved on) every 10 min; PostgreSQL refusing it
+  for a hole in its own log (a write the storage lost) makes it *broken*. Said once as an event and
+  in the alert, on both nodes (the node that reads learns it from the other's health row, read from
+  its database), in `acme --ha-status`, and on Settings → High availability as a red card with both
+  directions drawn and the way out. Replication errors coming in are said at most every 30 min.
+- *Rebuild B from A…* on A's pages: B is asked in its own database and rebuilds itself only when
+  what comes into it really does not go; its progress shows on A's card.
+- A rebuild no longer stops on "no pg_hba.conf entry for host <this node>": the other node's
+  subscription is tried over 127.0.0.1.
+- An upgrade whose next node never began says why (broken, not taken, not heard from) after 2 min;
+  one is not started while the replication is broken.
+- Data checksums of PostgreSQL: Settings → The database shows them for each node;
+  `acme --pg-checksums` says them, `sudo acme --pg-checksums on --yes` switches them on, one node at
+  a time in a cluster.
+
 ## 1.0.196 - 2026-12-16
 
 - Faster sign-ins against Active Directory: the groups of the account (nested too) are walked

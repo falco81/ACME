@@ -50,6 +50,9 @@ def ha_planned_away(store):
     return out
 
 
+REPL_ERR_EVENT_EVERY_S = int(os.environ.get('ACME_REPL_ERR_EVENT_EVERY_S') or 1800)
+
+
 def ha_watch_tick(store):
     me = node_name()
     if not CONFIG.get('ha_mode'):
@@ -116,10 +119,31 @@ def ha_watch_tick(store):
         was = HA_SEEN.get('err:' + name)
         HA_SEEN['err:' + name] = errs
         if was is not None and errs > was:
-            store.add_event('ha', 'replication coming in (%s): %d new error(s), %d in all - '
-                                  'Settings - High availability - the errors say what'
-                                  % (name, errs - was, errs), 'bad')
+            # Said at once, then at most every 30 min with what came meanwhile (1.0.197): an error
+            # that comes back every 5 s wrote thousands of lines a day and hid everything else.
+            HA_SEEN['errnew:' + name] = HA_SEEN.get('errnew:' + name, 0) + errs - was
+            if time.time() - float(HA_SEEN.get('errsaid:' + name) or 0) >= REPL_ERR_EVENT_EVERY_S:
+                new = HA_SEEN.pop('errnew:' + name, 0)
+                HA_SEEN['errsaid:' + name] = time.time()
+                br = x.get('broken') or {}
+                store.add_event('ha', 'replication coming in (%s): %d new error(s), %d in all%s - '
+                                      'Settings - High availability - the errors say what'
+                                      % (name, new, errs, ('; it is broken: %s - rebuild this node '
+                                                           'from the other' % str(br.get('why') or
+                                                                                  '')[:200])
+                                         if br else ''), 'bad')
     for x in r.get('outgoing') or []:
+        # Not taken past the grace (1.0.197): said once, and once when it is taken again.
+        st = 'broken' if x.get('broken') else ('stalled' if not x.get('active') and
+                                               int(x.get('idle_s') or 0) >= REPL_IDLE_GRACE_S
+                                               else 'taken')
+        _ha_change(store, 'take:' + x['name'], st,
+                   'replication going out (%s): %s' % (x['name'], {
+                       'taken': 'taken again',
+                       'stalled': '%s has not taken it for %s - is its subscription running?' % (
+                           r.get('peer_name') or 'the other node', human_span(x.get('idle_s') or 0)),
+                       'broken': 'broken - see the event before'}[st]),
+                   {'taken': 'info', 'stalled': 'warn' if why_planned else 'bad'}.get(st, 'bad'))
         _ha_change(store, 'out:' + x['name'], x.get('wal_status') or '',
                    'replication going out (%s): %s' % (x['name'], {
                        'lost': 'LOST - the other node waited too long and has to be rebuilt',

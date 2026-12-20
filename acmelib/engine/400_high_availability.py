@@ -29,7 +29,24 @@ def _ha_view(h, nodes):
             # what this node holds of its own that a join would leave behind.
             'pending': ha_pending(h.store), 'pg_open': ha_pg_view(h.store),
             'fw_on': bool((fw_desired(h.store) or {}).get('on')),
-            'peer': CONFIG.get('ha_peer') or '', 'local': ha_local_held(h.store)}
+            'peer': CONFIG.get('ha_peer') or '', 'local': ha_local_held(h.store),
+            # The other node rebuilt from here, and each node's checksums (1.0.197).
+            'peer_rebuild': ha_rebuild_said(h.store) if CONFIG.get('ha_mode') == 'replicated'
+            else None, 'checksums': _sums_safe(h.store)}
+
+
+def _sums_safe(store):
+    try:
+        return db_sums_view(store)
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+@route('GET', '/api/dbsums')
+def _db_sums(h):
+    h.me()
+    return {'checksums': _sums_safe(h.store), 'mode': CONFIG.get('ha_mode') or '',
+            'engine': h.store.db.engine}
 
 
 def ha_local_held(store):
@@ -279,6 +296,16 @@ def _ha_do(h):
             raise ApiError(400, str(e).split('\n')[0][:400])
         except Exception as e:                          # noqa: BLE001
             raise ApiError(400, str(e).split('\n')[0][:400])
+    if act == 'rebuild_peer':
+        # The other node rebuilt from this one, asked from here (1.0.197): taken there only when
+        # what comes into it does not go.
+        try:
+            return {'rebuild': ha_rebuild_ask(h.store, s['name'])}
+        except ValueError as e:
+            raise ApiError(400, str(e))
+        except Exception as e:                          # noqa: BLE001
+            raise ApiError(502, 'the database of the other node cannot be reached from here: %s'
+                           % scrub_secret(' '.join(str(e).split()))[:300])
     if act == 'resync':
         want = str(b.get('node') or '')
         if want and want != node_name():
