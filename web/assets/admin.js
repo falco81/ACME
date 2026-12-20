@@ -11485,31 +11485,31 @@ function haWaitBack() {
    minutes. The first is put right only by rebuilding the node that reads; the second usually by
    itself. A picture of both directions, then what to do. */
 function rpIc(key, size, cls) {
-  var s = el('span', 'rp-ic' + (cls ? ' ' + cls : ''));
+  var s = el('span', 'rpl-ic' + (cls ? ' ' + cls : ''));
   s.innerHTML = iconMarkup(key, size || 16);
   return s;
 }
 function rpLane(dir, from, to, kind, words) {
-  var lane = el('div', 'rp-lane ' + kind + ' ' + dir);
-  var top = el('div', 'rp-lane-top');
-  top.appendChild(noI18n(el('span', 'rp-lane-nm', from)));
-  top.appendChild(rpIc('next', 13, 'rp-lane-arrow'));
-  top.appendChild(noI18n(el('span', 'rp-lane-nm', to)));
+  var lane = el('div', 'rpl-lane ' + kind + ' ' + dir);
+  var top = el('div', 'rpl-lane-top');
+  top.appendChild(noI18n(el('span', 'rpl-lane-nm', from)));
+  top.appendChild(rpIc('next', 13, 'rpl-lane-arrow'));
+  top.appendChild(noI18n(el('span', 'rpl-lane-nm', to)));
   lane.appendChild(top);
-  var line = el('div', 'rp-line');
-  line.appendChild(el('i', 'rp-dot'));
+  var line = el('div', 'rpl-line');
+  line.appendChild(el('i', 'rpl-dot'));
   lane.appendChild(line);
-  lane.appendChild(el('div', 'rp-lane-words', words));
+  lane.appendChild(el('div', 'rpl-lane-words', words));
   return lane;
 }
 function rpNode(name, me, kind, words) {
-  var n = el('div', 'rp-node ' + kind);
-  var t = el('div', 'rp-node-top');
-  t.appendChild(rpIc('db', 18, 'rp-node-ic'));
+  var n = el('div', 'rpl-node ' + kind);
+  var t = el('div', 'rpl-node-top');
+  t.appendChild(rpIc('db', 18, 'rpl-node-ic'));
   t.appendChild(noI18n(el('b', '', name)));
   if (me) t.appendChild(el('span', 'tag info', 'this page'));
   n.appendChild(t);
-  n.appendChild(el('div', 'rp-node-words', words));
+  n.appendChild(el('div', 'rpl-node-words', words));
   return n;
 }
 function rpFlow(d, r) {
@@ -11520,9 +11520,9 @@ function rpFlow(d, r) {
   var inS = (r.stalled || []).some(function (x) { return x.dir === 'in'; });
   var outIdle = Math.max.apply(null, [0].concat((r.outgoing || []).map(function (x) { return x.idle_s || 0; })));
   var waiting = Math.max.apply(null, [0].concat((r.outgoing || []).map(function (x) { return x.behind || 0; })));
-  var flow = el('div', 'rp-flow');
+  var flow = el('div', 'rpl-flow');
   flow.appendChild(rpNode(d.node, true, outB ? 'src-bad' : '', outB ? 'cannot read its own log for ' + peer : 'writes, and keeps what ' + peer + ' has not taken'));
-  var lanes = el('div', 'rp-lanes');
+  var lanes = el('div', 'rpl-lanes');
   lanes.appendChild(rpLane('out', d.node, peer, outB ? 'bad' : (outS ? 'warn' : 'ok'),
     outB ? 'broken - nothing comes over' : (outS ? 'not taken for ' + span(outIdle) + ' · ' + bytes(waiting) + ' waiting' : 'goes over')));
   lanes.appendChild(rpLane('in', peer, d.node, inB ? 'bad' : (inS ? 'warn' : 'ok'),
@@ -11550,9 +11550,9 @@ function rpProgress(d) {
   var j = d.peer_rebuild;
   if (!j) return null;
   var st = j.state || 'asked';
-  var box = el('div', 'rp-prog ' + st);
-  var head = el('div', 'rp-prog-head');
-  head.appendChild(rpIc(st === 'done' ? 'check' : (st === 'failed' || st === 'refused' ? 'cancel' : 'refresh'), 16, 'rp-prog-ic'));
+  var box = el('div', 'rpl-prog ' + st);
+  var head = el('div', 'rpl-prog-head');
+  head.appendChild(rpIc(st === 'done' ? 'check' : (st === 'failed' || st === 'refused' ? 'cancel' : 'refresh'), 16, 'rpl-prog-ic'));
   head.appendChild(el('b', '', ({asked: 'Asked of ' + j.node, running: j.node + ' is being rebuilt from ' + d.node,
     done: j.node + ' was rebuilt from ' + d.node, failed: 'The rebuild of ' + j.node + ' failed',
     refused: j.node + ' did not rebuild itself'})[st] || st));
@@ -11562,8 +11562,8 @@ function rpProgress(d) {
     var pc = j.whole ? Math.round(100 * Math.min(1, (j.done || 0) / j.whole)) : (st === 'asked' ? 2 : 6);
     box.appendChild(upBar(pc, '', null, true));
   }
-  if (j.words) box.appendChild(el('div', 'rp-prog-words', j.words));
-  if (st === 'done') box.appendChild(el('div', 'rp-prog-words', 'Both directions were made afresh - this card turns green within a minute.'));
+  if (j.words) box.appendChild(el('div', 'rpl-prog-words', j.words));
+  if (st === 'done') box.appendChild(el('div', 'rpl-prog-words', 'Both directions were made afresh - this card turns green within a minute.'));
   /* Followed every 3 s while it goes, and for a while after it was asked. */
   clearTimeout(RP.timer);
   if ((st === 'asked' || st === 'running') && Date.now() - (j.at * 1000) < 900000) {
@@ -11580,7 +11580,7 @@ function rpHero(d, r) {
   var peer = r.peer_name || r.peer || 'the other node';
   var pub = broken ? (broken.dir === 'out' ? d.node : peer) : '';
   var sbr = broken ? (broken.dir === 'out' ? peer : d.node) : '';
-  var box = el('div', 'snap-hero rp-hero ' + (broken ? 'crit' : 'warn'));
+  var box = el('div', 'snap-hero rpl-hero ' + (broken ? 'crit' : 'warn'));
   var ic = el('div', 'snap-hero-ic'); ic.innerHTML = iconMarkup(broken ? 'link' : 'clock', 28);
   box.appendChild(ic);
   var main = el('div', 'snap-hero-b');
@@ -11602,7 +11602,7 @@ function rpHero(d, r) {
     pills.appendChild(p3);
     main.appendChild(pills);
     if (why.why) {
-      var det = el('details', 'rp-said');
+      var det = el('details', 'rpl-said');
       det.appendChild(el('summary', '', 'What PostgreSQL says'));
       det.appendChild(noI18n(el('pre', 'lines', why.why)));
       main.appendChild(det);
@@ -11623,17 +11623,17 @@ function rpHero(d, r) {
       var row = el('div', 'btnrow');
       var running = d.peer_rebuild && /^(asked|running)$/.test(d.peer_rebuild.state || '');
       var go = cmdButton(sbr === d.node ? 'Rebuild this node from ' + pub + '\u2026' : 'Rebuild ' + sbr + ' from ' + pub + '\u2026', 'db', 'snap-danger');
-      go.id = 'rp-rebuild';
+      go.id = 'rpl-rebuild';
       go.disabled = !!running;
       go.onclick = function () { if (sbr === d.node) { if ($('ha-resync')) $('ha-resync').click(); } else rpRebuildPeer(d); };
       row.appendChild(go);
       main.appendChild(row);
-      main.appendChild(el('div', 'small muted rp-or', 'Or as root on ' + sbr + ':'));
-      var cmd = el('div', 'after-cmd rp-cmd');
+      main.appendChild(el('div', 'small muted rpl-or', 'Or as root on ' + sbr + ':'));
+      var cmd = el('div', 'att-cmd rpl-cmd');
       var line = 'acme --maintenance on && acme --ha-resync --yes && acme --maintenance off';
       /* Shown a command a line, copied as one that stops at the first that fails. */
-      cmd.appendChild(noI18n(el('code', 'mono rp-cmd-lines', 'acme --maintenance on &&\nacme --ha-resync --yes &&\nacme --maintenance off')));
-      var cp = cmdButton('Copy', 'copy', 'small after-copy');
+      cmd.appendChild(noI18n(el('code', 'mono rpl-cmd-lines', 'acme --maintenance on &&\nacme --ha-resync --yes &&\nacme --maintenance off')));
+      var cp = cmdButton('Copy', 'copy', 'small');
       cp.onclick = function () { copyText(line, cp, 'the command is on the clipboard'); };
       cmd.appendChild(cp);
       main.appendChild(cmd);
@@ -11642,7 +11642,7 @@ function rpHero(d, r) {
     var idle = stalled.dir === 'out';
     main.appendChild(el('div', 'snap-kick', 'Replication waits'));
     main.appendChild(el('h3', 'snap-title', idle ? peer + ' does not take what ' + d.node + ' writes' : 'What ' + peer + ' writes does not come here'));
-    main.appendChild(el('p', 'snap-lead rp-words', stalled.words || ''));
+    main.appendChild(el('p', 'snap-lead rpl-words', stalled.words || ''));
     main.appendChild(el('p', 'snap-lead', idle
       ? 'It is kept here for ' + peer + ' and comes over by itself once it is taken again - a restart or a short cut is nothing. Longer than that, look at ' + peer + ': is acme and its PostgreSQL running there, and what does acme --ha-status say on it?'
       : 'Errors - what? below says what PostgreSQL said. A node that was only away goes on by itself.'));
@@ -11700,9 +11700,9 @@ function loadDbSums() {
       }
       how.appendChild(steps);
       var line = 'sudo acme --pg-checksums on --yes';
-      var box = el('div', 'after-cmd');
+      var box = el('div', 'att-cmd');
       box.appendChild(noI18n(el('code', 'mono', line)));
-      var cp = cmdButton('Copy', 'copy', 'small after-copy');
+      var cp = cmdButton('Copy', 'copy', 'small');
       cp.onclick = function () { copyText(line, cp, 'the command is on the clipboard'); };
       box.appendChild(cp);
       how.appendChild(box);
