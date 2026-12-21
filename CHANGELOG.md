@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.232 - not released
+## 1.0.232 - 2026-12-21
 
 - Agent fleet: the agent in Home Assistant names its units ssl, core and addon:SLUG. Its
   add-on, template, drift and the commands for its shell read them so now - a line written
