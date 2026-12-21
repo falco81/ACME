@@ -1309,6 +1309,8 @@ class Pages(unittest.TestCase):
             self.assertGreaterEqual(c[tag + 'unmanaged'], 2, tag)
             self.assertIs(c[tag + 'takeover'], True, tag)
             self.assertIs(c[tag + 'drift'], True, tag)
+        self.assertIs(c.get('made_shown'), True)   # 1.0.208: shown without F5
+        self.assertIs(c.get('member_shown'), True)
         self.assertEqual(c['en1400_tab'], 'Groups')
         self.assertEqual(c['cs1400_tab'], 'Skupiny')
         self.assertNotIn('Groups', c['cs1400_words'])

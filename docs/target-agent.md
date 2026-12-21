@@ -1052,6 +1052,15 @@ ended, though: acme renews it only over a working channel, and an ended one no l
 The card and the alerts say so (red, *join it again*). Join it again: **Join again…** on its card,
 `acme-agent join CODE` on the server - its policy stays, its keys are made anew.
 
+
+### The server's clock
+
+acme makes the agent's certificate valid from the minute it is made. A server whose clock is
+behind acme's sees it as *not yet valid*; from 1.0.208 the agent takes it anyway when its start
+is at most a day ahead (the authority and its signature are checked as always) and writes in its
+audit how far behind it is - set the clock right (`chronyc tracking`, `timedatectl`). An older
+agent refused it: "the certificate is not one of the authority this agent pinned".
+
 ### What the service serves (B6)
 
 Switched on on the card (*What the service serves*; off by default) and only where the agent's

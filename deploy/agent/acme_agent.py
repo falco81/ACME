@@ -338,6 +338,17 @@ def cert_end(pem):
     return float(ssl.cert_time_to_seconds(out.strip().split('=', 1)[-1]))
 
 
+SKEW_MOST = 86400
+
+
+def cert_start(pem):
+    try:
+        out = _openssl(['x509', '-noout', '-startdate'], pem)
+        return float(ssl.cert_time_to_seconds(out.strip().split('=', 1)[-1]))
+    except (Refused, ValueError):
+        return 0.0
+
+
 def cert_cn(pem):
     out = _openssl(['x509', '-noout', '-subject', '-nameopt', 'RFC2253'], pem)
     m = re.search(r'CN=([^,]+)', out)
@@ -5551,8 +5562,23 @@ def check_issued(cert_pem, key_path):
             f.write(_read(CA_FILE, '') or '')
         got = subprocess.run([OPENSSL, 'verify', '-CAfile', af, cf], capture_output=True,
                              text=True)
+        if got.returncode != 0 and 'not yet valid' in (got.stdout + got.stderr):
+            # 1.0.208: this machine's clock behind acme's - the certificate acme made this
+            # minute starts "later" here. Checked as of its start, when that is at most a day
+            # ahead (its signature and authority still checked; its end too, by cert_end)
+            start = cert_start(cert_pem)
+            if start and 0 < start - time.time() <= SKEW_MOST:
+                got = subprocess.run([OPENSSL, 'verify', '-attime', str(int(start) + 1),
+                                      '-CAfile', af, cf], capture_output=True, text=True)
+                if got.returncode == 0:
+                    audit(op='cert', ok=True, said='this machine\'s clock is %d s behind acme\'s '
+                          '- set it right (chrony, ntpd)' % int(start - time.time()))
         if got.returncode != 0:
-            raise Refused('the certificate is not one of the authority this agent pinned')
+            why = (got.stdout + got.stderr).strip().splitlines()
+            why = [x for x in why if re.search(r'error \d+ at', x)][:1] or \
+                [x for x in why if 'error' in x.lower()][-1:] or why[-1:]
+            raise Refused('the certificate is not one of the authority this agent pinned' +
+                          (' (openssl: %s)' % why[0].strip()[-160:] if why else ''))
 
 
 def status_write(**kw):

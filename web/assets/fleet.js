@@ -206,7 +206,10 @@ function paneAsk(root, ticket, live) {
     if (r && r.offsetParent && !document.hidden && !($('modal') && !$('modal').hidden)) pane(true);
   }, 30000);
 }
-function again() { pane(true); }
+/* after a change of one's own (a group saved, agents added): drawn whole at once - drawn "live"
+   the button the dialog gave the focus back to kept its card as it was until it was left
+   (1.0.208: an agent added to a group showed only after F5) */
+function again() { pane(false); }
 function draw(box) {
   var d = V.d;
   box.appendChild(hero(d));

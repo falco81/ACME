@@ -75,6 +75,26 @@ const { chromium } = require('playwright');
       await page.evaluate(() => document.querySelector('#pane-fleet').scrollIntoView());
       await shot(page, tag + 'groups');
       await shot(page, tag + 'hero', '.fl-hero');
+      // 1.0.208: a group made here is shown at once - the dialog's focus back on "New group" kept the
+      // old cards until F5
+      if (!('made_shown' in out.checks)) {
+        const before = await page.evaluate(() => document.querySelectorAll('.fl-group').length);
+        await page.evaluate(() => Array.from(document.querySelectorAll('#fl-root .btn')).filter(b => /New group|Nová skupina/.test(b.textContent))[0].click());
+        await page.waitForTimeout(400);
+        await page.evaluate(() => { const i = document.querySelector('#modal-body input'); i.value = 'Made here ' + Date.now(); i.dispatchEvent(new Event('input')); });
+        await page.evaluate(() => Array.from(document.querySelectorAll('#modal .btn.primary')).slice(-1)[0].click());
+        await page.waitForTimeout(2500);
+        out.checks.made_shown = (await page.evaluate(() => document.querySelectorAll('.fl-group').length)) === before + 1;
+        // ...and a member added to it through its pencil: its card says so at once
+        const card = await page.evaluate(() => { const g = Array.from(document.querySelectorAll('.fl-group')).filter(g => /Made here/.test(g.textContent))[0];
+          const b = g.querySelector('button'); b.focus(); b.click(); return g.innerText; });
+        await page.waitForTimeout(500);
+        await page.evaluate(() => { const c = document.querySelector('#modal-body .fl-mem-r input[type=checkbox]'); c.click(); });
+        await page.evaluate(() => Array.from(document.querySelectorAll('#modal .btn.primary')).slice(-1)[0].click());
+        await page.waitForTimeout(2500);
+        out.checks.member_shown = await page.evaluate((was) => { const g = Array.from(document.querySelectorAll('.fl-group')).filter(g => /Made here/.test(g.textContent))[0];
+          return !!g && g.innerText !== was; }, card);
+      }
       // ---- agents: two chosen, the bulk bar, Compare ----
       await tab(page, 1);
       out.checks[tag + 'agents'] = await page.evaluate(() => document.querySelectorAll('.fl-arow:not(.fl-ahead)').length);

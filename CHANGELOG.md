@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.208 - not released
 
+- Agent: a server whose clock is behind acme's refused the certificate acme had just made
+  it ("the certificate is not one of the authority this agent pinned" - it was *not yet valid*
+  there), at the join and at each renewal. It is now checked as of its start when that is at
+  most a day ahead, the agent notes the clock in its audit; a refusal says openssl's reason.
+  Update the agent and set the clock right (chrony).
+- Agent fleet: a group saved, or agents added to one, shows at once (it needed F5).
+
 ## 1.0.207 - 2026-12-21
 
 - Agents, *Found on this server*: where a deployment writes the service's files already,
