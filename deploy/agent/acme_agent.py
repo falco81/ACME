@@ -4488,8 +4488,37 @@ def _d_postfix(D):
     elif crt:
         files = [('cert', crt, 'fullchain-pem'), ('key', key, 'key-pem')]
     if files:
+        listen, port = _postfix_listen(D)
         D.add('postfix', '/etc/postfix/main.cf', [val('myhostname')] if val('myhostname') else
-              [], files, [])
+              [], files, listen, {'port': port} if port else None)
+
+
+# 1.0.218: which of Postfix's TLS listeners master.cf has on - an iRedMail has smtp (25, STARTTLS)
+# and submission (587, STARTTLS), its smtps (465) commented out; the test goes where mail is
+# given to it: 587, else 465 (TLS at once), else 25
+POSTFIX_LISTENERS = (('submission', 587, 'submission (STARTTLS)'),
+                     ('submissions', 465, 'submissions (TLS)'), ('smtps', 465, 'smtps (TLS)'),
+                     ('465', 465, 'smtps (TLS)'), ('587', 587, 'submission (STARTTLS)'),
+                     ('smtp', 25, 'smtp (STARTTLS)'), ('25', 25, 'smtp (STARTTLS)'))
+
+
+def _postfix_listen(D):
+    text = D.text('/etc/postfix/master.cf') if D.isfile('/etc/postfix/master.cf') else None
+    if text is None:
+        return [], 0
+    on = []
+    for line in text.splitlines():
+        w = line.split()
+        if len(w) < 8 or line[:1] in ('#', ' ', '\t') or w[1] != 'inet':
+            continue
+        svc = w[0].rsplit(':', 1)[-1]
+        for name, port, said in POSTFIX_LISTENERS:
+            if svc == name and port not in [p for p, _ in on]:
+                on.append((port, said))
+    listen = ['%d %s' % (p, said) for p, said in sorted(on)]
+    ports = [p for p, _ in on]
+    port = 587 if 587 in ports else 465 if 465 in ports else 25 if 25 in ports else 0
+    return listen, port
 
 
 def _dovecot_lines(D, path, depth, chain, budget=None):
@@ -4979,7 +5008,24 @@ def discover_linux(pol, kinds):
         except Exception as e:                          # noqa: BLE001
             D.skipped.append({'kind': k, 'why': 'it could not be read: %s' % _dtext(e, 200)})
     certs = sorted(D.certs.values(), key=lambda c: (c.get('not_after') or 0))
-    return {'found': D.found, 'certs': certs, 'skipped': D.skipped}
+    out = {'found': D.found, 'certs': certs, 'skipped': D.skipped}
+    suite = _suite(D)
+    if suite:
+        out['suite'] = suite
+    return out
+
+
+# 1.0.218: a mail server set up by iRedMail (Postfix, Dovecot, nginx and MariaDB sharing
+# /etc/pki/tls/certs/iRedMail.crt or /etc/ssl/certs/iRedMail.crt): acme's card says so
+def _suite(D):
+    for p in ('/etc/iredmail-release', '/etc/iredmail/release'):
+        if D.isfile(p):
+            text = D.text(p) or ''
+            first = next((x.strip() for x in text.splitlines() if x.strip() and
+                          not x.lstrip().startswith('#')), '')
+            return {'name': 'iRedMail', 'version': _dtext(first.split()[0] if first else '', 40),
+                    'edition': _dtext(' '.join(first.split()[1:]), 80)}
+    return None
 
 
 def discover_words(got):

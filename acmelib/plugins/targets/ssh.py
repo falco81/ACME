@@ -29,7 +29,7 @@ import time
 from acmelib.plugins.targets._common import (join_hostport, 
     Base, SshMixin, PluginError, field, lines, as_bool, label_of, stamp,
     parse_outputs, subst, quote, ssh_fields, verify_fields, PFX_FORMATS, alt_of, family_of,
-    variants_of, outputs_for, service_of)
+    variants_of, outputs_for, service_of, without_root)
 from acmelib.plugins.targets import _files as F
 from acmelib.plugins.targets import _script as SC
 
@@ -236,6 +236,11 @@ class SshTarget(SshMixin, Base):
                    'In paths: {name} {cn} {service} {date} {alt}. A dual certificate: '
                    'format@rsa, format@ec (or @main, @alt) for one of its two - a '
                    'preset writes both by itself'),
+        field('chain_root', 'The root in the chain', 'select', default='keep', advanced=True,
+              options=[['keep', 'As the authority gives it'], ['drop', 'Leave the root out']],
+              help='leave the root out: the files with the chain hold the certificate, then '
+                   'the intermediates - no self-signed root (iRedMail\'s guide; clients have '
+                   'the root of their own)'),
     ] + SC.password_fields() + [
         field('service', 'Service / container / secret name', 'text', advanced=True,
               help='{service} in the paths and commands'),
@@ -299,6 +304,9 @@ class SshTarget(SshMixin, Base):
                 'alt': family_of(alt) if alt is not None else 'alt'}
         out['vars'] = vars
         files = parse_outputs(out['outputs'], vars)
+        if str(options.get('chain_root') or 'keep') == 'drop':
+            bundle = without_root(bundle)
+        out['chain_root'] = 'drop' if str(options.get('chain_root') or '') == 'drop' else 'keep'
         out['pairs'] = outputs_for(self.ctx, bundle, files)
         out['files'] = [f for f, _b in out['pairs']]
         if not out['files'] and not partial:

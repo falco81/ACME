@@ -79,7 +79,7 @@ WATCH = {'postfix': ('smtp', 25), 'exim': ('smtp', 25), 'mariadb': ('mysql', 330
 # the port found is the one tested for these (an instance, a listener of its own); the others
 # speak their protocol on its own port
 WATCH_PORT_FOUND = ('sql', 'winrm', 'ldaps', 'mariadb', 'rdp', 'proxmox', 'pbs', 'cockpit',
-                    'webmin', 'grafana', 'tomcat', 'wac')
+                    'webmin', 'grafana', 'tomcat', 'wac', 'postfix')
 # the path a test of these asks (the Windows defaults)
 WATCH_PATH = {'ocsp': '/ocsp', 'ndes': '/certsrv/mscep/mscep.dll/pkiclient.exe'}
 KEPT_MOST = 1024 * 1024
@@ -234,6 +234,10 @@ def clean(d):
     for s in (d.get('skipped') or [])[:40] if isinstance(d.get('skipped'), list) else []:
         if isinstance(s, dict):
             out['skipped'].append({'kind': _txt(s.get('kind'), 40), 'why': _txt(s.get('why'))})
+    su = d.get('suite')
+    if isinstance(su, dict) and su.get('name') in ('iRedMail',):
+        out['suite'] = {'name': su['name'], 'version': _txt(su.get('version'), 40),
+                        'edition': _txt(su.get('edition'), 80)}
     raw = json.dumps(out)
     if 'PRIVATE KEY' in raw:
         raise PluginError('the agent\'s answer holds a private key - not taken', retry=False)
@@ -408,7 +412,9 @@ def watch_of(f, host):
         return {'kind': 'radsec', 'host': host or '', 'port': int(f['port']),
                 'sni': next((n for n in names if '*' not in n), '')}
     check, port = WATCH.get(k, ('tls', int(f.get('port') or 0) or 443))
-    if k in WATCH_PORT_FOUND and str(f.get('port') or '').isdigit() and int(f['port']):
+    if k in WATCH_PORT_FOUND and str(f.get('port') or '').isdigit() and int(f['port']) and \
+            (k != 'postfix' or f.get('listen')):
+        # Postfix: only a port read from master.cf (an agent before 1.0.218 said 465 always)
         port = int(f['port'])
     if k == 'iis' and f.get('bindings'):
         port = int(f['bindings'][0].get('port') or 443)
@@ -421,6 +427,8 @@ def watch_of(f, host):
     # a name to ask for: a host name - not nginx's .example.com, example.* or ~regex forms
     sni = next((n for n in names if n and re.fullmatch(r'[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.?',
                                                           str(n))), '')
+    if k == 'postfix' and port == 465:
+        check = 'smtps'                     # 1.0.218: submissions - TLS at once, no STARTTLS
     out = {'kind': check, 'host': host or '', 'port': port, 'sni': sni}
     if k in WATCH_PATH:
         out['path'] = WATCH_PATH[k]
@@ -520,7 +528,7 @@ def _shared(found, platform):
 # 1.0.214: several services that serve the same certificate from files of their own (a RADIUS
 # server's EAP and its web interface's Apache): one card with one deployment that writes the files
 # of each and reloads each, and each split off to a deployment of its own later
-def _together(found, platform):
+def _together(found, platform, suite=None):
     if platform == 'windows':
         return found
     by_tp = {}
@@ -577,11 +585,23 @@ def _together(found, platform):
             lab = s['kind_title'] if same == 1 else (s['title'] or s['kind_title'])
             if lab not in titles:
                 titles.append(lab)
-        head = dict(g[0], id='together-%s' % tp[:12], title=' + '.join(titles), site='',
+        title = ' + '.join(titles)
+        suite_of = None
+        if suite and suite.get('name') == 'iRedMail' and \
+                {s['kind'] for s in svcs} & {'postfix', 'dovecot'}:
+            # 1.0.218: iRedMail's one certificate of its mail and web services
+            suite_of = 'iRedMail'
+            title = 'iRedMail%s - %s' % ((' ' + suite['version']) if suite.get('version')
+                                         else '', title)
+        head = dict(g[0], id='together-%s' % tp[:12], title=title, site='',
                     unit='', config='', together=svcs, names=names, listen=listen, files=files,
                     items=items, watch=next((s['watch'] for s in svcs if s['watch']), None),
                     prefill={'preset': 'custom', 'outputs': outs, 'test_cmd': tests,
                              'reload_cmd': reloads})
+        if suite_of:
+            # its guide: the certificate, then the intermediates - no root
+            head['suite'] = suite_of
+            head['prefill']['chain_root'] = 'drop'
         head.pop('sites', None)
         out.append(head)
     return out
@@ -600,6 +620,8 @@ def view(store, row, got, by=''):
            'by': got.get('by') or by, 'kinds': got.get('kinds') or [],
            'skipped': got.get('skipped') or [], 'truncated': bool(got.get('truncated')),
            'found': [], 'certs': [], 'host': host}
+    if isinstance(got.get('suite'), dict):
+        out['suite'] = got['suite']
 
     def mark(c):
         if not c:
@@ -620,7 +642,7 @@ def view(store, row, got, by=''):
         f['watch'] = watch_of(f, host)
         f['kind_title'] = KIND_TITLES.get(f['kind'], f['kind'])
         out['found'].append(f)
-    out['found'] = _together(_shared(out['found'], platform), platform)
+    out['found'] = _together(_shared(out['found'], platform), platform, out.get('suite'))
     served = set((f.get('cert') or {}).get('thumbprint') for f in out['found'])
     for c in got.get('certs') or []:
         c = mark(c)

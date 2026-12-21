@@ -84815,6 +84815,22 @@
   "z_4901": {
    "source": "newer",
    "text": "novější"
+  },
+  "z_4902": {
+   "source": "The root in the chain",
+   "text": "Kořen v řetězci"
+  },
+  "z_4903": {
+   "source": "As the authority gives it",
+   "text": "Jak ho dá autorita"
+  },
+  "z_4904": {
+   "source": "Leave the root out",
+   "text": "Vynechat kořen"
+  },
+  "z_4905": {
+   "source": "leave the root out: the files with the chain hold the certificate, then the intermediates - no self-signed root (iRedMail's guide; clients have the root of their own)",
+   "text": "vynechat kořen: soubory s řetězcem obsahují certifikát a za ním mezilehlé certifikáty - bez kořenového certifikátu podepsaného sám sebou (podle návodu iRedMail; klienti mají kořen vlastní)"
   }
  },
  "patterns": {

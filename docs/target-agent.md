@@ -1388,6 +1388,51 @@ In acme:
 * The designer: the section *Discovery* (every kind, or kinds one by one - the agent's own line)
   and, after a discovery, *From discovery*: each service with its lines to add.
 
+### iRedMail (1.0.218)
+
+An iRedMail server gives **one** certificate to its mail and web services: Postfix
+(`smtpd_tls_cert_file`), Dovecot (`ssl_cert`), nginx (`ssl_certificate` in
+`/etc/nginx/templates/ssl.tmpl`) and MariaDB (`ssl-cert` in `/etc/my.cnf`) all take
+`/etc/pki/tls/certs/iRedMail.crt` and `/etc/pki/tls/private/iRedMail.key` (on Debian and Ubuntu
+`/etc/ssl/certs/iRedMail.crt`, `/etc/ssl/private/iRedMail.key`). The agent finds each of them and
+says the suite (`/etc/iredmail-release`); acme shows **one card**, *iRedMail 1.3.2 - nginx + Postfix
++ Dovecot + MySQL / MariaDB*, and *Make a deployment* fills in one deployment that:
+
+1. writes the two files once - their mode and owner as they are on the server (MariaDB reads the
+   key as `mysql`: a key made `0600 root:root` would leave it without TLS);
+2. writes the certificate **in iRedMail's order: the certificate, then the intermediates, no root**
+   (*The root in the chain: Leave the root out*; its guide "Use a bought SSL certificate" - acme
+   completes a missing intermediate from the certificate's Authority Information Access itself);
+3. tests every service's configuration - `postfix check`, `doveconf -n`, `nginx -t` - and only
+   when all pass reloads every service: `postfix reload`, `systemctl reload dovecot`,
+   `systemctl reload nginx`, `systemctl restart mariadb` (MariaDB reads its certificate only when
+   it starts: a restart of a few seconds); a failure puts the old files back and reloads again.
+
+Each service keeps its own *Watch it*: Postfix where mail is given to it (587 submission with
+STARTTLS; 465 with TLS at once when `master.cf` has `smtps`/`submissions` on; 25 otherwise - read
+from `master.cf`), Dovecot IMAPS 993, nginx HTTPS 443, MariaDB 3306. *Its own deployment…* splits
+one service off later, as for any shared certificate.
+
+The agent's policy (the card's *Add to the policy*):
+
+```
+acme-agent allow file /etc/pki/tls/certs --owner root:root --mode 0644
+acme-agent allow file /etc/pki/tls/private --owner root:root --mode 0644
+acme-agent allow test -- nginx -t
+acme-agent allow unit nginx.service reload
+acme-agent allow test -- postfix check
+acme-agent allow test -- postfix reload
+acme-agent allow test -- doveconf -n
+acme-agent allow unit dovecot.service reload
+acme-agent allow unit mariadb.service restart
+```
+
+(the card gives the exact lines of the server - its files' owner and mode as found).
+
+**The root in the chain** (any deployment of files, *advanced*): *As the authority gives it* (the
+default, as before) or *Leave the root out* - the files with a chain (fullchain-pem, combined-pem,
+pfx) hold the certificate and the intermediates only.
+
 For other callers (the teams portal): `acmelib/certs/agent_discover.py` - `run(store, row, kinds,
 by)`, `cached(store, row)`, `prefill(finding, platform)`, `items(finding, platform)`,
 `allowed_kinds(policy, platform)`, `allow_line(kinds)`. What happens (a renewal's plan) is

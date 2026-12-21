@@ -166,6 +166,26 @@ def alt_of(bundle):
     return getattr(bundle, 'alt', None)
 
 
+def without_root(bundle):
+    """1.0.218: the bundle with the root left out of its chain (the certificate, then the
+    intermediates - what iRedMail's guide and most servers want); the same bundle when its chain
+    does not end with a root."""
+    root = getattr(bundle, 'root_pem', None)
+    if not root:
+        alt = alt_of(bundle)
+        if alt is None or not getattr(alt, 'root_pem', None):
+            return bundle
+    import copy
+    b = copy.copy(bundle)
+    if root:
+        b.chain_pems = [c for c in bundle.chain_pems if c is not root]
+        b.fullchain_pem = b.cert_pem + ''.join(b.chain_pems)
+    alt = alt_of(bundle)
+    if alt is not None:
+        b.alt = without_root(alt)
+    return b
+
+
 def variants_of(bundle):
     """[main] or [main, twin]."""
     alt = alt_of(bundle)

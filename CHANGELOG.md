@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.218 - not released
 
+- iRedMail: the agent finds Postfix, Dovecot, nginx and MariaDB sharing `iRedMail.crt` and says
+  the suite; acme shows one card *iRedMail 1.3.2 - ...* with one deployment that writes the
+  certificate in iRedMail's order (certificate, intermediates, no root), tests every service and
+  then reloads every one (MariaDB restarted), each service with its own test.
+- Postfix: its TLS listeners read from `master.cf` - the test goes to 587 (submission), 465
+  (smtps, TLS at once) or 25; before it was always 465.
+- Deployments of files: *The root in the chain* - as the authority gives it (default) or left out.
+
 ## 1.0.217 - 2026-12-21
 
 - Fleet: the *commands* window of an agent shows what is missing on the server first - a fourth
