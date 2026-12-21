@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.204 - not released
+
 ## 1.0.203 - 2026-12-21
 
 - 1.0.202 (its notes): a passive target agent's name is now asked of the DNS set of "Targets"
