@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.216 - not released
+
 ## 1.0.215 - 2026-12-21
 
 - An `eap` test (EAP over RADIUS, 802.1X): acme asks a RADIUS server as a client (UDP 1812,
