@@ -1,0 +1,5 @@
+# Home Assistant's app store: the repository of acme's agent (docs/agent-homeassistant.md).
+# Made by tools/ha_addon.py from deploy/ha-addon/ of acme - not edited here.
+name: acme
+url: https://github.com/falco81/ACME
+maintainer: acme
