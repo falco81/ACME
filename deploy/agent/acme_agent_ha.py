@@ -468,6 +468,62 @@ def http_values(cfg):
     return out
 
 
+# ---- 1.0.234: Home Assistant 2026.8 and later keep the http setup in .storage/http -------------
+# (its http: block of configuration.yaml read once, then left unread - "yaml_migration_done");
+# the setup written there while Home Assistant is stopped, it reads it when it starts
+def http_store(cfg):
+    """(path, its JSON) of .storage/http when Home Assistant keeps the http setup there, else
+    None (an older one: configuration.yaml's http: block is what counts)."""
+    path = os.path.join(cfg, '.storage', 'http')
+    try:
+        with open(path, encoding='utf-8') as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return None
+    data = d.get('data') if isinstance(d, dict) else None
+    if not isinstance(data, dict) or not data.get('yaml_migration_done') or \
+            not isinstance(data.get('stable'), dict):
+        return None
+    return path, d
+
+
+def store_values(cfg):
+    """{key: value} of MANAGED as Home Assistant keeps them in .storage/http - None when it
+    keeps them in configuration.yaml."""
+    got = http_store(cfg)
+    if not got:
+        return None
+    stb = got[1]['data']['stable']
+    return {k: stb[k] for k in MANAGED if k in stb}
+
+
+def store_text(d, values):
+    """.storage/http with the keys of MANAGED taken out and `values` put in (not written)."""
+    d = json.loads(json.dumps(d))
+    stb = d['data']['stable']
+    for k in MANAGED:
+        stb.pop(k, None)
+    for k, v in (values or {}).items():
+        if k == 'server_port' and str(v).isdigit():
+            v = int(v)
+        elif k == 'use_x_forwarded_for' and isinstance(v, str):
+            v = v.lower() == 'true'
+        stb[k] = v
+    return json.dumps(d, indent=2, ensure_ascii=False)
+
+
+def store_write(path, text, wait=CORE_WAIT_S):
+    """Home Assistant stopped, .storage/http written, started again -> it answers (bool).
+    Written while it runs, it would write its own back when it stops."""
+    sv_try('POST', '/core/stop', timeout=wait)
+    write_text(path, text)
+    try:
+        sv('POST', '/core/start', timeout=wait)
+    except SupervisorError:
+        pass
+    return core_up(wait)
+
+
 def http_edit(cfg, values):
     """The http: block's keys of MANAGED taken out and `values` (key -> str or list) put in
     -> {'file', 'before' (its text), 'removed' (the lines taken out), 'after'} - not written."""
@@ -619,7 +675,8 @@ def cert_files(cert, key):
 def https_state():
     """What HTTPS of Home Assistant is now -> {mode, port, ssl, nginx, ...}."""
     cfg = config_dir()
-    vals = http_values(cfg)
+    sv_ = store_values(cfg)
+    vals = sv_ if sv_ is not None else http_values(cfg)
     st = _jload(state_file(), {})
     ngx = addon_info(NGINX) if os.environ.get('SUPERVISOR_TOKEN') else {}
     port = int(vals.get('server_port') or 8123) if str(vals.get('server_port') or '8123').isdigit() \
@@ -637,7 +694,8 @@ def https_state():
                      'options': {k: (ngx.get('options') or {}).get(k) for k in
                                  ('domain', 'certfile', 'keyfile')} if ngx else {}},
            'switched': st.get('switched') or None, 'job': st.get('job') or None,
-           'config': os.path.join(cfg, 'configuration.yaml')}
+           'config': os.path.join(cfg, '.storage', 'http') if sv_ is not None else
+           os.path.join(cfg, 'configuration.yaml')}
     return out
 
 
@@ -669,7 +727,8 @@ def https_switch(mode, domain='', cert='fullchain.pem', key='privkey.pem', close
         domain = (domain or (names[0] if names else '')).strip().lower()
         if not domain or not A.DNS_RE.match(domain) or domain.startswith('*'):
             raise Refused('a name of Home Assistant (its domain) - one of the certificate\'s')
-    http_where(config_dir())                            # its shape checked before it begins
+    if http_store(config_dir()) is None:
+        http_where(config_dir())                        # its shape checked before it begins
     if not _JOB['lock'].acquire(False):
         raise Refused('a switch runs already - wait for it to end')
     job = {'id': secrets.token_hex(6), 'mode': mode, 'domain': domain, 'at': time.time(),
@@ -707,9 +766,13 @@ def _switch(job, mode, domain, facts, close, wait):
     st = _jload(state_file(), {})
     before_vals = (st.get('switched') or {}).get('before')
     # the http: settings as they were before acme-agent's first switch: kept to go back to
+    store = http_store(cfg)
     if before_vals is None:
-        probe = http_edit(cfg, {})
-        before_vals = removed_values(probe['removed'])
+        if store:
+            before_vals = store_values(cfg) or {}
+        else:
+            probe = http_edit(cfg, {})
+            before_vals = removed_values(probe['removed'])
     was = st.get('switched') or {}
     if mode == 'http':
         values = dict(before_vals)                      # the http: settings as they were
@@ -725,6 +788,9 @@ def _switch(job, mode, domain, facts, close, wait):
     nginx_was = (addon_info(NGINX) or {}).get('state')
     if mode == 'nginx':
         _nginx_up(job, domain, facts)
+    if store:
+        return _switch_store(job, mode, domain, close, wait, store, values, before_vals, was,
+                             nginx_was)
     edit = http_edit(cfg, values)
     if edit['after'] != edit['before']:
         kept = backup(edit['file'], edit['before'])
@@ -782,6 +848,53 @@ def _switch(job, mode, domain, facts, close, wait):
                        'port 8123 is closed' % domain,
              'http': 'Home Assistant is back on http, port 8123'}[mode]
     _step(job, words, 'ok')
+    job['state'] = 'done'
+
+
+def _redirect(on):
+    st = _jload(state_file(), {})
+    st['redirect'] = bool(on)
+    _jsave(state_file(), st)
+    _kick_redirect()
+
+
+def _switch_store(job, mode, domain, close, wait, store, values, before_vals, was, nginx_was):
+    """1.0.234: the switch on a Home Assistant that keeps its http setup in .storage/http."""
+    path, d = store
+    before = json.dumps(d, indent=2, ensure_ascii=False)
+    kept = backup(path, before)
+    core_opts = {'port': HTTPS_PORT, 'ssl': True} if mode == 'native' else \
+        {'port': 8123, 'ssl': False}
+    sv_try('POST', '/core/options', core_opts)
+    _redirect(mode == 'native')
+    _step(job, 'Home Assistant stops, its http setup (%s) is changed - the one before kept as '
+               '%s - and it starts again (a minute or two)' % (path, kept))
+    if not store_write(path, store_text(d, values), wait) or not _answers(mode, domain):
+        _step(job, 'Home Assistant does not answer as it should - everything put back', 'bad')
+        sv_try('POST', '/core/options', {'port': int(was.get('port') or 8123),
+                                         'ssl': was.get('mode') == 'native'})
+        _redirect(was.get('mode') == 'native')
+        _nginx_back(job, mode, nginx_was)
+        store_write(path, before, wait)
+        job['state'] = 'rolled-back'
+        return
+    st = _jload(state_file(), {})
+    st['switched'] = {'mode': mode, 'domain': domain, 'at': time.time(),
+                      'port': HTTPS_PORT if mode == 'native' else 8123, 'before': before_vals,
+                      'closed': bool(close) or mode == 'native', 'store': True}
+    if mode == 'http':
+        st['switched'] = {'mode': 'http', 'at': time.time(), 'before': before_vals,
+                          'store': True}
+    _jsave(state_file(), st)
+    if mode != 'nginx' and (addon_info(NGINX) or {}).get('state') == 'started' and \
+            (st.get('nginx_ours') or mode == 'http'):
+        sv_try('POST', '/addons/%s/stop' % NGINX, timeout=60)
+        _step(job, 'the NGINX proxy app stopped (not needed now)', 'ok')
+    _step(job, {'nginx': 'https://%s (port 443) through the NGINX proxy app; port 80 sends on to '
+                         'it' % domain + ('; port 8123 is closed to the network' if close else ''),
+                'native': 'https://%s - Home Assistant itself on port 443; port 80 sends on to '
+                          'it; port 8123 is closed' % domain,
+                'http': 'Home Assistant is back on http, port 8123'}[mode], 'ok')
     job['state'] = 'done'
 
 
@@ -1298,6 +1411,8 @@ def proxy_repair(restart=True):
     is in force and the line is its own; anything else written there is left as it is."""
     st = _jload(state_file(), {})
     cfg = config_dir()
+    if http_store(cfg):
+        return _repair_store(st, cfg, restart)
     probe = http_edit(cfg, {})
     vals = removed_values(probe['removed'])
     have = vals.get('trusted_proxies')
@@ -1340,6 +1455,44 @@ def proxy_repair(restart=True):
         return 'Home Assistant\'s check refused it - put back: %s' % words
     return 'trusted proxies repaired (%s)' % ', '.join(vals['trusted_proxies']) + (
         _core_restart() if restart else '')
+
+
+def _repair_store(st, cfg, restart):
+    """proxy_repair on a Home Assistant that keeps its http setup in .storage/http."""
+    path, d = http_store(cfg)
+    vals = store_values(cfg) or {}
+    have = vals.get('trusted_proxies')
+    have = have if isinstance(have, list) else ([have] if have else [])
+    switched = (st.get('switched') or {}).get('mode') == 'nginx'
+    if not switched:
+        if (addon_info(NGINX) or {}).get('state') != 'started' or have or \
+                vals.get('use_x_forwarded_for') is not None:
+            return 'not switched to the proxy'
+        new = dict(vals, use_x_forwarded_for=True, trusted_proxies=list(TRUSTED_PROXIES))
+    else:
+        if not have or TRUSTED_PROXIES[0] in have:
+            return 'nothing to repair'
+        new = dict(vals, use_x_forwarded_for=True,
+                   trusted_proxies=have + [x for x in TRUSTED_PROXIES if x not in have])
+    before = json.dumps(d, indent=2, ensure_ascii=False)
+    backup(path, before)
+    text = store_text(d, new)
+    if not restart:
+        write_text(path, text)
+        ok = True
+    elif not store_write(path, text):
+        store_write(path, before)
+        return 'Home Assistant did not come back with the proxy setting - put back'
+    else:
+        ok = True
+    if ok and not switched:
+        st['switched'] = {'mode': 'nginx', 'domain': '', 'at': time.time(), 'port': 8123,
+                          'before': vals, 'closed': False, 'store': True}
+        _jsave(state_file(), st)
+        return 'Home Assistant set up for the NGINX proxy app that runs in front of it (%s)%s' % (
+            path, ' - Home Assistant restarted' if restart else '')
+    return 'trusted proxies repaired (%s)%s' % (', '.join(new['trusted_proxies']),
+                                                ' - Home Assistant restarted' if restart else '')
 
 
 def panel_main():

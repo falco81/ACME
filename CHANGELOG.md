@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.234 - not released
 
+- Home Assistant 2026.8 and later keep the http setup (proxy, port, certificate) in
+  `.storage/http` and leave the `http:` block of configuration.yaml unread - the agent's
+  switch to the NGINX proxy app wrote there, passed Home Assistant's check and did nothing
+  (400 Bad Request through the proxy). The agent now writes `.storage/http` on such a Home
+  Assistant: stopped, changed (the file before kept), started, put back when it does not
+  come back; older ones keep configuration.yaml as before.
+
 ## 1.0.233 - 2026-12-21
 
 - Home Assistant: after it sets HA up for the NGINX proxy, acme-agent restarts Home Assistant

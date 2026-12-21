@@ -97,6 +97,13 @@ Once acme has deployed the certificate to `/ssl` (`fullchain.pem`, `privkey.pem`
 before the restart, and when Home Assistant does not answer on https afterwards everything is put
 back by itself. **Back to http on 8123** undoes it.
 
+Home Assistant 2026.8 and later keep this setup in `.storage/http` (the `http:` block of
+`configuration.yaml` is read once and then left unread - `yaml_migration_done`). On such a Home
+Assistant the agent writes it there: Home Assistant is stopped, the file changed (the one before
+kept), started again - and put back when it does not come back or does not answer on https.
+`configuration.yaml` is not touched then; an `http:` block written there before (1.0.231) does
+nothing and may be deleted.
+
 The address in the Companion app and in Settings → System → Network then is `https://NAME`.
 
 ## Deployments

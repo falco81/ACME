@@ -58,6 +58,9 @@ class Sup(object):
             if not self.check_ok:
                 return 400, {'result': 'error', 'message': 'Invalid config for http'}
             return {}
+        if path in ('/core/stop', '/core/start'):
+            self.core['running'] = path == '/core/start'
+            return {}
         if path == '/core/restart':
             if self.on_restart:
                 self.on_restart()
@@ -444,6 +447,49 @@ class Switch(unittest.TestCase):
         SUP.addons[HA.NGINX]['state'] = 'started'
         self.assertEqual(HA.proxy_repair(restart=False), 'not switched to the proxy')
         self.assertIn('use_x_forwarded_for: false', read_cfg())
+
+    def test_store_http_setup(self):
+        # 1.0.234: Home Assistant 2026.8+ keeps the http setup in .storage/http (YAML read once)
+        stdir = os.path.join(TMP, 'config', '.storage')
+        os.makedirs(stdir, exist_ok=True)
+        path = os.path.join(stdir, 'http')
+        d = {'version': 3, 'minor_version': 2, 'key': 'http',
+             'data': {'stable': {'use_x_frame_options': True, 'ip_ban_enabled': True,
+                                 'server_port': 8123, 'error': None},
+                      'pending': None, 'yaml_migration_done': True}}
+        with open(path, 'w') as f:
+            json.dump(d, f)
+        try:
+            st = os.path.join(TMP, 'data', 'ha-https.json')
+            if os.path.exists(st):
+                os.remove(st)
+            yaml_before = read_cfg()
+            SUP.addons[HA.NGINX] = {'state': 'started', 'options': {}, 'network': {}}
+            SUP.calls = []
+            got = HA.proxy_repair()
+            self.assertIn('set up for the NGINX proxy', got)
+            posts = [c[1] for c in SUP.calls if c[0] == 'POST']
+            self.assertEqual(posts[:2], ['/core/stop', '/core/start'])
+            self.assertNotIn('/core/check', posts)
+            stb = json.load(open(path))['data']['stable']
+            self.assertIs(stb['use_x_forwarded_for'], True)
+            self.assertEqual(stb['trusted_proxies'], HA.TRUSTED_PROXIES)
+            self.assertIs(stb['use_x_frame_options'], True)          # the rest left as it was
+            self.assertEqual(read_cfg(), yaml_before)                  # YAML not touched
+            s2 = HA.https_state()
+            self.assertEqual(s2['mode'], 'nginx')
+            self.assertTrue(s2['config'].endswith('.storage/http'))
+            self.assertEqual(HA.proxy_repair(), 'nothing to repair')
+            # back to http: the setting as it was before
+            job = HA.https_switch('http', sync=True)
+            self.assertEqual(job['state'], 'done', job['steps'])
+            stb = json.load(open(path))['data']['stable']
+            self.assertNotIn('use_x_forwarded_for', stb)
+            self.assertNotIn('trusted_proxies', stb)
+            self.assertEqual(stb['server_port'], 8123)
+            self.assertEqual(read_cfg(), yaml_before)
+        finally:
+            os.remove(path)
 
     def test_check_refused_put_back(self):
         before = read_cfg()
