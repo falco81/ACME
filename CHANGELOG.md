@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.218 - not released
+## 1.0.218 - 2026-12-21
 
 - iRedMail: the agent finds Postfix, Dovecot, nginx and MariaDB sharing `iRedMail.crt` and says
   the suite; acme shows one card *iRedMail 1.3.2 - ...* with one deployment that writes the
