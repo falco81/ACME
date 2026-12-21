@@ -1198,9 +1198,18 @@ function watchDialog(ids, title) {
     if (b) busy(b, true);
     var t0 = modalTicket();
     var p = check ? ask('fleet/watch_check', {ids: ids}) : ask('fleet/watch?ids=' + ids.join(','));
-    return p.then(function (x) { if (modalStill(t0)) draw2(arr(x && x.rows), done); })
-      .catch(function (e) { if (modalStill(t0)) { clear(W); W.appendChild(el('p', 'ct-bad', String((e && e.message) || e))); } })
-      .then(function () { if (b) busy(b, false); });
+    return p.then(function (x) { if (modalStill(t0)) draw2(arr(x && x.rows), done); return arr(x && x.rows); })
+      .catch(function (e) { if (modalStill(t0)) { clear(W); W.appendChild(el('p', 'ct-bad', String((e && e.message) || e))); } return null; })
+      .then(function (rows) { if (b) busy(b, false); return rows; });
+  };
+  /* 1.0.219: Check and Approve all ask the agents first - a line allowed on the server since is
+     seen at once, without closing the window and asking from the row */
+  var fresh = function (b) {
+    busy(b, true);
+    var t0 = modalTicket();
+    if (modalStill(t0)) { clear(W); W.appendChild(el('div', 'fl-asking', 'Asking the agents…')); }
+    return (MANAGE ? recheck(ids) : Promise.resolve(null)).catch(function () { return null; })
+      .then(function () { busy(b, false); return modalStill(t0) ? load(b, true) : null; });
   };
   var approve = function (which, b) {
     busy(b, true);
@@ -1221,11 +1230,18 @@ function watchDialog(ids, title) {
     load();
   }, [
     {words: 'Close', close: true},
-    {words: 'Check', icon: 'refresh', noConfirm: true, go: function (b) { load(b, true); }},
+    {words: 'Check', icon: 'refresh', noConfirm: true, go: function (b) { fresh(b); }},
     FULL ? {words: 'Approve all', cls: 'primary', icon: 'check', noConfirm: true, go: function (b) {
-      var todo = S.rows.filter(function (r) { return r.kept.length || r.problems.length; }).map(function (r) { return r.id; });
-      if (!todo.length) { toast(tr('nothing to approve'), 'good'); return; }
-      approve(todo, b);
+      fresh(b).then(function (rows) {
+        if (!rows) return;
+        var todo = rows.filter(function (r) { return arr(r.kept).length || arr(r.problems).length; }).map(function (r) { return r.id; });
+        if (!todo.length) {
+          var live = rows.some(function (r) { return arr(r.live).length; });
+          toast(tr(live ? 'nothing to approve - what is left goes away once fixed on the server' : 'all as usual'), 'good');
+          return;
+        }
+        approve(todo, b);
+      });
     }} : null
   ], 'fl-box');
 }

@@ -291,11 +291,14 @@ for many agents at once:
   command key acme does not have) and *as usual*. A card for each agent that has any: what was
   kept (with the lines a policy gained or lost), what its audit chain said, and what is so right
   now. Below them the agents as usual, and those not watched.
-* **Check** weighs each agent again against its usual from what acme knows (the window stays
-  open). **Approve** on a card, or **Approve all**, puts away what was kept and what did not
+* **Check** first asks the agents of the window (as the refresh icon of an agent's row; from
+  1.0.219), then weighs each again against its usual (the window stays open) - a line allowed on
+  the server meanwhile is seen at once, a drift gone without closing the window. **Approve** on a card, or **Approve all**, puts away what was kept and what did not
   agree in the audit chain - what each agent is now becomes its usual (the same as *Its usual
   from now* and *Put away* on its card; an event says who). What is so *right now* is not
   approved away: it goes once fixed on the server (Ask now, update the agent, set the clock).
+  **Approve all** asks the agents first too, and approves what is still kept after that; when
+  only what is so *right now* is left, it says so.
 
 ## Who may
 

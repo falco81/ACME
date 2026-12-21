@@ -175,7 +175,8 @@ const { chromium } = require('playwright');
           await shot(page, tag + 'anomalies', '#modal-box');
           if (first) {
             await page.evaluate(() => Array.from(document.querySelectorAll('#modal-foot .btn.primary')).slice(-1)[0].click());
-            await page.waitForFunction(() => document.querySelector('#modal-body .fl-gt-ban'), null, {timeout: 20000}).catch(() => {});
+            // 1.0.219: Approve all asks the agents first
+            await page.waitForFunction(() => document.querySelector('#modal-body .fl-gt-ban'), null, {timeout: 150000}).catch(() => {});
             await page.waitForTimeout(500);
             out.checks.w_approved = await page.evaluate(() => { const b = document.querySelector('#modal-body .fl-gt-ban');
               return b && !document.querySelector('#modal-body .fl-wcard .fl-gt-sec.del') ? b.className.split(' ').pop() : 'none'; });
