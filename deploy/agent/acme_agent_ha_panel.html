@@ -63,6 +63,31 @@ button:disabled{opacity:.55;cursor:default}
 label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:12px}
 .spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
+.tabs{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--bg);margin-bottom:14px}
+.tabs button{border:0;background:transparent;border-radius:999px;padding:6px 14px;font-weight:600;color:var(--dim)}
+.tabs button.on{background:var(--panel);color:var(--accent);box-shadow:var(--shadow)}
+.ents{display:flex;flex-direction:column;gap:6px}
+.ent{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--bg)}
+.ent .ic{flex:none;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--accent-bg);color:var(--accent);font:700 12px system-ui,sans-serif}
+.ent code{font:13px/1.4 var(--mono);flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.ent .x{flex:none;padding:4px 10px;font-size:12px}
+.empty{border:1px dashed var(--line);border-radius:6px;padding:14px;text-align:center;color:var(--dim);font-size:13px}
+.adder{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:linear-gradient(135deg,var(--accent-bg),transparent 70%)}
+.adder h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
+.kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.kind{justify-content:flex-start;text-align:left;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px}
+.kind b{font-size:13px}.kind small{font-weight:400;color:var(--dim);font-size:12px}
+.kind.on{border-color:var(--accent);background:var(--accent-bg)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:12px}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim);font-weight:600}
+select{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--tx);border-radius:6px;padding:9px 10px;font:13px system-ui,sans-serif}
+.preview{margin-top:12px;font:13px/1.5 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow-wrap:anywhere}
+.preview::before{content:"$ ";color:var(--dim)}
+textarea.cmds{min-height:120px;resize:vertical}
+.res{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.res div{border-radius:6px;padding:8px 12px;font-size:13px;background:var(--ok-bg);color:var(--ok)}
+.res div.bad{background:var(--bad-bg);color:var(--bad)}
+.res code{font:12px/1.4 var(--mono);display:block;color:var(--tx);opacity:.85;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:720px){.tiles{grid-template-columns:1fr}.modes{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
 </style>
 </head>
@@ -89,11 +114,42 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:12px
     <div class="hd"><h2 data-t>Policy - what acme may do here</h2></div>
     <div class="bd">
       <p class="muted small" data-t>Nothing is allowed that is not written here, and acme can never change it. The lines acme asks for (acme-agent allow …) can be pasted as they are.</p>
-      <textarea class="pol" id="pol" spellcheck="false"></textarea>
-      <div class="row">
-        <button id="p-check" data-t>Check</button>
-        <button class="primary" id="p-apply" data-t>Save the policy</button>
-        <button id="p-rec" data-t>Add the lines for Home Assistant</button>
+      <div class="tabs" role="tablist">
+        <button id="t-ent" class="on" data-t>Entries</button>
+        <button id="t-cmd" data-t>Commands</button>
+        <button id="t-txt" data-t>Text</button>
+      </div>
+      <div id="v-ent">
+        <div class="ents" id="ents"></div>
+        <div class="adder">
+          <h3 data-t>Add an entry</h3>
+          <div class="kinds" id="kinds"></div>
+          <div class="fields" id="fields"></div>
+          <div class="preview" id="preview"></div>
+          <div class="row">
+            <button class="primary" id="e-add" data-t>Add it</button>
+            <button id="p-rec2" data-t>Add the lines for Home Assistant</button>
+          </div>
+        </div>
+      </div>
+      <div id="v-cmd" hidden>
+        <p class="muted small" data-t>Paste the commands acme shows (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify) - each runs as on a console.</p>
+        <textarea class="cmds" id="cmds" spellcheck="false" placeholder="sudo acme-agent audit on"></textarea>
+        <div class="row"><button class="primary" id="c-run" data-t>Run them</button></div>
+        <div class="res" id="c-res"></div>
+        <div class="adder">
+          <h3 data-t>In Home Assistant's terminal</h3>
+          <p class="small" data-t>The terminal is an app of its own: once after it starts, run the line below - then acme-agent … and sudo acme-agent … work there as on any server.</p>
+          <div class="preview" id="c-setup">/config/acme-agent setup</div>
+        </div>
+      </div>
+      <div id="v-txt" hidden>
+        <textarea class="pol" id="pol" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="p-check" data-t>Check</button>
+          <button class="primary" id="p-apply" data-t>Save the policy</button>
+          <button id="p-rec" data-t>Add the lines for Home Assistant</button>
+        </div>
       </div>
       <div class="msgs" id="p-msgs"></div>
     </div>
@@ -113,6 +169,20 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:12px
     'The join code from acme (Agents → Add an agent, or a target\'s card)': 'Připojovací kód z acme (Agenti → Přidat agenta, nebo karta targetu)',
     'Join acme': 'Připojit k acme', 'The fingerprint of this agent - confirm the same in acme:': 'Otisk tohoto agenta - potvrďte v acme stejný:',
     'Agent': 'Agent', 'acme address': 'Adresa acme', 'Mode': 'Režim', 'Fingerprint': 'Otisk',
+    'Entries': 'Položky', 'Commands': 'Příkazy', 'Text': 'Text', 'Add an entry': 'Přidat položku', 'Add it': 'Přidat',
+    'Paste the commands acme shows (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify) - each runs as on a console.': 'Vložte příkazy, které ukazuje acme (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify) - každý se provede jako v konzoli.',
+    'Run them': 'Provést', 'Take away': 'Odebrat', 'Nothing is allowed yet - add an entry below.': 'Zatím není nic povoleno - přidejte položku níže.',
+    'All of them are there already': 'Všechny už tam jsou',
+    'Files in a folder': 'Soubory ve složce', 'Folder': 'Složka', 'Owner': 'Vlastník', 'At most the mode': 'Nejvýš práva',
+    'A restart': 'Restart', 'Of': 'Čeho', 'Home Assistant (core)': 'Home Assistant (core)', 'the NGINX SSL proxy app': 'aplikace NGINX SSL proxy', 'another app…': 'jiná aplikace…',
+    'The app (its slug)': 'Aplikace (její slug)', 'How': 'Jak', 'both': 'obojí', 'Discovery': 'Zjišťování', 'Tests from here': 'Testy odsud',
+    'this Home Assistant': 'tento Home Assistant', 'Updates from acme': 'Aktualizace z acme', 'Audit chain': 'Auditní řetězec', 'Kept': 'Vedený',
+    'acme only from': 'acme jen z adresy', 'Address[/bits]': 'Adresa[/bity]', 'Names': 'Jména', 'Names (spaces between)': 'Jména (oddělená mezerou)',
+    'A CA': 'Certifikační autorita', 'Its SHA-256': 'Její SHA-256', 'Limits': 'Limity', 'files in one deployment': 'souborů v jednom nasazení',
+    'bytes of one file': 'bajtů jednoho souboru', 'At most': 'Nejvýš', 'Its own key': 'Vlastní klíč', 'A command line': 'Příkazový řádek',
+    'Command and its arguments': 'Příkaz a jeho argumenty',
+    "In Home Assistant's terminal": 'V terminálu Home Assistantu',
+    'The terminal is an app of its own: once after it starts, run the line below - then acme-agent … and sudo acme-agent … work there as on any server.': 'Terminál je samostatná aplikace: po jeho spuštění jednou zadejte řádek níže - pak v něm acme-agent … i sudo acme-agent … fungují jako na každém serveru.',
     'Leave acme': 'Odpojit od acme', 'Leave acme? Its keys and pins are taken away here; the policy stays.': 'Odpojit od acme? Klíče a připnutí se tu smažou, politika zůstane.',
     'Home Assistant answers on': 'Home Assistant odpovídá na',
     'Through the NGINX proxy app': 'Přes aplikaci NGINX proxy', 'recommended': 'doporučeno',
@@ -163,6 +233,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:12px
       c.problem ? 'warn' : dl < 14 ? 'warn' : 'ok'));
     drawJoin(a); drawHttps(h, c);
     if (!polDirty) $('pol').value = S.policy || '';
+    drawEntries();
   }
   function drawJoin(a) {
     var b = $('join'); clear(b);
@@ -261,6 +332,111 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:12px
     var have = $('pol').value, add = (S.recommended || '').split('\n').filter(function (l) { return l && have.indexOf(l) < 0; });
     $('pol').value = have.replace(/\s*$/, '\n') + add.join('\n') + '\n'; polDirty = true;
   };
+  /* 1.0.223: the policy as entries - each taken away with one press, added from a menu, or
+     the commands acme shows pasted and run */
+  var KINDS = [
+    ['file', 'Files in a folder', 'allow file', [['path', 'Folder', '/ssl'], ['owner', 'Owner', 'root:root'], ['mode', 'At most the mode', '0600']],
+      function (v) { return 'allow file ' + v.path + (v.owner ? ' owner=' + v.owner : '') + (v.mode ? ' mode=' + v.mode : ''); }],
+    ['unit', 'A restart', 'allow unit', [['unit', 'Of', 'core', [['core', 'Home Assistant (core)'], ['addon:core_nginx_proxy', 'the NGINX SSL proxy app'], ['other', 'another app…']]], ['slug', 'The app (its slug)', ''], ['verb', 'How', 'restart', [['restart', 'restart'], ['reload', 'reload'], ['restart,reload', 'both']]]],
+      function (v) { var u = v.unit === 'other' ? 'addon:' + (v.slug || 'SLUG') : v.unit; return 'allow unit ' + u + ' ' + v.verb; }],
+    ['discover', 'Discovery', 'allow discover', [], function () { return 'allow discover'; }],
+    ['probe', 'Tests from here', 'allow probe', [['where', 'Of', 'local', [['local', 'this Home Assistant'], ['host', 'HOST:PORT…']]], ['host', 'HOST:PORT', '']],
+      function (v) { return 'allow probe ' + (v.where === 'local' ? 'local' : (v.host || 'HOST:PORT')); }],
+    ['self', 'Updates from acme', 'allow self-update', [], function () { return 'allow self-update'; }],
+    ['audit', 'Audit chain', 'audit', [['on', 'Kept', 'on', [['on', 'on'], ['off', 'off']]]], function (v) { return 'audit ' + v.on; }],
+    ['from', 'acme only from', 'allow from', [['addr', 'Address[/bits]', '']], function (v) { return 'allow from ' + (v.addr || 'ADDRESS'); }],
+    ['names', 'Names', 'allow names', [['names', 'Names (spaces between)', '']], function (v) { return 'allow names ' + (v.names || '*.example.com'); }],
+    ['issuer', 'A CA', 'allow issuer', [['hex', 'Its SHA-256', '']], function (v) { return 'allow issuer sha256=' + (v.hex || 'HEX'); }],
+    ['limit', 'Limits', 'limit', [['what', 'Of', 'files', [['files', 'files in one deployment'], ['size', 'bytes of one file']]], ['n', 'At most', '20']],
+      function (v) { return 'limit ' + v.what + ' ' + (v.n || '20'); }],
+    ['key', 'Its own key', 'require key local', [], function () { return 'require key local'; }],
+    ['test', 'A command line', 'allow test', [['cmd', 'Command and its arguments', '']], function (v) { return 'allow test -- ' + (v.cmd || 'COMMAND'); }]];
+  var kind = KINDS[0], vals = {};
+  function tab(which) {
+    ['ent', 'cmd', 'txt'].forEach(function (k) { $('t-' + k).classList.toggle('on', k === which); $('v-' + k).hidden = k !== which; });
+  }
+  ['ent', 'cmd', 'txt'].forEach(function (k) { $('t-' + k).onclick = function () { tab(k); }; });
+  function entries() {
+    return String(S.policy || '').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l && l.charAt(0) !== '#'; });
+  }
+  function drawEntries() {
+    var box = $('ents'); clear(box);
+    var es = entries();
+    if (!es.length) { box.appendChild(el('div', 'empty', t('Nothing is allowed yet - add an entry below.'))); return; }
+    es.forEach(function (l) {
+      var r = el('div', 'ent');
+      var w = l.split(/\s+/);
+      r.appendChild(el('span', 'ic', (w[0] === 'allow' ? w[1] || '' : w[0]).slice(0, 2).toUpperCase()));
+      r.appendChild(el('code', '', l));
+      var x = el('button', 'x danger', t('Take away'));
+      x.onclick = function () {
+        var cmd = l === 'audit chain' ? 'audit off' : (l === 'require key local' ? 'require key any' : 'deny ' + l.replace(/^allow\s+/, ''));
+        if (/^limit /.test(l)) cmd = 'deny ' + l;
+        run(cmd, x);
+      };
+      r.appendChild(x);
+      box.appendChild(r);
+    });
+  }
+  function drawKinds() {
+    var box = $('kinds'); clear(box);
+    KINDS.forEach(function (k) {
+      var b = el('button', 'kind' + (k === kind ? ' on' : ''));
+      b.appendChild(el('b', '', t(k[1])));
+      b.appendChild(el('small', '', k[2]));
+      b.onclick = function () { kind = k; vals = {}; drawKinds(); };
+      box.appendChild(b);
+    });
+    var f = $('fields'); clear(f);
+    kind[3].forEach(function (fd) {
+      if (vals[fd[0]] === undefined) vals[fd[0]] = fd[2];
+      if (fd[0] === 'slug' && vals.unit !== 'other') return;
+      if (fd[0] === 'host' && vals.where !== 'host') return;
+      var lab = el('label', '', t(fd[1]));
+      var inp;
+      if (fd[3]) {
+        inp = el('select');
+        fd[3].forEach(function (o) { var op = el('option', '', t(o[1])); op.value = o[0]; inp.appendChild(op); });
+        inp.value = vals[fd[0]];
+        inp.onchange = function () { vals[fd[0]] = inp.value; drawKinds(); };
+      } else {
+        inp = el('input'); inp.type = 'text'; inp.value = vals[fd[0]] || ''; inp.placeholder = fd[2] || '';
+        inp.oninput = function () { vals[fd[0]] = inp.value.trim(); $('preview').textContent = 'acme-agent ' + kind[4](vals); };
+      }
+      lab.appendChild(inp);
+      f.appendChild(lab);
+    });
+    $('preview').textContent = 'acme-agent ' + kind[4](vals);
+  }
+  function run(text, button) {
+    if (button) button.disabled = true;
+    return api('api/commands', {text: text}).then(function (j) {
+      var box = $('c-res'); clear(box);
+      var m = $('p-msgs'); clear(m);
+      var inCmd = !$('v-cmd').hidden;
+      (j.results || []).forEach(function (r) {
+        if (inCmd) {
+          var d = el('div', r.ok ? '' : 'bad', r.line);
+          if (r.said) d.appendChild(el('code', '', r.said));
+          box.appendChild(d);
+        } else {
+          m.appendChild(el('div', 'msg ' + (r.ok ? 'ok' : 'bad'), (r.ok ? '✓ ' : '✗ ') + r.line + (r.ok ? '' : ' - ' + r.said)));
+        }
+      });
+      if (j.error) m.appendChild(el('div', 'msg bad', j.error));
+      polDirty = false;
+      return load();
+    }).catch(function (e) { var m = $('p-msgs'); clear(m); m.appendChild(el('div', 'msg bad', String(e.message || e))); })
+      .then(function () { if (button) button.disabled = false; });
+  }
+  $('e-add').onclick = function () { run(kind[4](vals), $('e-add')); };
+  $('c-run').onclick = function () { run($('cmds').value, $('c-run')).then(function () { $('cmds').value = ''; }); };
+  $('p-rec2').onclick = function () {
+    var have = entries(), add = (S.recommended || '').split('\n').filter(function (l) { return l && l.charAt(0) !== '#' && have.indexOf(l.trim()) < 0; });
+    if (!add.length) { var m = $('p-msgs'); clear(m); m.appendChild(el('div', 'msg ok', t('All of them are there already'))); return; }
+    run(add.join('\n'), $('p-rec2'));
+  };
+  drawKinds();
   function load() { return api('api/state').then(function (j) { S = j; if (j.https && j.https.switched && j.https.switched.mode && j.https.switched.mode !== 'http') mode = j.https.switched.mode; draw(); }); }
   load(); setInterval(function () { if (!poll) load(); }, 20000);
 })();

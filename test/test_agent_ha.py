@@ -470,6 +470,43 @@ class Panel(unittest.TestCase):
                                 'acme-agent allow discover\n# a note\n')
         self.assertEqual(got, 'allow unit core restart\nallow discover\n# a note\n')
 
+    def test_pasted_commands_that_take_away(self):
+        got = HA.policy_text_of('allow discover\naudit chain\nallow unit core restart\n'
+                                'sudo acme-agent deny unit core restart\n'
+                                'sudo acme-agent audit off\nsudo acme-agent audit on\n'
+                                'acme-agent require key any\n')
+        self.assertEqual(got, 'allow discover\naudit chain\n')
+
+    def test_commands_run(self):
+        if os.geteuid() != 0:
+            self.skipTest('the policy is root\'s')
+        pol = os.path.join(AG.ETC, 'policy')
+        before = open(pol).read() if os.path.exists(pol) else None
+        try:
+            code, j = HA.panel_api('POST', '/api/commands', {'text': (
+                'sudo acme-agent audit on\nsudo acme-agent allow unit core restart\n'
+                '# a note\nrm -rf /tmp/x\nacme-agent audit show\nacme-agent allow "x')})
+            self.assertEqual(code, 200)
+            self.assertEqual([r['ok'] for r in j['results']], [True, True, False, False, False])
+            text = open(pol).read()
+            self.assertIn('audit chain', text)
+            self.assertIn('allow unit core restart', text)
+            code, j = HA.panel_api('POST', '/api/commands', {
+                'text': 'acme-agent deny unit core restart\nacme-agent audit off'})
+            self.assertTrue(j['ok'], j)
+            text = open(pol).read()
+            self.assertNotIn('audit chain', text)
+            self.assertNotIn('allow unit core restart', text)
+            code, j = HA.panel_api('POST', '/api/commands', {'text': 'allow discover\n' * 61})
+            self.assertEqual(code, 400)
+        finally:
+            if before is None:
+                if os.path.exists(pol):
+                    os.unlink(pol)
+            else:
+                with open(pol, 'w') as f:
+                    f.write(before)
+
     def test_state_and_check(self):
         write_cfg(BASE)
         make_cert()
@@ -717,6 +754,73 @@ class Kind(unittest.TestCase):
                          'agent_homeassistant')
         self.assertEqual(G.enroll_kind({'target_kinds': ['agent_homeassistant']}),
                          'agent_homeassistant')
+
+
+class Terminal(unittest.TestCase):
+    """1.0.223: acme-agent in Home Assistant's terminal - /config/acme-agent asks the app."""
+    def test_terminal(self):
+        if os.geteuid() != 0:
+            self.skipTest('the policy is root\'s')
+        write_cfg(BASE)
+        port = free_port()
+        env = dict(os.environ, ACME_HA_PANEL_PORT=str(port), ACME_HA_PANEL_FROM='127.0.0.2',
+                   ACME_HA_PANEL_BIND='127.0.0.1', ACME_HA_CLI_URL='http://127.0.0.1:%d' % port)
+        pol = os.path.join(AG.ETC, 'policy')
+        before = open(pol).read() if os.path.exists(pol) else None
+        p = subprocess.Popen([sys.executable, '-I', AGENT, 'ha', 'panel'], env=env)
+        cfg = os.path.join(TMP, 'config')
+        try:
+            for _i in range(100):
+                if os.path.exists(os.path.join(cfg, 'acme-agent')):
+                    try:
+                        socket.create_connection(('127.0.0.1', port), 1).close()
+                        break
+                    except OSError:
+                        pass
+                time.sleep(0.1)
+            conf = os.path.join(cfg, '.acme-agent')
+            self.assertEqual(os.stat(conf).st_mode & 0o777, 0o600)
+            self.assertIn('ACME_AGENT_TOKEN=', open(conf).read())
+            sh = os.path.join(cfg, 'acme-agent')
+
+            def run(*args):
+                got = subprocess.run(['sh', sh] + list(args), capture_output=True, text=True,
+                                     timeout=60)
+                return got.returncode, got.stdout + got.stderr
+            rc, out = run('audit', 'on')
+            self.assertEqual(rc, 0, out)
+            self.assertIn('audit chain', open(pol).read())
+            rc, out = run('sudo', 'acme-agent', 'allow', 'unit', 'core', 'restart')
+            self.assertEqual(rc, 0, out)
+            rc, out = run('policy', 'show')
+            self.assertEqual(rc, 0, out)
+            self.assertIn('allow unit core restart', out)
+            rc, out = run('join', 'ACAG1.x')
+            self.assertEqual(rc, 2)
+            self.assertIn('panel', out)
+            rc, out = run()
+            self.assertEqual(rc, 0)
+            self.assertIn('audit on', out)
+            # another token, or from elsewhere: refused
+            with open(conf) as f:
+                good = f.read()
+            with open(conf, 'w') as f:
+                f.write(good.replace('ACME_AGENT_TOKEN=', 'ACME_AGENT_TOKEN=x'))
+            rc, out = run('audit', 'off')
+            self.assertEqual(rc, 1)
+            self.assertIn('refused', out)
+            self.assertIn('audit chain', open(pol).read())
+            self.assertTrue(HA.cli_from_ok('172.30.33.5'))
+            self.assertFalse(HA.cli_from_ok('192.168.1.5'))
+        finally:
+            p.terminate()
+            p.wait(10)
+            if before is None:
+                if os.path.exists(pol):
+                    os.unlink(pol)
+            else:
+                with open(pol, 'w') as f:
+                    f.write(before)
 
 if __name__ == '__main__':
     unittest.main()

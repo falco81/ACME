@@ -4,7 +4,15 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.223 - not released
+## 1.0.223 - 2026-12-21
+
+- Home Assistant's agent: its panel's policy as **entries** (each taken away with one press, new
+  ones from a menu of their kinds and fields), **commands** (`sudo acme-agent allow ...`, `deny`,
+  `audit on` ... pasted and run) and the text; `audit on` / `deny ...` pasted into the text are
+  done there too.
+- `acme-agent` in **Home Assistant's terminal**: `/config/acme-agent setup` once, then
+  `acme-agent ...` and `sudo acme-agent ...` as on any server (asked of the app on Home
+  Assistant's own network, with its token).
 
 ## 1.0.222 - 2026-12-21
 

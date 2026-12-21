@@ -27,6 +27,7 @@ import os
 import re
 import secrets
 import signal
+import shlex
 import socket
 import ssl
 import subprocess
@@ -44,6 +45,12 @@ HA_CONFIG = os.environ.get('ACME_HA_CONFIG') or ''
 HA_SSL = os.environ.get('ACME_HA_SSL') or '/ssl'
 HA_DATA = os.environ.get('ACME_HA_DATA') or '/data'
 PANEL_PORT = int(os.environ.get('ACME_HA_PANEL_PORT') or 8099)
+# 1.0.223: Home Assistant's terminal (an app of its own): /config/acme-agent asks this app, from
+# Home Assistant's own network only, with the token in /config/.acme-agent
+CLI_FROM = tuple(x for x in (os.environ.get('ACME_HA_CLI_FROM') or '172.30.32.0/23,127.0.0.1/32')
+                 .split(',') if x)
+CLI_URL = os.environ.get('ACME_HA_CLI_URL') or 'http://172.30.32.1:%d' % PANEL_PORT
+CLI_READ = ('status', 'version', 'fingerprint')
 PANEL_FROM = tuple(x for x in (os.environ.get('ACME_HA_PANEL_FROM') or '172.30.32.2').split(',')
                    if x)
 REDIRECT_PORT = int(os.environ.get('ACME_HA_REDIRECT_PORT') or 80)
@@ -946,14 +953,181 @@ def _policy_said(got):
             'entries': len(A.policy_lines(got['pol'])) if got.get('pol') else 0}
 
 
+CMD_PREFIX = re.compile(r'^(sudo\s+)?(acme-agent|/usr/local/sbin/acme-agent|/usr/local/bin/acme-agent)'
+                        r'\s+')
+CMD_VERBS = ('allow', 'deny', 'limit', 'require', 'audit')
+CMD_MOST = 60
+
+
+def _entry(words):
+    return ' '.join(words.split())
+
+
 def policy_text_of(text):
-    """Lines pasted as commands (sudo acme-agent allow ...) taken as policy lines."""
+    """The policy as the panel's text gives it: lines pasted as commands (sudo acme-agent allow
+    ...) taken as policy lines, and the commands that take an entry away (deny ..., audit off,
+    require key any) done on the lines above them - `audit on` is the entry `audit chain`."""
     out = []
     for ln in str(text or '').replace('\r', '').split('\n'):
-        s = ln.strip()
-        s = re.sub(r'^(sudo\s+)?(acme-agent|/usr/local/sbin/acme-agent)\s+', '', s)
-        out.append(s if s != ln.strip() else ln.rstrip())
+        st = ln.strip()
+        s = CMD_PREFIX.sub('', st)
+        if s == st:
+            out.append(ln.rstrip())
+            continue
+        gone = None
+        if s == 'audit on':
+            s = 'audit chain'
+        elif s == 'audit off':
+            gone = 'audit chain'
+        elif s == 'require key any':
+            gone = 'require key local'
+        elif s.startswith('deny '):
+            gone = s[5:]
+        if gone is not None:
+            out = [x for x in out if _entry(x) not in (_entry(gone), _entry('allow ' + gone))]
+            continue
+        out.append(s)
     return '\n'.join(out).strip('\n') + '\n'
+
+
+CLI_SCRIPT = r"""#!/bin/sh
+# acme-agent in Home Assistant's terminal (docs/agent-homeassistant.md): the app acme agent runs
+# the command - its policy (allow, deny, limit, require, audit), its state; nothing else.
+# `/config/acme-agent setup` makes `acme-agent ...` and `sudo acme-agent ...` work in this
+# terminal until it starts again.
+here=$(dirname "$(readlink -f "$0")")
+. "$here/.acme-agent" || { echo "acme-agent: $here/.acme-agent is not there - start the app acme agent" >&2; exit 1; }
+if [ "$1" = "setup" ]; then
+  mkdir -p /usr/local/bin
+  ln -sf "$here/acme-agent" /usr/local/bin/acme-agent
+  if ! command -v sudo >/dev/null 2>&1; then
+    printf '#!/bin/sh\nexec "$@"\n' > /usr/local/bin/sudo && chmod 0755 /usr/local/bin/sudo
+  fi
+  echo "acme-agent is ready in this terminal (and sudo acme-agent ...)"
+  exit 0
+fi
+command -v curl >/dev/null 2>&1 || { echo "acme-agent: curl is needed in this terminal" >&2; exit 1; }
+n=$#
+for a in "$@"; do set -- "$@" --data-urlencode "a=$a"; done
+shift $n
+body=$(curl -sS --max-time 330 -H "Authorization: Bearer $ACME_AGENT_TOKEN" \
+  -H "X-Requested-With: acme-agent" --data "go=1" "$@" "$ACME_AGENT_URL/cli") || {
+  echo "acme-agent: the app acme agent does not answer at $ACME_AGENT_URL" >&2; exit 1; }
+rc=$(printf '%s\n' "$body" | head -n 1 | sed 's/^rc //')
+printf '%s\n' "$body" | tail -n +2
+case "$rc" in ''|*[!0-9]*) exit 1;; *) exit "$rc";; esac
+"""
+
+
+def cli_token():
+    path = os.path.join(HA_DATA, 'cli-token')
+    try:
+        with open(path) as f:
+            t = f.read().strip()
+        if len(t) >= 32:
+            return t
+    except OSError:
+        pass
+    t = secrets.token_urlsafe(32)
+    os.makedirs(HA_DATA, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as f:
+        f.write(t + '\n')
+    return t
+
+
+def cli_files():
+    """/config/acme-agent and /config/.acme-agent (its address and token, root's alone) - put
+    there again when they are not what this app holds."""
+    cfg = config_dir()
+    if not os.path.isdir(cfg):
+        return False
+    conf = '# the app acme agent - for /config/acme-agent (do not share)\nACME_AGENT_URL=%s\n' \
+        'ACME_AGENT_TOKEN=%s\n' % (CLI_URL, cli_token())
+    for name, text, mode in (('.acme-agent', conf, 0o600), ('acme-agent', CLI_SCRIPT, 0o755)):
+        path = os.path.join(cfg, name)
+        try:
+            with open(path) as f:
+                if f.read() == text and (os.stat(path).st_mode & 0o777) == mode:
+                    continue
+        except OSError:
+            pass
+        tmp = path + '.new'
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+        with os.fdopen(fd, 'w') as f:
+            f.write(text)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    return True
+
+
+def cli_from_ok(ip):
+    import ipaddress
+    try:
+        a = ipaddress.ip_address(ip)
+        if getattr(a, 'ipv4_mapped', None):
+            a = a.ipv4_mapped
+        return any(a in ipaddress.ip_network(n, strict=False) for n in CLI_FROM)
+    except ValueError:
+        return False
+
+
+def run_cli(argv):
+    """(exit code, words) of one acme-agent command from the terminal: the panel's commands, and
+    status, version, fingerprint, policy show|check, audit show|verify."""
+    argv = [str(a) for a in argv][:64]
+    while argv[:1] in (['sudo'], ['acme-agent'], ['/usr/local/bin/acme-agent']):
+        argv = argv[1:]
+    ok = (argv[:1] and argv[0] in ('allow', 'deny', 'limit', 'require')) or \
+        argv[:1] and argv[0] in CLI_READ or \
+        argv[:2] in (['policy', 'show'], ['policy', 'check']) or \
+        (argv[:1] == ['audit'] and (argv[1:2] in ([], ['show'], ['verify'], ['on'], ['off'])))
+    if not argv:
+        return 0, ('acme-agent in Home Assistant\'s terminal - the app acme agent runs:\n'
+                   '  acme-agent allow ... | deny ... | limit ... | require key local|any\n'
+                   '  acme-agent audit on | off | show | verify\n'
+                   '  acme-agent policy show | status | version | fingerprint\n'
+                   'join, forget and the https switch: the app\'s panel (side bar).')
+    if not ok:
+        return 2, ('acme-agent %s: not run from Home Assistant\'s terminal - join, forget and the '
+                   'https switch are in the app\'s panel' % (argv[0][:40]))
+    try:
+        p = subprocess.run([sys.executable, '-I', os.path.join(A.lib_dir(), 'acme_agent.py')]
+                           + argv, capture_output=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return 1, 'it took longer than five minutes'
+    return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace')[-20000:]
+
+
+def run_commands(text):
+    """The panel's commands (acme-agent allow / deny / limit / require / audit on|off|verify),
+    each run as on a console - one result a line; nothing else is run."""
+    out = []
+    lines = [x.strip() for x in str(text or '').replace('\r', '').split('\n')]
+    lines = [x for x in lines if x and not x.startswith('#')]
+    if len(lines) > CMD_MOST:
+        raise Refused('at most %d commands at once' % CMD_MOST)
+    for ln in lines:
+        s = CMD_PREFIX.sub('', ln)
+        try:
+            argv = shlex.split(s)
+        except ValueError:
+            out.append({'line': ln, 'ok': False, 'said': 'it cannot be read as a command'})
+            continue
+        if not argv or argv[0] not in CMD_VERBS or (
+                argv[0] == 'audit' and argv[1:] not in (['on'], ['off'], ['verify'])):
+            out.append({'line': ln, 'ok': False,
+                        'said': 'not one the panel runs: allow, deny, limit, require, '
+                                'audit on|off|verify'})
+            continue
+        try:
+            p = subprocess.run([sys.executable, '-I', os.path.join(A.lib_dir(), 'acme_agent.py')]
+                               + argv, capture_output=True, timeout=60)
+            said = (p.stdout + p.stderr).decode('utf-8', 'replace').strip()
+            out.append({'line': ln, 'ok': p.returncode == 0, 'said': said[-600:]})
+        except subprocess.TimeoutExpired:
+            out.append({'line': ln, 'ok': False, 'said': 'it took longer than a minute'})
+    return out
 
 
 def panel_api(method, path, body):
@@ -973,6 +1147,12 @@ def panel_api(method, path, body):
                            timeout=60)
         return 200, dict(_policy_said(got), written=p.returncode == 0,
                          said=(p.stdout + p.stderr).decode('utf-8', 'replace')[-1500:])
+    if path == '/api/commands':
+        try:
+            got = run_commands(body.get('text'))
+        except Refused as e:
+            return 400, {'error': str(e).split(': ', 1)[-1]}
+        return 200, {'results': got, 'ok': all(r['ok'] for r in got)}
     if path == '/api/join':
         code = str(body.get('code') or '').strip()
         if not code or len(code) > 8000 or not re.fullmatch(r'[A-Za-z0-9._~=+/-]+', code):
@@ -1024,7 +1204,30 @@ def panel_main():
             self.end_headers()
             self.wfile.write(data)
 
+        def _cli(self):
+            import hmac
+            import urllib.parse
+            if not cli_from_ok(self.client_address[0]) or \
+                    self.headers.get('X-Requested-With') != 'acme-agent' or \
+                    not hmac.compare_digest(str(self.headers.get('Authorization') or ''),
+                                            'Bearer ' + cli_token()):
+                self._send(403, b'rc 1\nacme-agent: refused - only from Home Assistant\'s own '
+                                b'apps, with /config/.acme-agent\n', 'text/plain; charset=utf-8')
+                return
+            n = int(self.headers.get('Content-Length') or 0)
+            if n > 64 * 1024:
+                self._send(413, b'rc 1\ntoo long\n', 'text/plain; charset=utf-8')
+                return
+            q = urllib.parse.parse_qs(self.rfile.read(n).decode('utf-8', 'replace'),
+                                      keep_blank_values=True)
+            rc, words = run_cli(q.get('a') or [])
+            self._send(200, ('rc %d\n%s' % (rc, words.rstrip('\n'))).encode(),
+                       'text/plain; charset=utf-8')
+
         def _route(self, method):
+            if method == 'POST' and self.path.split('?', 1)[0] == '/cli':
+                self._cli()
+                return
             if not self._ok_from():
                 self._send(403, {'error': 'only through Home Assistant\'s panel'})
                 return
@@ -1071,6 +1274,10 @@ def panel_main():
     class S(http.server.ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = True
+    try:
+        cli_files()
+    except OSError as e:
+        sys.stderr.write('acme-agent: /config/acme-agent not written: %s\n' % e)
     S((os.environ.get('ACME_HA_PANEL_BIND') or '0.0.0.0', PANEL_PORT), H).serve_forever()
     return 0
 
