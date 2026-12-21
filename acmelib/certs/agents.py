@@ -2083,6 +2083,13 @@ def call(store, row, op, args=None, timeout=900, step=None):
         _policy_seen(store, row, st, got['policy'])
     elif got.get('policy_hash') and got['policy_hash'] != (st.get('policy') or {}).get('hash'):
         st['policy_stale'] = True           # asked again below: the pages say it as it is now
+    # 1.0.209: a new version said without the program's hash (an update's answer: the agent
+    # starts again with it) - the hash of the one before was kept, and the pages said "another
+    # program than the one this acme ships" until its next hello: forgotten, and asked
+    if got.get('version') and not got.get('code') and \
+            _txt(got['version'], 40) != str(st.get('version') or ''):
+        st.pop('code_hash', None)
+        st['code_ask'] = True
     for k, n in (('version', 40), ('host', 120), ('os', 80)):
         if got.get(k):
             st[k] = _txt(got[k], n)
@@ -2094,6 +2101,7 @@ def call(store, row, op, args=None, timeout=900, step=None):
             agent_guard.seen_hello(st, got, store)  # 1.0.138: what it can do, its key
     if got.get('code'):
         st['code_hash'] = _txt(got['code'], 64)
+        st.pop('code_ask', None)
     st['took_ms'] = int((time.time() - t0) * 1000)
     if op in ('deploy', 'keygen'):
         _blocked_seen(store, row, st, got, op)
@@ -2565,7 +2573,8 @@ def tick(store):
             continue
         mode = mode_of(row)
         try:
-            if mode == 'passive' and now - float(st.get('last_seen') or 0) > HELLO_EVERY_S:
+            if mode == 'passive' and (now - float(st.get('last_seen') or 0) > HELLO_EVERY_S or
+                                      st.get('code_ask')):
                 try:
                     hello(store, row)
                 except PluginError:
@@ -2573,7 +2582,7 @@ def tick(store):
                 st = state(store, row['id'])
             # 1.0.120: an active agent's server facts said half an hour ago (its memory, its
             # disks) asked again with the same hello - its poll says only when they changed
-            if mode == 'active' and (not isinstance(st.get('policy'), dict) or (
+            if mode == 'active' and (not isinstance(st.get('policy'), dict) or st.get('code_ask') or (
                     not st.get('system_none') and now - float(st.get('system_at') or 0) > 1800)) \
                     and row['id'] not in ASKING and now - float(st.get('last_seen') or 0) < QUIET_S:
                 # an active agent says its policy only with a job: asked once it polls (just

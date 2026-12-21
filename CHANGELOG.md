@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.209 - not released
 
+- Agents updated from acme showed "Another program than the one this acme ships" until their
+  next hello: acme took the new version from the update's answer and kept the old program's
+  hash beside it. The old hash is forgotten and the agent asked again at once.
+
 ## 1.0.208 - 2026-12-21
 
 - Agent: a server whose clock is behind acme's refused the certificate acme had just made

@@ -1571,6 +1571,16 @@ class SelfUpdate(unittest.TestCase):
                                            ('%web8 was updated to 1.0.117%',), 0))
             self.assertEqual(read(self.lib + '/release').strip(), '1.0.117')
             self.assertEqual(read(self.lib + '/acme_agent.py', 'rb'), read(AGENT, 'rb'))
+            # 1.0.209: the update's answer said the new version, not its program's hash - the old
+            # hash is not kept beside it ("another program than this acme ships"), a hello asked
+            st = G.state(STORE, row['id'])
+            self.assertEqual(st.get('version'), '1.0.117')
+            self.assertFalse(st.get('code_hash'))
+            self.assertTrue(st.get('code_ask'))
+            G.hello(STORE, row)
+            st = G.state(STORE, row['id'])
+            self.assertTrue(st.get('code_hash'))
+            self.assertFalse(st.get('code_ask'))
             # the pages: a newer one offered, whether the policy allows it
             st = G.state(STORE, row['id'])
             st['version'] = '1.0.115'
