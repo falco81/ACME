@@ -280,7 +280,9 @@ function drawPackage(box, d) {
   box.appendChild(h);
   /* 1.0.120: the Linux package and the Windows installer, a tab each */
   box.appendChild(osTabs('pkg', function (host, os) {
-    if (os === 'windows') drawWindowsPackage(host, d); else drawLinuxPackage(host, d);
+    if (os === 'windows') drawWindowsPackage(host, d);
+    else if (os === 'homeassistant') host.appendChild(haLines(''));
+    else drawLinuxPackage(host, d);
   }));
 }
 function drawLinuxPackage(box, d) {
@@ -483,7 +485,7 @@ function tile(a, d) {
   name.onclick = function () { if (H.openTarget) H.openTarget(a.name); };
   top.appendChild(name);
   top.appendChild(modeBadge(a.mode));
-  if (a.platform === 'windows') top.appendChild(platformBadge('windows', true));
+  if (a.platform === 'windows' || a.platform === 'homeassistant') top.appendChild(platformBadge(a.platform, true));
   var sp = el('span', 'ag-tile-st');
   sp.appendChild(statePill(a));
   top.appendChild(sp);
@@ -563,11 +565,52 @@ function tile(a, d) {
    ========================================================================== */
 /** A Windows or a Linux server, as a badge. */
 function platformBadge(platform, small) {
-  var win = platform === 'windows';
-  var b = el('span', 'ag-os ' + (win ? 'win' : 'linux') + (small ? ' small' : ''));
-  b.appendChild(icon(win ? 'windows' : 'terminal', small ? 12 : 13));
-  b.appendChild(noI18n(el('span', '', win ? 'Windows' : 'Linux')));
+  var win = platform === 'windows', ha = platform === 'homeassistant';
+  var b = el('span', 'ag-os ' + (win ? 'win' : (ha ? 'ha' : 'linux')) + (small ? ' small' : ''));
+  b.appendChild(icon(win ? 'windows' : (ha ? 'home' : 'terminal'), small ? 12 : 13));
+  b.appendChild(noI18n(el('span', '', win ? 'Windows' : (ha ? 'Home Assistant' : 'Linux'))));
   return b;
+}
+/* 1.0.222: the agent in Home Assistant - an app installed from Home Assistant's own pages */
+var HA_REPO = 'https://github.com/falco81/ACME#ha-addon';
+function haLines(code) {
+  var box = el('div', 'ag-ha');
+  var hero = el('div', 'ag-ha-hero');
+  var hi = noI18n(el('span', 'ag-ha-ic'));
+  hi.innerHTML = iconMarkup('home', 24);
+  hero.appendChild(hi);
+  var hw = el('div', 'ag-ha-hw');
+  hw.appendChild(el('b', '', 'The app acme agent - installed from Home Assistant’s own pages'));
+  hw.appendChild(el('span', 'note small', 'Home Assistant OS or Supervised. Nothing to type on a console: the app runs the same agent as a Linux server - its policy, its jobs, its updates - and has a panel in Home Assistant’s side bar.'));
+  hero.appendChild(hw);
+  box.appendChild(hero);
+  var repo = el('div', 'ag-ha-repo');
+  repo.appendChild(el('span', 'dbw-k', 'Repository of the app'));
+  var rv = mono(HA_REPO, 'ag-ha-url');
+  repo.appendChild(rv);
+  var cp = cmdButton('Copy', 'copy', 'small');
+  cp.onclick = function () { copyText(HA_REPO, cp, 'on the clipboard'); };
+  repo.appendChild(cp);
+  box.appendChild(repo);
+  var ol = el('ol', 'dbs-steps ag-steps');
+  ['Settings → Apps → Install app → ⋮ (top right) → Repositories: paste the address above and add it.',
+   'Find acme agent in the list, Install, then Start. Switch on Show in sidebar.',
+   'Open acme agent in the side bar: paste the code and Join. acme then asks you to confirm the agent as for any other.',
+   'In the panel: Policy → Add the lines for Home Assistant, Save. Then HTTPS: port 443 (80 redirects), 8123 closed.'
+  ].forEach(function (w) { ol.appendChild(el('li', '', w)); });
+  box.appendChild(ol);
+  if (code) {
+    var c = el('div', 'ag-ha-code');
+    c.appendChild(el('span', 'dbw-k', 'The code to paste in the panel'));
+    var cv = mono(code, 'ag-ha-url');
+    c.appendChild(cv);
+    var cc = cmdButton('Copy', 'copy', 'small');
+    cc.onclick = function () { copyText(code, cc, 'on the clipboard'); };
+    c.appendChild(cc);
+    box.appendChild(c);
+  }
+  box.appendChild(el('p', 'note small muted', 'Home Assistant builds the app on itself from the signed agent package of the release (its SHA-256 fixed in the app). A deployment of the preset Home Assistant writes /ssl/fullchain.pem and /ssl/privkey.pem, checks Home Assistant’s configuration and restarts it.'));
+  return box;
 }
 function windowsPackage(d) {
   var p = (d && d.package) || {};
@@ -627,7 +670,8 @@ function osTabs(which, draw) {
     clear(body);
     draw(body, OS_TAB[which]);
   };
-  [['linux', 'terminal', 'Linux'], ['windows', 'windows', 'Windows']].forEach(function (x) {
+  [['linux', 'terminal', 'Linux'], ['windows', 'windows', 'Windows'],
+   ['homeassistant', 'home', 'Home Assistant']].forEach(function (x) {
     var b = el('button', '');
     b.type = 'button';
     b.setAttribute('role', 'tab');
@@ -1049,6 +1093,7 @@ function enrollDialog(d) {
       body.appendChild(el('h4', 'dbw-h', 'On each server'));
       body.appendChild(osTabs('code', function (host, os) {
         if (os === 'windows') host.appendChild(windowsLines(PANE.last || {}, made.code, false));
+        else if (os === 'homeassistant') host.appendChild(haLines(made.code));
         else host.appendChild(linuxLines(made.code));
       }));
     }, [{words: 'Close', close: true}], 'medium');
@@ -1775,6 +1820,14 @@ function wizard(row, a0, after) {
       ? 'The agent connects to acme on the agents’ port: nothing needs to be open on the server.'
       : 'acme connects to the agent on port 8446: let acme in there (and only acme - acme-agent allow from ADDRESS).'));
     host.appendChild(m);
+    /* 1.0.222: Home Assistant - the app, no package to unpack */
+    var ha = el('details', 'ag-ha-more');
+    var hs = el('summary', '');
+    hs.appendChild(icon('home', 14));
+    hs.appendChild(el('span', '', 'Home Assistant instead? Its app acme agent'));
+    ha.appendChild(hs);
+    ha.appendChild(haLines(''));
+    host.appendChild(ha);
   }
   function two(host) {
     var c = W.code;
@@ -1799,6 +1852,7 @@ function wizard(row, a0, after) {
       host.appendChild(el('h4', 'dbw-h', 'On the server, as root'));
       host.appendChild(cmdBox('sudo acme-agent join ' + c.code));
       host.appendChild(el('p', 'note small', 'Or at the install: sudo ./install.sh --join CODE. The agent makes its own key there (it never leaves the server) and prints its fingerprint - acme shows it next, to compare.'));
+      host.appendChild(el('p', 'note small', 'Home Assistant: paste the code in the panel of the app acme agent (side bar) and press Join - it shows the fingerprint there.'));
     }
     var pins = el('div', 'dbs-kvs ag-pins');
     pins.appendChild(kv('The authority it pins', mono(grouped(c.ca_fp).slice(0, 4).join(' ') + ' …')));

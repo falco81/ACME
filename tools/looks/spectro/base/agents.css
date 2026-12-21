@@ -863,3 +863,16 @@
 .ag-own-l.del{background:color-mix(in srgb,var(--crit) 6%,transparent)}
 .ag-own-l code,.ag-own-l .mono{overflow-wrap:anywhere;min-width:0}
 .ag-own-mk{font-family:var(--mono);font-weight:700;color:var(--crit);flex:none}
+/* 1.0.222: the agent in Home Assistant */
+.ag-os.ha{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+.ag-ha{display:flex;flex-direction:column;gap:12px}
+.ag-ha-hero{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:10px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%)}
+.ag-ha-ic{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.ag-ha-hw{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ag-ha-repo,.ag-ha-code{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
+.ag-ha-url{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.ag-ha-more{margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ag-ha-more>summary{cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:600}
+.ag-ha-more[open]>summary{margin-bottom:12px}

@@ -845,6 +845,7 @@ var ICONS = {
     + '<path d="M8 9V6h8v3M9 19v-4M12 19v-4M15 19v-4"/>',
   wifi: '<path d="M4 9a13 13 0 0 1 16 0"/><path d="M7 12.5a8.5 8.5 0 0 1 10 0"/>'
     + '<path d="M10 16a4 4 0 0 1 4 0"/><circle cx="12" cy="19" r="1"/>',
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   plug: '<path d="M9 3v6M15 3v6"/><path d="M7 9h10v3a5 5 0 0 1-10 0z"/>'
     + '<path d="M12 17v4"/>',
   /* The switch every appliance has: the ring broken at the top, with the

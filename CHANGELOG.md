@@ -6,6 +6,19 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.222 - not released
 
+- **The agent in Home Assistant**: the app *acme agent* for Home Assistant OS / Supervised -
+  installed from Home Assistant's pages (Settings → Apps → Repositories), joined and given its
+  policy in its own panel in the side bar, otherwise the same agent (policy, signed jobs,
+  self-update, discovery, tests). Its units are Home Assistant (`core`, restarted only after its
+  configuration check) and apps (`addon:SLUG`); `ha core restart` / `ha apps restart SLUG` in a
+  deployment are read as them.
+- Home Assistant on **https://NAME**: port 443 with port 80 sent on to https and 8123 closed -
+  through the NGINX SSL proxy app (installed and set up by the agent) or Home Assistant itself;
+  configuration kept, checked, and put back by itself when Home Assistant does not answer.
+- Deployment presets *Home Assistant* and *Home Assistant - NGINX SSL proxy app*; discovery of
+  Home Assistant and the proxy app; a Home Assistant tab under Agents → Add an agent and a badge.
+  Docs: agent-homeassistant.md.
+
 ## 1.0.221 - 2026-12-21
 
 - Chains: the root above a chain that ends without it is found among this system's trusted

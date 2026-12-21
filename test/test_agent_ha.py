@@ -1,0 +1,695 @@
+#!/usr/bin/env python3
+"""acme-agent in Home Assistant's app (1.0.222, docs/agent-homeassistant.md) - against a fake of
+the Supervisor's API: its units (core, addon:SLUG), configuration.yaml's http: block edited and
+put back, HTTPS switched on (Home Assistant itself, the NGINX proxy app) and rolled back when Home
+Assistant does not answer on https, the discovery, the panel's API, the redirect of port 80."""
+import http.server
+import importlib.util
+import json
+import os
+import re
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+AGENT = os.path.join(ROOT, 'deploy', 'agent', 'acme_agent.py')
+TMP = tempfile.mkdtemp(prefix='acme-ha-')
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+class Sup(object):
+    """The Supervisor's API as far as the agent uses it."""
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.calls = []
+        self.check_ok = True
+        self.core = {'version': '2026.12.2', 'port': 8123, 'ssl': False}
+        self.addons = {}
+        self.api_up = True
+        self.on_restart = None
+
+    def answer(self, method, path, body):
+        self.calls.append((method, path, body))
+        if path == '/info':
+            return {'homeassistant': '2026.12.2', 'supervisor': '2026.12.4', 'hassos': '18.4',
+                    'machine': 'generic-x86-64'}
+        if path == '/os/info':
+            return {'version': '18.4'}
+        if path == '/core/info':
+            return dict(self.core)
+        if path == '/core/check':
+            if not self.check_ok:
+                return 400, {'result': 'error', 'message': 'Invalid config for http'}
+            return {}
+        if path == '/core/restart':
+            if self.on_restart:
+                self.on_restart()
+            return {}
+        if path == '/core/options':
+            self.core.update(body or {})
+            return {}
+        if path == '/core/api/':
+            return 'API running.' if self.api_up else (502, {'result': 'error', 'message': 'down'})
+        if path.startswith('/store/addons/') and path.endswith('/install'):
+            slug = path.split('/')[3]
+            self.addons[slug] = {'state': 'stopped', 'options': {}, 'network': {'443/tcp': 443}}
+            return {}
+        if path.startswith('/addons/'):
+            parts = path.split('/')
+            slug, what = parts[2], parts[3]
+            a = self.addons.get(slug)
+            if a is None:
+                return 400, {'result': 'error', 'message': 'App is not installed'}
+            if what == 'info':
+                return dict(a)
+            if what in ('restart', 'start'):
+                a['state'] = 'started'
+                return {}
+            if what == 'stop':
+                a['state'] = 'stopped'
+                return {}
+            if what == 'options':
+                a['options'] = dict((body or {}).get('options') or a['options'])
+                if (body or {}).get('network'):
+                    a['network'] = dict(body['network'])
+                return {}
+        return 404, {'result': 'error', 'message': 'no such call'}
+
+
+SUP = Sup()
+
+
+class SupH(http.server.BaseHTTPRequestHandler):
+    def _go(self, method):
+        if self.headers.get('Authorization') != 'Bearer tok':
+            self.send_response(401)
+            self.end_headers()
+            return
+        n = int(self.headers.get('Content-Length') or 0)
+        body = json.loads(self.rfile.read(n) or b'null') if n else None
+        got = SUP.answer(method, self.path, body)
+        code = 200
+        if isinstance(got, tuple):
+            code, got = got
+        if isinstance(got, str):
+            data = got.encode()
+        elif isinstance(got, dict) and got.get('result') == 'error':
+            data = json.dumps(got).encode()
+        else:
+            data = json.dumps({'result': 'ok', 'data': got}).encode()
+        self.send_response(code)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self._go('GET')
+
+    def do_POST(self):
+        self._go('POST')
+
+    def log_message(self, *a):
+        pass
+
+
+SUP_PORT = free_port()
+HTTPS_PORT = free_port()
+REDIR_PORT = free_port()
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', SUP_PORT), SupH)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+ENV = {'ACME_AGENT_HA': '1', 'ACME_HA_SUPERVISOR': 'http://127.0.0.1:%d' % SUP_PORT,
+       'SUPERVISOR_TOKEN': 'tok', 'ACME_HA_CONFIG': os.path.join(TMP, 'config'),
+       'ACME_HA_SSL': os.path.join(TMP, 'ssl'), 'ACME_HA_DATA': os.path.join(TMP, 'data'),
+       'ACME_AGENT_ETC': os.path.join(TMP, 'etc'), 'ACME_AGENT_STATE': os.path.join(TMP, 'net'),
+       'ACME_AGENT_ROOT_STATE': os.path.join(TMP, 'root'), 'ACME_AGENT_RUN': os.path.join(TMP, 'run'),
+       'ACME_HA_HOST': '127.0.0.1', 'ACME_HA_HTTPS_PORT': str(HTTPS_PORT),
+       'ACME_HA_REDIRECT_PORT': str(REDIR_PORT), 'ACME_HA_CORE_WAIT': '4', 'ACME_HA_ANSWER_WAIT': '3',
+       'ACME_AGENT_NO_SYSTEMD': '1'}
+os.environ.update(ENV)
+for d in ('config', 'ssl', 'data', 'etc', 'net', 'root', 'run'):
+    os.makedirs(os.path.join(TMP, d), exist_ok=True)
+spec = importlib.util.spec_from_file_location('acme_agent_ha_test', AGENT)
+AG = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(AG)
+HA = AG.HA
+
+
+def make_cert(name='ha.example.test'):
+    ssl_dir = os.path.join(TMP, 'ssl')
+    subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt',
+                    'ec_paramgen_curve:P-256', '-nodes', '-days', '30', '-subj', '/CN=' + name,
+                    '-addext', 'subjectAltName=DNS:' + name, '-keyout',
+                    os.path.join(ssl_dir, 'privkey.pem'), '-out',
+                    os.path.join(ssl_dir, 'fullchain.pem')], check=True, capture_output=True)
+
+
+class Https(object):
+    """A TLS server on the test's https port: Home Assistant answering (or not)."""
+    def __init__(self):
+        self.srv = None
+
+    def up(self):
+        if self.srv:
+            return
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(os.path.join(TMP, 'ssl', 'fullchain.pem'),
+                            os.path.join(TMP, 'ssl', 'privkey.pem'))
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header('Content-Length', '2')
+                self.end_headers()
+                self.wfile.write(b'ok')
+
+            def log_message(self, *a):
+                pass
+        s = http.server.ThreadingHTTPServer(('127.0.0.1', HTTPS_PORT), H)
+        s.socket = ctx.wrap_socket(s.socket, server_side=True)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.srv = s
+
+    def down(self):
+        if self.srv:
+            self.srv.shutdown()
+            self.srv.server_close()
+            self.srv = None
+
+
+HTTPS = Https()
+
+
+def write_cfg(text):
+    with open(os.path.join(TMP, 'config', 'configuration.yaml'), 'w') as f:
+        f.write(text)
+
+
+def read_cfg():
+    with open(os.path.join(TMP, 'config', 'configuration.yaml')) as f:
+        return f.read()
+
+
+BASE = """default_config:
+
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+"""
+
+
+class Units(unittest.TestCase):
+    def setUp(self):
+        SUP.reset()
+
+    def test_names(self):
+        self.assertEqual(AG.norm_unit('core'), 'core')
+        self.assertEqual(AG.norm_unit('homeassistant'), 'core')
+        self.assertEqual(AG.norm_unit('app:core_nginx_proxy'), 'addon:core_nginx_proxy')
+        for bad in ('nginx', 'addon:../x', 'addon:', 'addon:A B'):
+            self.assertRaises(AG.Refused, AG.norm_unit, bad)
+
+    def test_policy_lines(self):
+        pol = AG.parse_policy('allow unit core restart\nallow unit addon:core_nginx_proxy '
+                              'restart')
+        self.assertEqual(pol['problems'], [])
+        self.assertEqual(pol['units'], {'core': ['restart'],
+                                        'addon:core_nginx_proxy': ['restart']})
+
+    def test_core_restart_checked_first(self):
+        rc, said = HA.unit_restart('core', 'restart')
+        self.assertEqual(rc, 0, said)
+        self.assertEqual([c[1] for c in SUP.calls if c[0] == 'POST'],
+                         ['/core/check', '/core/restart'])
+        SUP.reset()
+        SUP.check_ok = False
+        rc, said = HA.unit_restart('core', 'restart')
+        self.assertEqual(rc, 1)
+        self.assertIn('does not pass its check', said)
+        self.assertNotIn('/core/restart', [c[1] for c in SUP.calls])
+
+    def test_app_restart(self):
+        SUP.addons[HA.NGINX] = {'state': 'stopped', 'options': {}, 'network': {}}
+        rc, said = HA.unit_restart('addon:' + HA.NGINX, 'restart')
+        self.assertEqual((rc, said), (0, 'is started'))
+        rc, said = HA.unit_restart('addon:nothere', 'restart')
+        self.assertEqual(rc, 1)
+        self.assertIn('not installed', said)
+
+    def test_ha_command_lines(self):
+        pol = AG.parse_policy('allow unit core restart\nallow unit addon:core_nginx_proxy restart')
+        needs = []
+        self.assertEqual(AG.cmd_check(pol, {'argv': ['ha', 'core', 'restart']}, needs),
+                         {'unit': 'core', 'verb': 'restart'})
+        self.assertEqual(AG.cmd_check(pol, {'argv': ['ha', 'apps', 'restart',
+                                                     'core_nginx_proxy']}, needs),
+                         {'unit': 'addon:core_nginx_proxy', 'verb': 'restart'})
+        self.assertEqual(needs, [])
+        AG.cmd_check(pol, {'argv': ['ha', 'apps', 'reload', 'other']}, needs)
+        self.assertEqual(needs[0]['allow'], 'acme-agent allow unit addon:other reload')
+        self.assertEqual(AG.cmd_check(pol, {'argv': ['ha', 'info']}, []), {'argv': ['ha', 'info']})
+
+    def test_words(self):
+        self.assertEqual(AG.op_words({'unit': 'addon:core_nginx_proxy', 'verb': 'restart'}),
+                         'ha apps restart core_nginx_proxy')
+        self.assertEqual(AG.op_words({'argv': ['true']}), 'true')
+
+    def test_hello_says_home_assistant(self):
+        self.assertEqual(AG.PLATFORM, 'homeassistant')
+        self.assertEqual(AG._os_name(), 'Home Assistant OS 18.4 (Core 2026.12.2)')
+
+    def test_no_token_on_the_network_side(self):
+        old = os.environ.pop('SUPERVISOR_TOKEN')
+        try:
+            self.assertRaises(HA.SupervisorError, HA.sv, 'GET', '/info')
+        finally:
+            os.environ['SUPERVISOR_TOKEN'] = old
+
+
+class Yaml(unittest.TestCase):
+    def test_none_appended(self):
+        write_cfg(BASE)
+        e = HA.http_edit(os.path.join(TMP, 'config'), {'server_port': '443',
+                                                       'trusted_proxies': ['172.30.33.0/24']})
+        self.assertTrue(e['after'].startswith(BASE.rstrip('\n')))
+        self.assertIn('\nhttp:\n  # acme-agent: ', e['after'])
+        self.assertIn('  server_port: 443\n  trusted_proxies:\n    - 172.30.33.0/24\n',
+                      e['after'])
+        self.assertEqual(e['removed'], [])
+
+    def test_block_others_kept(self):
+        write_cfg('http:\n  ip_ban_enabled: true\n  trusted_proxies:\n    - 10.0.0.1\n'
+                  '  login_attempts_threshold: 5\n\nautomation: !include automations.yaml\n')
+        e = HA.http_edit(os.path.join(TMP, 'config'), {'use_x_forwarded_for': True,
+                                                       'trusted_proxies': ['172.30.33.0/24']})
+        self.assertEqual(e['removed'], ['  trusted_proxies:', '    - 10.0.0.1'])
+        self.assertIn('  ip_ban_enabled: true\n  login_attempts_threshold: 5\n', e['after'])
+        self.assertIn('  use_x_forwarded_for: true\n', e['after'])
+        self.assertNotIn('10.0.0.1', e['after'])
+        self.assertTrue(e['after'].rstrip().endswith('automation: !include automations.yaml'))
+        self.assertEqual(HA.removed_values(e['removed']), {'trusted_proxies': ['10.0.0.1']})
+
+    def test_lists_at_the_keys_indent(self):
+        write_cfg('http:\n  trusted_proxies:\n  - 10.0.0.1\n  - 10.0.0.2\n  cors_allowed_origins:'
+                  '\n  - https://x.example.test\n')
+        e = HA.http_edit(os.path.join(TMP, 'config'), {})
+        self.assertIn('cors_allowed_origins:\n  - https://x.example.test', e['after'])
+        self.assertNotIn('10.0.0', e['after'])
+
+    def test_include(self):
+        write_cfg(BASE + 'http: !include http.yaml\n')
+        with open(os.path.join(TMP, 'config', 'http.yaml'), 'w') as f:
+            f.write('server_port: 8123\nip_ban_enabled: true\n')
+        e = HA.http_edit(os.path.join(TMP, 'config'), {'server_port': '443'})
+        self.assertTrue(e['file'].endswith('http.yaml'))
+        self.assertIn('ip_ban_enabled: true\n', e['after'])
+        self.assertIn('server_port: 443', e['after'])
+        self.assertNotIn('8123', e['after'])
+        os.unlink(os.path.join(TMP, 'config', 'http.yaml'))
+
+    def test_inline_refused(self):
+        write_cfg('http: {server_port: 8123}\n')
+        self.assertRaises(AG.Refused, HA.http_edit, os.path.join(TMP, 'config'), {})
+
+    def test_values(self):
+        write_cfg('http:\n  server_port: 443  # here\n  ssl_certificate: /ssl/fullchain.pem\n')
+        v = HA.http_values(os.path.join(TMP, 'config'))
+        self.assertEqual(v['server_port'], '443')
+        self.assertEqual(v['ssl_certificate'], '/ssl/fullchain.pem')
+
+
+class Switch(unittest.TestCase):
+    def setUp(self):
+        SUP.reset()
+        make_cert()
+        write_cfg(BASE + '\nhttp:\n  ip_ban_enabled: true\n')
+        for f in ('ha-https.json',):
+            try:
+                os.unlink(os.path.join(TMP, 'data', f))
+            except FileNotFoundError:
+                pass
+        HTTPS.down()
+
+    def tearDown(self):
+        HTTPS.down()
+
+    def test_native_and_back(self):
+        SUP.on_restart = HTTPS.up
+        job = HA.https_switch('native', '', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        cfg = read_cfg()
+        self.assertIn('server_port: %d' % HTTPS_PORT, cfg)
+        self.assertIn('ssl_certificate: %s' % os.path.join(TMP, 'ssl', 'fullchain.pem'), cfg)
+        self.assertIn('ip_ban_enabled: true', cfg)
+        self.assertEqual(SUP.core['ssl'], True)
+        st = json.load(open(os.path.join(TMP, 'data', 'ha-https.json')))
+        self.assertTrue(st['redirect'])
+        self.assertEqual(st['switched']['domain'], 'ha.example.test')
+        self.assertEqual(HA.https_state()['mode'], 'native')
+        # backed up before the change
+        self.assertTrue(os.listdir(os.path.join(TMP, 'data', 'backup')))
+        SUP.on_restart = None
+        job = HA.https_switch('http', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        cfg = read_cfg()
+        self.assertNotIn('server_port', cfg)
+        self.assertNotIn('ssl_certificate', cfg)
+        self.assertIn('ip_ban_enabled: true', cfg)
+        self.assertEqual(SUP.core['ssl'], False)
+        self.assertFalse(json.load(open(os.path.join(TMP, 'data', 'ha-https.json')))['redirect'])
+
+    def test_no_answer_rolled_back(self):
+        before = read_cfg()
+        job = HA.https_switch('native', 'ha.example.test', sync=True)   # nothing answers 443
+        self.assertEqual(job['state'], 'rolled-back', job['steps'])
+        self.assertEqual(read_cfg(), before)
+        self.assertEqual(SUP.core.get('ssl'), False)
+        self.assertEqual(HA.https_state()['mode'], 'http')
+
+    def test_check_refused_put_back(self):
+        before = read_cfg()
+        SUP.check_ok = False
+        job = HA.https_switch('native', '', sync=True)
+        self.assertEqual(job['state'], 'failed')
+        self.assertEqual(read_cfg(), before)
+        self.assertNotIn('/core/restart', [c[1] for c in SUP.calls])
+
+    def test_nginx_installed_and_set(self):
+        SUP.on_restart = HTTPS.up
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        a = SUP.addons[HA.NGINX]
+        self.assertEqual(a['state'], 'started')
+        self.assertEqual(a['options']['domain'], 'ha.example.test')
+        self.assertEqual((a['options']['certfile'], a['options']['keyfile']),
+                         ('fullchain.pem', 'privkey.pem'))
+        self.assertEqual(a['network'], {'443/tcp': HTTPS_PORT, '80/tcp': REDIR_PORT})
+        cfg = read_cfg()
+        self.assertIn('use_x_forwarded_for: true', cfg)
+        self.assertIn('trusted_proxies:\n    - 172.30.33.0/24', cfg)
+        self.assertIn('server_host:\n    - 172.30.32.1', cfg)
+        self.assertEqual(HA.https_state()['mode'], 'nginx')
+        self.assertTrue(HA.https_state()['closed_8123'])
+        # back: the app installed by the switch stopped again
+        job = HA.https_switch('http', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        self.assertEqual(SUP.addons[HA.NGINX]['state'], 'stopped')
+        self.assertNotIn('server_host', read_cfg())
+
+    def test_without_a_certificate_refused(self):
+        os.unlink(os.path.join(TMP, 'ssl', 'privkey.pem'))
+        self.assertRaises(AG.Refused, HA.https_switch, 'native', 'ha.example.test')
+
+    def test_a_key_that_does_not_fit(self):
+        subprocess.run(['openssl', 'genpkey', '-algorithm', 'EC', '-pkeyopt',
+                        'ec_paramgen_curve:P-256', '-out', os.path.join(TMP, 'ssl', 'privkey.pem')],
+                       check=True, capture_output=True)
+        with self.assertRaises(AG.Refused) as cm:
+            HA.https_switch('native', 'ha.example.test')
+        self.assertIn('is not the key of the certificate', str(cm.exception))
+
+
+class Discovery(unittest.TestCase):
+    def setUp(self):
+        SUP.reset()
+        make_cert()
+
+    def test_http_and_the_proxy(self):
+        write_cfg(BASE)
+        SUP.addons[HA.NGINX] = {'state': 'started', 'options': {
+            'domain': 'ha.example.test', 'certfile': 'fullchain.pem', 'keyfile': 'privkey.pem'},
+            'network': {'443/tcp': 443, '80/tcp': 80}}
+        pol = AG.parse_policy('allow discover')
+        out = AG.discover_run(pol, ['homeassistant', 'nginxproxy'])
+        self.assertEqual(out['platform'], 'homeassistant')
+        found = {f['kind']: f for f in out['found']}
+        h = found['homeassistant']
+        self.assertEqual((h['unit'], h['port'], h['reload'], h['preset']),
+                         ('core', 8123, 'ha core restart', 'homeassistant'))
+        self.assertEqual(h['listen'], ['8123 http'])
+        self.assertEqual([f['path'] for f in h['files']],
+                         [os.path.join(TMP, 'ssl', 'fullchain.pem'),
+                          os.path.join(TMP, 'ssl', 'privkey.pem')])
+        n = found['nginxproxy']
+        self.assertEqual((n['unit'], n['port'], n['reload'], n['names']),
+                         ('addon:core_nginx_proxy', 443, 'ha apps restart core_nginx_proxy',
+                          ['ha.example.test']))
+        self.assertEqual(n['cert']['subject'], 'CN=ha.example.test')
+        self.assertEqual(out['suite']['name'], 'Home Assistant')
+
+    def test_native(self):
+        write_cfg(BASE + 'http:\n  server_port: 443\n  ssl_certificate: /ssl/fullchain.pem\n'
+                         '  ssl_key: /ssl/privkey.pem\n')
+        out = AG.discover_run(AG.parse_policy('allow discover'), ['homeassistant'])
+        h = out['found'][0]
+        self.assertEqual((h['port'], h['listen']), (443, ['443 https']))
+        self.assertEqual(h['files'][0]['path'], '/ssl/fullchain.pem')
+
+
+class Panel(unittest.TestCase):
+    def test_pasted_commands(self):
+        got = HA.policy_text_of('sudo acme-agent allow unit core restart\n'
+                                'acme-agent allow discover\n# a note\n')
+        self.assertEqual(got, 'allow unit core restart\nallow discover\n# a note\n')
+
+    def test_state_and_check(self):
+        write_cfg(BASE)
+        make_cert()
+        code, st = HA.panel_api('GET', '/api/state', {})
+        self.assertEqual(code, 200)
+        self.assertEqual(st['https']['mode'], 'http')
+        self.assertEqual(st['cert']['sans'], ['ha.example.test'])
+        self.assertIn('allow unit core restart', st['recommended'])
+        code, j = HA.panel_api('POST', '/api/policy/check', {
+            'text': 'acme-agent allow unit core restart\nallow unit nginx restart\n'})
+        self.assertEqual([e['line'] for e in j['errors']], [2])
+        code, j = HA.panel_api('POST', '/api/join', {'code': 'not a code; rm -rf /'})
+        self.assertEqual(code, 400)
+
+    def test_recommended_lines_read(self):
+        os.makedirs(os.path.join(TMP, 'ssl'), exist_ok=True)
+        pol = AG.parse_policy('\n'.join(HA.RECOMMENDED))
+        self.assertEqual(pol['problems'], [])
+
+
+class Redirect(unittest.TestCase):
+    def test_redirect(self):
+        with open(os.path.join(TMP, 'data', 'ha-https.json'), 'w') as f:
+            json.dump({'redirect': True, 'switched': {'domain': 'ha.example.test'}}, f)
+        env = dict(os.environ)
+        p = subprocess.Popen([sys.executable, '-I', AGENT, 'ha', 'redirect'], env=env)
+        try:
+            got = None
+            for _i in range(50):
+                try:
+                    s = socket.create_connection(('127.0.0.1', REDIR_PORT), timeout=2)
+                    s.sendall(b'GET /lovelace/0?x=1 HTTP/1.1\r\nHost: ha.example.test\r\n\r\n')
+                    got = s.recv(4096).decode()
+                    s.close()
+                    break
+                except OSError:
+                    time.sleep(0.2)
+            self.assertIsNotNone(got)
+            self.assertIn('301', got.split('\r\n')[0])
+            self.assertIn('Location: https://ha.example.test:%d/lovelace/0?x=1' % HTTPS_PORT, got)
+        finally:
+            p.terminate()
+            p.wait(10)
+
+
+RUN_USER = 'acmehat'
+
+
+@unittest.skipUnless(os.geteuid() == 0 and shutil.which('useradd'), 'needs root and useradd')
+class Run(unittest.TestCase):
+    """`acme-agent ha run` as the app's one process: both sides (the network side as the agent's
+    account, without the Supervisor's token), the panel (only from the Supervisor's address),
+    both sides started again on SIGUSR1 (an update, a join), everything ended on SIGTERM."""
+
+    @classmethod
+    def setUpClass(cls):
+        import pwd
+        try:
+            pwd.getpwnam(RUN_USER)
+            cls.made = False
+        except KeyError:
+            subprocess.run(['useradd', '--system', '--no-create-home', '--shell', '/usr/sbin/nologin',
+                            RUN_USER], check=True, capture_output=True)
+            cls.made = True
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.made:
+            subprocess.run(['userdel', RUN_USER], capture_output=True)
+
+    def test_run(self):
+        d = tempfile.mkdtemp(prefix='acme-harun-')
+        os.chmod(d, 0o755)
+        panel = free_port()
+        env = dict(os.environ, ACME_AGENT_USER=RUN_USER, ACME_HA_DATA=d + '/data',
+                   ACME_AGENT_ETC=d + '/data/etc', ACME_AGENT_STATE=d + '/data/net',
+                   ACME_AGENT_ROOT_STATE=d + '/data/root', ACME_AGENT_RUN=d + '/run',
+                   ACME_HA_PANEL_PORT=str(panel), ACME_HA_PANEL_FROM='127.0.0.1',
+                   ACME_HA_PANEL_BIND='127.0.0.1')
+        os.makedirs(d + '/data')
+        p = subprocess.Popen([sys.executable, '-I', AGENT, 'ha', 'run'], env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            def get(path, hdr=None, body=None):
+                import urllib.request
+                req = urllib.request.Request('http://127.0.0.1:%d%s' % (panel, path), data=body,
+                                             headers=hdr or {})
+                try:
+                    with urllib.request.urlopen(req, timeout=5) as r:
+                        return r.status, r.read()
+                except urllib.error.HTTPError as e:
+                    return e.code, e.read()
+            code = None
+            for _i in range(100):
+                try:
+                    code, page = get('/')
+                    break
+                except OSError:
+                    time.sleep(0.2)
+            self.assertEqual(code, 200)
+            self.assertIn(b'acme agent', page)
+            code, st = get('/api/state')
+            st = json.loads(st)
+            self.assertEqual(st['agent']['joined'], False)
+            # the program runs from /data/lib (an update kept across the app's restarts)
+            self.assertTrue(os.path.isfile(d + '/data/lib/acme_agent_ha.py'))
+            # a POST without the panel's header refused
+            code, _b = get('/api/policy/check', {'Content-Type': 'application/json'}, b'{}')
+            self.assertEqual(code, 403)
+            code, j = get('/api/policy/apply', {'Content-Type': 'application/json',
+                                                'X-Requested-With': 'acme-agent'},
+                          json.dumps({'text': 'acme-agent allow unit core restart\n'}).encode())
+            self.assertTrue(json.loads(j)['written'], j)
+            with open(d + '/data/etc/policy') as f:
+                self.assertIn('allow unit core restart', f.read())
+            # the network side: the agent's account, no Supervisor token
+            import pwd
+            uid = pwd.getpwnam(RUN_USER).pw_uid
+
+            def kids():
+                out = {}
+                for pid in os.listdir('/proc'):
+                    if not pid.isdigit():
+                        continue
+                    try:
+                        with open('/proc/%s/cmdline' % pid, 'rb') as f:
+                            cmd = [x for x in f.read().split(b'\0') if x]
+                        with open('/proc/%s/status' % pid) as f:
+                            ppid = int([x for x in f.read().splitlines()
+                                        if x.startswith('PPid:')][0].split()[1])
+                    except (OSError, IndexError, ValueError):
+                        continue
+                    if ppid == p.pid and cmd:
+                        out[cmd[-1].decode()] = int(pid)
+                return out
+            for _i in range(50):
+                k = kids()
+                if 'serve' in k and 'root' in k:
+                    break
+                time.sleep(0.2)
+            self.assertIn('serve', k)
+            self.assertEqual(os.stat('/proc/%d' % k['serve']).st_uid, uid)
+            with open('/proc/%d/environ' % k['serve'], 'rb') as f:
+                self.assertNotIn(b'SUPERVISOR_TOKEN', f.read())
+            # SIGUSR1: both sides started again
+            import signal
+            os.kill(p.pid, signal.SIGUSR1)
+            for _i in range(100):
+                k2 = kids()
+                if k2.get('serve') and k2['serve'] != k['serve'] and k2.get('root') and \
+                        k2['root'] != k['root']:
+                    break
+                time.sleep(0.2)
+            self.assertNotEqual(k2.get('serve'), k['serve'])
+            self.assertNotEqual(k2.get('root'), k['root'])
+        finally:
+            p.terminate()
+            out = p.communicate(timeout=30)[0].decode('utf-8', 'replace')
+            shutil.rmtree(d, ignore_errors=True)
+        self.assertEqual(p.returncode, 0, out)
+        self.assertIn('running in Home Assistant', out)
+
+
+class Shipped(unittest.TestCase):
+    def test_package_and_hash(self):
+        self.assertIn('acme_agent_ha.py', AG.AGENT_FILES)
+        self.assertIn('acme_agent_ha_panel.html', AG.PKG_MORE)
+        sys.path.insert(0, ROOT)
+        from acmelib.certs import agents as G
+        codes = G.shipped_codes()
+        # an agent before 1.0.222 updated itself without Home Assistant's two files
+        import hashlib
+        h = hashlib.sha256()
+        for n in AG.AGENT_FILES:
+            if n.startswith('acme_agent_ha'):
+                h.update(b'\0' * 32)
+            else:
+                with open(os.path.join(ROOT, 'deploy', 'agent', n), 'rb') as f:
+                    h.update(hashlib.sha256(f.read()).digest())
+        self.assertIn(h.hexdigest(), codes)
+
+
+def tearDownModule():
+    shutil.rmtree(TMP, ignore_errors=True)
+    srv.shutdown()
+
+
+
+class Addon(unittest.TestCase):
+    """1.0.222: the app's repository made from deploy/ha-addon for a release."""
+    def test_check_and_build(self):
+        import importlib.util as iu
+        import glob
+        import tempfile
+        import yaml
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sp = iu.spec_from_file_location('ha_addon', os.path.join(root, 'tools', 'ha_addon.py'))
+        T = iu.module_from_spec(sp)
+        sp.loader.exec_module(T)
+        self.assertEqual(T.check(), [])
+        pkgs = sorted(glob.glob(os.path.join(root, 'release', 'acme-agent-*.tar.gz')))
+        if not pkgs:
+            self.skipTest('no release package')
+        ver = re.search(r'acme-agent-([0-9.]+)\.tar\.gz$', pkgs[-1]).group(1)
+        with tempfile.TemporaryDirectory() as out:
+            v, sha = T.build(out, ver)
+            cfg = yaml.safe_load(open(os.path.join(out, 'acme_agent', 'config.yaml')))
+            self.assertEqual((v, cfg['version'], cfg['slug']), (ver, ver, 'acme_agent'))
+            self.assertTrue(cfg['ingress'] and cfg['hassio_api'] and cfg['host_network'])
+            self.assertIn('ssl', [m.get('type') if isinstance(m, dict) else str(m).split(':')[0]
+                                  for m in cfg['map']])
+            b = yaml.safe_load(open(os.path.join(out, 'acme_agent', 'build.yaml')))
+            self.assertEqual(b['args']['AGENT_SHA256'], sha)
+            self.assertEqual(len(sha), 64)
+            df = open(os.path.join(out, 'acme_agent', 'Dockerfile')).read()
+            self.assertIn('sha256sum -c', df)
+            self.assertNotIn('{', open(os.path.join(out, 'acme_agent', 'config.yaml')).read()
+                             .replace('{}', ''))
+            self.assertTrue(os.path.isfile(os.path.join(out, 'repository.yaml')))
+            self.assertTrue(os.path.isfile(os.path.join(out, 'acme_agent', 'icon.png')))
+
+if __name__ == '__main__':
+    unittest.main()

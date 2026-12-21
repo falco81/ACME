@@ -57,7 +57,8 @@ PRESET_WORDS = {'nginx': ('nginx', 'NGX'), 'apache': ('Apache httpd', 'APA'),
                 'cockpit': ('Cockpit', 'CPT'), 'vsftpd': ('vsftpd', 'FTP'), 'pureftpd': ('Pure-FTPd', 'FTP'), 'pihole': ('Pi-hole', 'DNS'), 'freeradius': ('FreeRADIUS', 'RAD'),
                 'openldap': ('OpenLDAP', 'LDAP'), 'grafana': ('Grafana', 'GRF'),
                 'plex': ('Plex', 'PLEX'), 'mariadb': ('MySQL / MariaDB', 'SQL'),
-                'unifi': ('UniFi Network', 'UNI')}
+                'unifi': ('UniFi Network', 'UNI'),
+                'homeassistant': ('Home Assistant', 'HA'), 'ha-nginx': ('NGINX SSL proxy', 'HA')}
 
 
 def _on(v):

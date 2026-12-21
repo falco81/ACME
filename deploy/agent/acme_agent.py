@@ -133,7 +133,8 @@ NET_OPS = ('csr', 'cert', 'probe', 'connect')
 # the agent's program (code_hash, the update package): the Windows parts ride along everywhere
 # (on Linux they are never loaded - see the platform hook at the end)
 AGENT_FILES = ('acme_agent.py', 'acme_agent_win.py', 'acme_agent_wincert.py',
-               'acme_agent_winroles.py')
+               'acme_agent_winroles.py',
+               'acme_agent_ha.py', 'acme_agent_ha_panel.html')  # 1.0.222: Home Assistant's app
 PLATFORM = 'linux'              # 'windows': acme_agent_win.install() (the platform hook)
 WINDOWS = False
 UNIT_WORD = 'unit'              # allow unit NAME ... (Windows: allow service NAME ...)
@@ -7200,7 +7201,8 @@ def cmd_policy(argv):
 PKG_FILES = ('acme_agent.py', 'install.sh', 'acme-agent.service', 'acme-agent-root.service',
              'README.md')
 PKG_MORE = ('acme_agent_win.py', 'acme_agent_wincert.py',      # the Windows parts, when there
-            'acme_agent_winroles.py')
+            'acme_agent_winroles.py',
+            'acme_agent_ha.py', 'acme_agent_ha_panel.html')     # 1.0.222: Home Assistant's app
 
 
 def build_package(dest, version, key=None, keys_dir=None, epoch=None):
@@ -7340,6 +7342,17 @@ def _platform_hook(g):
 
 if os.name == 'nt' or os.environ.get('ACME_AGENT_FAKE_WINDOWS'):
     _platform_hook(globals())
+elif os.environ.get('ACME_AGENT_HA'):
+    # 1.0.222: in Home Assistant's app (docs/agent-homeassistant.md) - acme_agent_ha.py beside
+    def _ha_hook(g):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('acme_agent_ha', os.path.join(
+            os.path.dirname(os.path.realpath(__file__)), 'acme_agent_ha.py'))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        sys.modules.setdefault('acme_agent_ha', m)
+        m.install(g)
+    _ha_hook(globals())
 
 
 if __name__ == '__main__':

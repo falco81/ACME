@@ -47,6 +47,8 @@ from acmelib.plugins.base import PluginError
 KINDS_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
                'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb', 'pihole', 'freeradius',
                'files')
+# 1.0.222: the app acme agent in Home Assistant
+KINDS_HA = ('homeassistant', 'nginxproxy', 'files')
 KINDS_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
                  'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp', 'ndes')
 KIND_TITLES = {
@@ -55,6 +57,7 @@ KIND_TITLES = {
     'pbs': 'Proxmox Backup Server', 'openldap': 'OpenLDAP', 'grafana': 'Grafana',
     'cockpit': 'Cockpit', 'webmin': 'Webmin', 'vsftpd': 'vsftpd', 'pureftpd': 'Pure-FTPd', 'pihole': 'Pi-hole (FTL)', 'freeradius': 'FreeRADIUS',
     'mariadb': 'MySQL / MariaDB',
+    'homeassistant': 'Home Assistant', 'nginxproxy': 'NGINX Home Assistant SSL proxy',
     'files': 'Certificate files', 'store': 'Machine store', 'iis': 'IIS sites',
     'rdp': 'Remote Desktop', 'sql': 'SQL Server', 'exchange': 'Exchange', 'adfs': 'AD FS',
     'wap': 'Web Application Proxy', 'winrm': 'WinRM HTTPS', 'ldaps': 'LDAPS', 'sstp': 'SSTP VPN',
@@ -67,6 +70,7 @@ FORMATS = ('cert-pem', 'fullchain-pem', 'chain-pem', 'key-pem', 'combined-pem', 
 ROLES = ('cert', 'key', 'chain', 'combined', 'keystore')
 # the test of what a service serves (the check modules, family 'check'): kind -> (check, port)
 WATCH = {'postfix': ('smtp', 25), 'exim': ('smtp', 25), 'mariadb': ('mysql', 3306),
+         'homeassistant': ('https', 443), 'nginxproxy': ('https', 443),
          'vsftpd': ('ftp', 21), 'pureftpd': ('ftp', 21), 'pihole': ('https', 443), 'ftp': ('ftp', 21), 'rdp': ('rdp', 3389), 'sql': ('mssql', 1433),
          # 1.0.175: each kind found its own test and port - Dovecot IMAP over TLS, OpenLDAP and
          # LDAPS their LDAP, the web consoles their own ports, Skype for Business SIP over TLS,
@@ -108,6 +112,8 @@ def _num(v, lo=0, hi=2 ** 40):
 
 
 def known_kinds(platform):
+    if platform == 'homeassistant':
+        return KINDS_HA
     return KINDS_WINDOWS if platform == 'windows' else KINDS_LINUX
 
 
@@ -163,7 +169,7 @@ def clean(d):
     a text that holds a private key is never kept (no agent of acme sends one)."""
     if not isinstance(d, dict):
         return {}
-    kinds = set(KINDS_LINUX) | set(KINDS_WINDOWS)
+    kinds = set(KINDS_LINUX) | set(KINDS_WINDOWS) | set(KINDS_HA)
     out = {'platform': 'windows' if d.get('platform') == 'windows' else 'linux',
            'kinds': [k for k in _words(d.get('kinds')) if k in kinds],
            'at': _num(d.get('at')), 'ms': _num(d.get('ms'), 0, 86400000),
@@ -177,7 +183,7 @@ def clean(d):
                'listen': _words(f.get('listen'), 20, 80), 'cert': _clean_cert(f.get('cert')),
                'port': int(_num(f.get('port'), 0, 65535) or 0), 'files': []}
         for k, n in (('reload', 600), ('test', 600), ('note', 400), ('section', 120),
-                     ('site', 256), ('state', 20), ('detail', 200), ('ccs_path', 260),
+                     ('site', 256), ('state', 20), ('detail', 200), ('ccs_path', 260), ('ha_mode', 10),
                      ('dir', 1024)):
             if f.get(k):
                 one[k] = _txt(f[k], n)
@@ -235,9 +241,13 @@ def clean(d):
         if isinstance(s, dict):
             out['skipped'].append({'kind': _txt(s.get('kind'), 40), 'why': _txt(s.get('why'))})
     su = d.get('suite')
-    if isinstance(su, dict) and su.get('name') in ('iRedMail',):
+    if isinstance(su, dict) and su.get('name') in ('iRedMail', 'Home Assistant'):
         out['suite'] = {'name': su['name'], 'version': _txt(su.get('version'), 40),
                         'edition': _txt(su.get('edition'), 80)}
+    ha = d.get('ha')
+    if isinstance(ha, dict) and ha.get('mode') in ('http', 'native', 'nginx'):
+        out['ha'] = {'mode': ha['mode'], 'port': int(_num(ha.get('port'), 0, 65535) or 0),
+                     'closed_8123': bool(ha.get('closed_8123'))}
     raw = json.dumps(out)
     if 'PRIVATE KEY' in raw:
         raise PluginError('the agent\'s answer holds a private key - not taken', retry=False)

@@ -640,6 +640,19 @@ def shipped_codes():
             h.update(b'\0' * 32)
         if h.hexdigest() not in out:
             out.append(h.hexdigest())
+        # 1.0.222: an agent before it updated itself with the files it knew - Home Assistant's
+        # two (acme_agent_ha.py, its panel) not among them: the same program otherwise
+        h = hashlib.sha256()
+        for n in getattr(m, 'AGENT_FILES', ()):
+            try:
+                if n.startswith('acme_agent_ha'):
+                    raise OSError
+                with open(os.path.join(AGENT_DIR, n), 'rb') as f:
+                    h.update(hashlib.sha256(f.read()).digest())
+            except OSError:
+                h.update(b'\0' * 32)
+        if h.hexdigest() not in out:
+            out.append(h.hexdigest())
     except Exception:                                   # noqa: BLE001
         return out
     if code:
@@ -1313,7 +1326,9 @@ def enroll_take(store, body, ip=''):
         pend = st.get('pending') or {}
         osn = _txt(body.get('os'), 80)
         pend.update(enroll=eid, enroll_title=ec.get('title') or '', fqdn=fqdn, ip=_txt(ip, 45),
-                    os=osn, platform='windows' if windows else 'linux')
+                    os=osn, platform='windows' if windows else (
+                        'homeassistant' if str(body.get('platform') or '') == 'homeassistant'
+                        else 'linux'))
         st['pending'] = pend
         st['enroll'] = {'e': eid, 'title': ec.get('title') or '', 'fqdn': fqdn, 'key_fp': fp,
                         'platform': pend['platform'], 'at': st['enroll'].get('at', now)

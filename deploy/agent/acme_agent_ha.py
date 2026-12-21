@@ -1,0 +1,1256 @@
+"""acme_agent_ha.py - acme-agent as a Home Assistant app (add-on) (1.0.222, docs/agent-homeassistant.md).
+
+The same agent as on any Linux server - the same two sides, the same policy, the same jobs signed
+by acme - in the container Home Assistant's Supervisor runs it in. What is different here:
+
+  * "units" are Home Assistant's own: `core` (Home Assistant itself) and `addon:SLUG` (an app,
+    e.g. addon:core_nginx_proxy) - restarted through the Supervisor's API, never systemctl:
+        acme-agent allow unit core restart
+        acme-agent allow unit addon:core_nginx_proxy restart
+    A restart of Home Assistant is done only when its configuration passes its own check.
+  * the discovery knows Home Assistant (configuration.yaml's http: ssl_certificate/ssl_key,
+    its port) and the NGINX Home Assistant SSL proxy app (its certfile/keyfile, its ports);
+  * the panel in Home Assistant's sidebar (ingress, administrators only): the join, what the
+    agent is, its policy written and checked there, and HTTPS for Home Assistant switched on -
+    port 443, port 80 sent on to https, port 8123 closed - checked, and put back by itself when
+    Home Assistant does not answer on https afterwards;
+  * `acme-agent ha run` - the app's one process: both sides of the agent, the panel and the
+    redirect of port 80 kept running (each started again when it ends; both sides started again
+    after an update or a join, as systemd does on other servers). The network side runs as the
+    account acme-agent without the Supervisor's token; only root's side holds it.
+
+Loaded by acme_agent.py when ACME_AGENT_HA is set (the app's image sets it); never on other
+servers. Python 3 standard library only.
+"""
+import json
+import os
+import re
+import secrets
+import signal
+import socket
+import ssl
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+A = None                    # acme_agent.py's globals (install)
+Refused = Exception
+
+SUPERVISOR = os.environ.get('ACME_HA_SUPERVISOR') or 'http://supervisor'
+HA_CONFIG = os.environ.get('ACME_HA_CONFIG') or ''
+HA_SSL = os.environ.get('ACME_HA_SSL') or '/ssl'
+HA_DATA = os.environ.get('ACME_HA_DATA') or '/data'
+PANEL_PORT = int(os.environ.get('ACME_HA_PANEL_PORT') or 8099)
+PANEL_FROM = tuple(x for x in (os.environ.get('ACME_HA_PANEL_FROM') or '172.30.32.2').split(',')
+                   if x)
+REDIRECT_PORT = int(os.environ.get('ACME_HA_REDIRECT_PORT') or 80)
+HTTPS_PORT = int(os.environ.get('ACME_HA_HTTPS_PORT') or 443)
+NGINX = 'core_nginx_proxy'
+# Home Assistant's own network inside the host: the Supervisor's apps (the NGINX proxy) come from
+# 172.30.33.0/24; Home Assistant is 172.30.32.1 there - bound to it alone, port 8123 is no longer
+# reachable from the network, only from the apps (the proxy)
+APPS_NET = '172.30.33.0/24'
+HA_INSIDE = '172.30.32.1'
+SLUG_RE = re.compile(r'[a-z0-9_]{1,64}\Z')
+HA_VERBS = ('restart', 'reload')
+CORE_WAIT_S = int(os.environ.get('ACME_HA_CORE_WAIT') or 300)
+MANAGED = ('server_port', 'ssl_certificate', 'ssl_key', 'server_host', 'use_x_forwarded_for',
+           'trusted_proxies')
+MARK = '# acme-agent'
+DISCOVER_HA = ('homeassistant', 'nginxproxy', 'files')
+SPEC_HA = {
+    'homeassistant': ('Home Assistant', 'homeassistant', (), '', 'ha core restart', 8123),
+    'nginxproxy': ('NGINX Home Assistant SSL proxy', 'ha-nginx', (), '',
+                   'ha apps restart ' + NGINX, 443),
+}
+RECOMMENDED = [
+    '# Home Assistant: the certificate and its key in /ssl, then Home Assistant (or the NGINX',
+    '# proxy app) restarted; a discovery of what serves https here; tests of it from here',
+    'allow file /ssl owner=root:root mode=0600',
+    'allow unit core restart',
+    'allow unit addon:%s restart' % NGINX,
+    'allow discover',
+    'allow probe local',
+    'allow self-update',
+]
+ORIG = {}
+
+
+def config_dir():
+    if HA_CONFIG:
+        return HA_CONFIG
+    for d in ('/homeassistant', '/config'):
+        if os.path.isfile(os.path.join(d, 'configuration.yaml')):
+            return d
+    return '/homeassistant'
+
+
+def state_file():
+    return os.path.join(HA_DATA, 'ha-https.json')
+
+
+def _jload(path, default):
+    try:
+        with open(path) as f:
+            v = json.load(f)
+        return v if isinstance(v, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def _jsave(path, value):
+    tmp = path + '.new'
+    with open(tmp, 'w') as f:
+        json.dump(value, f, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+# ---- the Supervisor ----------------------------------------------------------------------------
+class SupervisorError(Exception):
+    pass
+
+
+def sv(method, path, body=None, timeout=30):
+    """One call of the Supervisor's API -> its `data` (or SupervisorError with what it said)."""
+    token = os.environ.get('SUPERVISOR_TOKEN') or ''
+    if not token:
+        raise SupervisorError('there is no Supervisor token here (the app runs without '
+                              'hassio_api, or this is not the app\'s root side)')
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(SUPERVISOR.rstrip('/') + path, data=data, method=method,
+                                 headers={'Authorization': 'Bearer ' + token,
+                                          'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read(4 * 1024 * 1024)
+    except urllib.error.HTTPError as e:
+        raw = e.read(64 * 1024)
+        try:
+            msg = json.loads(raw.decode('utf-8', 'replace')).get('message') or ''
+        except (ValueError, AttributeError):
+            msg = raw.decode('utf-8', 'replace')[:200]
+        raise SupervisorError('the Supervisor said %s to %s %s%s' % (
+            e.code, method, path, (': ' + msg) if msg else ''))
+    except (OSError, ValueError) as e:
+        raise SupervisorError('the Supervisor could not be reached (%s %s): %s' % (
+            method, path, e))
+    if path.startswith('/core/api'):
+        return raw.decode('utf-8', 'replace')
+    try:
+        got = json.loads(raw.decode('utf-8', 'replace') or '{}')
+    except ValueError:
+        raise SupervisorError('the Supervisor answered %s %s with what is not JSON' % (
+            method, path))
+    if isinstance(got, dict) and got.get('result') == 'error':
+        raise SupervisorError('the Supervisor refused %s %s: %s' % (
+            method, path, got.get('message') or '?'))
+    return got.get('data', got) if isinstance(got, dict) else got
+
+
+def sv_try(method, path, body=None, timeout=30, default=None):
+    try:
+        return sv(method, path, body, timeout)
+    except SupervisorError:
+        return default
+
+
+def core_up(wait=CORE_WAIT_S):
+    """Home Assistant answers its API (through the Supervisor) within `wait` seconds."""
+    end = time.time() + wait
+    while True:
+        try:
+            sv('GET', '/core/api/', timeout=10)
+            return True
+        except SupervisorError:
+            if time.time() >= end:
+                return False
+        time.sleep(3)
+
+
+def core_check():
+    """(ok, words): Home Assistant's own check of its configuration."""
+    try:
+        got = sv('POST', '/core/check', timeout=300)
+    except SupervisorError as e:
+        return False, str(e)
+    if isinstance(got, dict) and got.get('result') == 'error':
+        return False, str(got.get('message') or 'it does not pass')
+    return True, 'it passes'
+
+
+def addon_info(slug):
+    return sv_try('GET', '/addons/%s/info' % slug) or {}
+
+
+# ---- the units: core and addon:SLUG -------------------------------------------------------------
+def norm_unit(name):
+    n = str(name or '').strip()
+    low = n.lower()
+    if low in ('core', 'homeassistant', 'home-assistant', 'home_assistant', 'ha'):
+        return 'core'
+    for p in ('addon:', 'app:', 'addons:', 'apps:'):
+        if low.startswith(p):
+            slug = low[len(p):]
+            if SLUG_RE.match(slug):
+                return 'addon:' + slug
+    raise Refused('%r is no unit of Home Assistant: core, or addon:SLUG (an app, e.g. '
+                  'addon:%s)' % (n[:80], NGINX))
+
+
+def unit_restart(unit, verb):
+    """(exit code, words) - Home Assistant (checked first) or an app restarted, then its state."""
+    if unit == 'core':
+        ok, words = core_check()
+        if not ok:
+            return 1, 'Home Assistant\'s configuration does not pass its check - not restarted: ' \
+                      '%s' % words
+        try:
+            sv('POST', '/core/restart', timeout=CORE_WAIT_S)
+        except SupervisorError as e:
+            return 1, str(e)
+        if not core_up():
+            return 1, 'Home Assistant did not answer within %d s of its restart' % CORE_WAIT_S
+        return 0, ('is running (restarted%s)' % ('' if verb == 'restart' else
+                                                  ' - it has no reload'))
+    slug = unit.split(':', 1)[1]
+    try:
+        sv('POST', '/addons/%s/restart' % slug, timeout=180)
+    except SupervisorError as e:
+        return 1, str(e)
+    st = ''
+    for _i in range(20):
+        st = str((addon_info(slug) or {}).get('state') or '')
+        if st == 'started':
+            break
+        time.sleep(1)
+    if st != 'started':
+        return 1, 'the app %s is %s after its restart' % (slug, st or 'in no state it says')
+    return 0, 'is started'
+
+
+def deploy_unit_verb(self, op):
+    return unit_restart(op['unit'], op['verb'])
+
+
+def op_words(op):
+    if 'unit' in op and 'any' not in op:
+        u = op['unit']
+        return 'ha core %s' % op['verb'] if u == 'core' else \
+            'ha apps %s %s' % (op['verb'], u.split(':', 1)[-1])
+    return ORIG['op_words'](op)
+
+
+def ha_op(op):
+    """A command line `ha core restart|reload` or `ha apps|addons restart|reload SLUG` (as acme
+    sends what a deployment says) as the unit it means - anything else as it is."""
+    argv = op.get('argv') if isinstance(op, dict) else None
+    if not isinstance(argv, list) or not argv or argv[0] not in ('ha', '/usr/bin/ha'):
+        return op
+    rest = [str(x) for x in argv[1:]]
+    if len(rest) == 2 and rest[0] in ('core', 'homeassistant') and rest[1] in HA_VERBS:
+        return {'unit': 'core', 'verb': rest[1]}
+    if len(rest) == 3 and rest[0] in ('apps', 'addons', 'app', 'addon') and \
+            rest[1] in HA_VERBS and SLUG_RE.match(rest[2].lower()):
+        return {'unit': 'addon:' + rest[2].lower(), 'verb': rest[1]}
+    return op
+
+
+def cmd_check(pol, op, needs):
+    return ORIG['cmd_check'](pol, ha_op(op), needs)
+
+
+# ---- both sides started again by the app's one process --------------------------------------------
+def _runner_pid():
+    try:
+        with open(os.path.join(A.RUN, 'runner.pid')) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return 0
+
+
+def restart_later(delay=2.0):
+    pid = _runner_pid()
+    if not pid:
+        return False
+
+    def go():
+        time.sleep(delay)
+        try:
+            os.kill(pid, signal.SIGUSR1)
+        except OSError:
+            pass
+    threading.Thread(target=go, daemon=True).start()
+    return True
+
+
+def restart_services():
+    pid = _runner_pid()
+    if pid:
+        try:
+            os.kill(pid, signal.SIGUSR1)
+        except OSError:
+            pass
+
+
+# ---- what it tells about its server ---------------------------------------------------------------
+_FACTS = {}
+
+
+def ha_facts():
+    """Home Assistant's versions (cached a minute)."""
+    if _FACTS.get('at', 0) > time.time() - 60:
+        return dict(_FACTS.get('v') or {})
+    info = sv_try('GET', '/info', timeout=5) or {}
+    core = sv_try('GET', '/core/info', timeout=5) or {}
+    osi = sv_try('GET', '/os/info', timeout=5) or {}
+    v = {k: str(x)[:40] for k, x in (('core', core.get('version') or info.get('homeassistant')),
+                                     ('supervisor', info.get('supervisor')),
+                                     ('os', osi.get('version') or info.get('hassos')),
+                                     ('machine', info.get('machine')),
+                                     ('port', core.get('port')), ('ssl', core.get('ssl')))
+         if x not in (None, '')}
+    _FACTS.update(at=time.time(), v=v)
+    return dict(v)
+
+
+def os_name():
+    f = ha_facts()
+    if f.get('os'):
+        words = 'Home Assistant OS %s' % f['os']
+    elif f.get('supervisor'):
+        words = 'Home Assistant (Supervised)'
+    else:
+        words = 'Home Assistant'
+    if f.get('core'):
+        words += ' (Core %s)' % f['core']
+    return words[:80]
+
+
+def system_facts(fresh=False):
+    out = ORIG['system_info'](fresh)
+    try:
+        out = dict(out)
+        f = ha_facts()
+        out['platform'] = 'homeassistant'
+        out['os'] = os_name()
+        if f.get('core'):
+            out['ha_core'] = f['core']
+        if f.get('supervisor'):
+            out['ha_supervisor'] = f['supervisor']
+    except Exception:                                   # noqa: BLE001
+        pass
+    return out
+
+
+# ---- configuration.yaml: its http: block ------------------------------------------------------------
+def _indent(line):
+    return len(line) - len(line.lstrip(' '))
+
+
+def http_where(cfg):
+    """Where Home Assistant's http: settings are -> (file, text, start, end, indent) with the
+    block's lines [start, end) of that file's lines (top: the whole file, indent 0), or
+    (file, text, None, None, None) when there is none yet; Refused for a shape not edited here."""
+    path = os.path.join(cfg, 'configuration.yaml')
+    try:
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+    except OSError as e:
+        raise Refused('Home Assistant\'s configuration.yaml could not be read: %s' % e)
+    lines = text.split('\n')
+    for i, line in enumerate(lines):
+        m = re.match(r'http\s*:\s*(.*?)\s*$', line)
+        if not m or line[:1] in (' ', '\t'):
+            continue
+        rest = re.sub(r'\s+#.*$', '', m.group(1))
+        if rest.startswith('#'):
+            rest = ''
+        if not rest:
+            end = i + 1
+            ind = None
+            while end < len(lines):
+                ln = lines[end]
+                if ln.strip() and not ln.lstrip().startswith('#') and _indent(ln) == 0:
+                    break
+                if ln.strip() and not ln.lstrip().startswith('#') and ind is None:
+                    ind = _indent(ln)
+                end += 1
+            while end > i + 1 and not lines[end - 1].strip():
+                end -= 1
+            return path, text, i + 1, end, ind or 2
+        inc = re.match(r'!include\s+(\S+)$', rest)
+        if inc:
+            sub = os.path.normpath(os.path.join(cfg, inc.group(1)))
+            if not sub.startswith(os.path.normpath(cfg) + os.sep):
+                raise Refused('http: is included from outside the configuration folder')
+            try:
+                with open(sub, encoding='utf-8') as f:
+                    t2 = f.read()
+            except OSError as e:
+                raise Refused('http: comes from %s, which could not be read: %s' % (
+                    inc.group(1), e))
+            n2 = t2.rstrip('\n').split('\n') if t2.strip() else []
+            return sub, t2, 0, len(n2), 0
+        raise Refused('http: in configuration.yaml is written as "%s" - only a block of its own '
+                      'lines (or !include FILE) is changed here; put it so and switch again'
+                      % rest[:60])
+    return path, text, None, None, None
+
+
+def http_values(cfg):
+    """{key: value} of the http: block, for what is read here (strings; lists as lists)."""
+    try:
+        path, text, start, end, ind = http_where(cfg)
+    except Exception:                                   # noqa: BLE001
+        return {}
+    if start is None:
+        return {}
+    lines = text.split('\n')[start:end]
+    out, key = {}, None
+    for ln in lines:
+        s = ln.split(' #', 1)[0].rstrip()
+        if not s.strip() or s.strip().startswith('#'):
+            continue
+        m = re.match(r'(\s*)([A-Za-z_]+)\s*:\s*(.*)$', s)
+        if m and _indent(s) == ind:
+            key = m.group(2)
+            v = m.group(3).strip().strip('"\'')
+            out[key] = v if v else []
+            continue
+        m = re.match(r'\s*-\s*(.+)$', s)
+        if m and key and isinstance(out.get(key), list):
+            out[key].append(m.group(1).strip().strip('"\''))
+    return out
+
+
+def http_edit(cfg, values):
+    """The http: block's keys of MANAGED taken out and `values` (key -> str or list) put in
+    -> {'file', 'before' (its text), 'removed' (the lines taken out), 'after'} - not written."""
+    path, text, start, end, ind = http_where(cfg)
+    lines = text.split('\n')
+    if start is None:
+        block_lines, ind = [], 2
+        head = lines[:]
+        while head and not head[-1].strip():
+            head.pop()
+        tail = []
+        prefix = head + ['', 'http:']
+    else:
+        block_lines = lines[start:end]
+        prefix, tail = lines[:start], lines[end:]
+    kept, removed, skip_at = [], [], None
+    for ln in block_lines:
+        s = ln.strip()
+        if skip_at is not None:
+            if s and (_indent(ln) > skip_at or (_indent(ln) == skip_at and s.startswith('- '))):
+                removed.append(ln)
+                continue
+            if not s:
+                continue
+            skip_at = None
+        m = re.match(r'\s*([A-Za-z_]+)\s*:', ln)
+        if m and _indent(ln) == ind and m.group(1) in MANAGED:
+            removed.append(ln)
+            skip_at = ind
+            continue
+        if s == MARK.strip() or s.startswith(MARK + ':'):
+            continue
+        kept.append(ln)
+    while kept and not kept[-1].strip():
+        kept.pop()
+    pad = ' ' * ind
+    add = []
+    if values:
+        add.append(pad + MARK + ': ' + time.strftime('%Y-%m-%d %H:%M'))
+    for k in MANAGED:
+        if k not in values:
+            continue
+        v = values[k]
+        if isinstance(v, list):
+            add.append('%s%s:' % (pad, k))
+            add += ['%s  - %s' % (pad, x) for x in v]
+        elif isinstance(v, bool):
+            add.append('%s%s: %s' % (pad, k, 'true' if v else 'false'))
+        else:
+            add.append('%s%s: %s' % (pad, k, v))
+    block = kept + add
+    if start is None and not block:
+        new = text
+    elif start is None:
+        new = '\n'.join(prefix + block) + '\n'
+    elif start == 0 and ind == 0:
+        new = '\n'.join(block) + ('\n' if block else '')
+        new += '\n'.join(tail).lstrip('\n') if any(x.strip() for x in tail) else ''
+    else:
+        if not block:                                   # an empty http: block would be null
+            block = [pad + '# acme-agent: nothing of its own here']
+            # http: with no keys left is valid YAML (null) - Home Assistant takes it as defaults
+        new = '\n'.join(prefix + block + ([''] if tail and tail[0].strip() else []) + tail)
+    return {'file': path, 'before': text, 'removed': removed, 'after': new}
+
+
+def removed_values(removed):
+    """The http: lines taken out, read back to {key: value} (to put back as they were)."""
+    out, key = {}, None
+    for ln in removed or []:
+        s = ln.split(' #', 1)[0].rstrip()
+        m = re.match(r'\s*([A-Za-z_]+)\s*:\s*(.*)$', s)
+        if m and not s.strip().startswith('- '):
+            key = m.group(1)
+            v = m.group(2).strip()
+            if v.lower() in ('true', 'false'):
+                out[key] = v.lower() == 'true'
+            else:
+                out[key] = v if v else []
+            continue
+        m = re.match(r'\s*-\s*(.+)$', s)
+        if m and key and isinstance(out.get(key), list):
+            out[key].append(m.group(1).strip())
+    return out
+
+
+def write_text(path, text):
+    tmp = '%s.acme-%s' % (path, secrets.token_hex(4))
+    st = None
+    try:
+        st = os.stat(path)
+    except OSError:
+        pass
+    with open(tmp, 'w', encoding='utf-8') as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    if st:
+        try:
+            os.chown(tmp, st.st_uid, st.st_gid)
+            os.chmod(tmp, st.st_mode & 0o7777)
+        except OSError:
+            pass
+    os.replace(tmp, path)
+
+
+def backup(path, text):
+    d = os.path.join(HA_DATA, 'backup')
+    os.makedirs(d, exist_ok=True)
+    fn = os.path.join(d, '%s.%s' % (os.path.basename(path), time.strftime('%Y%m%d-%H%M%S')))
+    with open(fn, 'w', encoding='utf-8') as f:
+        f.write(text)
+    old = sorted(x for x in os.listdir(d) if x.startswith(os.path.basename(path) + '.'))
+    for x in old[:-20]:
+        try:
+            os.unlink(os.path.join(d, x))
+        except OSError:
+            pass
+    return fn
+
+
+# ---- HTTPS for Home Assistant -------------------------------------------------------------------
+def cert_files(cert, key):
+    """(facts, problem) of the certificate and key the switch would use."""
+    cp = os.path.join(HA_SSL, cert) if not cert.startswith('/') else cert
+    kp = os.path.join(HA_SSL, key) if not key.startswith('/') else key
+    for p, what in ((cp, 'the certificate'), (kp, 'its key')):
+        if not os.path.isfile(p):
+            return None, '%s is not in %s yet (%s) - let acme deploy it there first' % (
+                what, HA_SSL, p)
+    try:
+        with open(cp) as f:
+            pem = f.read()
+        facts = A.cert_facts(pem)
+    except Exception as e:                              # noqa: BLE001
+        return None, 'the certificate %s could not be read: %s' % (cp, e)
+    try:
+        pub_c = A._openssl(['x509', '-noout', '-pubkey'], pem)
+        with open(kp) as f:
+            pub_k = A._openssl(['pkey', '-pubout'], f.read())
+        if pub_c.strip() != pub_k.strip():
+            return None, 'the key %s is not the key of the certificate %s' % (kp, cp)
+    except Exception as e:                              # noqa: BLE001
+        return None, 'the key %s could not be read: %s' % (kp, e)
+    facts = dict(facts, cert_path=cp, key_path=kp)
+    return facts, ''
+
+
+def https_state():
+    """What HTTPS of Home Assistant is now -> {mode, port, ssl, nginx, ...}."""
+    cfg = config_dir()
+    vals = http_values(cfg)
+    st = _jload(state_file(), {})
+    ngx = addon_info(NGINX) if os.environ.get('SUPERVISOR_TOKEN') else {}
+    port = int(vals.get('server_port') or 8123) if str(vals.get('server_port') or '8123').isdigit() \
+        else 8123
+    mode = 'http'
+    if vals.get('ssl_certificate'):
+        mode = 'native'
+    elif ngx.get('state') == 'started' and vals.get('use_x_forwarded_for') in ('true', True):
+        mode = 'nginx'
+    host = vals.get('server_host')
+    closed = (port != 8123) or (host and (host == HA_INSIDE or host == [HA_INSIDE]))
+    out = {'mode': mode, 'port': port, 'closed_8123': bool(closed),
+           'ssl_certificate': vals.get('ssl_certificate') or '',
+           'nginx': {'installed': bool(ngx), 'state': ngx.get('state') or '',
+                     'options': {k: (ngx.get('options') or {}).get(k) for k in
+                                 ('domain', 'certfile', 'keyfile')} if ngx else {}},
+           'switched': st.get('switched') or None, 'job': st.get('job') or None,
+           'config': os.path.join(cfg, 'configuration.yaml')}
+    return out
+
+
+_JOB = {'lock': threading.Lock(), 'run': None}
+
+
+def _job_save(job):
+    st = _jload(state_file(), {})
+    st['job'] = job
+    _jsave(state_file(), st)
+
+
+def https_switch(mode, domain='', cert='fullchain.pem', key='privkey.pem', close=True,
+                 wait=CORE_WAIT_S, sync=False):
+    """Home Assistant on https: mode 'nginx' (the NGINX proxy app on 443 and 80, Home Assistant
+    behind it - only the app restarted when the certificate is renewed), 'native' (Home
+    Assistant itself on 443, port 80 sent on by this app) or 'http' (back to 8123). Runs in a
+    thread; its steps in the state file (job). Refused at once when it cannot begin."""
+    if mode not in ('nginx', 'native', 'http'):
+        raise Refused('the mode is nginx, native or http')
+    if not os.environ.get('SUPERVISOR_TOKEN'):
+        raise Refused('the Supervisor is not reachable from here')
+    facts = None
+    if mode != 'http':
+        facts, problem = cert_files(cert, key)
+        if problem:
+            raise Refused(problem)
+        names = list(facts.get('sans') or [])
+        domain = (domain or (names[0] if names else '')).strip().lower()
+        if not domain or not A.DNS_RE.match(domain) or domain.startswith('*'):
+            raise Refused('a name of Home Assistant (its domain) - one of the certificate\'s')
+    http_where(config_dir())                            # its shape checked before it begins
+    if not _JOB['lock'].acquire(False):
+        raise Refused('a switch runs already - wait for it to end')
+    job = {'id': secrets.token_hex(6), 'mode': mode, 'domain': domain, 'at': time.time(),
+           'state': 'running', 'steps': []}
+    _job_save(job)
+
+    def go():
+        try:
+            _switch(job, mode, domain, facts, close, wait)
+        except Exception as e:                          # noqa: BLE001
+            _step(job, 'it stopped: %s' % e, 'bad')
+            job['state'] = 'failed'
+        finally:
+            job['ended'] = time.time()
+            _job_save(job)
+            _JOB['lock'].release()
+    if sync:
+        go()
+    else:
+        threading.Thread(target=go, daemon=True).start()
+    return job
+
+
+def _step(job, words, level='info'):
+    job['steps'].append({'at': round(time.time(), 1), 'level': level, 'words': str(words)[:400]})
+    _job_save(job)
+    try:
+        A.audit(op='ha-https', ok=level != 'bad', said=str(words)[:300])
+    except Exception:                                   # noqa: BLE001
+        pass
+
+
+def _switch(job, mode, domain, facts, close, wait):
+    cfg = config_dir()
+    st = _jload(state_file(), {})
+    before_vals = (st.get('switched') or {}).get('before')
+    # the http: settings as they were before acme-agent's first switch: kept to go back to
+    if before_vals is None:
+        probe = http_edit(cfg, {})
+        before_vals = removed_values(probe['removed'])
+    was = st.get('switched') or {}
+    if mode == 'http':
+        values = dict(before_vals)                      # the http: settings as they were
+    elif mode == 'native':
+        values = {'server_port': str(HTTPS_PORT), 'ssl_certificate': facts['cert_path'],
+                  'ssl_key': facts['key_path']}
+    else:
+        values = {'use_x_forwarded_for': True, 'trusted_proxies': [APPS_NET]}
+        if close:
+            values['server_host'] = [HA_INSIDE]
+    if mode == 'nginx':
+        _nginx_up(job, domain, facts)
+    edit = http_edit(cfg, values)
+    if edit['after'] != edit['before']:
+        kept = backup(edit['file'], edit['before'])
+        write_text(edit['file'], edit['after'])
+        _step(job, '%s changed (the one before kept as %s)' % (edit['file'], kept), 'ok')
+    ok, words = core_check()
+    if not ok:
+        write_text(edit['file'], edit['before'])
+        _step(job, 'Home Assistant\'s check refused the change - put back: %s' % words, 'bad')
+        job['state'] = 'failed'
+        return
+    _step(job, 'Home Assistant\'s check: %s' % words, 'ok')
+    # the Supervisor told where Home Assistant answers (its watchdog, its API proxy)
+    core_opts = {'port': HTTPS_PORT, 'ssl': True} if mode == 'native' else \
+        {'port': 8123, 'ssl': False}
+    sv_try('POST', '/core/options', core_opts)
+    st = _jload(state_file(), {})
+    st['redirect'] = mode == 'native'
+    _jsave(state_file(), st)
+    _kick_redirect()
+    _step(job, 'Home Assistant restarts (it takes a minute or two)')
+    try:
+        sv('POST', '/core/restart', timeout=wait)
+    except SupervisorError as e:
+        _step(job, str(e), 'warn')
+    if not core_up(wait) or not _answers(mode, domain):
+        _step(job, 'Home Assistant does not answer as it should - everything put back', 'bad')
+        write_text(edit['file'], edit['before'])
+        sv_try('POST', '/core/options', {'port': int(was.get('port') or 8123),
+                                         'ssl': was.get('mode') == 'native'})
+        st = _jload(state_file(), {})
+        st['redirect'] = was.get('mode') == 'native'
+        _jsave(state_file(), st)
+        _kick_redirect()
+        sv_try('POST', '/core/restart', timeout=wait)
+        core_up(wait)
+        job['state'] = 'rolled-back'
+        return
+    st = _jload(state_file(), {})
+    st['switched'] = {'mode': mode, 'domain': domain, 'at': time.time(),
+                      'port': HTTPS_PORT if mode == 'native' else 8123, 'before': before_vals,
+                      'closed': bool(close) or mode == 'native'}
+    if mode == 'http':
+        st['switched'] = {'mode': 'http', 'at': time.time(), 'before': before_vals}
+    _jsave(state_file(), st)
+    if mode != 'nginx' and (addon_info(NGINX) or {}).get('state') == 'started' and \
+            (st.get('nginx_ours') or mode == 'http'):
+        sv_try('POST', '/addons/%s/stop' % NGINX, timeout=60)
+        _step(job, 'the NGINX proxy app stopped (not needed now)', 'ok')
+    words = {'nginx': 'https://%s (port 443) through the NGINX proxy app; port 80 sends on to it'
+                      % domain + ('; port 8123 is closed to the network' if close else ''),
+             'native': 'https://%s - Home Assistant itself on port 443; port 80 sends on to it; '
+                       'port 8123 is closed' % domain,
+             'http': 'Home Assistant is back on http, port 8123'}[mode]
+    _step(job, words, 'ok')
+    job['state'] = 'done'
+
+
+def _nginx_up(job, domain, facts):
+    info = addon_info(NGINX)
+    if not info:
+        _step(job, 'the NGINX Home Assistant SSL proxy app is installed (from the official '
+                   'store)')
+        sv('POST', '/store/addons/%s/install' % NGINX, timeout=900)
+        info = addon_info(NGINX)
+        st = _jload(state_file(), {})
+        st['nginx_ours'] = True
+        _jsave(state_file(), st)
+    opts = dict(info.get('options') or {})
+    rel = lambda p: os.path.relpath(p, HA_SSL) if p.startswith(HA_SSL.rstrip('/') + '/') else p
+    opts.update(domain=domain, certfile=rel(facts['cert_path']), keyfile=rel(facts['key_path']))
+    opts.setdefault('hsts', 'max-age=31536000; includeSubDomains')
+    opts.setdefault('cloudflare', False)
+    opts.setdefault('customize', {'active': False, 'default': 'nginx_proxy_default*.conf',
+                                  'servers': 'nginx_proxy/*.conf'})
+    sv('POST', '/addons/%s/options' % NGINX, {'options': opts, 'boot': 'auto',
+                                              'network': {'443/tcp': HTTPS_PORT,
+                                                          '80/tcp': REDIRECT_PORT}})
+    _step(job, 'the NGINX proxy app: %s, certificate %s, ports 443 and 80' % (
+        domain, opts['certfile']), 'ok')
+    if info.get('state') == 'started':
+        sv('POST', '/addons/%s/restart' % NGINX, timeout=180)
+    else:
+        sv('POST', '/addons/%s/start' % NGINX, timeout=180)
+    _step(job, 'the NGINX proxy app started', 'ok')
+
+
+def _answers(mode, domain):
+    """Home Assistant answers as the mode says: https on 443 (with the certificate's name)."""
+    if mode == 'http':
+        return True
+    end = time.time() + int(os.environ.get('ACME_HA_ANSWER_WAIT') or 90)
+    while time.time() < end:
+        try:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            with socket.create_connection((os.environ.get('ACME_HA_HOST') or '127.0.0.1',
+                                           HTTPS_PORT), timeout=10) as s:
+                with ctx.wrap_socket(s, server_hostname=domain) as t:
+                    t.sendall(('GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n'
+                               % domain).encode())
+                    first = t.recv(64).decode('latin-1', 'replace')
+                    if first.startswith('HTTP/1.'):
+                        return True
+        except OSError:
+            pass
+        time.sleep(3)
+    return False
+
+
+def _kick_redirect():
+    """The redirect process started again by the runner (it reads the state as root, binds
+    port 80 and gives root up - it cannot bind again later)."""
+    try:
+        with open(os.path.join(A.RUN, 'redirect.pid')) as f:
+            os.kill(int(f.read().strip()), signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+
+
+# ---- port 80 sent on to https (native mode) -------------------------------------------------------
+def redirect_main():
+    st = _jload(state_file(), {})
+    if not st.get('redirect'):
+        while True:                                     # nothing to do until the state says so
+            time.sleep(30)
+            if _jload(state_file(), {}).get('redirect'):
+                return 0                                # started again, now binding port 80
+    import http.server
+    port = HTTPS_PORT
+
+    class H(http.server.BaseHTTPRequestHandler):
+        server_version = 'acme-agent'
+        sys_version = ''
+
+        def do_GET(self):
+            host = (self.headers.get('Host') or '').split(':')[0].strip() or \
+                str((_jload(state_file(), {}).get('switched') or {}).get('domain') or '')
+            if not re.match(r'[A-Za-z0-9.-]{1,253}\Z', host):
+                self.send_error(400)
+                return
+            path = self.path if self.path.startswith('/') else '/'
+            loc = 'https://%s%s%s' % (host, '' if port == 443 else ':%d' % port, path)
+            self.send_response(301)
+            self.send_header('Location', loc)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+        do_HEAD = do_GET
+
+        def log_message(self, *a):
+            pass
+
+    class S(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+        allow_reuse_address = True
+    srv = S(('0.0.0.0', REDIRECT_PORT), H)
+    _drop_root()
+    srv.serve_forever()
+    return 0
+
+
+def _drop_root():
+    if os.geteuid() != 0:
+        return
+    import pwd
+    pw = pwd.getpwnam('nobody')
+    os.setgroups([])
+    os.setgid(pw.pw_gid)
+    os.setuid(pw.pw_uid)
+
+
+# ---- the discovery ----------------------------------------------------------------------------------
+def discover_kinds():
+    return DISCOVER_HA
+
+
+def discover_ha(pol, kinds):
+    D = A._Disc(pol)
+    for k in kinds:
+        if D.late():
+            D.skipped.append({'kind': k, 'why': 'the discovery took too long'})
+            continue
+        try:
+            {'homeassistant': _d_homeassistant, 'nginxproxy': _d_nginxproxy,
+             'files': A.DISCOVER_LINUX_FN['files']}[k](D)
+        except Exception as e:                          # noqa: BLE001
+            D.skipped.append({'kind': k, 'why': 'it could not be read: %s' % A._dtext(e, 200)})
+    certs = sorted(D.certs.values(), key=lambda c: (c.get('not_after') or 0))
+    out = {'found': D.found, 'certs': certs, 'skipped': D.skipped,
+           'suite': {'name': 'Home Assistant', 'version': ha_facts().get('core') or ''}}
+    try:
+        out['ha'] = {k: v for k, v in https_state().items() if k in ('mode', 'port', 'closed_8123')}
+    except Exception:                                   # noqa: BLE001
+        pass
+    return out
+
+
+def _d_homeassistant(D):
+    cfg = config_dir()
+    path = os.path.join(cfg, 'configuration.yaml')
+    if not os.path.isfile(path):
+        return
+    v = http_values(cfg)
+    port = int(v['server_port']) if str(v.get('server_port') or '').isdigit() else 8123
+    files = []
+    if v.get('ssl_certificate'):
+        files.append(('cert', v['ssl_certificate'], 'pem'))
+    if v.get('ssl_key'):
+        files.append(('key', v['ssl_key'], 'key-pem'))
+    names = []
+    if not files:
+        # Home Assistant on http: where acme puts its certificate - and the switch to https
+        files = [('cert', os.path.join(HA_SSL, 'fullchain.pem'), 'fullchain-pem'),
+                 ('key', os.path.join(HA_SSL, 'privkey.pem'), 'key-pem')]
+    D.add('homeassistant', path, names, files,
+          ['%d %s' % (port, 'https' if v.get('ssl_certificate') else 'http')],
+          {'unit': 'core', 'port': port, 'ha_mode': 'native' if v.get('ssl_certificate')
+           else 'http'})
+
+
+def _d_nginxproxy(D):
+    info = addon_info(NGINX)
+    if not info:
+        return
+    o = info.get('options') or {}
+    net = info.get('network') or {}
+    port = net.get('443/tcp') or 443
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        port = 443
+    files = [('cert', os.path.join(HA_SSL, o.get('certfile') or 'fullchain.pem'), 'fullchain-pem'),
+             ('key', os.path.join(HA_SSL, o.get('keyfile') or 'privkey.pem'), 'key-pem')]
+    listen = ['%d https' % port] + (['%s http (sent on to https)' % net['80/tcp']]
+                                    if net.get('80/tcp') else [])
+    D.add('nginxproxy', 'app %s' % NGINX, [o.get('domain')] if o.get('domain') else [], files,
+          listen, {'unit': 'addon:' + NGINX, 'port': port,
+                   'state': str(info.get('state') or '')})
+
+
+# ---- the panel (ingress) ----------------------------------------------------------------------------
+def panel_status():
+    s = A.status_facts()
+    pol_text = A._read(A.POLICY, '') or ''
+    out = {'agent': s, 'policy': pol_text, 'recommended': '\n'.join(RECOMMENDED),
+           'ha': ha_facts(), 'version': A.VERSION}
+    try:
+        out['https'] = https_state()
+    except Exception as e:                              # noqa: BLE001
+        out['https'] = {'error': str(e)}
+    for c, k in (('fullchain.pem', 'privkey.pem'),):
+        facts, problem = cert_files(c, k)
+        out['cert'] = {'cn': (facts or {}).get('subject', ''), 'sans': (facts or {}).get('sans')
+                       or [], 'not_after': (facts or {}).get('not_after'),
+                       'issuer': (facts or {}).get('issuer', ''), 'problem': problem}
+    return out
+
+
+def _policy_said(got):
+    return {'errors': got.get('errors') or [], 'warnings': got.get('warnings') or [],
+            'entries': len(A.policy_lines(got['pol'])) if got.get('pol') else 0}
+
+
+def policy_text_of(text):
+    """Lines pasted as commands (sudo acme-agent allow ...) taken as policy lines."""
+    out = []
+    for ln in str(text or '').replace('\r', '').split('\n'):
+        s = ln.strip()
+        s = re.sub(r'^(sudo\s+)?(acme-agent|/usr/local/sbin/acme-agent)\s+', '', s)
+        out.append(s if s != ln.strip() else ln.rstrip())
+    return '\n'.join(out).strip('\n') + '\n'
+
+
+def panel_api(method, path, body):
+    if method == 'GET' and path == '/api/state':
+        return 200, panel_status()
+    if method != 'POST':
+        return 404, {'error': 'not here'}
+    if path == '/api/policy/check':
+        return 200, _policy_said(A.policy_check(policy_text_of(body.get('text')), machine=True))
+    if path == '/api/policy/apply':
+        text = policy_text_of(body.get('text'))
+        got = A.policy_check(text, machine=True)
+        if got['errors']:
+            return 200, dict(_policy_said(got), written=False)
+        p = subprocess.run([sys.executable, '-I', os.path.join(A.lib_dir(), 'acme_agent.py'),
+                            'policy', 'apply', '-'], input=text.encode(), capture_output=True,
+                           timeout=60)
+        return 200, dict(_policy_said(got), written=p.returncode == 0,
+                         said=(p.stdout + p.stderr).decode('utf-8', 'replace')[-1500:])
+    if path == '/api/join':
+        code = str(body.get('code') or '').strip()
+        if not code or len(code) > 8000 or not re.fullmatch(r'[A-Za-z0-9._~=+/-]+', code):
+            return 400, {'error': 'that is not a join code of acme'}
+        p = subprocess.run([sys.executable, '-I', os.path.join(A.lib_dir(), 'acme_agent.py'),
+                            'join', code, '--no-wait'], capture_output=True, timeout=120)
+        said = (p.stdout + p.stderr).decode('utf-8', 'replace')
+        m = re.search(r'\n\s{4}(\S[^\n]+)\n', said)
+        return (200 if p.returncode == 0 else 400), {
+            'ok': p.returncode == 0, 'said': said[-2000:],
+            'fingerprint': m.group(1).strip() if m and p.returncode == 0 else ''}
+    if path == '/api/forget':
+        p = subprocess.run([sys.executable, '-I', os.path.join(A.lib_dir(), 'acme_agent.py'),
+                            'forget'], capture_output=True, timeout=60)
+        return 200, {'ok': p.returncode == 0,
+                     'said': (p.stdout + p.stderr).decode('utf-8', 'replace')[-1000:]}
+    if path == '/api/https':
+        try:
+            job = https_switch(str(body.get('mode') or ''), str(body.get('domain') or ''),
+                               close=bool(body.get('close', True)))
+        except (Refused, SupervisorError) as e:
+            return 400, {'error': str(e).split(': ', 1)[-1] if isinstance(e, Refused) else str(e)}
+        return 200, {'ok': True, 'job': job}
+    return 404, {'error': 'not here'}
+
+
+def panel_main():
+    import http.server
+    here = os.path.dirname(os.path.realpath(__file__))
+
+    class H(http.server.BaseHTTPRequestHandler):
+        server_version = 'acme-agent'
+        sys_version = ''
+
+        def _ok_from(self):
+            ip = self.client_address[0]
+            return '*' in PANEL_FROM or ip in PANEL_FROM
+
+        def _send(self, code, body, ctype='application/json'):
+            data = body if isinstance(body, bytes) else json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' "
+                             "'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' "
+                             "data:; frame-ancestors 'self'")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _route(self, method):
+            if not self._ok_from():
+                self._send(403, {'error': 'only through Home Assistant\'s panel'})
+                return
+            path = self.path.split('?', 1)[0]
+            if method == 'GET' and path in ('/', '/index.html'):
+                try:
+                    with open(os.path.join(here, 'acme_agent_ha_panel.html'), 'rb') as f:
+                        page = f.read()
+                except OSError:
+                    page = b'<p>the panel is not in this package</p>'
+                self._send(200, page, 'text/html; charset=utf-8')
+                return
+            body = {}
+            if method == 'POST':
+                if self.headers.get('X-Requested-With') != 'acme-agent':
+                    self._send(403, {'error': 'refused'})
+                    return
+                n = int(self.headers.get('Content-Length') or 0)
+                if n > 64 * 1024:
+                    self._send(413, {'error': 'too big'})
+                    return
+                try:
+                    body = json.loads(self.rfile.read(n).decode('utf-8') or '{}')
+                except ValueError:
+                    self._send(400, {'error': 'not JSON'})
+                    return
+                if not isinstance(body, dict):
+                    body = {}
+            try:
+                code, out = panel_api(method, path, body)
+            except Exception as e:                      # noqa: BLE001
+                code, out = 500, {'error': str(e)[:400]}
+            self._send(code, out)
+
+        def do_GET(self):
+            self._route('GET')
+
+        def do_POST(self):
+            self._route('POST')
+
+        def log_message(self, *a):
+            pass
+
+    class S(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+        allow_reuse_address = True
+    S((os.environ.get('ACME_HA_PANEL_BIND') or '0.0.0.0', PANEL_PORT), H).serve_forever()
+    return 0
+
+
+# ---- the app's one process ---------------------------------------------------------------------------
+def _lib_ready():
+    """The program in /data/lib (an update from acme kept across the app's restarts): the
+    image's copied there when it is newer; -> the folder to run from."""
+    img = os.path.dirname(os.path.realpath(__file__))
+    lib = os.path.join(HA_DATA, 'lib')
+    if os.path.realpath(img) == os.path.realpath(lib):
+        return lib
+
+    def ver(d):
+        try:
+            with open(os.path.join(d, 'release')) as f:
+                return A.vtuple(f.read().strip())
+        except OSError:
+            return ()
+    if ver(lib) < ver(img) or not os.path.isfile(os.path.join(lib, 'acme_agent.py')):
+        import shutil
+        tmp = lib + '.new'
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.copytree(img, tmp, ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.rmtree(lib + '.old', ignore_errors=True)
+        if os.path.isdir(lib):
+            os.replace(lib, lib + '.old')
+        os.replace(tmp, lib)
+        shutil.rmtree(lib + '.old', ignore_errors=True)
+    return lib
+
+
+def run_main():
+    """`acme-agent ha run`: everything of the app kept running."""
+    if os.geteuid() != 0:
+        raise SystemExit('acme-agent ha run: as root (the app\'s container)')
+    lib = _lib_ready()
+    here = os.path.dirname(os.path.realpath(__file__))
+    if os.path.realpath(here) != os.path.realpath(lib) and not os.environ.get('ACME_HA_NO_LIB'):
+        os.execv(sys.executable, [sys.executable, '-I', os.path.join(lib, 'acme_agent.py'),
+                                  'ha', 'run'])
+    A.cmd_init()
+    ids = A.agent_ids()
+    os.makedirs(A.RUN, exist_ok=True)
+    os.chown(A.RUN, 0, ids[1])
+    os.chmod(A.RUN, 0o750)
+    with open(os.path.join(A.RUN, 'runner.pid'), 'w') as f:
+        f.write(str(os.getpid()))
+    prog = [sys.executable, '-I', os.path.join(lib, 'acme_agent.py')]
+    env_root = dict(os.environ)
+    env_net = {k: v for k, v in os.environ.items() if k not in ('SUPERVISOR_TOKEN',
+                                                                'HASSIO_TOKEN')}
+
+    def as_agent():
+        os.setgroups([])
+        os.setgid(ids[1])
+        os.setuid(ids[0])
+    kids = {'root': (prog + ['root'], env_root, None),
+            'serve': (prog + ['serve'], env_net, as_agent),
+            'panel': (prog + ['ha', 'panel'], env_root, None),
+            'redirect': (prog + ['ha', 'redirect'], env_net, None)}
+    procs = {}
+    flags = {'restart': False, 'stop': False}
+
+    def start(name):
+        argv, env, pre = kids[name]
+        procs[name] = subprocess.Popen(argv, env=env, preexec_fn=pre)
+        if name == 'redirect':
+            with open(os.path.join(A.RUN, 'redirect.pid'), 'w') as f:
+                f.write(str(procs[name].pid))
+        if name == 'root':
+            time.sleep(1.0)                             # its socket there before the network side
+
+    def on_usr1(_s, _f):
+        flags['restart'] = True
+
+    def on_term(_s, _f):
+        flags['stop'] = True
+    signal.signal(signal.SIGUSR1, on_usr1)
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+    for n in ('root', 'serve', 'panel', 'redirect'):
+        start(n)
+    print('acme-agent %s: running in Home Assistant (both sides, the panel, port 80)'
+          % A.VERSION, flush=True)
+    last = {}
+    while not flags['stop']:
+        time.sleep(1)
+        if flags['restart']:
+            flags['restart'] = False
+            print('acme-agent: both sides started again', flush=True)
+            for n in ('serve', 'root', 'panel'):
+                p = procs.get(n)
+                if p and p.poll() is None:
+                    p.terminate()
+                    try:
+                        p.wait(15)
+                    except subprocess.TimeoutExpired:
+                        p.kill()
+            for n in ('root', 'serve', 'panel'):
+                start(n)
+            continue
+        for n, p in list(procs.items()):
+            if p.poll() is not None:
+                if time.time() - last.get(n, 0) < 10:
+                    time.sleep(3)
+                last[n] = time.time()
+                start(n)
+    for p in procs.values():
+        if p.poll() is None:
+            p.terminate()
+    for p in procs.values():
+        try:
+            p.wait(15)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    return 0
+
+
+def ha_main(argv):
+    sub = (argv or [''])[0]
+    if sub == 'run':
+        return run_main()
+    if sub == 'panel':
+        return panel_main()
+    if sub == 'redirect':
+        return redirect_main()
+    if sub == 'state':
+        print(json.dumps(https_state(), indent=1))
+        return 0
+    if sub == 'https':
+        rest = argv[1:]
+        mode = (rest or [''])[0]
+        dom = rest[1] if len(rest) > 1 and not rest[1].startswith('-') else ''
+        job = https_switch(mode, dom, close='--keep-8123' not in rest, sync=True)
+        for s in job['steps']:
+            print('  [%s] %s' % (s['level'], s['words']))
+        return 0 if job['state'] == 'done' else 1
+    raise SystemExit('acme-agent ha run | panel | redirect | state | https nginx|native|http '
+                     '[DOMAIN] [--keep-8123]')
+
+
+# ---- the hook --------------------------------------------------------------------------------------
+REPLACED = ('norm_unit', 'op_words', 'restart_later', 'restart_services', 'discover_kinds',
+            '_os_name', 'system_info', 'cmd_check')
+
+
+def install(g):
+    global A, Refused
+    A = _View(g)
+    Refused = g['Refused']
+    for name in REPLACED:
+        if name in g and name not in ORIG:
+            ORIG[name] = g[name]
+    ORIG['main'] = g['main']
+    ORIG['discover_linux'] = g['discover_linux']
+    g['DISCOVER_SPEC'] = dict(g['DISCOVER_SPEC'], **SPEC_HA)
+    here = globals()
+    g.update(PLATFORM='homeassistant', VERBS=HA_VERBS, norm_unit=here['norm_unit'],
+             op_words=here['op_words'], restart_later=here['restart_later'],
+             restart_services=here['restart_services'], discover_kinds=here['discover_kinds'],
+             discover_linux=discover_ha, _os_name=os_name, system_info=system_facts,
+             cmd_check=here['cmd_check'], HA=sys.modules.get(__name__))
+    g['Deploy'].unit_verb = deploy_unit_verb
+
+    def main(argv):
+        if argv[:1] == ['ha']:
+            return ha_main(argv[1:])
+        return ORIG['main'](argv)
+    g['main'] = main
+    return g
+
+
+class _View(object):
+    """acme_agent.py's globals read at the time of use."""
+    def __init__(self, g):
+        object.__setattr__(self, '_g', g)
+
+    def __getattr__(self, name):
+        try:
+            return self._g[name]
+        except KeyError:
+            raise AttributeError(name)

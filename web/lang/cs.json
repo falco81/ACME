@@ -84927,6 +84927,58 @@
   "z_4929": {
    "source": "found among the chosen files",
    "text": "nalezen mezi vybranými soubory"
+  },
+  "z_4930": {
+   "source": "The app acme agent - installed from Home Assistant’s own pages",
+   "text": "Aplikace acme agent - instaluje se přímo ze stránek Home Assistantu"
+  },
+  "z_4931": {
+   "source": "Home Assistant OS or Supervised. Nothing to type on a console: the app runs the same agent as a Linux server - its policy, its jobs, its updates - and has a panel in Home Assistant’s side bar.",
+   "text": "Home Assistant OS nebo Supervised. Nic se nepíše do konzole: aplikace spouští stejného agenta jako linuxový server - jeho politiku, úlohy i aktualizace - a má vlastní panel v postranní liště Home Assistantu."
+  },
+  "z_4932": {
+   "source": "Repository of the app",
+   "text": "Repozitář aplikace"
+  },
+  "z_4933": {
+   "source": "Settings → Apps → Install app → ⋮ (top right) → Repositories: paste the address above and add it.",
+   "text": "Nastavení → Aplikace → Nainstalovat aplikaci → ⋮ (vpravo nahoře) → Repozitáře: vložte adresu výše a přidejte ji."
+  },
+  "z_4934": {
+   "source": "Find acme agent in the list, Install, then Start. Switch on Show in sidebar.",
+   "text": "V seznamu najděte acme agent, dejte Nainstalovat a pak Spustit. Zapněte Zobrazit v postranní liště."
+  },
+  "z_4935": {
+   "source": "Open acme agent in the side bar: paste the code and Join. acme then asks you to confirm the agent as for any other.",
+   "text": "V postranní liště otevřete acme agent: vložte kód a dejte Připojit. acme pak chce agenta potvrdit jako každého jiného."
+  },
+  "z_4936": {
+   "source": "In the panel: Policy → Add the lines for Home Assistant, Save. Then HTTPS: port 443 (80 redirects), 8123 closed.",
+   "text": "V panelu: Politika → Přidat řádky pro Home Assistant, Uložit. Pak HTTPS: port 443 (80 přesměruje), 8123 zavřený."
+  },
+  "z_4937": {
+   "source": "The code to paste in the panel",
+   "text": "Kód, který vložíte do panelu"
+  },
+  "z_4938": {
+   "source": "Home Assistant builds the app on itself from the signed agent package of the release (its SHA-256 fixed in the app). A deployment of the preset Home Assistant writes /ssl/fullchain.pem and /ssl/privkey.pem, checks Home Assistant’s configuration and restarts it.",
+   "text": "Home Assistant si aplikaci sestaví sám z podepsaného balíčku agenta z vydání (jeho SHA-256 je v aplikaci pevně dané). Nasazení s předvolbou Home Assistant zapíše /ssl/fullchain.pem a /ssl/privkey.pem, zkontroluje konfiguraci Home Assistantu a restartuje ho."
+  },
+  "z_4939": {
+   "source": "Home Assistant instead? Its app acme agent",
+   "text": "Místo toho Home Assistant? Jeho aplikace acme agent"
+  },
+  "z_4940": {
+   "source": "Home Assistant: paste the code in the panel of the app acme agent (side bar) and press Join - it shows the fingerprint there.",
+   "text": "Home Assistant: vložte kód do panelu aplikace acme agent (postranní lišta) a dejte Připojit - otisk ukáže tam."
+  },
+  "z_4941": {
+   "source": "Home Assistant - NGINX SSL proxy app",
+   "text": "Home Assistant - aplikace NGINX SSL proxy"
+  },
+  "z_4942": {
+   "source": "NGINX Home Assistant SSL proxy",
+   "text": "NGINX SSL proxy pro Home Assistant"
   }
  },
  "patterns": {

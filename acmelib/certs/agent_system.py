@@ -34,7 +34,7 @@ _TEXT = {'os': 120, 'os_id': 30, 'os_version': 40, 'os_like': 60, 'edition': 60,
          'python': 30, 'openssl': 120, 'openssl_cli': 160, 'reboot_why': 300}
 _INT = {'cores': (0, 65536), 'mem_total': (0, 2 ** 56), 'mem_avail': (0, 2 ** 56),
         'boot': (0, 2 ** 33), 'uptime': (0, 2 ** 33), 'tz_offset': (-1080, 1080)}
-_ENUM = {'platform': ('linux', 'windows'), 'selinux': ('enforcing', 'permissive', 'disabled')}
+_ENUM = {'platform': ('linux', 'windows', 'homeassistant'), 'selinux': ('enforcing', 'permissive', 'disabled')}
 _BOOL = ('reboot', 'apparmor')
 LISTS = {'addrs': 16, 'disks': 8, 'services': 40}
 

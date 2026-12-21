@@ -482,6 +482,11 @@ not match is removed).
 
 An existing nginx configuration gets the `/agent-dl/` place on the upgrade (install.sh adds it).
 
+## Install in Home Assistant (1.0.222)
+
+Home Assistant OS has its own app **acme agent** - installed from Home Assistant's pages, joined
+in its panel, the same agent otherwise: [agent-homeassistant.md](agent-homeassistant.md).
+
 ## Install on Windows (1.0.120)
 
 Every release carries `acme-agent-X.Y.Z-windows-x64.msi` (in `release/` and inside acme's own

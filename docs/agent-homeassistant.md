@@ -1,0 +1,103 @@
+# The agent in Home Assistant (1.0.222)
+
+Home Assistant OS (and Supervised) runs everything as apps; there is no console to install a
+package on. acme's agent comes there as the app **acme agent** - the same `acme_agent.py` as on a
+Linux server (its two sides, its policy, its signed jobs, its self-update), with a hook for Home
+Assistant (`acme_agent_ha.py`) and a panel in Home Assistant's side bar.
+
+In acme it is an agent like any other: its target is *Server with acme-agent*, its badge says
+**Home Assistant**, its deployments, tests, discovery, policy designer, fleet and alerts are the
+ones of every agent.
+
+## Install
+
+1. **Settings → Apps → Install app → ⋮ → Repositories**: add
+   `https://github.com/falco81/ACME#ha-addon`.
+2. Install **acme agent**, start it, and open **acme** in the sidebar.
+
+## Join acme
+
+In acme: **Agents → Add an agent** (or a target's card) gives a join code. Paste it into the
+panel's *Connection to acme* and press **Join acme**. The panel shows the agent's fingerprint:
+confirm the same in acme. The agent connects out to acme (nothing listens here for it).
+
+## The policy
+
+The panel's *Policy* is the same file as on every other server. **Add the lines for Home
+Assistant** puts in what the certificates of Home Assistant need:
+
+```
+allow file /ssl owner=root:root mode=0600
+allow unit core restart
+allow unit addon:core_nginx_proxy restart
+allow discover
+allow probe local
+allow self-update
+```
+
+Lines acme asks for (`acme-agent allow ...`) can be pasted as they are.
+
+- `unit core` is Home Assistant itself: restarted only when its configuration passes its own
+  check.
+- `unit addon:SLUG` is an app (the NGINX Home Assistant SSL proxy is `core_nginx_proxy`).
+
+## HTTPS for Home Assistant
+
+Once acme has deployed the certificate to `/ssl` (`fullchain.pem`, `privkey.pem`), the panel's
+*HTTPS for Home Assistant* switches Home Assistant to `https://NAME`:
+
+- **Through the NGINX proxy app** (recommended): the app is installed and set up (port 443, port 80
+  sent on to https); Home Assistant answers only behind it - port 8123 is closed to the network.
+  A renewal restarts only the proxy.
+- **Home Assistant itself**: Home Assistant on port 443, port 80 sent on to https by this app,
+  port 8123 no longer used. A renewal restarts Home Assistant.
+
+`configuration.yaml` is kept before the change (in the app's data), Home Assistant's check runs
+before the restart, and when Home Assistant does not answer on https afterwards everything is put
+back by itself. **Back to http on 8123** undoes it.
+
+The address in the Companion app and in Settings → System → Network then is `https://NAME`.
+
+## Deployments
+
+Two presets of a deployment are for Home Assistant:
+
+| Preset | Files | After the files |
+|---|---|---|
+| **Home Assistant** | `/ssl/fullchain.pem`, `/ssl/privkey.pem` (0600) | `ha core restart` - checked first |
+| **Home Assistant - NGINX SSL proxy app** | the same | `ha apps restart core_nginx_proxy` |
+
+The agent reads `ha core restart|reload` and `ha apps restart|reload SLUG` as its units `core` and
+`addon:SLUG` (no shell runs). A restart of Home Assistant waits until its API answers again; an
+app's until it is *started*. Discovery finds Home Assistant (its `http:` settings, its port, its
+files) and the NGINX proxy app (its domain, its files, whether it runs) and offers the matching
+deployment and an https test on 443.
+
+## How the app is built
+
+* `deploy/ha-addon/` holds the app's templates (`repository.yaml`, `config.yaml`, `build.yaml`,
+  `Dockerfile`, its icon and logo); `tools/ha_addon.py build OUT` fills in the release's version
+  and the SHA-256 of its signed agent package.
+* Home Assistant builds the app on itself (Alpine base image of Home Assistant, Python 3): the
+  Dockerfile downloads `release/acme-agent-VERSION.tar.gz` from GitHub and checks its SHA-256
+  before it unpacks it.
+* The app keeps its program in its own data (`/data/lib`): a self-update from acme survives a
+  restart of the app. Its configuration, keys and state are in `/data` too (a backup of Home
+  Assistant takes them).
+* One process (`acme-agent ha run`) starts the root side, the network side (as the account
+  `acme-agent`, without Home Assistant's token), the panel (only from Home Assistant's ingress,
+  POST with its own header) and the redirect of port 80, and starts again any of them that ends.
+* The app needs `hassio_role: manager` (to restart Home Assistant and apps, install the NGINX
+  app), `host_network` (ports 80 and 8446) and `/ssl` and Home Assistant's configuration mapped.
+
+The app's repository is the branch `ha-addon` of acme's repository: Home Assistant clones it,
+and the main branch (with every release) is too big for that.
+
+## Tested how
+
+`test/test_agent_ha.py` runs the agent with the hook against a stand-in Supervisor (its API as
+Home Assistant documents it) and a TLS server in place of Home Assistant: units, policy lines,
+configuration.yaml edits (a block, an `!include`), the https switch both ways with the rollback,
+NGINX installed and set up, discovery, the panel, the redirect and the whole app process (root
+side, network side under its own account, restarts). It has not run on a real Home Assistant
+OS, and the app's image was not built here.

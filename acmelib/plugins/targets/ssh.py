@@ -154,6 +154,18 @@ PRESETS = {
         'title': 'Pi-hole (FTL)',
         'outputs': ['combined-pem /etc/pihole/tls.pem 0600 pihole:pihole'],
         'reload_cmd': ['systemctl restart pihole-FTL'], 'port': 443},
+    # 1.0.222: Home Assistant (its app acme agent): the files in /ssl, Home Assistant restarted
+    # (its configuration checked first) - or the NGINX SSL proxy app in front of it
+    'homeassistant': {
+        'title': 'Home Assistant',
+        'outputs': ['fullchain-pem /ssl/fullchain.pem 0600 root:root',
+                    'key-pem /ssl/privkey.pem 0600 root:root'],
+        'reload_cmd': ['ha core restart'], 'port': 443},
+    'ha-nginx': {
+        'title': 'Home Assistant - NGINX SSL proxy app',
+        'outputs': ['fullchain-pem /ssl/fullchain.pem 0600 root:root',
+                    'key-pem /ssl/privkey.pem 0600 root:root'],
+        'reload_cmd': ['ha apps restart core_nginx_proxy'], 'port': 443},
     'openldap': {
         'title': 'OpenLDAP (slapd)',
         'outputs': ['cert-pem /etc/ldap/ssl/{name}.crt 0644 root:openldap',

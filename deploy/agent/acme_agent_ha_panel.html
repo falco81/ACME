@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acme agent</title>
+<style>
+:root{--bg:#f4f6f9;--panel:#fff;--tx:#1b2330;--dim:#5d6b7e;--line:#e1e6ee;--accent:#0b72d9;--accent-bg:#e7f1fc;
+  --ok:#14804a;--ok-bg:#e5f5ec;--warn:#a15c00;--warn-bg:#fdf1de;--bad:#c4312b;--bad-bg:#fbe9e8;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--panel:#1a1f26;--tx:#e6ebf2;--dim:#98a4b5;--line:#2a313b;--accent:#4aa3ff;--accent-bg:#14263b;
+  --ok:#3ccf83;--ok-bg:#12291d;--warn:#f0b35a;--warn-bg:#2d2312;--bad:#ff7a73;--bad-bg:#2f1816;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 48px}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#7a5cff);display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.top h1{font-size:22px;margin:0;font-weight:650}
+.top .sub{color:var(--dim);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--accent-bg);color:var(--accent);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ml{margin-left:auto}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+.tile .k{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.tile .v{font-size:16px;font-weight:650;margin-top:4px;overflow-wrap:anywhere}
+.tile .s{font-size:13px;color:var(--dim);margin-top:2px;overflow-wrap:anywhere}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+.card h2{font-size:16px;margin:0;font-weight:650;display:flex;align-items:center;gap:10px}
+.card .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.card .bd{padding:16px 18px}
+.muted{color:var(--dim)}.small{font-size:13px}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--tx);border-radius:6px;padding:10px 12px;font:13px/1.5 var(--mono)}
+textarea:focus,input[type=text]:focus{outline:2px solid var(--accent);outline-offset:-1px}
+textarea.pol{min-height:240px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--tx);border-radius:6px;padding:8px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.55;cursor:default}
+.fp{font:600 16px/1.6 var(--mono);letter-spacing:.04em;background:var(--accent-bg);color:var(--accent);border-radius:6px;padding:12px 14px;overflow-wrap:anywhere}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;font-size:13px}
+.kv b{font-weight:600;color:var(--dim)}
+.kv span{overflow-wrap:anywhere}
+.msgs{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.msg{border-radius:6px;padding:8px 12px;font-size:13px;background:var(--accent-bg)}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}.msg.warn{background:var(--warn-bg);color:var(--warn)}.msg.bad{background:var(--bad-bg);color:var(--bad)}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mode{border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;display:flex;gap:12px;align-items:flex-start}
+.mode.on{border-color:var(--accent);background:var(--accent-bg)}
+.mode input{margin-top:3px}
+.mode b{display:block}
+.mode .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--ok);margin-left:6px}
+.steps{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-direction:column;gap:6px}
+.steps li{display:flex;gap:10px;font-size:13px;align-items:flex-start}
+.steps li i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--accent)}
+.steps li.ok i{background:var(--ok)}.steps li.warn i{background:var(--warn)}.steps li.bad i{background:var(--bad)}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:4px 0 14px}
+.flow span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.flow em{font-style:normal;color:var(--dim)}
+label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:12px}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (max-width:720px){.tiles{grid-template-columns:1fr}.modes{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+    <div><h1>acme agent</h1><div class="sub" id="sub"></div></div>
+    <span class="pill ml" id="pill">…</span>
+  </div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card" id="c-join">
+    <div class="hd"><h2 data-t>Connection to acme</h2></div>
+    <div class="bd" id="join"></div>
+  </div>
+
+  <div class="card" id="c-https">
+    <div class="hd"><h2 data-t>HTTPS for Home Assistant</h2><span class="pill ml" id="hpill"></span></div>
+    <div class="bd" id="https"></div>
+  </div>
+
+  <div class="card" id="c-pol">
+    <div class="hd"><h2 data-t>Policy - what acme may do here</h2></div>
+    <div class="bd">
+      <p class="muted small" data-t>Nothing is allowed that is not written here, and acme can never change it. The lines acme asks for (acme-agent allow …) can be pasted as they are.</p>
+      <textarea class="pol" id="pol" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="p-check" data-t>Check</button>
+        <button class="primary" id="p-apply" data-t>Save the policy</button>
+        <button id="p-rec" data-t>Add the lines for Home Assistant</button>
+      </div>
+      <div class="msgs" id="p-msgs"></div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var CS = {
+    'Connection to acme': 'Připojení k acme', 'HTTPS for Home Assistant': 'HTTPS pro Home Assistant',
+    'Policy - what acme may do here': 'Politika - co tu acme smí',
+    'Nothing is allowed that is not written here, and acme can never change it. The lines acme asks for (acme-agent allow …) can be pasted as they are.': 'Nic není povoleno, co tu není napsané, a acme to nikdy nezmění. Řádky, o které acme žádá (acme-agent allow …), sem vložte tak, jak jsou.',
+    'Check': 'Zkontrolovat', 'Save the policy': 'Uložit politiku', 'Add the lines for Home Assistant': 'Přidat řádky pro Home Assistant',
+    'connected': 'připojen', 'not connected': 'nepřipojen', 'waiting for confirmation': 'čeká na potvrzení',
+    'acme': 'acme', 'Home Assistant': 'Home Assistant', 'Certificate in /ssl': 'Certifikát v /ssl',
+    'none yet': 'zatím žádný', 'days left': 'dní zbývá', 'expired': 'vypršel',
+    'The join code from acme (Agents → Add an agent, or a target\'s card)': 'Připojovací kód z acme (Agenti → Přidat agenta, nebo karta targetu)',
+    'Join acme': 'Připojit k acme', 'The fingerprint of this agent - confirm the same in acme:': 'Otisk tohoto agenta - potvrďte v acme stejný:',
+    'Agent': 'Agent', 'acme address': 'Adresa acme', 'Mode': 'Režim', 'Fingerprint': 'Otisk',
+    'Leave acme': 'Odpojit od acme', 'Leave acme? Its keys and pins are taken away here; the policy stays.': 'Odpojit od acme? Klíče a připnutí se tu smažou, politika zůstane.',
+    'Home Assistant answers on': 'Home Assistant odpovídá na',
+    'Through the NGINX proxy app': 'Přes aplikaci NGINX proxy', 'recommended': 'doporučeno',
+    'Port 443 and port 80 sent on to https; a renewal restarts only the proxy, not Home Assistant.': 'Port 443 a přesměrování z portu 80; obnova certifikátu restartuje jen proxy, ne Home Assistant.',
+    'Home Assistant itself': 'Přímo Home Assistant',
+    'Home Assistant on port 443, port 80 sent on by this app; a renewal restarts Home Assistant.': 'Home Assistant na portu 443, port 80 přesměrovává tato aplikace; obnova certifikátu restartuje Home Assistant.',
+    'Its name (domain)': 'Jméno (doména)', 'Close port 8123 to the network': 'Zavřít port 8123 do sítě',
+    'Switch to https': 'Přepnout na https', 'Back to http on 8123': 'Zpět na http na 8123',
+    'The certificate first: let acme deploy it to /ssl (fullchain.pem and privkey.pem), then switch.': 'Nejdřív certifikát: nechte acme nasadit ho do /ssl (fullchain.pem a privkey.pem), pak přepněte.',
+    'Home Assistant is checked before it restarts; if it does not answer on https afterwards, everything is put back by itself.': 'Home Assistant se před restartem zkontroluje; pokud pak na https neodpovídá, vše se samo vrátí zpět.',
+    'switching…': 'přepíná se…', 'done': 'hotovo', 'put back': 'vráceno zpět', 'failed': 'selhalo',
+    'The policy is fine': 'Politika je v pořádku', 'The policy is saved': 'Politika je uložena', 'Nothing written': 'Nic nezapsáno',
+    'line': 'řádek', 'entries': 'položek', 'Switch Home Assistant to https now? It restarts.': 'Přepnout Home Assistant teď na https? Restartuje se.',
+    'Put Home Assistant back on http, port 8123? It restarts.': 'Vrátit Home Assistant na http, port 8123? Restartuje se.',
+    'http, port 8123': 'http, port 8123', 'https through NGINX': 'https přes NGINX', 'https, port 443': 'https, port 443',
+    'port 8123 closed': 'port 8123 zavřený', 'port 8123 open': 'port 8123 otevřený', 'issued by': 'vydal'
+  };
+  var cs = /^cs/i.test(navigator.language || '');
+  function t(s) { return cs && CS[s] ? CS[s] : s; }
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
+  [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = t(e.textContent); });
+  function api(path, body) {
+    var o = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Requested-With': 'acme-agent'}, body: JSON.stringify(body)};
+    return fetch(path, o).then(function (r) { return r.json().then(function (j) { if (!r.ok && !j.said) throw new Error(j.error || r.status); return j; }); });
+  }
+  var S = null, mode = 'nginx', poll = null, polDirty = false;
+  function days(ts) { return ts ? Math.floor((ts * 1000 - Date.now()) / 86400000) : null; }
+  function tile(k, v, s, tone) {
+    var d = el('div', 'tile'); d.appendChild(el('div', 'k', k));
+    var vv = el('div', 'v', v); if (tone) vv.style.color = 'var(--' + tone + ')'; d.appendChild(vv);
+    if (s) d.appendChild(el('div', 's', s)); return d;
+  }
+  function draw() {
+    var a = S.agent || {}, h = S.https || {}, c = S.cert || {}, ha = S.ha || {};
+    $('sub').textContent = 'acme-agent ' + S.version + (ha.core ? ' · Home Assistant ' + ha.core : '') + (ha.os ? ' · OS ' + ha.os : '');
+    var joined = a.joined, waiting = !joined && a.fingerprint && a.last;
+    $('pill').className = 'pill ml ' + (joined ? 'ok' : waiting ? 'warn' : 'bad');
+    $('pill').textContent = t(joined ? 'connected' : waiting ? 'waiting for confirmation' : 'not connected');
+    var tl = $('tiles'); clear(tl);
+    tl.appendChild(tile(t('acme'), t(joined ? 'connected' : 'not connected'), joined ? (a.acme || []).join(', ') : '', joined ? 'ok' : 'warn'));
+    var hm = h.mode === 'nginx' ? t('https through NGINX') : h.mode === 'native' ? t('https, port 443') : t('http, port 8123');
+    tl.appendChild(tile(t('Home Assistant'), hm, h.mode === 'http' ? '' : t(h.closed_8123 ? 'port 8123 closed' : 'port 8123 open'), h.mode === 'http' ? 'warn' : 'ok'));
+    var dl = days(c.not_after);
+    tl.appendChild(tile(t('Certificate in /ssl'), c.problem ? t('none yet') : (c.sans && c.sans[0]) || c.cn,
+      c.problem ? '' : (dl < 0 ? t('expired') : dl + ' ' + t('days left')) + (c.issuer ? ' · ' + t('issued by') + ' ' + (c.issuer.match(/CN=([^,]+)/) || [0, c.issuer])[1] : ''),
+      c.problem ? 'warn' : dl < 14 ? 'warn' : 'ok'));
+    drawJoin(a); drawHttps(h, c);
+    if (!polDirty) $('pol').value = S.policy || '';
+  }
+  function drawJoin(a) {
+    var b = $('join'); clear(b);
+    if (a.joined) {
+      var kv = el('div', 'kv');
+      [['Agent', a.agent_id], ['acme address', (a.acme || []).join(', ')], ['Mode', a.mode], ['Fingerprint', a.fingerprint]].forEach(function (p) {
+        kv.appendChild(el('b', '', t(p[0]))); kv.appendChild(el('span', '', p[1] || '–'));
+      });
+      b.appendChild(kv);
+      var r = el('div', 'row'); var f = el('button', 'danger', t('Leave acme'));
+      f.onclick = function () { if (!confirm(t('Leave acme? Its keys and pins are taken away here; the policy stays.'))) return; f.disabled = true; api('api/forget', {}).then(load); };
+      r.appendChild(f); b.appendChild(r); return;
+    }
+    b.appendChild(el('p', 'muted small', t('The join code from acme (Agents → Add an agent, or a target\'s card)')));
+    var ta = el('textarea'); ta.rows = 3; ta.spellcheck = false; ta.id = 'code'; b.appendChild(ta);
+    var r2 = el('div', 'row'); var go = el('button', 'primary', t('Join acme')); r2.appendChild(go); b.appendChild(r2);
+    var out = el('div', 'msgs'); b.appendChild(out);
+    if (a.fingerprint && a.last) {
+      out.appendChild(el('div', 'small', t('The fingerprint of this agent - confirm the same in acme:')));
+      out.appendChild(el('div', 'fp', a.fingerprint));
+    }
+    go.onclick = function () {
+      go.disabled = true; clear(out);
+      api('api/join', {code: ta.value.trim()}).then(function (j) {
+        go.disabled = false;
+        if (j.fingerprint) { out.appendChild(el('div', 'small', t('The fingerprint of this agent - confirm the same in acme:'))); out.appendChild(el('div', 'fp', j.fingerprint)); }
+        else out.appendChild(el('div', 'msg bad', j.said || j.error || '?'));
+        setTimeout(load, 1500);
+      }).catch(function (e) { go.disabled = false; out.appendChild(el('div', 'msg bad', String(e.message || e))); });
+    };
+  }
+  function drawHttps(h, c) {
+    var b = $('https'); clear(b);
+    var job = h.job, running = job && job.state === 'running';
+    $('hpill').className = 'pill ml ' + (h.mode === 'http' ? 'warn' : 'ok');
+    $('hpill').textContent = h.mode === 'nginx' ? t('https through NGINX') : h.mode === 'native' ? t('https, port 443') : t('http, port 8123');
+    var flow = el('div', 'flow');
+    if (h.mode === 'http') { flow.appendChild(el('span', '', 'http://…:8123')); }
+    else {
+      flow.appendChild(el('span', '', 'http://…:80')); flow.appendChild(el('em', '', '→'));
+      flow.appendChild(el('span', '', 'https://' + ((h.switched || {}).domain || '…')));
+      if (h.mode === 'nginx') { flow.appendChild(el('em', '', '→')); flow.appendChild(el('span', '', 'NGINX → Home Assistant')); }
+      flow.appendChild(el('em', '', '·')); flow.appendChild(el('span', '', t(h.closed_8123 ? 'port 8123 closed' : 'port 8123 open')));
+    }
+    b.appendChild(flow);
+    if (c.problem) b.appendChild(el('div', 'msg warn', t('The certificate first: let acme deploy it to /ssl (fullchain.pem and privkey.pem), then switch.') + ' (' + c.problem + ')'));
+    var modes = el('div', 'modes');
+    [['nginx', 'Through the NGINX proxy app', 'Port 443 and port 80 sent on to https; a renewal restarts only the proxy, not Home Assistant.', true],
+     ['native', 'Home Assistant itself', 'Home Assistant on port 443, port 80 sent on by this app; a renewal restarts Home Assistant.', false]].forEach(function (m) {
+      var d = el('label', 'mode' + (mode === m[0] ? ' on' : ''));
+      var r = el('input'); r.type = 'radio'; r.name = 'mode'; r.checked = mode === m[0];
+      r.onchange = function () { mode = m[0]; drawHttps(h, c); };
+      d.appendChild(r);
+      var tx = el('div', ''); var bb = el('b', '', t(m[1])); if (m[3]) bb.appendChild(el('span', 'tag', t('recommended')));
+      tx.appendChild(bb); tx.appendChild(el('div', 'muted small', t(m[2]))); d.appendChild(tx); modes.appendChild(d);
+    });
+    b.appendChild(modes);
+    b.appendChild(el('div', 'small muted', t('Its name (domain)'))).style.marginTop = '12px';
+    var dom = el('input'); dom.type = 'text'; dom.id = 'dom'; dom.value = (h.switched || {}).domain || (c.sans || [])[0] || ''; dom.style.marginTop = '4px'; b.appendChild(dom);
+    var lc = el('label', 'chk'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.disabled = mode === 'native';
+    lc.appendChild(cb); lc.appendChild(document.createTextNode(t('Close port 8123 to the network'))); b.appendChild(lc);
+    b.appendChild(el('p', 'muted small', t('Home Assistant is checked before it restarts; if it does not answer on https afterwards, everything is put back by itself.')));
+    var r = el('div', 'row');
+    var on = el('button', 'primary', t('Switch to https')); on.disabled = !!c.problem || running;
+    var off = el('button', '', t('Back to http on 8123')); off.disabled = h.mode === 'http' || running;
+    on.onclick = function () { if (confirm(t('Switch Home Assistant to https now? It restarts.'))) go({mode: mode, domain: dom.value.trim(), close: cb.checked || mode === 'native'}); };
+    off.onclick = function () { if (confirm(t('Put Home Assistant back on http, port 8123? It restarts.'))) go({mode: 'http'}); };
+    r.appendChild(on); r.appendChild(off);
+    if (running) { var sp = el('span', 'pill'); sp.appendChild(el('span', 'spin')); sp.appendChild(document.createTextNode(t('switching…'))); r.appendChild(sp); }
+    else if (job) r.appendChild(el('span', 'pill ' + (job.state === 'done' ? 'ok' : 'bad'), t(job.state === 'done' ? 'done' : job.state === 'rolled-back' ? 'put back' : 'failed')));
+    b.appendChild(r);
+    var msg = el('div', 'msgs'); msg.id = 'h-msg'; b.appendChild(msg);
+    if (job && job.steps) {
+      var ul = el('ul', 'steps');
+      job.steps.forEach(function (s) { var li = el('li', s.level); li.appendChild(el('i')); li.appendChild(el('span', '', s.words)); ul.appendChild(li); });
+      b.appendChild(ul);
+    }
+    if (running && !poll) poll = setInterval(load, 3000);
+    if (!running && poll) { clearInterval(poll); poll = null; }
+  }
+  function go(body) {
+    api('api/https', body).then(function (j) { if (j.error) { var m = $('h-msg'); clear(m); m.appendChild(el('div', 'msg bad', j.error)); } else load(); })
+      .catch(function (e) { var m = $('h-msg'); clear(m); m.appendChild(el('div', 'msg bad', String(e.message || e))); });
+  }
+  function said(j, head) {
+    var m = $('p-msgs'); clear(m);
+    var bad = (j.errors || []).length;
+    m.appendChild(el('div', 'msg ' + (bad ? 'bad' : 'ok'), bad ? t('Nothing written') : t(head) + ' · ' + j.entries + ' ' + t('entries')));
+    (j.errors || []).forEach(function (e) { m.appendChild(el('div', 'msg bad', t('line') + ' ' + e.line + ': ' + e.words)); });
+    (j.warnings || []).forEach(function (e) { m.appendChild(el('div', 'msg warn', (e.line ? t('line') + ' ' + e.line + ': ' : '') + (e.words || e))); });
+  }
+  $('pol').addEventListener('input', function () { polDirty = true; });
+  $('p-check').onclick = function () { api('api/policy/check', {text: $('pol').value}).then(function (j) { said(j, 'The policy is fine'); }); };
+  $('p-apply').onclick = function () { api('api/policy/apply', {text: $('pol').value}).then(function (j) { said(j, j.written ? 'The policy is saved' : 'Nothing written'); if (j.written) { polDirty = false; load(); } }); };
+  $('p-rec').onclick = function () {
+    var have = $('pol').value, add = (S.recommended || '').split('\n').filter(function (l) { return l && have.indexOf(l) < 0; });
+    $('pol').value = have.replace(/\s*$/, '\n') + add.join('\n') + '\n'; polDirty = true;
+  };
+  function load() { return api('api/state').then(function (j) { S = j; if (j.https && j.https.switched && j.https.switched.mode && j.https.switched.mode !== 'http') mode = j.https.switched.mode; draw(); }); }
+  load(); setInterval(function () { if (!poll) load(); }, 20000);
+})();
+</script>
+</body>
+</html>
