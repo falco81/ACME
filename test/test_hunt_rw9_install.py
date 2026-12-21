@@ -137,6 +137,8 @@ def older_file():
                  r'^[ \t]*if \(\$http_content_type ~\* "multipart"\) \{ return 403; \}\n', '', old, count=1)
     old = re.sub(r'(?ms)^[ \t]*# \.\.\.and so is every request PHP did not answer.*?^[ \t]*error_log /dev/null;\n',
                  '', old)
+    # ...and of before 1.0.200: no place for the agent's package fetched on the server
+    old = re.sub(r'(?ms)^[ \t]*# ---- the acme-agent package fetched on the server.*?^    \}\n\n', '', old)
     return old
 
 
@@ -240,7 +242,12 @@ class NginxUpdate(unittest.TestCase):
         self.assertNotIn('pki-validation', old)
         self.assertNotIn('multipart', port80(old))
         self.assertNotIn('error_log /dev/null', old)
+        self.assertNotIn('/agent-dl/', old)
         got, said = update(old, self.script)
+        # the agent's package fetched on the server (1.0.200): its place added, never logged
+        adl = re.search(r'(?ms)^\s*location \^~ /agent-dl/ \{.*?^\s*\}', got).group(0)
+        for want in ('agent-dl.php', 'error_log /dev/null;', 'access_log off;', 'limit_req'):
+            self.assertIn(want, adl)
         p80 = port80(got)
         # the DCV files beside the HTTP-01 challenges, with the same socket and limit
         dcv = re.search(r'(?ms)^(\s*)location \^~ /\.well-known/pki-validation/ \{\n(.*?)^\1\}', p80)

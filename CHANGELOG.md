@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.200 - not released
+## 1.0.200 - 2026-12-21
 
 - The agent's package downloaded straight on the server: under every package (Settings → Target
   agents, Linux and Windows, and the Join the agent dialog of a target) "Download it straight on
