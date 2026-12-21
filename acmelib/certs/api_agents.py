@@ -501,3 +501,83 @@ def _wire(op):
 for _op in ('join', 'status', 'poll', 'enroll'):
     _wire(_op)
 del _op
+
+
+# ---- the package fetched on the server itself (1.0.200) ----------------------------------------
+# "Copy for the server" beside each package: a curl / PowerShell line to paste on the server, so
+# the file need not be carried from the browser. From acme: a link of its own, signed by acme and
+# good for an hour, served without a sign-in by /agent-dl/ (web/agent-dl.php) - the package is
+# no secret (a release's, signed; the same is on GitHub), the link only keeps the place from
+# being a public download. From GitHub: the release's file where the upgrades come from.
+DL_KEY = 'agentdl:key'
+DL_TTL = 3600
+DL_NAME_RE = r'^acme-agent-\d+\.\d+\.\d+(?:-windows-x64\.msi|\.tar\.gz)$'
+
+
+def _dl_key(store):
+    import secrets
+    k = store.get_meta(DL_KEY) or ''
+    if len(k) < 32:
+        k = secrets.token_hex(32)
+        store.set_meta(DL_KEY, k)
+    return k
+
+
+def _dl_mac(store, name, exp):
+    import hashlib
+    import hmac
+    return hmac.new(_dl_key(store).encode(), ('%s|%d' % (name, exp)).encode(),
+                    hashlib.sha256).hexdigest()[:40]
+
+
+def _dl_github(name):
+    """The release's file on GitHub, where Settings → Upgrades fetches from - '' elsewhere."""
+    import re
+    url = str(E.CONFIG.get('upgrade_url') or E.DEFAULTS.get('upgrade_url') or '').strip()
+    gh = re.match(r'^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)'
+                  r'(?:/tree/([^/]+)(?:/(.*?))?)?/?$', url)
+    if not gh:
+        return ''
+    sub = (gh.group(4) or '').strip('/')
+    return 'https://raw.githubusercontent.com/%s/%s/%s/%s%s' % (
+        gh.group(1), gh.group(2), gh.group(3) or 'HEAD', sub + '/' if sub else '', name)
+
+
+@A.api('POST', '/api/agents/package-link', 'certadmin')
+def _package_link(h, s):
+    b = h.body()
+    if str(b.get('platform') or 'linux').lower() == 'windows':
+        pkg, why = G.package_windows()
+        if not pkg:
+            raise E.ApiError(404, why)
+    else:
+        pkg = G.package(build=True)
+    exp = int(time.time()) + DL_TTL
+    return {'name': pkg['name'], 'sha256': pkg['sha256'], 'size': pkg['size'],
+            'signed': bool(pkg['signed']), 'expires': exp,
+            'path': '/agent-dl/%s?t=%d.%s' % (pkg['name'], exp, _dl_mac(h.store, pkg['name'], exp)),
+            'github': _dl_github(pkg['name']) if pkg['signed'] else ''}
+
+
+@E.route('GET', '/api/agents/package-file')
+def _package_file(h):
+    """The public side of /agent-dl/: the file, when the link's signature and time hold."""
+    import hmac
+    import re
+    name = str(h.arg('name') or '')
+    t = str(h.arg('t') or '')
+    m = re.match(r'^(\d{9,11})\.([0-9a-f]{40})$', t)
+    if not re.match(DL_NAME_RE, name) or not m:
+        raise E.ApiError(404, 'not found')
+    exp = int(m.group(1))
+    if exp < time.time() or exp > time.time() + DL_TTL + 60 or \
+            not hmac.compare_digest(m.group(2), _dl_mac(h.store, name, exp)):
+        raise E.ApiError(403, 'the link is not valid or has run out - copy a new one on acme\'s page')
+    pkg = G.package_windows()[0] if name.endswith('.msi') else G.package(build=True)
+    if not pkg or pkg['name'] != name:
+        raise E.ApiError(404, 'this acme has another version now - copy a new link')
+    with open(pkg['path'], 'rb') as f:
+        data = f.read()
+    return {'filename': name, 'sha256': pkg['sha256'],
+            'mime': 'application/x-msi' if name.endswith('.msi') else 'application/gzip',
+            'data_b64': base64.b64encode(data).decode('ascii')}

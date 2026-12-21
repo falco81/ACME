@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.200 - not released
 
+- The agent's package downloaded straight on the server: under every package (Settings → Target
+  agents, Linux and Windows, and the Join the agent dialog of a target) "Download it straight on
+  the server" puts a line on the clipboard to paste there - curl on Linux, PowerShell on
+  Windows - that downloads the file and checks its SHA-256. "Copy from acme" gives a link of
+  acme's own, signed and good for an hour, for that one file (GET /agent-dl/..., no sign-in,
+  never logged); "Copy from GitHub" the release's file where the upgrades come from. nginx gets
+  the new place on the upgrade (install.sh adds it to a kept configuration).
+
 ## 1.0.199 - 2026-12-21
 
 - A chain that does not fit the certificate is mended: SSLmarket's "intermediate" file can hold

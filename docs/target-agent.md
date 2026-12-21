@@ -458,6 +458,25 @@ again; `--purge` takes the policy and the account too).
 | `/var/lib/acme-agent-root/` (root 0700) | the X25519 key, the nonces seen, the audit log, the scripts' copies while they run |
 | `/run/acme-agent/root.sock` | the two sides' socket |
 
+### Downloaded straight on the server (1.0.200)
+
+Under every package (Settings → Target agents, Linux and Windows, and a target's *Join the
+agent…* dialog) the card **Download it straight on the server** has two buttons. Each puts one
+line on the clipboard to paste on the server: curl on Linux, PowerShell on Windows. The line
+downloads the file and checks its SHA-256 before it says it is fine (on Windows a file that does
+not match is removed).
+
+- **Copy from acme** - a link of acme's own, `https://ACME/agent-dl/acme-agent-X.Y.Z.tar.gz?t=…`,
+  signed by acme (a key kept in the database, the same on both nodes) and good for an hour, for
+  that one file of this version. It needs no sign-in; nginx sends `/agent-dl/` to
+  `agent-dl.php` and logs none of it (the link is in the request line). The server must reach
+  acme's address and trust its certificate.
+- **Copy from GitHub** - the release's file in the folder Settings → Upgrades takes its upgrades
+  from (`raw.githubusercontent.com`). Only for a release's signed package; acme says so when its
+  upgrades do not come from GitHub or the package was made from the source tree.
+
+An existing nginx configuration gets the `/agent-dl/` place on the upgrade (install.sh adds it).
+
 ## Install on Windows (1.0.120)
 
 Every release carries `acme-agent-X.Y.Z-windows-x64.msi` (in `release/` and inside acme's own

@@ -83791,6 +83791,70 @@
   "z_4645": {
    "source": "its issuer could not be found",
    "text": "jeho vydavatele se nepodařilo najít"
+  },
+  "z_4646": {
+   "source": "Download it straight on the server",
+   "text": "Stáhnout přímo na serveru"
+  },
+  "z_4647": {
+   "source": "A PowerShell line on the clipboard: paste it on the server - it downloads the MSI and checks its SHA-256.",
+   "text": "Příkaz pro PowerShell se zkopíruje do schránky: vložte ho na serveru – stáhne MSI a ověří jeho SHA-256."
+  },
+  "z_4648": {
+   "source": "A curl line on the clipboard: paste it on the server - it downloads the package and checks its SHA-256.",
+   "text": "Příkaz pro curl se zkopíruje do schránky: vložte ho na serveru – stáhne balíček a ověří jeho SHA-256."
+  },
+  "z_4649": {
+   "source": "This acme does not take its upgrades from GitHub - copy the line from acme",
+   "text": "Tento acme nebere aktualizace z GitHubu – zkopírujte příkaz z acme"
+  },
+  "z_4650": {
+   "source": "This package was made here from the source tree - GitHub has no such file; copy the line from acme",
+   "text": "Tento balíček vznikl tady ze zdrojového stromu – GitHub takový soubor nemá; zkopírujte příkaz z acme"
+  },
+  "z_4651": {
+   "source": "the line for GitHub is on the clipboard",
+   "text": "příkaz pro GitHub je ve schránce"
+  },
+  "z_4652": {
+   "source": "the line is on the clipboard - its link is good for an hour",
+   "text": "příkaz je ve schránce – jeho odkaz platí hodinu"
+  },
+  "z_4653": {
+   "source": "From GitHub: the server needs to reach raw.githubusercontent.com.",
+   "text": "Z GitHubu: server musí mít přístup na raw.githubusercontent.com."
+  },
+  "z_4654": {
+   "source": "Copy from acme",
+   "text": "Kopírovat z acme"
+  },
+  "z_4655": {
+   "source": "a link of its own, an hour",
+   "text": "vlastní odkaz, na hodinu"
+  },
+  "z_4656": {
+   "source": "Copy from GitHub",
+   "text": "Kopírovat z GitHubu"
+  },
+  "z_4657": {
+   "source": "the release’s file",
+   "text": "soubor z vydání"
+  },
+  "z_4658": {
+   "source": "the link has run out - copy a new one on acme's page",
+   "text": "platnost odkazu vypršela – zkopírujte nový na stránce acme"
+  },
+  "z_4659": {
+   "source": "this acme has another version now - copy a new link",
+   "text": "tento acme má teď jinou verzi – zkopírujte nový odkaz"
+  },
+  "z_4660": {
+   "source": "the link is not valid or has run out - copy a new one on acme's page",
+   "text": "odkaz není platný nebo vypršel – zkopírujte nový na stránce acme"
+  },
+  "z_4661": {
+   "source": "only a release’s package is there",
+   "text": "je tam jen balíček z vydání"
   }
  },
  "patterns": {
@@ -116717,6 +116781,10 @@
   "pz_1695": {
    "source": "{0} was fetched from {1}",
    "text": "{0} byl stažen z {1}"
+  },
+  "pz_1696": {
+   "source": "From acme: the link is good for an hour and only for this file; the server needs to reach {0} and trust its certificate.",
+   "text": "Z acme: odkaz platí hodinu a jen pro tento soubor; server musí mít přístup na {0} a důvěřovat jeho certifikátu."
   }
  },
  "rich": {

@@ -1111,6 +1111,24 @@ if 'location = /calendar.ics' not in text and 'location /assets/' in text:
        re.search(r'fastcgi_pass\s+([^;]+);', text).group(1))
     text = text.replace('    location /assets/', block + '    location /assets/', 1)
     said.append('GET /calendar.ics for the expiry calendar')
+# The acme-agent package fetched on the server with a link made on acme's page (1.0.200).
+if 'location ^~ /agent-dl/' not in text and 'location /assets/' in text:
+    zone = re.search(r'limit_req_zone\s+\$binary_remote_addr\s+zone=([A-Za-z0-9_]+):', text)
+    block = """    # the acme-agent package fetched on the server, with a link made on acme's page (acme 1.0.200)
+    location ^~ /agent-dl/ {
+%s        error_log /dev/null;
+        fastcgi_pass   %s;
+        fastcgi_param  SCRIPT_FILENAME $document_root/agent-dl.php;
+        fastcgi_param  HTTPS on;
+        include        fastcgi_params;
+        fastcgi_read_timeout 60s;
+        access_log off;
+    }
+
+""" % (('        limit_req zone=%s burst=10 nodelay;\n        limit_req_status 429;\n        limit_req_log_level info;\n' % zone.group(1)) if zone else '',
+       re.search(r'fastcgi_pass\s+([^;]+);', text).group(1))
+    text = text.replace('    location /assets/', block + '    location /assets/', 1)
+    said.append('GET /agent-dl/ for the agent package fetched on the server')
 # Nothing of the calendar's place to the error log: nginx writes the request line - the secret
 # of a person's link in it - with every request PHP did not answer (php-fpm restarting, a timeout).
 mcal = re.search(r'(?ms)^([ \t]*)location = /calendar\.ics \{\n.*?^\1\}\n', text)

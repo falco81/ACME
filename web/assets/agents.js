@@ -326,6 +326,7 @@ function drawLinuxPackage(box, d) {
     tile.appendChild(dl);
   }
   box.appendChild(tile);
+  if (MANAGE) box.appendChild(fetchStrip('linux', false, !!p.signed));
   box.appendChild(el('h4', 'dbw-h', 'On the server, as root'));
   var ol = el('ol', 'dbs-steps ag-steps');
   var words = ['Check it is the same file (the SHA-256 above):', 'Unpack it:',
@@ -340,6 +341,75 @@ function drawLinuxPackage(box, d) {
     ol.appendChild(li);
   });
   box.appendChild(ol);
+}
+/* The package fetched on the server itself (1.0.200): a curl line (Linux) or a PowerShell one
+   (Windows) on the clipboard, to paste there - from acme (a link of its own, good for an hour)
+   or from GitHub (the release's file, where upgrades come from). Each line checks the SHA-256
+   before it says the file is fine. */
+function fetchLine(os, url, name, sha) {
+  if (os === 'windows') {
+    return "[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; " +
+      "Invoke-WebRequest -UseBasicParsing -Uri '" + url + "' -OutFile '" + name + "'; " +
+      "if ((Get-FileHash '" + name + "' -Algorithm SHA256).Hash -eq '" + sha.toUpperCase() + "') " +
+      "{ Write-Host '" + name + ": SHA-256 OK' } else { Remove-Item '" + name + "'; throw 'SHA-256 does not match' }";
+  }
+  return "curl -fL -o '" + name + "' '" + url + "' && echo '" + sha + "  " + name + "' | sha256sum -c -";
+}
+function fetchStrip(os, small, signed) {
+  var box = el('div', 'ag-fetch' + (small ? ' ag-fetch-small' : ''));
+  var head = el('div', 'ag-fetch-h');
+  var hi = noI18n(el('span', 'ag-fetch-ic'));
+  hi.innerHTML = iconMarkup(os === 'windows' ? 'windows' : 'terminal', 16);
+  head.appendChild(hi);
+  var hw = el('div', 'ag-fetch-hw');
+  hw.appendChild(el('b', '', 'Download it straight on the server'));
+  hw.appendChild(el('span', 'note small', os === 'windows'
+    ? 'A PowerShell line on the clipboard: paste it on the server - it downloads the MSI and checks its SHA-256.'
+    : 'A curl line on the clipboard: paste it on the server - it downloads the package and checks its SHA-256.'));
+  head.appendChild(hw);
+  box.appendChild(head);
+  var row = el('div', 'ag-fetch-btns');
+  var out = el('div', 'ag-fetch-out');
+  function pick(from, ico, title, sub) {
+    var b = el('button', 'ag-fetch-b ' + from);
+    b.type = 'button';
+    var ic = noI18n(el('span', 'ag-fetch-b-ic'));
+    ic.innerHTML = iconMarkup(ico, 18);
+    b.appendChild(ic);
+    var w = el('span', 'ag-fetch-b-w');
+    w.appendChild(el('b', '', title));
+    w.appendChild(el('small', '', sub));
+    b.appendChild(w);
+    var cp = noI18n(el('span', 'ag-fetch-b-cp'));
+    cp.innerHTML = iconMarkup('copy', 15);
+    b.appendChild(cp);
+    b.onclick = function () {
+      busy(b, true);
+      ask('agents/package-link', {platform: os}).then(function (d) {
+        var url = from === 'github' ? String(d.github || '') : location.origin + String(d.path || '');
+        if (!url) {
+          toast(d.signed ? 'This acme does not take its upgrades from GitHub - copy the line from acme'
+            : 'This package was made here from the source tree - GitHub has no such file; copy the line from acme', 'bad');
+          return;
+        }
+        var line = fetchLine(os, url, String(d.name), String(d.sha256));
+        copyText(line, b, from === 'github' ? 'the line for GitHub is on the clipboard' : 'the line is on the clipboard - its link is good for an hour');
+        out.textContent = '';
+        out.appendChild(cmdBox(line, 'ag-fetch-cmd'));
+        out.appendChild(el('p', 'note small muted', from === 'github'
+          ? 'From GitHub: the server needs to reach raw.githubusercontent.com.'
+          : 'From acme: the link is good for an hour and only for this file; the server needs to reach ' + location.host + ' and trust its certificate.'));
+      }).catch(oops).then(function () { busy(b, false); });
+    };
+    return b;
+  }
+  row.appendChild(pick('acme', 'link', 'Copy from acme', 'a link of its own, an hour'));
+  var gh = pick('github', 'github', 'Copy from GitHub', signed === false ? 'only a release’s package is there' : 'the release’s file');
+  if (signed === false) gh.classList.add('off');
+  row.appendChild(gh);
+  box.appendChild(row);
+  box.appendChild(out);
+  return box;
 }
 function download(button) {
   busy(button, true);
@@ -634,6 +704,7 @@ function drawWindowsPackage(box, d) {
       tile.appendChild(dl);
     }
     box.appendChild(tile);
+    if (MANAGE) box.appendChild(fetchStrip('windows', false, !!w.signed));
   }
   box.appendChild(el('h4', 'dbw-h', 'On the server, as an administrator'));
   box.appendChild(windowsLines(d, '', !!w));
@@ -1644,6 +1715,7 @@ function wizard(row, a0, after) {
       dl.onclick = function () { downloadMsi(dl); };
       t.appendChild(dl);
       host.appendChild(t);
+      host.appendChild(fetchStrip('windows', true, !!w.signed));
     } else {
       host.appendChild(el('p', 'note warn small', 'The Windows installer comes with a release (' + msiName(d) + ') - this acme runs from a source tree, which has none.'));
     }
@@ -1685,6 +1757,7 @@ function wizard(row, a0, after) {
       dl.onclick = function () { download(dl); };
       t.appendChild(dl);
       host.appendChild(t);
+      host.appendChild(fetchStrip('linux', true, !!p.signed));
     }
     host.appendChild(el('h4', 'dbw-h', 'On the server, as root'));
     var ol = el('ol', 'dbs-steps ag-steps');

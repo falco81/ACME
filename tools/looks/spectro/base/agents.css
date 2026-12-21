@@ -770,3 +770,36 @@
 .ag-gd-lock-o b{color:var(--tx-dim)}
 .ag-gd-lock-o.warn{color:var(--warn)}
 .ag-gd-lock-h{color:var(--tx-mut);font-size:11.5px}
+
+/* the package fetched on the server (1.0.200): two cards that put a curl / PowerShell line on
+   the clipboard - from acme (a link of its own) or from GitHub */
+.ag-fetch{margin:8px 0 6px;padding:12px 14px;border:1px dashed color-mix(in srgb,var(--info) 40%,var(--line));
+  border-radius:12px;background:color-mix(in srgb,var(--info) 4%,transparent);display:flex;flex-direction:column;gap:10px}
+.ag-fetch-small{padding:10px 12px}
+.ag-fetch-h{display:flex;gap:10px;align-items:flex-start}
+.ag-fetch-ic{flex:none;width:28px;height:28px;border-radius:999px;display:grid;place-items:center;color:var(--info);
+  background:var(--info-bg)}
+.ag-fetch-hw{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ag-fetch-hw b{font-size:13px}
+.ag-fetch-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ag-fetch-b{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel);color:var(--tx);cursor:pointer;text-align:left;font:inherit;
+  transition:border-color .15s,background .15s,transform .15s}
+.ag-fetch-b:hover{border-color:color-mix(in srgb,var(--info) 55%,var(--line));
+  background:color-mix(in srgb,var(--info) 6%,var(--panel))}
+.ag-fetch-b:active{transform:translateY(1px)}
+.ag-fetch-b:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.ag-fetch-b[disabled]{opacity:.6;cursor:progress}
+.ag-fetch-b-ic{flex:none;width:34px;height:34px;border-radius:12px;display:grid;place-items:center}
+.ag-fetch-b.acme .ag-fetch-b-ic{color:var(--info);background:var(--info-bg)}
+.ag-fetch-b.github .ag-fetch-b-ic{color:var(--tx);background:color-mix(in srgb,var(--tx) 10%,transparent)}
+.ag-fetch-b-w{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ag-fetch-b-w b{font-size:13px}
+.ag-fetch-b-w small{font-size:12px;color:var(--tx-dim)}
+.ag-fetch-b-cp{flex:none;color:var(--tx-dim)}
+.ag-fetch-b:hover .ag-fetch-b-cp{color:var(--info)}
+.ag-fetch-b.off{opacity:.55}
+.ag-fetch-b.off:hover{border-color:var(--line);background:var(--panel)}
+.ag-fetch-out:empty{display:none}
+.ag-fetch-out .ag-fetch-cmd pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all}
+@media (max-width:640px){.ag-fetch-btns{grid-template-columns:minmax(0,1fr)}}
