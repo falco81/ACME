@@ -44,6 +44,7 @@ class Sup(object):
         self.addons = {}
         self.api_up = True
         self.on_restart = None
+        self.busy = False
 
     def answer(self, method, path, body):
         self.calls.append((method, path, body))
@@ -58,6 +59,9 @@ class Sup(object):
             if not self.check_ok:
                 return 400, {'result': 'error', 'message': 'Invalid config for http'}
             return {}
+        if path == '/core/stop' and self.busy:
+            return 400, {'result': 'error',
+                         'message': 'Another job is running for job group home_assistant_core'}
         if path in ('/core/stop', '/core/start'):
             self.core['running'] = path == '/core/start'
             return {}
@@ -557,6 +561,26 @@ class Switch(unittest.TestCase):
             HA.proxy_repair()
             self.assertEqual(json.load(open(path))['data']['stable']['server_port'], 8123)
         finally:
+            os.remove(path)
+
+    def test_store_busy_nothing_written(self):
+        # 1.0.239: Home Assistant cannot be stopped (a job of the Supervisor) - nothing written
+        stdir = os.path.join(TMP, 'config', '.storage')
+        os.makedirs(stdir, exist_ok=True)
+        path = os.path.join(stdir, 'http')
+        d = {'version': 3, 'key': 'http', 'data': {'stable': {'server_port': 8123},
+                                                   'pending': None, 'yaml_migration_done': True}}
+        with open(path, 'w') as f:
+            json.dump(d, f)
+        try:
+            before = open(path).read()
+            SUP.busy = True
+            job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+            self.assertEqual(job['state'], 'failed', job['steps'])
+            self.assertTrue(any('could not be stopped' in x['words'] for x in job['steps']))
+            self.assertEqual(open(path).read(), before)
+        finally:
+            SUP.busy = False
             os.remove(path)
 
     def test_check_refused_put_back(self):

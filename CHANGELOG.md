@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.239 - not released
 
+- Home Assistant 2026.8+: when the Supervisor will not stop Home Assistant (another job of
+  it runs), the switch changes nothing and ends at once saying so - before, it wrote into a
+  running Home Assistant and waited out long timeouts. The answer on https is waited for 5
+  minutes (90 s put a working switch back on a Home Assistant that starts slowly).
+
 ## 1.0.238 - 2026-12-21
 
 - Home Assistant 2026.8+: a switch (to https or back to http) took `server_port` out of

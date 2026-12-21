@@ -519,10 +519,18 @@ def store_text(d, values):
     return json.dumps(d, indent=2, ensure_ascii=False)
 
 
+class Busy(Exception):
+    """The Supervisor would not stop Home Assistant (another job of it runs) - nothing written."""
+
+
 def store_write(path, text, wait=CORE_WAIT_S):
     """Home Assistant stopped, .storage/http written, started again -> it answers (bool).
-    Written while it runs, it would write its own back when it stops."""
-    sv_try('POST', '/core/stop', timeout=wait)
+    Written while it runs, it would write its own back when it stops. 1.0.239: Busy when it
+    cannot be stopped (another job of the Supervisor runs) - then nothing is written."""
+    try:
+        sv('POST', '/core/stop', timeout=wait)
+    except SupervisorError as e:
+        raise Busy(str(e))
     write_text(path, text)
     try:
         sv('POST', '/core/start', timeout=wait)
@@ -905,13 +913,28 @@ def _switch_store(job, mode, domain, close, wait, store, values, before_vals, wa
     _redirect(mode == 'native')
     _step(job, 'Home Assistant stops, its http setup (%s) is changed - the one before kept as '
                '%s - and it starts again (a minute or two)' % (path, kept))
-    if not store_write(path, store_text(d, values), wait) or not _answers(mode, domain):
+    try:
+        came = store_write(path, store_text(d, values), wait)
+    except Busy as e:
+        _step(job, 'Home Assistant could not be stopped - the Supervisor runs another job of it '
+                   '(%s); nothing changed - switch again when it has ended' % e, 'bad')
+        sv_try('POST', '/core/options', {'port': int(was.get('port') or 8123),
+                                         'ssl': was.get('mode') == 'native'})
+        _redirect(was.get('mode') == 'native')
+        _nginx_back(job, mode, nginx_was)
+        job['state'] = 'failed'
+        return
+    if not came or not _answers(mode, domain):
         _step(job, 'Home Assistant does not answer as it should - everything put back', 'bad')
         sv_try('POST', '/core/options', {'port': int(was.get('port') or 8123),
                                          'ssl': was.get('mode') == 'native'})
         _redirect(was.get('mode') == 'native')
         _nginx_back(job, mode, nginx_was)
-        store_write(path, before, wait)
+        try:
+            store_write(path, before, wait)
+        except Busy as e:
+            _step(job, 'Home Assistant could not be stopped to put it back (%s) - its http setup '
+                       'before is kept as %s' % (e, kept), 'bad')
         job['state'] = 'rolled-back'
         return
     st = _jload(state_file(), {})
@@ -974,7 +997,9 @@ def _answers(mode, domain):
     """Home Assistant answers as the mode says: https on 443 (with the certificate's name)."""
     if mode == 'http':
         return True
-    end = time.time() + int(os.environ.get('ACME_HA_ANSWER_WAIT') or 90)
+    # 1.0.239: a Home Assistant with many integrations answers through the proxy minutes
+    # after it started - 90 s put a working switch back
+    end = time.time() + int(os.environ.get('ACME_HA_ANSWER_WAIT') or 300)
     while time.time() < end:
         try:
             ctx = ssl.create_default_context()
@@ -1548,11 +1573,15 @@ def _repair_store(st, cfg, restart):
         before = json.dumps(d, indent=2, ensure_ascii=False)
         backup(path, before)
         text = store_text(d, store_values(cfg) or {})
-        if restart:
-            store_write(path, text)
-        else:
-            write_text(path, text)
-        sys.stderr.write('acme-agent: server_port 8123 put back into %s\n' % path)
+        try:
+            if restart:
+                store_write(path, text)
+            else:
+                write_text(path, text)
+            sys.stderr.write('acme-agent: server_port 8123 put back into %s\n' % path)
+        except Busy as e:
+            return 'server_port is missing in %s but Home Assistant could not be stopped (%s)' % (
+                path, e)
         path, d = http_store(cfg)
     vals = store_values(cfg) or {}
     have = vals.get('trusted_proxies')
@@ -1574,10 +1603,17 @@ def _repair_store(st, cfg, restart):
     if not restart:
         write_text(path, text)
         ok = True
-    elif not store_write(path, text):
-        store_write(path, before)
-        return 'Home Assistant did not come back with the proxy setting - put back'
     else:
+        try:
+            came = store_write(path, text)
+        except Busy as e:
+            return 'Home Assistant could not be stopped to set it up (%s) - nothing changed' % e
+        if not came:
+            try:
+                store_write(path, before)
+            except Busy:
+                pass
+            return 'Home Assistant did not come back with the proxy setting - put back'
         ok = True
     if ok and not switched:
         st['switched'] = {'mode': 'nginx', 'domain': '', 'at': time.time(), 'port': 8123,
