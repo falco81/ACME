@@ -491,6 +491,16 @@ class Switch(unittest.TestCase):
         finally:
             os.remove(path)
 
+    def test_job_cut_short_not_running(self):
+        # 1.0.235: a switch cut short by an update is not "switching..." for ever
+        st = os.path.join(TMP, 'data', 'ha-https.json')
+        d = json.load(open(st)) if os.path.exists(st) else {}
+        d['job'] = {'id': 'x', 'mode': 'nginx', 'state': 'running', 'steps': []}
+        with open(st, 'w') as f:
+            json.dump(d, f)
+        self.assertEqual(HA.https_state()['job']['state'], 'interrupted')
+        self.assertEqual(json.load(open(st))['job']['state'], 'interrupted')
+
     def test_check_refused_put_back(self):
         before = read_cfg()
         SUP.check_ok = False

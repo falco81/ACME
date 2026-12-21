@@ -693,13 +693,28 @@ def https_state():
            'nginx': {'installed': bool(ngx), 'state': ngx.get('state') or '',
                      'options': {k: (ngx.get('options') or {}).get(k) for k in
                                  ('domain', 'certfile', 'keyfile')} if ngx else {}},
-           'switched': st.get('switched') or None, 'job': st.get('job') or None,
+           'switched': st.get('switched') or None, 'job': _job_alive(st),
            'config': os.path.join(cfg, '.storage', 'http') if sv_ is not None else
            os.path.join(cfg, 'configuration.yaml')}
     return out
 
 
 _JOB = {'lock': threading.Lock(), 'run': None}
+
+
+def _job_alive(st):
+    """1.0.235: a switch shown running only while it runs in this process - one cut short (the
+    app updated or restarted in the middle) is told so, never "switching..." for ever."""
+    job = st.get('job') or None
+    if isinstance(job, dict) and job.get('state') == 'running' and not _JOB['lock'].locked():
+        job = dict(job, state='interrupted')
+        job['steps'] = list(job.get('steps') or []) + [{
+            'at': round(time.time(), 1), 'level': 'warn',
+            'words': 'the switch was cut short (the app restarted) - check the state above and '
+                     'switch again if needed'}]
+        st['job'] = job
+        _jsave(state_file(), st)
+    return job
 
 
 def _job_save(job):

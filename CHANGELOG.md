@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.235 - not released
 
+- Home Assistant panel: a switch to https cut short by an update or restart of the app showed
+  "switching..." for ever with its buttons locked - it is now told as cut short and the
+  buttons are free.
+
 ## 1.0.234 - 2026-12-21
 
 - Home Assistant 2026.8 and later keep the http setup (proxy, port, certificate) in

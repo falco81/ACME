@@ -193,7 +193,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     'Switch to https': 'Přepnout na https', 'Back to http on 8123': 'Zpět na http na 8123',
     'The certificate first: let acme deploy it to /ssl (fullchain.pem and privkey.pem), then switch.': 'Nejdřív certifikát: nechte acme nasadit ho do /ssl (fullchain.pem a privkey.pem), pak přepněte.',
     'Home Assistant is checked before it restarts; if it does not answer on https afterwards, everything is put back by itself.': 'Home Assistant se před restartem zkontroluje; pokud pak na https neodpovídá, vše se samo vrátí zpět.',
-    'switching…': 'přepíná se…', 'done': 'hotovo', 'put back': 'vráceno zpět', 'failed': 'selhalo',
+    'switching…': 'přepíná se…', 'done': 'hotovo', 'put back': 'vráceno zpět', 'cut short': 'přerušeno', 'failed': 'selhalo',
     'The policy is fine': 'Politika je v pořádku', 'The policy is saved': 'Politika je uložena', 'Nothing written': 'Nic nezapsáno',
     'line': 'řádek', 'entries': 'položek', 'Switch Home Assistant to https now? It restarts.': 'Přepnout Home Assistant teď na https? Restartuje se.',
     'Put Home Assistant back on http, port 8123? It restarts.': 'Vrátit Home Assistant na http, port 8123? Restartuje se.',
@@ -303,7 +303,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     off.onclick = function () { if (confirm(t('Put Home Assistant back on http, port 8123? It restarts.'))) go({mode: 'http'}); };
     r.appendChild(on); r.appendChild(off);
     if (running) { var sp = el('span', 'pill'); sp.appendChild(el('span', 'spin')); sp.appendChild(document.createTextNode(t('switching…'))); r.appendChild(sp); }
-    else if (job) r.appendChild(el('span', 'pill ' + (job.state === 'done' ? 'ok' : 'bad'), t(job.state === 'done' ? 'done' : job.state === 'rolled-back' ? 'put back' : 'failed')));
+    else if (job) r.appendChild(el('span', 'pill ' + (job.state === 'done' ? 'ok' : 'bad'), t(job.state === 'done' ? 'done' : job.state === 'rolled-back' ? 'put back' : job.state === 'interrupted' ? 'cut short' : 'failed')));
     b.appendChild(r);
     var msg = el('div', 'msgs'); msg.id = 'h-msg'; b.appendChild(msg);
     if (job && job.steps) {
