@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.237 - not released
+## 1.0.237 - 2026-12-21
 
 - Home Assistant 2026.8+: the `http:` block acme-agent wrote into configuration.yaml before
   1.0.234 is unread there (Home Assistant shows a repair, 2027.2 refuses it) - the agent
