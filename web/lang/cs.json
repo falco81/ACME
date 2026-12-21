@@ -83971,6 +83971,18 @@
   "z_4690": {
    "source": "high security keeps sending to isemon on - switch it off there first (Settings → High security)",
    "text": "vysoké zabezpečení drží odesílání do isemonu zapnuté - nejdřív ho vypněte tam (Nastavení → Vysoké zabezpečení)"
+  },
+  "z_4691": {
+   "source": "Edit the deployment",
+   "text": "Upravit nasazení"
+  },
+  "z_4692": {
+   "source": "Edit the tests…",
+   "text": "Upravit testy…"
+  },
+  "z_4693": {
+   "source": "Tests that check it:",
+   "text": "Testy, které to kontrolují:"
   }
  },
  "patterns": {
@@ -116917,6 +116929,10 @@
   "pz_1700": {
    "source": "Watch {0}",
    "text": "Sledovat {0}"
+  },
+  "pz_1701": {
+   "source": "acme deploys {0} here already",
+   "text": "acme sem už nasazuje {0}"
   }
  },
  "rich": {

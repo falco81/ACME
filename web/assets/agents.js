@@ -2519,6 +2519,18 @@ function discCard(row, a, f, v, opts) {
       H.newDeploy(row, {options: f.prefill, cert_id: cert, back: opts.reopen});
     };
     acts.appendChild(mk);
+    /* 1.0.207: a deployment that writes these files already (or, where nothing is written,
+       puts this certificate here) - edited, not made twice */
+    if (has && H.deploys && H.openDeploy) {
+      discDeploys(row, opts).then(function (deps) {
+        var dep = sameDeploy(deps, f);
+        if (!dep || !mk.parentNode) return;
+        var eb = cmdButton('Edit the deployment', 'edit', 'small primary ag-dc-deploy');
+        explain(eb, tr('acme deploys {0} here already').replace('{0}', dep.cert_name || ''));
+        eb.onclick = function () { H.openDeploy(dep, row, opts.reopen); };
+        mk.parentNode.replaceChild(eb, mk);
+      });
+    }
   }
   if (arr(f.items).length) {
     var pb = cmdButton('Add to the policy', 'shield', 'small ag-dc-policy');
@@ -2531,21 +2543,61 @@ function discCard(row, a, f, v, opts) {
     wb.onclick = function () { watch(row, f.watch, opts); };
     acts.appendChild(wb);
   }
+  /* 1.0.207: a test that checks this place already - "Edit the test" (for acme's certificates
+     too, whose deployment made it) */
+  if (discMay(opts) && f.watch && H.tests && H.openTest) {
+    discTests(opts).then(function (rows) {
+      var same = sameTests(rows, f.watch);
+      if (!same.length) return;
+      var tb = cmdButton(same.length === 1 ? 'Edit the test' : 'Edit the tests…', 'edit', 'small ag-dc-watch');
+      explain(tb, tr('Tests that check it:') + ' ' + same.map(function (t) { return t.name; }).join(', '));
+      tb.onclick = function () { if (same.length === 1) H.openTest(same[0], opts.reopen); else watch(row, f.watch, opts); };
+      var old = acts.querySelector('.ag-dc-watch');
+      if (old) acts.replaceChild(tb, old); else acts.appendChild(tb);
+      if (!acts.parentNode) c.appendChild(acts);
+    });
+  }
   if (acts.childNodes.length) c.appendChild(acts);
   return c;
+}
+/* 1.0.207: the target's deployments and the tests, asked once for all the cards */
+function discDeploys(row, opts) {
+  if (!opts._deps) opts._deps = H.deploys(row).catch(function () { return []; });
+  return opts._deps;
+}
+function discTests(opts) {
+  if (!opts._tests) opts._tests = H.tests().catch(function () { return []; });
+  return opts._tests;
+}
+function outPaths(o) {
+  return arr(o && o.outputs).map(function (l) { return String(l).trim().split(/\s+/)[1] || ''; }).filter(Boolean);
+}
+function sameDeploy(deps, f) {
+  var want = outPaths(f.prefill);
+  var cert = f.cert && f.cert.managed ? f.cert.managed.id : null;
+  return arr(deps).filter(function (d) {
+    var have = outPaths(d.options);
+    if (want.length) return want.some(function (p) { return have.indexOf(p) >= 0; });
+    if (!cert || Number(d.cert_id) !== Number(cert)) return false;
+    var keys = Object.keys(f.prefill || {}).filter(function (k) { return /^(role_|rdp$|iis|sql_instance$|ccs_path$)/.test(k); });
+    return !keys.length || keys.some(function (k) { return d.options && d.options[k]; });
+  })[0] || null;
+}
+function sameTests(rows, w) {
+  var names = [w.host, w.sni].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
+  return arr(rows).filter(function (t) {
+    var c = t.config || {};
+    if (Number(c.port || 0) !== Number(w.port || 0)) return false;
+    var hs = [c.host, c.sni].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
+    return hs.some(function (x) { return names.indexOf(x) >= 0; });
+  });
 }
 /* 1.0.204: "Watch it" offers the tests that check that place already (the same port, the host or
    its name) before a new one is made - one made by hand, or by a deployment, is not made twice */
 function watch(row, w, opts) {
   if (!H.tests) { watchNew(row, w, opts); return; }
   H.tests().then(function (rows) {
-    var names = [w.host, w.sni].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
-    var same = arr(rows).filter(function (t) {
-      var c = t.config || {};
-      if (Number(c.port || 0) !== Number(w.port || 0)) return false;
-      var hs = [c.host, c.sni].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
-      return hs.some(function (x) { return names.indexOf(x) >= 0; });
-    });
+    var same = sameTests(rows, w);
     if (!same.length) { watchNew(row, w, opts); return; }
     var go = function (b) { watchNew(row, w, opts); };
     modal(tr('Watch {0}').replace('{0}', (w.sni || w.host || row.name) + ':' + w.port), function (body) {
@@ -2721,6 +2773,7 @@ function discoverBox(row, a, opts) {
     body.appendChild(sum);
     if (!found.length) body.appendChild(el('p', 'muted small', 'Nothing of the kinds allowed was found on this server.'));
     var grid = el('div', 'ag-dc-grid');
+    opts._deps = null; opts._tests = null;          /* asked again with each look */
     found.forEach(function (f) { grid.appendChild(discCard(row, a, f, v, opts)); });
     if (found.length) body.appendChild(grid);
     if (certs.length) body.appendChild(discUnmanaged(row, a, v, opts));
@@ -3474,6 +3527,6 @@ window.ACME_AGENTS = {
   pane: pane, settle: settle, card: card, wizard: wizard, needs: needs, policyView: policyView,
   statePill: statePill, chips: chips, updateBox: updateBox, blockedBox: blockedBox, keysBox: keysBox,
   sysPanel: sysPanel, sysLine: sysLine, serversTable: serversTable, discoverBox: discoverBox,
-  guardBox: guardBox, servedNote: servedNote, keysReport: keysReport, watch: watch
+  guardBox: guardBox, servedNote: servedNote, keysReport: keysReport, watch: watch, discCard: discCard
 };
 }());

@@ -11440,6 +11440,11 @@ window.ACME_AGENTS_HANDS = {capi: capi, over: over, openTarget: function (name) 
   return loadRows('tests', true);
 }, openTest: function (row, back) {
   over(function () { modEdit('tests', row); }, back);
+}, deploys: function (row) {
+  /* 1.0.207: what is deployed on the target already - discovery says "Edit the deployment" */
+  return deploysOfTarget(row);
+}, openDeploy: function (dep, row, back) {
+  over(function () { deployEdit({deploy: dep, target: row}); }, back || function () { targetPeek(row); });
 }, importCert: function (back) {
   over(function () { importDialog(); }, back);
 }};

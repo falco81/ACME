@@ -1335,7 +1335,10 @@ In acme:
   modes, the test and reload; Windows: the machine store and the site's IIS bindings, the
   listener, the role and its instance; acme's certificate chosen when it is the one served),
   **Add to the policy** (the designer opened with the lines that deployment needs ticked) and
-  **Watch it** (a test of what it serves, its form filled in). *Certificates found that acme does
+  **Watch it** (a test of what it serves, its form filled in). From 1.0.207 a deployment on this
+  target that writes the same files already (Windows: puts the same certificate in the same role)
+  turns the first button into **Edit the deployment**, and a test that checks the same port and
+  name into **Edit the test** (*Edit the tests…* lists several) - nothing is made twice. *Certificates found that acme does
   not manage*: Watch it, Import… (the import dialog; the file stays on the server: acme never
   fetches it).
 * The designer: the section *Discovery* (every kind, or kinds one by one - the agent's own line)

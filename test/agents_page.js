@@ -420,6 +420,31 @@ const path = require('path');
         hh.tests = was[0]; hh.newTest = was[1]; hh.openTest = was[2];
         return ok;
       });
+      // 1.0.207: a found service whose files a deployment writes already, and a test that checks it
+      out.checks[tag + 'disc_edit'] = await page.evaluate(async () => {
+        var hh = ACME_AGENTS.hands(), opened = [], tested = [];
+        var was = [hh.deploys, hh.openDeploy, hh.tests, hh.openTest, hh.newDeploy, hh.newTest];
+        hh.newDeploy = function () {}; hh.newTest = function () {};
+        hh.deploys = function () { return Promise.resolve([{id: 7, cert_id: 3, cert_name: 'www', options: {outputs: ['cert-pem /etc/nginx/certs/www.pem 0644 root:root']}}]); };
+        hh.openDeploy = function (d) { opened.push(d.id); };
+        hh.tests = function () { return Promise.resolve([{name: 'served-www', kind: 'tls', config: {host: 'www.example.test', port: 443}}]); };
+        hh.openTest = function (t) { tested.push(t.name); };
+        var f = {kind: 'nginx', names: ['www.example.test'], cert: {managed: {id: 3, current: true}},
+                 prefill: {preset: 'nginx', outputs: ['cert-pem /etc/nginx/certs/www.pem 0644 root:root']},
+                 watch: {kind: 'tls', host: 'www.example.test', port: 443}};
+        var g = {kind: 'nginx', names: ['other.example.test'], prefill: {preset: 'nginx', outputs: ['cert-pem /etc/nginx/o.pem 0644 root:root']},
+                 watch: {kind: 'tls', host: 'other.example.test', port: 443}};
+        var opts = {manage: true};
+        var c1 = ACME_AGENTS.discCard({name: 'web1'}, {}, f, {}, opts), c2 = ACME_AGENTS.discCard({name: 'web1'}, {}, g, {}, opts);
+        await new Promise(function (r) { setTimeout(r, 80); });
+        var e1 = c1.querySelector('.ag-dc-deploy'), t1 = c1.querySelector('.ag-dc-watch');
+        var ok = /Edit|Upravit/.test(e1.textContent) && !!t1 && /Edit|Upravit/.test(t1.textContent)
+          && !/Edit|Upravit/.test(c2.querySelector('.ag-dc-deploy').textContent) && /Watch|Hlídat/.test(c2.querySelector('.ag-dc-watch').textContent);
+        e1.click(); t1.click();
+        ok = ok && opened.join() === '7' && tested.join() === 'served-www';
+        hh.deploys = was[0]; hh.openDeploy = was[1]; hh.tests = was[2]; hh.openTest = was[3]; hh.newDeploy = was[4]; hh.newTest = was[5];
+        return ok;
+      });
       // 1.0.204: "Check again" - only with a recheck given; it calls it with the target, the card stays
       out.checks[tag + 'needs_recheck'] = await page.evaluate(async () => {
         var none = !document.querySelector('#needs-host .ag-needs-all .btn.primary');
