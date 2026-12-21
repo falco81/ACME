@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.238 - not released
+## 1.0.238 - 2026-12-21
 
 - Home Assistant 2026.8+: a switch (to https or back to http) took `server_port` out of
   `.storage/http` - Home Assistant's http then did not start (no page, not even on 8123).
