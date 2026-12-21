@@ -422,6 +422,24 @@ its health row every minute - each with a switch of its own, **on by default**
 | `alerts_clock` | what the clock guard sees (with the clocks of the nodes watched) |
 | `alerts_time` (as before) | also on a node without chrony: what timedatectl says |
 
+**The certificates' and the agents' alerts (1.0.216)** - mailed before with no switch of their
+own (only an agent's or a group's anomaly alerts could be switched off), now each kind with one,
+**on by default** as before:
+
+| Switch | Mailed when |
+|--------|-------------|
+| `alerts_certs` | a certificate acme keeps expired, its renewal failed, or it runs out soon and is not renewed by itself (its twin too) |
+| `alerts_deploys` | a deployment that failed, or a service an agent looks after still serving the old certificate |
+| `alerts_tests` | a test (Tests) failing |
+| `alerts_agents` | a target agent not heard from, its clock off, its own certificate running out |
+| `alerts_agent_policy` | an agent's policy blocking a deployment, or drifted from the template it should follow (Agent fleet) |
+| `alerts_agent_guard` | an agent's anomalies and its audit chain not agreeing (where they are on, per agent or group) |
+| `alerts_dbagent` | a database server looked after by an agent not answering |
+| `alerts_maint` | a node in maintenance for long, or a rebuild from the other node that failed |
+
+Switched off, the kind is neither mailed nor shown among the problems, the metrics and the traps
+(as every switch here); the agent's own card and the fleet still show it.
+
 **Off by default**, for who wants them:
 
 | Switch | Mailed when |

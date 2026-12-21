@@ -4,7 +4,12 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.216 - not released
+## 1.0.216 - 2026-12-21
+
+- Alerts: the certificates' and the agents' alerts get switches of their own in Settings → Alerts
+  and reports - certificates, deployments, tests, agents not answering, **an agent's policy**
+  (blocking a deployment, drifted from its template), the agents' anomalies and audit chain, the
+  agents' database servers - and a node stuck in maintenance. On by default, as before.
 
 ## 1.0.215 - 2026-12-21
 

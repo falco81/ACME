@@ -84723,6 +84723,70 @@
   "z_4878": {
    "source": "the server refused (Access-Reject) before sending its certificate",
    "text": "server odmítl (Access-Reject) dřív, než poslal svůj certifikát"
+  },
+  "z_4879": {
+   "source": "Certificates expired, failing or running out",
+   "text": "Certifikáty prošlé, selhávající nebo končící"
+  },
+  "z_4880": {
+   "source": "A certificate acme keeps that has expired, whose renewal failed, or that runs out soon and is not renewed by itself (its twin too) - each one, as it happens.",
+   "text": "Certifikát, který acme spravuje a který vypršel, jehož obnova selhala, nebo který brzy skončí a sám se neobnovuje (i jeho dvojče) - každý, jak se to stane."
+  },
+  "z_4881": {
+   "source": "A deployment that failed or a service serving the old certificate",
+   "text": "Nasazení, které selhalo, nebo služba se starým certifikátem"
+  },
+  "z_4882": {
+   "source": "A deployment of a certificate to a target that failed, or a service an agent looks after that still serves the old certificate after a deployment.",
+   "text": "Nasazení certifikátu na target, které selhalo, nebo služba hlídaná agentem, která po nasazení stále poskytuje starý certifikát."
+  },
+  "z_4883": {
+   "source": "A test of a certificate failing",
+   "text": "Selhávající test certifikátu"
+  },
+  "z_4884": {
+   "source": "A test (Tests) whose server does not serve the certificate expected, or cannot be reached.",
+   "text": "Test (Testy), jehož server neposkytuje očekávaný certifikát nebo není dostupný."
+  },
+  "z_4885": {
+   "source": "Target agents not answering",
+   "text": "Agenti targetů neodpovídají"
+  },
+  "z_4886": {
+   "source": "A target agent not heard from, its clock off, or its own certificate running out or over (join it again).",
+   "text": "Agent targetu, který se neozývá, má posunuté hodiny, nebo mu končí či skončil vlastní certifikát (připojit znovu)."
+  },
+  "z_4887": {
+   "source": "An agent's policy",
+   "text": "Politika agenta"
+  },
+  "z_4888": {
+   "source": "The policy of a target agent blocking a deployment (a line missing on the server), or drifted from the template it should follow (Agent fleet).",
+   "text": "Politika agenta targetu, která blokuje nasazení (na serveru chybí řádek), nebo se odchyluje od šablony, kterou má dodržovat (Flotila agentů)."
+  },
+  "z_4889": {
+   "source": "Agents' anomalies and audit chain",
+   "text": "Anomálie agentů a auditní řetězec"
+  },
+  "z_4890": {
+   "source": "What an agent does unlike before (its anomalies) and its audit chain not agreeing with acme - for the agents or groups where they are switched on.",
+   "text": "Co agent dělá jinak než dřív (jeho anomálie) a auditní řetězec, který nesouhlasí s acme - u agentů nebo skupin, kde jsou zapnuté."
+  },
+  "z_4891": {
+   "source": "Database servers of the agents",
+   "text": "Databázové servery agentů"
+  },
+  "z_4892": {
+   "source": "A database server looked after by an agent not answering or in trouble.",
+   "text": "Databázový server hlídaný agentem neodpovídá nebo má potíže."
+  },
+  "z_4893": {
+   "source": "A node stuck in maintenance",
+   "text": "Uzel uvízlý v údržbě"
+  },
+  "z_4894": {
+   "source": "A node in maintenance for long, or a rebuild from the other node that failed.",
+   "text": "Uzel dlouho v údržbě, nebo selhaná obnova z druhého uzlu."
   }
  },
  "patterns": {

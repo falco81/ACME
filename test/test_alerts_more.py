@@ -143,6 +143,41 @@ class TestNew(unittest.TestCase):
         self.assertIn('mailq', al)
         self.assertIn('1 mail', al['mailq']['title'])
 
+    def test_module_alerts_switched(self):
+        # 1.0.216: the certificates' and the agents' alerts, each kind with a switch of its own
+        def fake(store):
+            return [{'key': 'agent-anomaly:7:drift', 'level': 'warn', 'words': 'drifted'},
+                    {'key': 'agent-policy:7', 'level': 'warn', 'words': 'blocks'},
+                    {'key': 'agent-anomaly:7:cmdkey', 'level': 'bad', 'words': 'a key'},
+                    {'key': 'cert-failed:3', 'level': 'bad', 'words': 'failed'},
+                    {'key': 'cert-test:4', 'level': 'bad', 'words': 'test'},
+                    {'key': 'other-module:1', 'level': 'warn', 'words': 'kept'}]
+        E.HOOKS['alerts'].append(fake)
+        try:
+            for k in ('alerts_certs', 'alerts_deploys', 'alerts_tests', 'alerts_agents',
+                      'alerts_agent_policy', 'alerts_agent_guard', 'alerts_dbagent',
+                      'alerts_maint'):
+                self.assertEqual(E.DEFAULTS[k], 1, k)
+                self.assertIn(k, E.PANES['alerts'])
+            got = keys()
+            for k in ('mod:agent-anomaly:7:drift', 'mod:agent-policy:7', 'mod:cert-failed:3',
+                      'mod:cert-test:4', 'mod:agent-anomaly:7:cmdkey', 'mod:other-module:1'):
+                self.assertIn(k, got)
+            E.CONFIG['alerts_agent_policy'] = 0
+            got = keys()
+            self.assertNotIn('mod:agent-anomaly:7:drift', got)
+            self.assertNotIn('mod:agent-policy:7', got)
+            self.assertIn('mod:agent-anomaly:7:cmdkey', got)            # the guard's: its own switch
+            E.CONFIG['alerts_agent_guard'] = 0
+            E.CONFIG['alerts_certs'] = 0
+            got = keys()
+            self.assertNotIn('mod:agent-anomaly:7:cmdkey', got)
+            self.assertNotIn('mod:cert-failed:3', got)
+            self.assertIn('mod:cert-test:4', got)                       # the tests' switch is on
+            self.assertIn('mod:other-module:1', got)                    # a kind with no switch
+        finally:
+            E.HOOKS['alerts'].remove(fake)
+
     def test_opt_in_ones_off(self):
         got = keys()
         self.assertFalse([k for k in got if k.startswith(('selinux:', 'hisec', 'repl:behind'))])

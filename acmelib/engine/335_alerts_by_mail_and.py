@@ -281,6 +281,30 @@ def alerts_upgrading(store):
     return upgrade_progress().get('state') == 'running'
 
 
+# 1.0.216: the switch of each kind of a module's alert (by the start of its key) - the
+# certificates' and the agents' were mailed with no switch of their own
+ALERT_MOD_SWITCH = [
+    ('agent-anomaly:', ':drift', 'alerts_agent_policy'),
+    ('agent-policy:', '', 'alerts_agent_policy'),
+    ('agent-anomaly:', '', 'alerts_agent_guard'), ('agent-audit:', '', 'alerts_agent_guard'),
+    ('agent-served:', '', 'alerts_deploys'), ('cert-deploy:', '', 'alerts_deploys'),
+    ('agent-quiet:', '', 'alerts_agents'), ('agent-clock:', '', 'alerts_agents'),
+    ('agent-cert:', '', 'alerts_agents'),
+    ('cert-test:', '', 'alerts_tests'),
+    ('cert-', '', 'alerts_certs'),
+    ('dbagent:', '', 'alerts_dbagent'),
+]
+
+
+def alert_switch_of(key):
+    """The setting that switches a module's alert of this key on and off ('' none)."""
+    key = str(key or '')
+    for start, end, sw in ALERT_MOD_SWITCH:
+        if key.startswith(start) and (not end or key.endswith(end)):
+            return sw
+    return ''
+
+
 def alert_problems(store, lang='en'):
     """What is wrong now, every node together: {key: {level, node, title, said, pane}}."""
     out = {}
@@ -294,7 +318,7 @@ def alert_problems(store, lang='en'):
     names = [n['name'] for n in nodes] or [node_name()]
     # A node in maintenance for long, or after a rebuild that failed half way (1.0.79: never
     # said - and it silenced the cluster's alerts)
-    for n in names:
+    for n in names if CONFIG.get('alerts_maint', 1) else []:
         m = maintenance_row(store, n) or {}
         if not m.get('on'):
             continue
@@ -725,6 +749,9 @@ def alert_problems(store, lang='en'):
         for a in got:
             if not isinstance(a, dict) or not a.get('key') or not a.get('words'):
                 continue
+            sw = alert_switch_of(a['key'])
+            if sw and not CONFIG.get(sw, 1):
+                continue                                # 1.0.216: switched off in Settings
             words = str(a['words'])
             add('mod:%s' % a['key'], 'bad' if a.get('level') == 'bad' else 'warn',
                 str(a.get('node') or ''), str(a.get('title') or words)[:300],
