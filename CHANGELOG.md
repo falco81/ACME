@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.229 - not released
+## 1.0.229 - 2026-12-21
 
 - Home Assistant behind the NGINX SSL proxy app answered **400: Bad Request**: the app runs in
   the host's network, so its requests come from the Supervisor's network (172.30.32.0/23) or the
