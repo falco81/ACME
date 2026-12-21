@@ -437,9 +437,17 @@ class Switch(unittest.TestCase):
         self.assertEqual(a['network'], {'443/tcp': HTTPS_PORT, '80/tcp': REDIR_PORT})
         cfg = read_cfg()
         self.assertIn('use_x_forwarded_for: true', cfg)
-        self.assertIn('trusted_proxies:\n    - 172.30.33.0/24', cfg)
+        # 1.0.229: the proxy runs in the host's network - its real addresses trusted
+        self.assertIn('trusted_proxies:\n    - 172.30.32.0/23\n    - 127.0.0.1\n    - ::1', cfg)
         self.assertIn('server_host:\n    - 172.30.32.1', cfg)
         self.assertEqual(HA.https_state()['mode'], 'nginx')
+        self.assertEqual(HA.proxy_repair(restart=False), 'nothing to repair')
+        # a switch made before 1.0.229 (only 172.30.33.0/24) is repaired
+        write_cfg(cfg.replace('    - 172.30.32.0/23\n    - 127.0.0.1\n    - ::1',
+                              '    - 172.30.33.0/24'))
+        self.assertIn('repaired', HA.proxy_repair(restart=False))
+        self.assertIn('    - 172.30.33.0/24\n    - 172.30.32.0/23\n    - 127.0.0.1', read_cfg())
+        self.assertIn('server_host:\n    - 172.30.32.1', read_cfg())
         self.assertTrue(HA.https_state()['closed_8123'])
         # back: the app installed by the switch stopped again
         job = HA.https_switch('http', sync=True)

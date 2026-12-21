@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.229 - not released
 
+- Home Assistant behind the NGINX SSL proxy app answered **400: Bad Request**: the app runs in
+  the host's network, so its requests come from the Supervisor's network (172.30.32.0/23) or the
+  host, not only from 172.30.33.0/24. The switch now trusts `172.30.32.0/23`, `127.0.0.1` and
+  `::1`; a switch made before is repaired when the app starts (its own line only, Home
+  Assistant's check first, then restarted). The check after a switch takes an error answer
+  (400 and above) as no answer - it is put back instead of left broken.
+
 ## 1.0.228 - 2026-12-21
 
 - Found on a server: a card of several services or sites (iRedMail, Home Assistant with its

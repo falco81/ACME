@@ -60,6 +60,10 @@ NGINX = 'core_nginx_proxy'
 # 172.30.33.0/24; Home Assistant is 172.30.32.1 there - bound to it alone, port 8123 is no longer
 # reachable from the network, only from the apps (the proxy)
 APPS_NET = '172.30.33.0/24'
+# 1.0.229: the NGINX SSL proxy app runs in the host's network - its requests reach Home Assistant
+# from the Supervisor's own network (172.30.32.0/23) or from the host itself, not only from the
+# apps' 172.30.33.0/24: Home Assistant answers 400 Bad Request to a proxy it does not trust
+TRUSTED_PROXIES = ['172.30.32.0/23', '127.0.0.1', '::1']
 HA_INSIDE = '172.30.32.1'
 SLUG_RE = re.compile(r'[a-z0-9_]{1,64}\Z')
 HA_VERBS = ('restart', 'reload')
@@ -713,7 +717,7 @@ def _switch(job, mode, domain, facts, close, wait):
         values = {'server_port': str(HTTPS_PORT), 'ssl_certificate': facts['cert_path'],
                   'ssl_key': facts['key_path']}
     else:
-        values = {'use_x_forwarded_for': True, 'trusted_proxies': [APPS_NET]}
+        values = {'use_x_forwarded_for': True, 'trusted_proxies': list(TRUSTED_PROXIES)}
         if close:
             values['server_host'] = [HA_INSIDE]
     if mode == 'nginx':
@@ -821,7 +825,9 @@ def _answers(mode, domain):
                     t.sendall(('GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n'
                                % domain).encode())
                     first = t.recv(64).decode('latin-1', 'replace')
-                    if first.startswith('HTTP/1.'):
+                    # 1.0.229: an answer, and not an error (400: the proxy not trusted)
+                    m = re.match(r'HTTP/1\.\d (\d{3})', first)
+                    if m and int(m.group(1)) < 400:
                         return True
         except OSError:
             pass
@@ -1260,9 +1266,46 @@ def panel_api(method, path, body):
     return 404, {'error': 'not here'}
 
 
+def proxy_repair(restart=True):
+    """1.0.229: a switch to the NGINX proxy app made before 1.0.229 trusted only 172.30.33.0/24 -
+    Home Assistant then answered 400 Bad Request through the proxy. Its trusted proxies made what
+    the proxy really comes from and Home Assistant restarted - only when acme-agent's own switch
+    is in force and the line is its own; anything else written there is left as it is."""
+    st = _jload(state_file(), {})
+    if (st.get('switched') or {}).get('mode') != 'nginx':
+        return 'not switched to the proxy'
+    cfg = config_dir()
+    probe = http_edit(cfg, {})
+    vals = removed_values(probe['removed'])
+    have = vals.get('trusted_proxies')
+    have = have if isinstance(have, list) else ([have] if have else [])
+    if not have or any(x in have for x in TRUSTED_PROXIES[:1]):
+        return 'nothing to repair'
+    vals['trusted_proxies'] = have + [x for x in TRUSTED_PROXIES if x not in have]
+    vals['use_x_forwarded_for'] = True
+    edit = http_edit(cfg, vals)
+    if edit['after'] == edit['before']:
+        return 'nothing to repair'
+    backup(edit['file'], edit['before'])
+    write_text(edit['file'], edit['after'])
+    ok, words = core_check()
+    if not ok:
+        write_text(edit['file'], edit['before'])
+        return 'Home Assistant\'s check refused it - put back: %s' % words
+    if restart:
+        sv_try('POST', '/core/restart', timeout=CORE_WAIT_S)
+    return 'trusted proxies repaired (%s)' % ', '.join(vals['trusted_proxies'])
+
+
 def panel_main():
     import http.server
     here = os.path.dirname(os.path.realpath(__file__))
+    try:
+        import threading
+        threading.Thread(target=lambda: sys.stderr.write('acme-agent: %s\n' % proxy_repair()),
+                         daemon=True).start()
+    except Exception:                                   # never in the panel's way
+        pass
 
     class H(http.server.BaseHTTPRequestHandler):
         server_version = 'acme-agent'
