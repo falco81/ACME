@@ -298,6 +298,39 @@ class GroupsAndDrift(unittest.TestCase):
             FL.act(STORE, 'ask', [], 'tester')
 
 
+# ---- 1.0.232: a Home Assistant agent's units (ssl, core, addon:SLUG) without .service ------------
+class HomeAssistantUnits(unittest.TestCase):
+    def test_addon_and_drift_match_the_ha_agent(self):
+        ha = target('ha-fleet', kind='agent_homeassistant', text=NGINX)
+        st = G.state(STORE, ha['id'])
+        units = dict(st['policy'].get('units') or {})
+        units['ssl'] = ['restart']                     # as the agent in Home Assistant says it
+        st['policy']['units'] = units
+        G.state_put(STORE, ha['id'], st)
+        web = target('ha-fleet-web', text=NGINX)
+        g = FL.group_save(STORE, {'name': 'HA fleet', 'members': [ha['id'], web['id']]}, 'tester')
+        FL.group_template(STORE, g['id'], 'tester')
+        # an add-on written for Linux (ssl.service) is read as the agent in HA reads it
+        FL.addon_save(STORE, ha['id'], 'allow unit ssl.service restart\n', 'tester')
+        self.assertEqual(FL.addon_get(STORE, ha['id'])['lines'], ['allow unit ssl restart'])
+        c = FL.addon_check(STORE, ha['id'])
+        self.assertEqual((c['state'], c['added'], c['gone']), ('matches', [], []))
+        self.assertEqual(FL.drift(STORE, ha)['state'], 'matches')
+        p = FL.policy_of(STORE, ha['id'])
+        self.assertEqual(p['missing'], [])
+        self.assertIn('allow unit ssl restart', [x['line'] for x in p['lines']])
+        # an add-on saved before 1.0.232 (ssl.service) matches and is put right on update
+        FL._addon_put(STORE, ha, 'linux', ['allow unit ssl.service restart'], 'tester')
+        self.assertEqual(FL.addon_check(STORE, ha['id'])['state'], 'matches')
+        self.assertEqual(FL.policy_of(STORE, ha['id'])['missing'], [])
+        self.assertTrue(FL.addon_update(STORE, ha['id'], 'tester')['changed'])
+        self.assertEqual(FL.addon_get(STORE, ha['id'])['lines'], ['allow unit ssl restart'])
+        # a Linux server keeps ssl.service as it was
+        FL.addon_save(STORE, web['id'], 'allow unit ssl.service restart\n', 'tester')
+        self.assertEqual(FL.addon_get(STORE, web['id'])['lines'],
+                         ['allow unit ssl.service restart'])
+
+
 # ---- B3: update rings ------------------------------------------------------------------------------
 class GroupTemplates(unittest.TestCase):
     """1.0.210: a group's template made of what its members allow alike, checked and brought up

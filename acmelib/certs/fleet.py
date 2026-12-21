@@ -647,6 +647,24 @@ def _row_of(store, agent_id):
         return None
 
 
+# 1.0.232: Home Assistant agents name their units ssl, core, addon:SLUG - read as a Linux
+# policy they would get .service, and the add-on, template and drift never matched the server
+HA_UNIT_RE = re.compile(r'^(allow unit (?:ssl|core|addon:[a-z0-9_]{1,64}))\.service(?=\s|$)')
+
+
+def _is_ha(row):
+    return (row or {}).get('kind') == 'agent_homeassistant'
+
+
+def _ha(lines):
+    out = []
+    for l in lines or []:
+        l = HA_UNIT_RE.sub(r'\1', l)
+        if l not in out:
+            out.append(l)
+    return out
+
+
 def assigned(store, tid):
     return _meta(store, ASSIGN_PREFIX + str(int(tid)), {}).get('ref') or ''
 
@@ -671,10 +689,13 @@ def agent_template(store, agent_id, gs=None, addon=True):
     t = template_get(store, ref)
     if not t:
         return None
+    ha = _is_ha(row)
     out = {'ref': t['ref'], 'title': t['title'], 'note': t.get('note') or '',
            'platform': t['platform'], 'builtin': t['builtin'], 'text': t['text'],
            'lines': list(t['lines']), 'n': t.get('n'), 'via': via, 'group': gname,
            'target': row['name'], 'target_id': row['id'], 'addon': 0}
+    if ha:
+        out['lines'] = _ha(out['lines'])
     # 1.0.210: the lines only this agent needs, on top of its template
     ad = addon_get(store, row['id']) if addon else None
     if ad and ad['lines'] and ad['platform'] == t['platform']:
@@ -682,6 +703,8 @@ def agent_template(store, agent_id, gs=None, addon=True):
             row['name'], ad['n']) + '\n'.join(ad['lines']) + '\n'
         try:
             out['lines'] = _canon(t['platform'], text)
+            if ha:
+                out['lines'] = _ha(out['lines'])
             out['text'] = text
             out['addon'] = len(ad['lines'])
         except Exception:                               # noqa: BLE001
@@ -765,6 +788,15 @@ def drift(store, row, policy=None, tpl=None):
                 'said': 'the template is for %s, the agent runs on %s' % (
                     'Windows' if t['platform'] == 'windows' else 'Linux',
                     'Windows' if plat == 'windows' else 'Linux')}
+    if _is_ha(row):
+        if not isinstance(policy, dict):
+            return {'state': 'unknown', 'missing': [], 'extra': [], 'template': head}
+        want = _ha(t['lines'])
+        have = _ha(_P()._canon_lines(_mod(plat), policy))
+        miss = [x for x in want if x not in have]
+        extra = [x for x in have if x not in want]
+        return {'state': 'differs' if miss or extra else 'matches', 'missing': miss,
+                'extra': extra, 'template': head}
     c = _P().compare(t['text'], policy, _mod(plat))
     return {'state': c['state'], 'missing': c['added'], 'extra': c['removed'],
             'template': head}
@@ -782,7 +814,8 @@ def _policy_lines(store, row):
     pol = st.get('policy') if isinstance(st.get('policy'), dict) else None
     if pol is None:
         return plat, None
-    return plat, _P()._canon_lines(_mod(plat), pol)
+    lines = _P()._canon_lines(_mod(plat), pol)
+    return plat, (_ha(lines) if _is_ha(row) else lines)
 
 
 def group_common(store, gid):
@@ -936,6 +969,8 @@ def addon_check(store, tid):
     plat, have = _policy_lines(store, row)
     ad = addon_get(store, row['id'])
     mine = ad['lines'] if ad else []
+    if _is_ha(row):
+        mine = _ha(mine)
     base = list(t['lines']) if t else []
     head = {k: t[k] for k in ('ref', 'title', 'via', 'group', 'platform')} if t else None
     if have is None:
@@ -964,6 +999,8 @@ def addon_save(store, tid, text, by):
         e = got['errors'][0]
         raise ValueError('line %d of the add-on: %s' % (e['line'], e['words']))
     lines = m.policy_lines(got['pol']) if text.strip() else []
+    if _is_ha(row):
+        lines = _ha(lines)
     return _addon_put(store, row, plat, lines, by)
 
 
@@ -997,12 +1034,16 @@ def addon_update(store, tid, by, drop=False):
         raise ValueError('acme has not heard the policy of %s yet - ask it first' % row['name'])
     mine = (c['addon'] or {}).get('lines') or []
     lines = [x for x in mine if not (drop and x in c['gone'])] + c['added']
+    if _is_ha(row):
+        lines = _ha(lines)
     if lines == mine:
         return dict(c, changed=False)
     try:
         lines = _canon(c['platform'], '\n'.join(lines) + '\n')
     except Exception:                                   # noqa: BLE001
         pass
+    if _is_ha(row):
+        lines = _ha(lines)
     ad = _addon_put(store, row, c['platform'], lines, by)
     out = addon_check(store, row['id'])
     return dict(out, changed=True, took=c['added'], taken=c['gone'] if drop else [], addon=ad)

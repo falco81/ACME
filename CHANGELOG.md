@@ -6,6 +6,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.232 - not released
 
+- Agent fleet: the agent in Home Assistant names its units ssl, core and addon:SLUG. Its
+  add-on, template, drift and the commands for its shell read them so now - a line written
+  as `allow unit ssl.service restart` is the same as `allow unit ssl restart`, and an
+  add-on saved with `.service` matches and is put right by Check and update. Linux servers
+  keep `.service` as before.
+
 ## 1.0.231 - 2026-12-21
 
 - Home Assistant: a switch to the NGINX proxy app that did not go through put Home Assistant's
