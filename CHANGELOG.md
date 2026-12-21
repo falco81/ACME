@@ -4,7 +4,17 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.203 - not released
+## 1.0.203 - 2026-12-21
+
+- 1.0.202 (its notes): a passive target agent's name is now asked of the DNS set of "Targets"
+  (Settings → DNS) for every connection - its join, a test and a call from the pages - not only
+  during a deploy; before, those asked the system's resolver. Nothing changes while "Targets" is
+  "The system's" (the default). "the agent at HOST:PORT does not answer" now says the addresses
+  the name gave: a connection tries each and reports only the last one's error, so "Network is
+  unreachable" for an IPv6 address hid what happened on the IPv4 one.
+- An agent whose certificate has ended (switched off longer than its 30 days) is told on its card
+  and in the alerts with what to do: join it again (its policy stays). Documented under "Keys and
+  their age".
 
 ## 1.0.202 - 2026-12-21
 

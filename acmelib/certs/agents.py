@@ -2668,8 +2668,12 @@ def alerts(store):
         if end and end - now < 7 * 86400:
             out.append({'key': 'agent-cert:%s' % row['id'],
                         'level': 'bad' if end < now else 'warn',
-                        'words': 'the certificate of the agent of target %s %s %s' % (
-                            row['name'], 'ended' if end < now else 'ends', _when(end))})
+                        'words': ('the certificate of the agent of target %s ended %s - acme '
+                                  'cannot renew it any more: join it again (Join again… on its '
+                                  'card, acme-agent join CODE on the server; its policy stays)'
+                                  % (row['name'], _when(end))) if end < now else
+                                 'the certificate of the agent of target %s ends %s' % (
+                                     row['name'], _when(end))})
         # 1.0.138: its audit chain not agreeing, its anomalies (each as chosen on its card),
         # a deployment whose service still serves the old certificate
         try:

@@ -1040,6 +1040,13 @@ during the overlap, not after (restore a newer backup, or join them again).
 
 Events: `agent_cmdkey_new`, `agent_cmdkey_moved`, `agent_enckey_new`, `agent_cmdkey_retired`.
 
+**An agent switched off for a long time** (its server off, say, for a year): acme's command key it
+pins is kept while it pins it (never retired under it) and the schedule moves it to the current
+key once it answers again. Its own certificate (30 days, renewed 10 days before its end) has
+ended, though: acme renews it only over a working channel, and an ended one no longer opens it.
+The card and the alerts say so (red, *join it again*). Join it again: **Join again…** on its card,
+`acme-agent join CODE` on the server - its policy stays, its keys are made anew.
+
 ### What the service serves (B6)
 
 Switched on on the card (*What the service serves*; off by default) and only where the agent's

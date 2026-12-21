@@ -116793,6 +116793,10 @@
   "pz_1698": {
    "source": "the agent at {0} does not answer: {1} ({2} is {3})",
    "text": "agent na {0} neodpovídá: {1} ({2} má adresu {3})"
+  },
+  "pz_1699": {
+   "source": "the certificate of the agent of target {0} ended {1} - acme cannot renew it any more: join it again (Join again… on its card, acme-agent join CODE on the server; its policy stays)",
+   "text": "certifikát agenta targetu {0} skončil {1} - acme ho už obnovit nemůže: připojte agenta znovu (Připojit znovu… na jeho kartě, na serveru acme-agent join KÓD; jeho politika zůstane)"
   }
  },
  "rich": {

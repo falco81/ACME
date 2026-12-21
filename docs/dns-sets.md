@@ -42,7 +42,7 @@ Test tries the set as it is typed, before it is saved.
 | **Validation checks** (`validation`) | the guides, the readiness of a certificate, the check before the CA is asked, dry runs, the wait for a DNS record: the CNAME at `_acme-challenge`, the zone (SOA), its name servers (NS), the TXT record, the address a name points at for HTTP-01 (`_dns.py`, `_common.py` DnsChallenge/HttpChallenge, `dns_builtin`, `readiness.py`, `httpinfo.py`) | The system's |
 | **The public view** (`public`) | "as the internet sees it": whether public resolvers see the test value of a dry run (`auth+public`), the delegation of acme's own DNS server | Public |
 | **CAs and APIs** (`apis`) | the names of the HTTPS addresses modules reach with `ctx.http` - ACME directories, DNS providers' APIs, commercial CAs' APIs | The system's |
-| **Targets** (`targets`) | the names of targets and servers acme reaches over SSH or their API while it deploys a certificate or puts a file in place (HTTP-01 over SSH) | The system's |
+| **Targets** (`targets`) | the names of targets and servers acme reaches over SSH or their API while it deploys a certificate or puts a file in place (HTTP-01 over SSH); since 1.0.202 also every connection to a passive target agent (its join, a test, a page's call) - before, outside a deploy those asked the system's resolver | The system's |
 | **The appliance's own ACME** (`acme`) | Settings → Automatic certificates: the CA of this server's own certificates, its DNS API, whether the TXT record is seen | The system's |
 | **Mail going direct** (`mail`) | the recipients' MX records and their servers' addresses | The system's |
 
