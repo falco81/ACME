@@ -806,3 +806,39 @@
 .ag-fetch-out:empty{display:none}
 .ag-fetch-out .ag-fetch-cmd pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all}
 @media (max-width:640px){.ag-fetch-btns{grid-template-columns:minmax(0,1fr)}}
+
+/* ---- 1.0.211: sites sharing one certificate's files, and one of them given its own ---- */
+.ag-dc-shared{display:inline-flex;align-items:center;gap:5px;padding:1px 9px 1px 7px;border-radius:999px;font-size:12px;font-weight:650;
+  color:var(--violet);background:color-mix(in srgb,var(--violet) 13%,transparent);border:1px solid color-mix(in srgb,var(--violet) 30%,transparent)}
+.ag-dc-sites{display:flex;flex-direction:column;border-radius:12px;border:1px solid var(--line);background:var(--panel);min-width:0;overflow:hidden}
+.ag-dc-site{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 10px;min-width:0}
+.ag-dc-site + .ag-dc-site{border-top:1px dashed var(--line)}
+.ag-dc-site-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--violet);
+  background:color-mix(in srgb,var(--violet) 13%,transparent)}
+.ag-dc-site-w{min-width:0;display:flex;flex-direction:column;gap:3px}
+.ag-dc-site-a{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.ag-dc-mini{appearance:none;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font:inherit;font-size:12px;
+  cursor:pointer;color:var(--tx-dim);background:var(--panel2);border:1px solid var(--line);white-space:nowrap;transition:border-color .15s,color .15s}
+.ag-dc-mini:hover,.ag-dc-mini:focus-visible{color:var(--info);border-color:color-mix(in srgb,var(--info) 55%,var(--line));outline:0}
+.ag-dc-mini.own:hover,.ag-dc-mini.own:focus-visible{color:var(--violet);border-color:color-mix(in srgb,var(--violet) 55%,var(--line))}
+@media (max-width:640px){.ag-dc-site{grid-template-columns:auto minmax(0,1fr)}.ag-dc-site-a{grid-column:1/-1;justify-content:flex-start}}
+.modal .box.ag-own-box{width:min(680px,100%)}
+.ag-own{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ag-own-lead{margin:0;font-size:13px;color:var(--tx-dim);line-height:1.5}
+.ag-own-step{display:flex;flex-direction:column;gap:9px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);min-width:0}
+.ag-own-step > .btn{align-self:flex-start}
+.ag-own-h{display:flex;gap:11px;align-items:flex-start}
+.ag-own-h > div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ag-own-h b{font-size:13px}
+.ag-own-n{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--on-solid);
+  background:linear-gradient(135deg,var(--violet),var(--info))}
+.ag-own-files{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.ag-own-file{display:flex;gap:10px;align-items:baseline;min-width:0;font-size:13px}
+.ag-own-new{overflow-wrap:anywhere;min-width:0;color:var(--tx)}
+.ag-own-code{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;border:1px solid var(--line);font-size:13px}
+.ag-own-l{display:grid;grid-template-columns:16px minmax(0,1fr);gap:6px;padding:3px 10px;align-items:baseline}
+.ag-own-l .mono{overflow-wrap:anywhere;min-width:0}
+.ag-own-l.add{background:var(--ok-bg);color:var(--ok)}
+.ag-own-l.del{background:var(--crit-bg, color-mix(in srgb,var(--crit) 10%,transparent));color:var(--crit);text-decoration:line-through;text-decoration-thickness:1px}
+.ag-own-mk{font-weight:800;text-align:center}
+.ag-own-step p{margin:0}

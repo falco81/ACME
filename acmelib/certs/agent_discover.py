@@ -408,6 +408,96 @@ def watch_of(f, host):
     return out
 
 
+# 1.0.211: several sites (an Apache's or nginx's virtual hosts) that take the same certificate
+# files are one card with one deployment - each site listed, with its own test, and a way to give
+# one of them its own certificate later: its own files and the lines of its configuration to change
+DIRECTIVES = {'apache': {'cert': 'SSLCertificateFile', 'key': 'SSLCertificateKeyFile',
+                         'chain': 'SSLCertificateChainFile', 'combined': 'SSLCertificateFile'},
+              'nginx': {'cert': 'ssl_certificate', 'key': 'ssl_certificate_key',
+                        'combined': 'ssl_certificate'},
+              'haproxy': {'combined': 'crt', 'cert': 'crt'},
+              'lighttpd': {'cert': 'ssl.pemfile', 'combined': 'ssl.pemfile', 'key': 'ssl.privkey',
+                           'chain': 'ssl.ca-file'},
+              'postfix': {'cert': 'smtpd_tls_cert_file', 'key': 'smtpd_tls_key_file'},
+              'dovecot': {'cert': 'ssl_cert', 'key': 'ssl_key'}}
+
+
+def _site_word(f, i):
+    for n in list(f.get('names') or []) + list(f.get('listen') or []):
+        w = re.sub(r'[^A-Za-z0-9._-]+', '-', str(n).lstrip('*.~')).strip('.-')
+        if w and re.search(r'[A-Za-z0-9]', w):
+            return w[:80]
+    base = str(f.get('site') or f.get('config') or '').rsplit('/', 1)[-1]
+    w = re.sub(r'[^A-Za-z0-9._-]+', '-', base).strip('.-')
+    return (w or 'site-%d' % (i + 1))[:80]
+
+
+def _own(f, word, platform):
+    """One site given its own certificate: a deployment that writes its own files beside the
+    shared ones, and the lines of its configuration that then point at them."""
+    o = prefill(f, platform)
+    if not o.get('outputs'):
+        return None
+    outs, lines = [], []
+    names = DIRECTIVES.get(f.get('kind'), {})
+    roles = {x['path']: x['role'] for x in f.get('files') or []}
+    for line in o['outputs']:
+        fmt, path, rest = line.split(' ', 2)
+        d, _, base = path.rpartition('/')
+        stem, dot, ext = base.rpartition('.')
+        new = '%s/%s%s%s' % (d, word, '.' if dot else '', ext if dot else base)
+        if new == path:
+            new = '%s/%s-%s' % (d, word, base)
+        outs.append('%s %s %s' % (fmt, new, rest))
+        role = roles.get(path, 'cert')
+        lines.append({'role': role, 'old': path, 'new': new,
+                      'line': ('%s %s' % (names[role], new)) if role in names else ''})
+    return {'prefill': dict(o, outputs=outs), 'lines': lines, 'config': f.get('config') or '',
+            'word': word}
+
+
+def _shared(found, platform):
+    if platform == 'windows':
+        return found
+    out, seen = [], {}
+    for f in found:
+        paths = tuple(sorted(x['path'] for x in f.get('files') or [] if x.get('path')))
+        key = (f['kind'], paths)
+        if f['kind'] == 'files' or not paths or not f.get('prefill'):
+            out.append(f)
+            continue
+        if key in seen:
+            seen[key].append(f)
+            continue
+        seen[key] = [f]
+        out.append(f)
+    for key, group in seen.items():
+        if len(group) < 2:
+            continue
+        head = group[0]
+        sites = []
+        used = set()
+        for i, f in enumerate(group):
+            word = _site_word(f, i)
+            while word in used:
+                word += '-%d' % (i + 1)
+            used.add(word)
+            sites.append({'title': f.get('site') or f.get('title') or '', 'config': f.get('config') or '',
+                          'names': list(f.get('names') or []), 'listen': list(f.get('listen') or []),
+                          'watch': f.get('watch'), 'cert': f.get('cert'),
+                          'own': _own(f, word, platform)})
+        head['sites'] = sites
+        names = []
+        for x in sites:
+            names += [n for n in x['names'] if n not in names]
+        head['names'] = names
+        for f in group[1:]:
+            for it in f.get('items') or []:
+                if it not in head['items']:
+                    head['items'].append(it)
+    return out
+
+
 def view(store, row, got, by=''):
     """A discovery (as kept) for the pages: each service with what acme makes of it."""
     G = _G()
@@ -441,6 +531,7 @@ def view(store, row, got, by=''):
         f['watch'] = watch_of(f, host)
         f['kind_title'] = KIND_TITLES.get(f['kind'], f['kind'])
         out['found'].append(f)
+    out['found'] = _shared(out['found'], platform)
     for c in got.get('certs') or []:
         c = mark(c)
         if not c.get('managed') and not c.get('acme'):

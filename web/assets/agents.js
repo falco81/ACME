@@ -2455,6 +2455,112 @@ function discBadge(kind) {
   return b;
 }
 /** One service found: its names, its files, what it serves now - and what acme offers. */
+/** The sites of one card that share its files (1.0.211): each with its names, its own test, and
+    "Own certificate…" - its own files and the lines of its configuration to change. */
+function discSites(row, f, opts) {
+  var box = el('div', 'ag-dc-sites');
+  arr(f.sites).forEach(function (st, i) {
+    var r = el('div', 'ag-dc-site');
+    var n = el('span', 'ag-dc-site-n', String(i + 1));
+    r.appendChild(noI18n(n));
+    var w = el('div', 'ag-dc-site-w');
+    var ch = el('div', 'ag-dc-chips');
+    arr(st.names).slice(0, 6).forEach(function (x) { ch.appendChild(mono(x, 'ag-dc-name')); });
+    if (arr(st.names).length > 6) ch.appendChild(data('span', 'ag-dc-name more', '+' + (st.names.length - 6)));
+    arr(st.listen).slice(0, 2).forEach(function (l) { ch.appendChild(mono(l, 'ag-dc-port')); });
+    if (!ch.children.length) ch.appendChild(el('span', 'muted small', 'no name'));
+    w.appendChild(ch);
+    if (st.config && st.config !== f.config) w.appendChild(mono(st.config, 'ag-dc-where'));
+    else if (st.config) w.appendChild(mono(st.config, 'ag-dc-where'));
+    r.appendChild(w);
+    var acts = el('div', 'ag-dc-site-a');
+    if (discMay(opts) && st.watch && H.newTest) {
+      var wb = el('button', 'ag-dc-mini', '');
+      wb.type = 'button';
+      wb.appendChild(icon('eye', 12));
+      wb.appendChild(el('span', '', 'Test'));
+      explain(wb, tr('A test of what {0} serves for {1}.').replace('{0}', (st.watch.host || '?') + ':' + st.watch.port).replace('{1}', st.watch.sni || '?'));
+      wb.onclick = function () { watch(row, st.watch, opts); };
+      acts.appendChild(wb);
+    }
+    if (discMay(opts) && st.own && H.newDeploy) {
+      var ob = el('button', 'ag-dc-mini own', '');
+      ob.type = 'button';
+      ob.appendChild(icon('key', 12));
+      ob.appendChild(el('span', '', 'Own certificate…'));
+      explain(ob, 'Give this site a certificate of its own: its own files beside the shared ones, then two lines of its configuration changed.');
+      ob.onclick = function () { ownCert(row, f, st, opts); };
+      acts.appendChild(ob);
+    }
+    r.appendChild(acts);
+    box.appendChild(r);
+  });
+  return box;
+}
+/** One site split off (1.0.211): what happens, in three steps - its deployment (its own files),
+    the lines of its configuration, its test. Nothing on the server changes until root changes the
+    lines: the site keeps the shared certificate until then. */
+function ownCert(row, f, st, opts) {
+  var own = st.own || {};
+  modal(tr('Own certificate for') + ' ' + (arr(st.names)[0] || own.word || ''), function (body) {
+    var w = el('div', 'ag-own');
+    var lead = el('p', 'ag-own-lead', 'The site gets its own files, written by a deployment of its own; the other sites keep the shared ones. Until its configuration is changed it serves the shared certificate.');
+    w.appendChild(lead);
+    var step = function (n, title, sub) {
+      var s = el('section', 'ag-own-step');
+      var h = el('div', 'ag-own-h');
+      h.appendChild(noI18n(el('span', 'ag-own-n', String(n))));
+      var hw = el('div', '');
+      hw.appendChild(el('b', '', title));
+      if (sub) hw.appendChild(el('span', 'muted small', sub));
+      h.appendChild(hw);
+      s.appendChild(h);
+      w.appendChild(s);
+      return s;
+    };
+    var s1 = step(1, 'A deployment of its own', 'the certificate for its names, into its own files');
+    var fl = el('div', 'ag-own-files');
+    arr(own.lines).forEach(function (l) {
+      var x = el('div', 'ag-own-file');
+      x.appendChild(el('span', 'ag-dc-role', DISC_ROLE[l.role] || l.role));
+      x.appendChild(mono(l.new, 'ag-own-new'));
+      fl.appendChild(x);
+    });
+    s1.appendChild(fl);
+    var mk = cmdButton('Make its deployment', 'add', 'small primary');
+    mk.onclick = function () { closeModal(); H.newDeploy(row, {options: own.prefill, cert_id: null, names: st.names, back: opts.reopen}); };
+    s1.appendChild(mk);
+    var s2 = step(2, 'Its configuration pointed at them', own.config ? '' : 'in the site’s configuration');
+    if (own.config) s2.querySelector('.ag-own-h div').appendChild(mono(own.config, 'ag-dc-where'));
+    var txt = arr(own.lines).filter(function (l) { return l.line; }).map(function (l) { return l.line; });
+    if (txt.length) {
+      var pre = el('div', 'ag-own-code');
+      arr(own.lines).forEach(function (l) {
+        if (!l.line) return;
+        var a = el('div', 'ag-own-l del');
+        a.appendChild(noI18n(el('span', 'ag-own-mk', '−')));
+        a.appendChild(mono(l.line.split(' ')[0] + ' ' + l.old));
+        pre.appendChild(a);
+        var b = el('div', 'ag-own-l add');
+        b.appendChild(noI18n(el('span', 'ag-own-mk', '+')));
+        b.appendChild(mono(l.line));
+        pre.appendChild(b);
+      });
+      s2.appendChild(pre);
+      var cp = cmdButton('Copy the new lines', 'copy', 'small');
+      cp.onclick = function () { copyText(txt.join('\n') + '\n', cp, 'on the clipboard'); };
+      s2.appendChild(cp);
+    } else s2.appendChild(el('p', 'muted small', 'Point the site at the new files above, where it names the shared ones.'));
+    s2.appendChild(el('p', 'muted small', 'Inside this site’s block only - then the deployment’s test and reload, or the service’s own, take it in.'));
+    var s3 = step(3, 'Its test', 'that the site serves its own certificate');
+    if (st.watch && H.newTest) {
+      var tb = cmdButton('Watch it', 'eye', 'small');
+      tb.onclick = function () { closeModal(); watch(row, st.watch, opts); };
+      s3.appendChild(tb);
+    } else s3.appendChild(el('p', 'muted small', 'The deployment’s own test checks it.'));
+    body.appendChild(w);
+  }, [{words: 'Close', close: true}], 'ag-own-box');
+}
 function discCard(row, a, f, v, opts) {
   var c = el('div', 'ag-dc');
   var h = el('div', 'ag-dc-h');
@@ -2470,7 +2576,17 @@ function discCard(row, a, f, v, opts) {
   h.appendChild(hw);
   c.appendChild(h);
   var names = arr(f.names);
-  if (names.length || arr(f.listen).length) {
+  if (arr(f.sites).length) {
+    /* 1.0.211: the sites that take the same files - one card, one deployment */
+    var sb = el('span', 'ag-dc-shared');
+    sb.appendChild(icon('link', 12));
+    sb.appendChild(el('span', '', tr('{0} sites, one certificate').replace('{0}', f.sites.length)));
+    explain(sb, 'These sites take the same certificate files: one deployment writes them for all of them. Each site can get its own certificate later.');
+    ht.appendChild(sb);
+    c.appendChild(discSites(row, f, opts));
+    names = [];
+  }
+  if (names.length || (arr(f.listen).length && !arr(f.sites).length)) {
     var ch = el('div', 'ag-dc-chips');
     names.slice(0, 8).forEach(function (n) { ch.appendChild(mono(n, 'ag-dc-name')); });
     if (names.length > 8) ch.appendChild(data('span', 'ag-dc-name more', '+' + (names.length - 8)));

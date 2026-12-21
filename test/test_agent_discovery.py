@@ -594,6 +594,57 @@ class WindowsDiscover(WinBase):
 
 
 # ---- acme's side -------------------------------------------------------------------------------
+class SharedSites(unittest.TestCase):
+    """1.0.211: Apache's virtual hosts that take the same files are one card with one deployment -
+    each site listed, its test, its own certificate later (own files, the lines to change)."""
+
+    def found(self, name, paths=('/etc/httpd/certs/server.pem', '/etc/httpd/certs/server.key')):
+        f = {'kind': 'apache', 'title': 'Apache httpd', 'preset': 'apache', 'unit': 'httpd.service',
+             'config': '/etc/httpd/conf.d/%s.conf' % name, 'names': ['%s.example.test' % name],
+             'listen': ['443'], 'test': 'apachectl -t', 'reload': 'systemctl reload httpd',
+             'files': [{'role': 'cert', 'format': 'cert-pem', 'path': paths[0], 'there': True,
+                        'mode': '0644', 'owner': 'root', 'group': 'root'},
+                       {'role': 'key', 'format': 'key-pem', 'path': paths[1], 'there': True,
+                        'mode': '0600', 'owner': 'root', 'group': 'root'}]}
+        f['prefill'] = AD.prefill(f, 'linux')
+        f['items'] = AD.items(f, 'linux')
+        f['watch'] = AD.watch_of(f, 'web1.example.test')
+        return f
+
+    def test_one_card_for_the_sites(self):
+        got = AD._shared([self.found('key'), self.found('nd104'), self.found('nd75'),
+                          self.found('own', ('/etc/httpd/certs/own.pem', '/etc/httpd/certs/own.key'))],
+                         'linux')
+        self.assertEqual(len(got), 2)
+        head = got[0]
+        self.assertEqual([x['names'] for x in head['sites']],
+                         [['key.example.test'], ['nd104.example.test'], ['nd75.example.test']])
+        self.assertEqual(head['names'], ['key.example.test', 'nd104.example.test', 'nd75.example.test'])
+        self.assertEqual([x['watch']['sni'] for x in head['sites']],
+                         ['key.example.test', 'nd104.example.test', 'nd75.example.test'])
+        own = head['sites'][1]['own']
+        self.assertEqual(own['prefill']['outputs'], [
+            'cert-pem /etc/httpd/certs/nd104.example.test.pem 0644 root:root',
+            'key-pem /etc/httpd/certs/nd104.example.test.key 0600 root:root'])
+        self.assertEqual([x['line'] for x in own['lines']], [
+            'SSLCertificateFile /etc/httpd/certs/nd104.example.test.pem',
+            'SSLCertificateKeyFile /etc/httpd/certs/nd104.example.test.key'])
+        self.assertEqual(own['config'], '/etc/httpd/conf.d/nd104.conf')
+        self.assertEqual(head['prefill'], self.found('key')['prefill'])     # the deployment as before
+        self.assertNotIn('sites', got[1])                                    # alone: as before
+
+    def test_alone_and_windows_as_before(self):
+        one = [self.found('key')]
+        self.assertEqual(AD._shared([dict(x) for x in one], 'linux'), one)
+        self.assertNotIn('sites', AD._shared([self.found('a'), self.found('b')], 'windows')[0])
+
+    def test_a_name_twice_gets_its_own_word(self):
+        a, b = self.found('x'), self.found('x')
+        b['config'] = '/etc/httpd/conf.d/other.conf'
+        got = AD._shared([a, b], 'linux')[0]['sites']
+        self.assertNotEqual(got[0]['own']['prefill']['outputs'], got[1]['own']['prefill']['outputs'])
+
+
 class Prefill(unittest.TestCase):
 
     def test_file_a_service_names_is_not_twice(self):

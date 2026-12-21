@@ -1347,7 +1347,18 @@ In acme:
   **Watch it** (a test of what it serves, its form filled in). From 1.0.207 a deployment on this
   target that writes the same files already (Windows: puts the same certificate in the same role)
   turns the first button into **Edit the deployment**, and a test that checks the same port and
-  name into **Edit the test** (*Edit the tests…* lists several) - nothing is made twice. *Certificates found that acme does
+  name into **Edit the test** (*Edit the tests…* lists several) - nothing is made twice.
+  From 1.0.211 the sites that take **the same certificate files** (Apache's or nginx's virtual
+  hosts pointing at one `server.pem` and `server.key`) are **one card** - *N sites, one
+  certificate*, each site listed with its names and configuration file - and *Make a deployment*
+  makes one deployment that writes the files for all of them (its certificate needs every site's
+  name). Each site has **Test** (a test of what the server serves for that name) and **Own
+  certificate…**: its own files beside the shared ones (`<its name>.pem`, `.key` in the same
+  folder), *Make its deployment* (the deployment dialog filled in with those files), the lines of
+  its configuration to change (`SSLCertificateFile`, `SSLCertificateKeyFile`; nginx
+  `ssl_certificate`, `ssl_certificate_key`; shown and copied - acme never edits a configuration)
+  and its test. Until root changes the lines the site keeps the shared certificate; once changed,
+  the next discovery shows it as a card of its own. *Certificates found that acme does
   not manage*: Watch it, Import… (the import dialog; the file stays on the server: acme never
   fetches it).
 * The designer: the section *Discovery* (every kind, or kinds one by one - the agent's own line)

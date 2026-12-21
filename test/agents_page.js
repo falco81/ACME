@@ -445,6 +445,52 @@ const path = require('path');
         hh.deploys = was[0]; hh.openDeploy = was[1]; hh.tests = was[2]; hh.openTest = was[3]; hh.newDeploy = was[4]; hh.newTest = was[5];
         return ok;
       });
+      // 1.0.211: sites sharing one certificate's files - one card, each site listed with its test and
+      // "Own certificate…": its own files, the lines of its configuration, its deployment prefilled
+      out.checks[tag + 'disc_sites'] = await page.evaluate(async () => {
+        var hh = ACME_AGENTS.hands(), made = [];
+        var was = [hh.newDeploy, hh.newTest, hh.deploys, hh.tests];
+        window.__siteMade = made; window.__siteWas = was;
+        hh.newDeploy = function (row, o) { made.push(o.options.outputs.join('|')); }; hh.newTest = function () {};
+        hh.deploys = function () { return Promise.resolve([]); }; hh.tests = function () { return Promise.resolve([]); };
+        var own = function (w) { return {word: w, config: '/etc/httpd/conf.d/' + w + '.conf',
+          prefill: {preset: 'apache', outputs: ['cert-pem /etc/httpd/certs/' + w + '.pem 0644 root:root', 'key-pem /etc/httpd/certs/' + w + '.key 0600 root:root']},
+          lines: [{role: 'cert', old: '/etc/httpd/certs/server.pem', new: '/etc/httpd/certs/' + w + '.pem', line: 'SSLCertificateFile /etc/httpd/certs/' + w + '.pem'},
+                  {role: 'key', old: '/etc/httpd/certs/server.key', new: '/etc/httpd/certs/' + w + '.key', line: 'SSLCertificateKeyFile /etc/httpd/certs/' + w + '.key'}]}; };
+        var site = function (n) { return {title: '', config: '/etc/httpd/conf.d/' + n + '.conf', names: [n + '.example.test'], listen: ['443'],
+          watch: {kind: 'tls', host: 'h', port: 443, sni: n + '.example.test'}, own: own(n + '.example.test')}; };
+        var f = {kind: 'apache', title: 'Apache httpd', names: ['a.example.test', 'b.example.test', 'c.example.test'],
+                 files: [{role: 'cert', format: 'cert-pem', path: '/etc/httpd/certs/server.pem', there: true}],
+                 prefill: {preset: 'apache', outputs: ['cert-pem /etc/httpd/certs/server.pem 0644 root:root']},
+                 watch: {kind: 'tls', host: 'h', port: 443}, sites: [site('a'), site('b'), site('c')]};
+        var c = ACME_AGENTS.discCard({name: 'web1'}, {}, f, {}, {manage: true});
+        document.body.appendChild(c);
+        await new Promise(function (r) { setTimeout(r, 80); });
+        c.querySelectorAll('.ag-dc-mini.own')[1].click();
+        await new Promise(function (r) { setTimeout(r, 200); });
+        window.__siteCard = c;
+        await new Promise(function (r) { setTimeout(r, 30); });
+        return 'shoot';
+      });
+      if (shots && out.checks[tag + 'disc_sites'] === 'shoot') await page.locator('#modal-box').screenshot({path: path.join(shots, 'own-cert-' + tag + '.png')});
+      out.checks[tag + 'disc_sites'] = await page.evaluate(async () => {
+        var c = window.__siteCard, hh = ACME_AGENTS.hands(), made = window.__siteMade;
+        var rows = c.querySelectorAll('.ag-dc-site').length, badge = !!c.querySelector('.ag-dc-shared'), deploys = c.querySelectorAll('.ag-dc-deploy').length;
+        var steps = document.querySelectorAll('#modal-body .ag-own-step').length;
+        var lines = Array.from(document.querySelectorAll('#modal-body .ag-own-l.add')).map(function (x) { return x.textContent; }).join('|');
+        var fits = document.getElementById('modal-body').scrollWidth <= document.getElementById('modal-body').clientWidth + 1;
+        Array.from(document.querySelectorAll('#modal-body .btn')).filter(function (b) { return /Make its deployment|Vytvořit jeho nasazení/.test(b.textContent); })[0].click();
+        await new Promise(function (r) { setTimeout(r, 100); });
+        var was = window.__siteWas;
+        c.style.cssText = 'position:fixed;left:10px;top:10px;width:min(560px,calc(100vw - 20px));z-index:99999';
+        await new Promise(function (r) { setTimeout(r, 60); });
+        window.__siteOk = rows === 3 && badge && deploys === 1 && steps === 3 && /SSLCertificateFile \/etc\/httpd\/certs\/b\.example\.test\.pem/.test(lines)
+          && fits && made.length === 1 && /b\.example\.test\.key/.test(made[0]);
+        hh.newDeploy = was[0]; hh.newTest = was[1]; hh.deploys = was[2]; hh.tests = was[3];
+        return 'card';
+      });
+      if (shots) await page.locator('.ag-dc:has(.ag-dc-sites)').first().screenshot({path: path.join(shots, 'shared-sites-' + tag + '.png')});
+      out.checks[tag + 'disc_sites'] = await page.evaluate(() => { const ok = window.__siteOk; window.__siteCard.remove(); return ok === true; });
       // 1.0.204: "Check again" - only with a recheck given; it calls it with the target, the card stays
       out.checks[tag + 'needs_recheck'] = await page.evaluate(async () => {
         var none = !document.querySelector('#needs-host .ag-needs-all .btn.primary');

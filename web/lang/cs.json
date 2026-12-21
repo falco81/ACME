@@ -84267,6 +84267,70 @@
   "z_4764": {
    "source": "the add-on is brought up to date",
    "text": "doplněk je aktualizovaný"
+  },
+  "z_4765": {
+   "source": "These sites take the same certificate files: one deployment writes them for all of them. Each site can get its own certificate later.",
+   "text": "Tyto weby používají stejné soubory certifikátu: jedno nasazení je zapíše pro všechny. Každý web může později dostat vlastní certifikát."
+  },
+  "z_4766": {
+   "source": "Own certificate…",
+   "text": "Vlastní certifikát…"
+  },
+  "z_4767": {
+   "source": "Give this site a certificate of its own: its own files beside the shared ones, then two lines of its configuration changed.",
+   "text": "Dát tomuto webu vlastní certifikát: vlastní soubory vedle sdílených, pak změnit dva řádky jeho konfigurace."
+  },
+  "z_4768": {
+   "source": "Own certificate for",
+   "text": "Vlastní certifikát pro"
+  },
+  "z_4769": {
+   "source": "The site gets its own files, written by a deployment of its own; the other sites keep the shared ones. Until its configuration is changed it serves the shared certificate.",
+   "text": "Web dostane vlastní soubory, které zapíše jeho vlastní nasazení; ostatní weby si ponechají sdílené. Dokud se jeho konfigurace nezmění, poskytuje sdílený certifikát."
+  },
+  "z_4770": {
+   "source": "A deployment of its own",
+   "text": "Vlastní nasazení"
+  },
+  "z_4771": {
+   "source": "the certificate for its names, into its own files",
+   "text": "certifikát pro jeho jména, do jeho vlastních souborů"
+  },
+  "z_4772": {
+   "source": "Make its deployment",
+   "text": "Vytvořit jeho nasazení"
+  },
+  "z_4773": {
+   "source": "Its configuration pointed at them",
+   "text": "Jeho konfigurace nasměrovaná na ně"
+  },
+  "z_4774": {
+   "source": "in the site’s configuration",
+   "text": "v konfiguraci webu"
+  },
+  "z_4775": {
+   "source": "Copy the new lines",
+   "text": "Kopírovat nové řádky"
+  },
+  "z_4776": {
+   "source": "Point the site at the new files above, where it names the shared ones.",
+   "text": "Nasměrujte web na nové soubory výše tam, kde uvádí sdílené."
+  },
+  "z_4777": {
+   "source": "Inside this site’s block only - then the deployment’s test and reload, or the service’s own, take it in.",
+   "text": "Jen uvnitř bloku tohoto webu - pak to načte test a reload nasazení, případně služby samotné."
+  },
+  "z_4778": {
+   "source": "Its test",
+   "text": "Jeho test"
+  },
+  "z_4779": {
+   "source": "that the site serves its own certificate",
+   "text": "že web poskytuje svůj vlastní certifikát"
+  },
+  "z_4780": {
+   "source": "The deployment’s own test checks it.",
+   "text": "Ověří to test samotného nasazení."
   }
  },
  "patterns": {
@@ -117217,6 +117281,14 @@
   "pz_1701": {
    "source": "acme deploys {0} here already",
    "text": "acme sem už nasazuje {0}"
+  },
+  "pz_1702": {
+   "source": "{0} sites, one certificate",
+   "text": "{0} webů, jeden certifikát"
+  },
+  "pz_1703": {
+   "source": "A test of what {0} serves for {1}.",
+   "text": "Test toho, co {0} poskytuje pro {1}."
   }
  },
  "rich": {
