@@ -963,14 +963,48 @@ def _entry(words):
     return ' '.join(words.split())
 
 
+HEREDOC = re.compile(r'''^(?:sudo\s+)?(?:acme-agent|/usr/local/s?bin/acme-agent)\s+policy\s+apply\s+-\s*'''
+                     r'''<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1\s*$''')
+FLAGS = re.compile(r'\s--(owner|mode)\s+(\S+)')
+
+
+def _blocks(text):
+    """The text in pieces: ('apply', the policy) for a `sudo acme-agent policy apply - <<'EOF'`
+    block (as acme gives it to copy), ('line', a line) for every other line."""
+    lines = str(text or '').replace('\r', '').split('\n')
+    i = 0
+    while i < len(lines):
+        m = HEREDOC.match(lines[i].strip())
+        if m:
+            end = m.group(2)
+            body = []
+            i += 1
+            while i < len(lines) and lines[i].strip() != end:
+                body.append(lines[i])
+                i += 1
+            yield 'apply', '\n'.join(body).strip('\n') + '\n'
+            i += 1
+            continue
+        yield 'line', lines[i]
+        i += 1
+
+
+def _as_entry(s):
+    """`allow file DIR --owner U:G --mode M` (the command's form) as the policy's line."""
+    return FLAGS.sub(lambda m: ' %s=%s' % (m.group(1), m.group(2)), s).strip()
+
+
 def policy_text_of(text):
     """The policy as the panel's text gives it: lines pasted as commands (sudo acme-agent allow
     ...) taken as policy lines, and the commands that take an entry away (deny ..., audit off,
     require key any) done on the lines above them - `audit on` is the entry `audit chain`."""
     out = []
-    for ln in str(text or '').replace('\r', '').split('\n'):
+    for kind, ln in _blocks(text):
+        if kind == 'apply':
+            out = ln.rstrip('\n').split('\n')         # the whole policy, as acme wrote it
+            continue
         st = ln.strip()
-        s = CMD_PREFIX.sub('', st)
+        s = _as_entry(CMD_PREFIX.sub('', st))
         if s == st:
             out.append(ln.rstrip())
             continue
@@ -1008,8 +1042,11 @@ if [ "$1" = "setup" ]; then
 fi
 command -v curl >/dev/null 2>&1 || { echo "acme-agent: curl is needed in this terminal" >&2; exit 1; }
 n=$#
+in=""
+case " $* " in *" policy apply - "*) in=1;; esac
 for a in "$@"; do set -- "$@" --data-urlencode "a=$a"; done
 shift $n
+[ -n "$in" ] && set -- "$@" --data-urlencode "s@-"
 body=$(curl -sS --max-time 330 -H "Authorization: Bearer $ACME_AGENT_TOKEN" \
   -H "X-Requested-With: acme-agent" --data "go=1" "$@" "$ACME_AGENT_URL/cli") || {
   echo "acme-agent: the app acme agent does not answer at $ACME_AGENT_URL" >&2; exit 1; }
@@ -1072,7 +1109,7 @@ def cli_from_ok(ip):
         return False
 
 
-def run_cli(argv):
+def run_cli(argv, stdin=None):
     """(exit code, words) of one acme-agent command from the terminal: the panel's commands, and
     status, version, fingerprint, policy show|check, audit show|verify."""
     argv = [str(a) for a in argv][:64]
@@ -1081,19 +1118,22 @@ def run_cli(argv):
     ok = (argv[:1] and argv[0] in ('allow', 'deny', 'limit', 'require')) or \
         argv[:1] and argv[0] in CLI_READ or \
         argv[:2] in (['policy', 'show'], ['policy', 'check']) or \
+        argv[:3] == ['policy', 'apply', '-'] or \
         (argv[:1] == ['audit'] and (argv[1:2] in ([], ['show'], ['verify'], ['on'], ['off'])))
     if not argv:
         return 0, ('acme-agent in Home Assistant\'s terminal - the app acme agent runs:\n'
                    '  acme-agent allow ... | deny ... | limit ... | require key local|any\n'
                    '  acme-agent audit on | off | show | verify\n'
-                   '  acme-agent policy show | status | version | fingerprint\n'
+                   '  acme-agent policy show | check | apply - (the policy on stdin)\n'
+                   '  acme-agent status | version | fingerprint\n'
                    'join, forget and the https switch: the app\'s panel (side bar).')
     if not ok:
         return 2, ('acme-agent %s: not run from Home Assistant\'s terminal - join, forget and the '
                    'https switch are in the app\'s panel' % (argv[0][:40]))
     try:
         p = subprocess.run([sys.executable, '-I', os.path.join(A.lib_dir(), 'acme_agent.py')]
-                           + argv, capture_output=True, timeout=300)
+                           + argv, capture_output=True, timeout=300,
+                           input=(stdin or '').encode() if argv[:2] == ['policy', 'apply'] else None)
     except subprocess.TimeoutExpired:
         return 1, 'it took longer than five minutes'
     return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace')[-20000:]
@@ -1103,11 +1143,23 @@ def run_commands(text):
     """The panel's commands (acme-agent allow / deny / limit / require / audit on|off|verify),
     each run as on a console - one result a line; nothing else is run."""
     out = []
-    lines = [x.strip() for x in str(text or '').replace('\r', '').split('\n')]
-    lines = [x for x in lines if x and not x.startswith('#')]
-    if len(lines) > CMD_MOST:
+    items = [(k, x if k == 'apply' else x.strip()) for k, x in _blocks(text)]
+    items = [(k, x) for k, x in items if k == 'apply' or (x and not x.startswith('#'))]
+    if len(items) > CMD_MOST:
         raise Refused('at most %d commands at once' % CMD_MOST)
-    for ln in lines:
+    for kind, ln in items:
+        if kind == 'apply':
+            got = A.policy_check(ln, machine=True)
+            if got['errors']:
+                out.append({'line': 'acme-agent policy apply', 'ok': False, 'said': '; '.join(
+                    'line %s: %s' % (e['line'], e['words']) for e in got['errors'])[:600]})
+                continue
+            p = subprocess.run([sys.executable, '-I', os.path.join(A.lib_dir(), 'acme_agent.py'),
+                                'policy', 'apply', '-'], input=ln.encode(), capture_output=True,
+                               timeout=60)
+            out.append({'line': 'acme-agent policy apply', 'ok': p.returncode == 0,
+                        'said': (p.stdout + p.stderr).decode('utf-8', 'replace').strip()[-600:]})
+            continue
         s = CMD_PREFIX.sub('', ln)
         try:
             argv = shlex.split(s)
@@ -1220,7 +1272,7 @@ def panel_main():
                 return
             q = urllib.parse.parse_qs(self.rfile.read(n).decode('utf-8', 'replace'),
                                       keep_blank_values=True)
-            rc, words = run_cli(q.get('a') or [])
+            rc, words = run_cli(q.get('a') or [], (q.get('s') or [''])[0])
             self._send(200, ('rc %d\n%s' % (rc, words.rstrip('\n'))).encode(),
                        'text/plain; charset=utf-8')
 

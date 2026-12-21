@@ -52,6 +52,15 @@ three views: **Entries** (each entry with *Take away*, and *Add an entry* - a me
 entries with their fields), **Commands** (paste `sudo acme-agent allow ...`, `deny ...`,
 `audit on` ... and run them) and **Text** (the whole file).
 
+Everything acme shows for a Home Assistant agent - the lines a deployment needs, discovery,
+*Watching this agent*, the Fleet's commands and drift, the policy designer's output, its
+templates *Home Assistant* and *NGINX SSL proxy app* - is written the same way as for any server
+(`sudo acme-agent ...`) with a note that it goes here: the panel's *Commands* or the terminal.
+Both also take the designer's *One block to paste* (`sudo acme-agent policy apply - <<'EOF'` ...
+`EOF` - it puts the whole policy in place) and `allow file DIR --owner U:G --mode M`.
+Units are `core` and `addon:SLUG` as they are (no `.service`), and two files of one folder need
+one line.
+
 ### In Home Assistant's terminal
 
 The terminal (the app *Terminal & SSH*) is a container of its own. The app puts
@@ -63,7 +72,8 @@ Once after the terminal starts:
 ```
 
 Then `acme-agent ...` and `sudo acme-agent ...` work there as on any server: `allow`, `deny`,
-`limit`, `require`, `audit on|off|show|verify`, `policy show|check`, `status`, `version`,
+`limit`, `require`, `audit on|off|show|verify`, `policy show|check`, `policy apply -` (the
+policy on its input, as acme's *One block to paste* gives it), `status`, `version`,
 `fingerprint`. The app takes them only from Home Assistant's own network (172.30.32.0/23) with
 that token. Joining, leaving acme and the https switch are in the panel.
 

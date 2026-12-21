@@ -4,6 +4,21 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.224 - not released
+
+- **Home Assistant, the same everywhere**: wherever acme shows the lines for a Home Assistant
+  agent (a deployment's needs, a blocked deployment, discovery, Watching this agent, the Fleet's
+  commands, drift and take-over, the policy designer) it now says they go in the acme agent
+  app's panel (Policy, Commands) or Home Assistant's terminal, instead of "on the server, as root".
+- The policy designer has templates **Home Assistant** (`/ssl`, `unit core restart`) and **NGINX
+  SSL proxy app** (`unit addon:core_nginx_proxy restart`); units `core` and `addon:SLUG` are no
+  longer given a `.service` ending, and `ha core restart` / `ha apps restart SLUG` are read as
+  those units.
+- The panel and the terminal take acme's *One block to paste* (`sudo acme-agent policy apply -
+  <<'EOF'` … `EOF`) and `allow file DIR --owner U:G --mode M`; in the terminal also
+  `acme-agent policy apply -` with the policy on its input.
+- Discovery gives one line for a folder even when two of its files are deployed there.
+
 ## 1.0.223 - 2026-12-21
 
 - Home Assistant's agent: its panel's policy as **entries** (each taken away with one press, new

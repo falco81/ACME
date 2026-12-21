@@ -874,3 +874,8 @@
 .ag-ha-more{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .ag-ha-more>summary{cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:600}
 .ag-ha-more[open]>summary{margin-bottom:12px}
+/* 1.0.224: where a Home Assistant agent's lines go */
+.ag-ha-where{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,transparent);margin:6px 0}
+.ag-ha-where-ic{flex:0 0 auto;display:inline-flex;color:var(--accent);margin-top:1px}
+.ag-ha-where-w{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.45}
+.ag-ha-where-w .small{color:var(--muted)}

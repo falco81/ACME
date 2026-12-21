@@ -385,19 +385,27 @@ def items(f, platform):
         fmt, path, mode, owner = line.split(' ', 3)
         u, _, g = owner.partition(':')
         d = path.rsplit('/', 1)[0] or '/'
+        allow = 'acme-agent allow file %s --owner %s --mode %s' % (shlex.quote(d), owner, mode)
+        if any(x.get('allow') == allow for x in out):
+            continue                       # two files of one folder: one line allows both
         out.append({'kind': 'file', 'path': path, 'mode': int(mode, 8), 'owner': u,
                     'group': g or u, 'allow': 'acme-agent allow file %s --owner %s --mode %s'
                     % (shlex.quote(d), owner, mode)})
     for key, step in (('test_cmd', 'test'), ('reload_cmd', 'reload')):
         for line in o.get(key) or []:
             try:
-                ops = AT.cmd_ops(line)
+                if f.get('kind') in ('homeassistant', 'nginxproxy'):
+                    from acmelib.plugins.targets import agent_homeassistant as AH
+                    ops = AH.ha_cmd_ops(line)
+                else:
+                    ops = AT.cmd_ops(line)
             except PluginError:
                 continue
             for op in ops:
                 a = op['any'][0] if 'any' in op and op['any'] else op
                 if 'unit' in a:
-                    u = a['unit'] if '.' in a['unit'] else a['unit'] + '.service'
+                    u = a['unit'] if '.' in a['unit'] or AT.ha_unit(a['unit']) else \
+                        a['unit'] + '.service'
                     out.append({'kind': 'unit', 'unit': u, 'verb': a['verb'], 'step': step,
                                 'allow': AT._allow_of(a)})
                 elif 'argv' in a:

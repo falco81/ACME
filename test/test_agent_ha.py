@@ -477,6 +477,18 @@ class Panel(unittest.TestCase):
                                 'acme-agent require key any\n')
         self.assertEqual(got, 'allow discover\naudit chain\n')
 
+    def test_block_and_file_flags(self):
+        # 1.0.224: acme's "one block to paste" and its allow file … --owner … --mode … form
+        got = HA.policy_text_of("allow probe local\n"
+                                "sudo acme-agent policy apply - <<'EOF'\n"
+                                "allow discover\nallow unit core restart\nEOF\n"
+                                "sudo acme-agent allow file /ssl --owner root:root --mode 0600\n")
+        self.assertNotIn('allow probe local', got)
+        self.assertIn('allow discover', got)
+        self.assertIn('allow unit core restart', got)
+        self.assertIn('allow file /ssl owner=root:root mode=0600', got)
+        self.assertNotIn('EOF', got)
+
     def test_commands_run(self):
         if os.geteuid() != 0:
             self.skipTest('the policy is root\'s')
@@ -497,6 +509,19 @@ class Panel(unittest.TestCase):
             text = open(pol).read()
             self.assertNotIn('audit chain', text)
             self.assertNotIn('allow unit core restart', text)
+            code, j = HA.panel_api('POST', '/api/commands', {'text': (
+                "sudo acme-agent policy apply - <<'EOF'\nallow discover\naudit chain\nEOF\n"
+                'sudo acme-agent allow file /ssl --owner root:root --mode 0600')})
+            self.assertTrue(j['ok'], j)
+            self.assertEqual(len(j['results']), 2)
+            text = open(pol).read()
+            self.assertIn('allow discover', text)
+            self.assertIn('audit chain', text)
+            self.assertIn('/ssl', text)
+            code, j = HA.panel_api('POST', '/api/commands', {'text': (
+                "acme-agent policy apply - <<'EOF'\nallow nonsense here\nEOF")})
+            self.assertFalse(j['ok'], j)
+            self.assertIn('allow discover', open(pol).read())       # left as it was
             code, j = HA.panel_api('POST', '/api/commands', {'text': 'allow discover\n' * 61})
             self.assertEqual(code, 400)
         finally:
@@ -756,6 +781,43 @@ class Kind(unittest.TestCase):
                          'agent_homeassistant')
 
 
+    def test_lines_acme_shows(self):
+        # 1.0.224: core / addon:SLUG as they are (no .service), ha … commands as units
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        import acme  # noqa: F401
+        from acmelib.plugins.targets import agent as AT
+        from acmelib.plugins.targets import agent_homeassistant as AH
+        from acmelib.certs import agent_policy as P
+        self.assertEqual(AH.ha_cmd_ops('ha core restart'), [{'unit': 'core', 'verb': 'restart'}])
+        got = AH.ha_cmd_ops('ha apps restart core_nginx_proxy')
+        self.assertIn('addon:core_nginx_proxy', repr(got))
+        self.assertTrue(AT.ha_unit('core'))
+        self.assertTrue(AT.ha_unit('addon:core_nginx_proxy'))
+        self.assertFalse(AT.ha_unit('nginx'))
+        t = {x['key']: x for x in P.templates()}
+        self.assertIn('homeassistant', t)
+        self.assertIn('ha-nginx', t)
+        self.assertNotIn('.service', repr(t['homeassistant']['units']))
+        self.assertIn('core', t['homeassistant']['units'])
+        self.assertIn('addon:core_nginx_proxy', t['ha-nginx']['units'])
+
+    def test_discovery_one_line_a_folder(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        import acme  # noqa: F401
+        from acmelib.certs import agent_discover as AD
+        f = {'kind': 'homeassistant', 'preset': 'homeassistant', 'reload': 'ha core restart',
+             'files': [{'path': '/ssl/fullchain.pem', 'format': 'fullchain-pem'},
+                       {'path': '/ssl/privkey.pem', 'format': 'key-pem'}]}
+        got = [i['allow'] for i in AD.items(f, 'linux')]
+        self.assertEqual(len(got), len(set(got)), got)
+        self.assertEqual(len([g for g in got if 'allow file /ssl ' in g]), 1, got)
+        self.assertIn('acme-agent allow unit core restart', got)
+
+
 class Terminal(unittest.TestCase):
     """1.0.223: acme-agent in Home Assistant's terminal - /config/acme-agent asks the app."""
     def test_terminal(self):
@@ -795,6 +857,11 @@ class Terminal(unittest.TestCase):
             rc, out = run('policy', 'show')
             self.assertEqual(rc, 0, out)
             self.assertIn('allow unit core restart', out)
+            got = subprocess.run(['sh', sh, 'policy', 'apply', '-'], capture_output=True, text=True,
+                                 timeout=60, input='allow discover\nallow unit core restart\n'
+                                 'audit chain\n')
+            self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+            self.assertIn('allow discover', open(pol).read())
             rc, out = run('join', 'ACAG1.x')
             self.assertEqual(rc, 2)
             self.assertIn('panel', out)

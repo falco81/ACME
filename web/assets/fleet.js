@@ -58,7 +58,7 @@ function agentsOf(ids) {
 function agentById(id) { return agentsOf([id])[0]; }
 function groupById(id) { return arr(V.d && V.d.groups).filter(function (g) { return g.id === id; })[0]; }
 function tplByRef(ref) { return arr(V.d && V.d.templates).filter(function (t) { return t.ref === ref; })[0]; }
-function kindWords(k) { return k === 'windows' ? 'Windows' : (k === 'kubernetes' ? 'Kubernetes' : 'Linux'); }
+function kindWords(k) { return k === 'windows' ? 'Windows' : (k === 'kubernetes' ? 'Kubernetes' : (k === 'homeassistant' ? 'Home Assistant' : 'Linux')); }
 function kindIcon(k) { return k === 'windows' ? 'windows' : (k === 'kubernetes' ? 'gear' : 'terminal'); }
 function healthWords(h) {
   return {ok: 'healthy', warn: 'to look at', bad: 'in trouble', idle: 'not joined yet'}[h] || h;
@@ -1057,7 +1057,7 @@ var WATCH_KIND = {quiet: ['silent', 'clock'], clock: ['clock', 'clock'], version
   template: ['template drift', 'shield'], cmdkey: ['command key', 'key'], network: ['new network', 'globe'], net: ['new network', 'globe'],
   policy: ['policy changed', 'shield'], widened: ['policy widened', 'shield']};
 function watchKind(k) { return WATCH_KIND[k] || [k || 'anomaly', 'bell']; }
-function watchItem(i, tone, win) {
+function watchItem(i, tone, win, ha) {
   var x = el('div', 'fl-wi ' + (i.level === 'bad' ? 'bad' : 'warn') + (tone ? ' ' + tone : ''));
   var k = watchKind(i.kind);
   var ic = el('span', 'fl-wi-ic');
@@ -1076,7 +1076,7 @@ function watchItem(i, tone, win) {
     w.appendChild(diff);
     /* 1.0.217: the lines the server lacks (a drift from its template or its design) as the
        commands that add them - as in Compare */
-    if (arr(i.added).length && (i.kind === 'template' || i.kind === 'drift')) w.appendChild(cmdBlock(i.added, !!win, 'missing on the server'));
+    if (arr(i.added).length && (i.kind === 'template' || i.kind === 'drift')) w.appendChild(cmdBlock(i.added, !!win, 'missing on the server', ha));
   }
   x.appendChild(w);
   return x;
@@ -1127,7 +1127,8 @@ function watchCard(r, act) {
     var s3 = gtSection('So right now', r.live.length, 'info', 'eye', 'They go away by themselves once fixed on the server - approving does not hide them');
     var l3 = el('div', 'fl-wlist');
     var rwin = (agentById(r.id) || {}).platform === 'windows';
-    r.live.forEach(function (i) { l3.appendChild(watchItem(i, 'live', rwin)); });
+    var rha = haAg(agentById(r.id));
+    r.live.forEach(function (i) { l3.appendChild(watchItem(i, 'live', rwin, rha)); });
     s3.appendChild(l3);
     c.appendChild(s3);
   }
@@ -1312,7 +1313,7 @@ function driftCard(r) {
   leg.appendChild(el('span', 'del', 'on the server besides the template'));
   c.appendChild(leg);
   /* 1.0.213: only what is missing, as commands to paste on the server as they are */
-  if (arr(d.missing).length) c.appendChild(cmdBlock(d.missing, a.platform === 'windows', 'missing on the server'));
+  if (arr(d.missing).length) c.appendChild(cmdBlock(d.missing, a.platform === 'windows', 'missing on the server', haAg(a)));
   /* to make it match: the template written on the server (root) */
   var tb = el('div', 'fl-dcard-a');
   var cp = cmdButton('Copy the lines to make it match', 'copy', 'small');
@@ -1372,15 +1373,15 @@ function policyCmds(a, btn) {
       } else {
         if (miss.length) {
           w.appendChild(el('p', 'fl-pc-lead', 'What the server lacks is already on the clipboard - pasted there, its policy matches; then Ask and compare.'));
-          w.appendChild(cmdBlock(miss, win, 'missing on the server'));
+          w.appendChild(cmdBlock(miss, win, 'missing on the server', haAg(a) || haAg(p)));
           var all = el('details', 'fl-pc-all');
           all.appendChild(el('summary', '', tr('All of its policy') + ' (' + lines.length + ')'));
-          all.appendChild(cmdBlock(lines, win, 'its template and its add-on'));
+          all.appendChild(cmdBlock(lines, win, 'its template and its add-on', haAg(a) || haAg(p)));
           w.appendChild(all);
         } else {
           w.appendChild(el('p', 'fl-pc-lead', p.state === 'matches' ? 'The server has every line already. All of its policy is on the clipboard - for a new server, say.'
             : 'Already on the clipboard. Pasted on the server they give its policy every line it should have - a line it has already stays as it is.'));
-          w.appendChild(cmdBlock(lines, win, 'its template and its add-on'));
+          w.appendChild(cmdBlock(lines, win, 'its template and its add-on', haAg(a) || haAg(p)));
         }
       }
       body.appendChild(w);
@@ -1399,8 +1400,17 @@ function lineCommand(line, win) {
   return (win || !sudoOn() ? '' : 'sudo ') + 'acme-agent ' + l;
 }
 function linesCommands(lines, win) { return arr(lines).map(function (x) { return lineCommand(typeof x === 'string' ? x : x.line, win); }); }
+/* 1.0.224: an agent in Home Assistant - its lines go in the app's panel or HA's terminal */
+function haAg(a) {
+  a = a || {};
+  return a.ha === true || a.platform === 'homeassistant' || a.kind === 'homeassistant' || a.kind === 'agent_homeassistant';
+}
+function haNote() {
+  if (window.ACME_AGENTS && window.ACME_AGENTS.haWhere) return window.ACME_AGENTS.haWhere('small');
+  return el('p', 'small muted', 'Paste the lines in the acme agent app’s panel - Policy, Commands - or run them in Home Assistant’s terminal (after /config/acme-agent setup there).');
+}
 /** The commands that add the lines - shown, copied all at once or one by one. */
-function cmdBlock(lines, win, title) {
+function cmdBlock(lines, win, title, ha) {
   var cmds = [];
   var box = el('div', 'fl-cmds');
   var h = el('div', 'fl-cmds-h');
@@ -1408,7 +1418,7 @@ function cmdBlock(lines, win, title) {
   hi.appendChild(icon('copy', 14));
   h.appendChild(hi);
   var hw = el('div', 'fl-cmds-w');
-  hw.appendChild(el('b', '', win ? 'Commands for an elevated prompt on the server' : 'Commands for the server’s shell'));
+  hw.appendChild(el('b', '', win ? 'Commands for an elevated prompt on the server' : (ha ? 'Commands for Home Assistant' : 'Commands for the server’s shell')));
   hw.appendChild(el('span', 'muted small', cnt(arr(lines).length, 'line', 'lines') + ' · ' + tr(title || 'missing on the server')));
   h.appendChild(hw);
   if (!win) {
@@ -1451,6 +1461,7 @@ function cmdBlock(lines, win, title) {
   };
   paintCmds();
   box.appendChild(list);
+  if (ha && !win) box.appendChild(haNote());
   return box;
 }
 
@@ -1635,7 +1646,7 @@ function tplCheckDialog(ref) {
       arr(x.gone).forEach(function (y) { arr(y.lacking).forEach(function (n) { (lack[n] = lack[n] || []).push(y.line); }); });
       Object.keys(lack).sort().forEach(function (n) {
         var ag = arr((V.d || {}).agents).filter(function (q) { return q.name === n; })[0] || {};
-        var cb = cmdBlock(lack[n], ag.platform === 'windows', 'missing on the server');
+        var cb = cmdBlock(lack[n], ag.platform === 'windows', 'missing on the server', haAg(ag));
         var who = el('div', 'fl-cmds-who');
         who.appendChild(avatar(n, 'tiny h-warn'));
         who.appendChild(el('span', '', 'to put back on'));
@@ -2351,7 +2362,10 @@ function takeover(r) {
         cp.onclick = function () { copyText(p.block, cp, 'on the clipboard'); };
         cb.appendChild(cp);
         Rr.appendChild(cb);
-        Rr.appendChild(el('p', 'small muted', 'Run these on the server (as root), then Ask now on the agent’s card: the take-over can issue at once.'));
+        if (haAg(agentById(r.target_id)) || haAg(p)) {
+          Rr.appendChild(haNote());
+          Rr.appendChild(el('p', 'small muted', 'Then Ask now on the agent’s card: the take-over can issue at once.'));
+        } else Rr.appendChild(el('p', 'small muted', 'Run these on the server (as root), then Ask now on the agent’s card: the take-over can issue at once.'));
       } else if (p.allowed) Rr.appendChild(el('p', 'fl-note ok', 'The agent’s policy allows all of it.'));
       grid.appendChild(Rr);
       w.appendChild(grid);

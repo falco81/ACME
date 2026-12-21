@@ -2150,6 +2150,7 @@ class PlanContext(object):
         rec({'kind': 'agent-job', 'op': op, 'target': self.target_name or '',
              'platform': 'windows' if args.get('win') is not None or
              (a.get('platform') == 'windows') else 'linux',
+             'ha': a.get('platform') == 'homeassistant',
              'mode': a.get('mode') or 'passive', 'host': a.get('host') or '',
              'port': a.get('port'), 'via': a.get('via') or '', 'state': a.get('state') or 'new',
              'policy_known': pol is not None, 'items': items[:80],

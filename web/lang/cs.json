@@ -84999,6 +84999,30 @@
   "z_4947": {
    "source": "Side bar → acme agent → Connection to acme: paste the code and press Join acme. The agent makes its own key there (it never leaves Home Assistant) and shows its fingerprint - acme shows it next, to compare.",
    "text": "Postranní lišta → acme agent → Připojení k acme: vložte kód a dejte Připojit k acme. Agent si tam vytvoří vlastní klíč (nikdy neopustí Home Assistant) a ukáže jeho otisk - acme ho ukáže v dalším kroku k porovnání."
+  },
+  "z_4948": {
+   "source": "Paste the lines in the acme agent app’s panel - Policy, Commands - or run them in Home Assistant’s terminal (after /config/acme-agent setup there).",
+   "text": "Vložte řádky do panelu aplikace acme agent - Politika, Příkazy - nebo je spusťte v terminálu Home Assistantu (po zadání /config/acme-agent setup v něm)."
+  },
+  "z_4949": {
+   "source": "Allow it in Home Assistant",
+   "text": "Povolte to v Home Assistantu"
+  },
+  "z_4950": {
+   "source": "acme can list what Home Assistant runs that takes certificates - Home Assistant itself and its NGINX app, with their files in /ssl and the certificate each serves - read-only, never a key. Its policy allows it with this line:",
+   "text": "acme umí vypsat, co v Home Assistantu používá certifikáty - samotný Home Assistant a jeho aplikaci NGINX, s jejich soubory v /ssl a certifikátem, který každá podává - jen ke čtení, nikdy klíč. Jeho politika to povolí tímto řádkem:"
+  },
+  "z_4951": {
+   "source": "Commands for Home Assistant",
+   "text": "Příkazy pro Home Assistant"
+  },
+  "z_4952": {
+   "source": "Then Ask now on the agent’s card: the take-over can issue at once.",
+   "text": "Pak na kartě agenta zvolte Zeptat se teď: převzetí může certifikát vydat hned."
+  },
+  "z_4953": {
+   "source": "Home Assistant",
+   "text": "Home Assistant"
   }
  },
  "patterns": {

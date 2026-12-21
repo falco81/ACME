@@ -143,6 +143,13 @@ TEMPLATES = [
       'note': 'Its unit and its folder are examples - change them to yours.'}),
     ('folder', 'A folder for certificates', 'Any other', None, None,
      [('/etc/ssl/acme', 'root', 'root', 0o644)], {'probe_local': False}),
+    # 1.0.223: Home Assistant's agent (the app acme agent) - its units core and addon:SLUG
+    ('homeassistant', 'Home Assistant', 'Home Assistant', 'homeassistant', None, None,
+     {'units': {'core': ['restart']}, 'ha': True,
+      'note': 'Home Assistant restarted after the files - its configuration checked first.'}),
+    ('ha-nginx', 'NGINX SSL proxy app', 'Home Assistant', 'ha-nginx', None, None,
+     {'units': {'addon:core_nginx_proxy': ['restart']}, 'ha': True,
+      'note': 'Only the proxy app restarted - Home Assistant behind it on 172.30.32.1.'}),
 ]
 
 
@@ -229,6 +236,8 @@ def templates_windows():
 
 def _unit(name):
     name = str(name)
+    if name == 'core' or name.startswith('addon:'):
+        return name                                 # Home Assistant's own (1.0.223)
     return name if '.' in name.rsplit('@', 1)[-1] else name + '.service'
 
 
@@ -287,7 +296,8 @@ def templates():
                 else:
                     t['files'].append({'dir': d, 'owner': u, 'group': g,
                                        'mode': int(f['mode'])})
-            for line in (p.get('test_cmd') or []) + (p.get('reload_cmd') or []):
+            for line in [] if more.get('ha') else \
+                    (p.get('test_cmd') or []) + (p.get('reload_cmd') or []):
                 _add_ops(t, line, service, SVC[svc][0] if svc else '')
         for d, u, g, m in dirs or []:
             t['files'].append({'dir': d, 'owner': u, 'group': g, 'mode': m})
@@ -604,6 +614,9 @@ def builder(store, row):
     facts = m.policy_facts()
     if windows:
         facts = dict(facts, platform='windows')
+    # 1.0.224: Home Assistant's agent - its lines go in its panel or its terminal
+    if row.get('kind') == 'agent_homeassistant' or (a or {}).get('platform') == 'homeassistant':
+        facts = dict(facts, ha=True)
     needs = deploy_needs(store, row)
     if windows:
         needs += source_needs(store, row)

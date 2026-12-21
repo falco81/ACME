@@ -133,7 +133,7 @@ textarea.cmds{min-height:120px;resize:vertical}
         </div>
       </div>
       <div id="v-cmd" hidden>
-        <p class="muted small" data-t>Paste the commands acme shows (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify) - each runs as on a console.</p>
+        <p class="muted small" data-t>Paste the commands acme shows (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify, or its whole block policy apply - <<&#39;EOF&#39; … EOF) - each runs as on a console.</p>
         <textarea class="cmds" id="cmds" spellcheck="false" placeholder="sudo acme-agent audit on"></textarea>
         <div class="row"><button class="primary" id="c-run" data-t>Run them</button></div>
         <div class="res" id="c-res"></div>
@@ -170,7 +170,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     'Join acme': 'Připojit k acme', 'The fingerprint of this agent - confirm the same in acme:': 'Otisk tohoto agenta - potvrďte v acme stejný:',
     'Agent': 'Agent', 'acme address': 'Adresa acme', 'Mode': 'Režim', 'Fingerprint': 'Otisk',
     'Entries': 'Položky', 'Commands': 'Příkazy', 'Text': 'Text', 'Add an entry': 'Přidat položku', 'Add it': 'Přidat',
-    'Paste the commands acme shows (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify) - each runs as on a console.': 'Vložte příkazy, které ukazuje acme (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify) - každý se provede jako v konzoli.',
+    "Paste the commands acme shows (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify, or its whole block policy apply - <<'EOF' … EOF) - each runs as on a console.": 'Vložte příkazy, které ukazuje acme (sudo acme-agent allow …, deny …, limit …, require …, audit on / off / verify, nebo celý jeho blok policy apply - <<\'EOF\' … EOF) - každý se provede jako v konzoli.',
     'Run them': 'Provést', 'Take away': 'Odebrat', 'Nothing is allowed yet - add an entry below.': 'Zatím není nic povoleno - přidejte položku níže.',
     'All of them are there already': 'Všechny už tam jsou',
     'Files in a folder': 'Soubory ve složce', 'Folder': 'Složka', 'Owner': 'Vlastník', 'At most the mode': 'Nejvýš práva',

@@ -22,7 +22,7 @@ var F = {
   config_ok: ['/etc/ssl', '/etc/pki'], head: '',
   limits: {files: 20, size: 1048576, files_most: 200, size_most: 67108864}
 };
-function setFacts(f) { F.platform = (f || {}).platform || 'linux'; Object.keys(f || {}).forEach(function (k) { F[k] = f[k]; }); }
+function setFacts(f) { F.platform = (f || {}).platform || 'linux'; F.ha = false; Object.keys(f || {}).forEach(function (k) { F[k] = f[k]; }); }
 
 function Bad(words) { this.words = words; }
 function arr(v) { return Array.isArray(v) ? v : []; }
@@ -108,6 +108,8 @@ var HEX64 = /^[0-9a-f]{64}$/;
 function normUnit(name) {
   name = String(name || '').trim();
   if (!UNIT_RE.test(name) || name[0] === '-') throw new Bad(JSON.stringify(name.slice(0, 80)) + ' is not a unit name');
+  /* 1.0.223: Home Assistant's own units (core, addon:SLUG) are no systemd units */
+  if (name === 'core' || /^addon:[a-z0-9_]{1,64}$/.test(name)) return name;
   var tail = name.split('@').pop();
   if (tail.indexOf('.') < 0) name += '.service';
   return name;
@@ -125,6 +127,8 @@ function checkArgv(argv) {
 }
 /* ---- a Windows server's agent (1.0.120: acme_agent_win.py): its paths, words, services --------- */
 function W() { return F.platform === 'windows'; }
+/* 1.0.224: Home Assistant's agent - the lines go in its panel or HA's terminal */
+function HA() { return !W() && F.ha === true; }
 /* acme_agent_win.wq: a word as typed in cmd.exe / PowerShell */
 function wq(w) {
   w = String(w);
@@ -2587,8 +2591,9 @@ function build(row, d, opts) {
     var card = el('div', 'pb-out-card');
     var h = el('div', 'pb-out-h');
     h.appendChild(icon('terminal', 16));
-    h.appendChild(el('b', '', W() ? 'On the server, as an administrator' : 'On the server, as root'));
+    h.appendChild(el('b', '', W() ? 'On the server, as an administrator' : (HA() ? 'In Home Assistant' : 'On the server, as root')));
     card.appendChild(h);
+    if (HA() && window.ACME_AGENTS && window.ACME_AGENTS.haWhere) card.appendChild(window.ACME_AGENTS.haWhere('small'));
     var tabs = el('div', 'pb-tabs');
     tabs.setAttribute('role', 'tablist');
     refs.tabs = {};

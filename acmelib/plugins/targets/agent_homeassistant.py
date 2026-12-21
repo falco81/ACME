@@ -6,7 +6,30 @@ import copy
 from acmelib.plugins.targets import agent as AG
 from acmelib.plugins.targets import ssh as SSH
 
+import re
+import shlex
+
 HA_PRESETS = ('homeassistant', 'ha-nginx', 'custom')
+SLUG_RE = re.compile(r'[a-z0-9_]{1,64}\Z')
+
+
+def ha_cmd_ops(line):
+    """A deployment's command line as the agent in Home Assistant runs it: `ha core
+    restart|reload` and `ha apps|addons restart|reload SLUG` its units core and addon:SLUG -
+    anything else as on a Linux server."""
+    try:
+        argv = shlex.split(str(line or ''))
+    except ValueError:
+        argv = []
+    if argv[:1] in (['ha'], ['/usr/bin/ha']):
+        rest = argv[1:]
+        if len(rest) == 2 and rest[0] in ('core', 'homeassistant') and \
+                rest[1] in ('restart', 'reload'):
+            return [{'unit': 'core', 'verb': rest[1]}]
+        if len(rest) == 3 and rest[0] in ('apps', 'addons', 'app', 'addon') and \
+                rest[1] in ('restart', 'reload') and SLUG_RE.match(rest[2].lower()):
+            return [{'unit': 'addon:' + rest[2].lower(), 'verb': rest[1]}]
+    return AG.cmd_ops(line)
 
 
 def _deploy_fields():
@@ -41,3 +64,7 @@ class AgentHomeAssistantTarget(AG.AgentTarget):
     doc = 'agent-homeassistant.md'
     dual = False
     deploy_fields = _deploy_fields()
+
+    @staticmethod
+    def cmd_ops(line):
+        return ha_cmd_ops(line)

@@ -1465,7 +1465,9 @@ function blockedBox(a) {
   var win = a.platform === 'windows' || a.kind === 'agent_windows';
   var lines = arr(b.allow).filter(Boolean).map(function (x) { return (win ? '' : 'sudo ') + x; });
   if (lines.length) {
-    box.appendChild(el('span', 'dbw-k', win ? 'Allow it on the server, in an elevated prompt' : 'Allow it on the server, as root'));
+    var ha = !win && haOf(a);
+    box.appendChild(el('span', 'dbw-k', win ? 'Allow it on the server, in an elevated prompt' : (ha ? 'Allow it in Home Assistant' : 'Allow it on the server, as root')));
+    if (ha) box.appendChild(haWhere('small'));
     box.appendChild(cmdBox(lines.join('\n'), 'small'));
   }
   return box;
@@ -1959,6 +1961,7 @@ function needs(d, recheck) {
     kc.appendChild(el('span', '', 'The key is made on the server: the agent makes it and puts it into the files below - acme never holds it.'));
     box.appendChild(kc);
   }
+  if (d && d.ha && (bad.length || unk.length)) box.appendChild(haWhere('small'));
   if (unk.length && !bad.length) box.appendChild(el('p', 'note small', 'The agent has not said its policy yet (it has not joined, or was not asked): the lines below allow what this deployment does.'));
   items.forEach(function (i) {
     var r = el('div', 'ag-need ' + (i.ok === true ? 'ok' : (i.ok === false ? 'bad' : 'unk')));
@@ -3011,10 +3014,14 @@ function discoverBox(row, a, opts) {
     off.appendChild(discIcon(18));
     var w = el('div', 'ag-disc-offw');
     w.appendChild(el('b', '', 'Discovery is off on this server'));
-    w.appendChild(el('p', 'note small', discWin(a)
+    var dha = !discWin(a) && haOf(a, row);
+    w.appendChild(el('p', 'note small', dha
+      ? 'acme can list what Home Assistant runs that takes certificates - Home Assistant itself and its NGINX app, with their files in /ssl and the certificate each serves - read-only, never a key. Its policy allows it with this line:'
+      : discWin(a)
       ? 'acme can list what this server runs that takes certificates - the IIS sites and their bindings, the Remote Desktop listener, the roles, the machine store - read-only, never a key. Its policy allows it with this line (an elevated prompt):'
       : 'acme can list what this server runs that takes certificates - nginx, Apache, HAProxy, Postfix, Dovecot, Tomcat, Proxmox… with their files and the certificate each serves - read-only, never a key. Its policy allows it with this line (as root):'));
     w.appendChild(cmdBox(discAllowLine(a, []), 'small ag-disc-line'));
+    if (dha) w.appendChild(haWhere('small'));
     var pb = cmdButton('Allow it in the policy designer…', 'shield', 'small');
     pb.onclick = function () { builder(row, {from: 'server', add: [{kind: 'discover', kinds: ['*']}], back: opts.reopen, done: opts.done}); };
     var br = el('div', 'btnrow');
@@ -3053,6 +3060,7 @@ function discoverBox(row, a, opts) {
       rw.appendChild(el('b', '', 'The agent refused the discovery'));
       rw.appendChild(data('p', 'note small', v.said || ''));
       if (v.allow) rw.appendChild(cmdBox((discWin(a) ? '' : 'sudo ') + v.allow, 'small ag-disc-line'));
+      if (v.allow && !discWin(a) && haOf(a, row)) rw.appendChild(haWhere('small'));
       r.appendChild(rw);
       body.appendChild(r);
       return;
@@ -3247,10 +3255,11 @@ function guardBox(row, a, reload) {
   box.appendChild(head);
   var lead = el('p', 'note small ag-gd-lead', 'Each of these is chosen for this agent alone and is off until it is switched on - the agent and acme then talk as before. One its agents’ group sets is locked here: the group decides it, and this agent’s own choice counts again once the group lets go.');
   box.appendChild(lead);
+  var win = gWin(row, a);
+  if (!win && haOf(a, row)) box.appendChild(haWhere('small'));
   var body = el('div', 'ag-gd-body');
   body.appendChild(el('p', 'muted small', 'Asking…'));
   box.appendChild(body);
-  var win = gWin(row, a);
   function load() {
     return ask('agents/guard?id=' + encodeURIComponent(row.id)).then(function (x) {
       /* an acme before 1.0.138 behind the page: nothing of it shown */
@@ -3835,8 +3844,23 @@ function keysReport() {
 function init(h) { Object.keys(h || {}).forEach(function (k) { H[k] = h[k]; }); }
 /* certs.js is loaded before this file on the page: what it hands is waiting there */
 if (window.ACME_AGENTS_HANDS) init(window.ACME_AGENTS_HANDS);
+/* 1.0.224: Home Assistant's agent - where its `sudo acme-agent …` lines go: the app's panel
+   (Policy → Commands) or HA's terminal once /config/acme-agent setup made the command there */
+function haWhere(cls) {
+  var b = el('div', 'ag-ha-where' + (cls ? ' ' + cls : ''));
+  b.appendChild(noI18n(el('span', 'ag-ha-where-ic'))).innerHTML = iconMarkup('home', 18);
+  var w = el('div', 'ag-ha-where-w');
+  w.appendChild(el('b', '', 'In Home Assistant'));
+  w.appendChild(el('span', 'small', 'Paste the lines in the acme agent app’s panel - Policy, Commands - or run them in Home Assistant’s terminal (after /config/acme-agent setup there).'));
+  b.appendChild(w);
+  return b;
+}
+function haOf(a, row) {
+  a = a || {}; row = row || {};
+  return a.ha === true || a.platform === 'homeassistant' || a.kind === 'agent_homeassistant' || row.kind === 'agent_homeassistant';
+}
 window.ACME_AGENTS = {
-  init: init, hands: function () { return H; }, designBox: designBox,
+  init: init, haWhere: haWhere, haOf: haOf, hands: function () { return H; }, designBox: designBox,
   pane: pane, settle: settle, card: card, wizard: wizard, needs: needs, policyView: policyView,
   statePill: statePill, chips: chips, updateBox: updateBox, blockedBox: blockedBox, keysBox: keysBox,
   sysPanel: sysPanel, sysLine: sysLine, serversTable: serversTable, discoverBox: discoverBox,

@@ -31,7 +31,9 @@ allow probe local
 allow self-update
 ```
 
-Lines acme asks for (`acme-agent allow ...`) can be pasted as they are. The panel's policy has
+Lines acme asks for (`acme-agent allow ...`) can be pasted as they are. So can acme's *One block to paste*
+(`sudo acme-agent policy apply - <<'EOF'` ... `EOF`, the whole policy) and
+`allow file DIR --owner U:G --mode M`. The panel's policy has
 three views: **Entries** (each entry with *Take away*, and *Add an entry* - a menu of the kinds of
 entries with their fields), **Commands** (paste `sudo acme-agent allow ...`, `deny ...`,
 `audit on` ... and run them) and **Text** (the whole file).
@@ -47,7 +49,7 @@ Once after the terminal starts:
 ```
 
 Then `acme-agent ...` and `sudo acme-agent ...` work there as on any server: `allow`, `deny`,
-`limit`, `require`, `audit on|off|show|verify`, `policy show|check`, `status`, `version`,
+`limit`, `require`, `audit on|off|show|verify`, `policy show|check`, `policy apply -` (the policy on its input), `status`, `version`,
 `fingerprint`. The app takes them only from Home Assistant's own network (172.30.32.0/23) with
 that token. Joining, leaving acme and the https switch are in the panel.
 

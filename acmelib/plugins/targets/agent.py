@@ -152,6 +152,12 @@ def probe_how(kind):
     return STARTTLS.get(kind, '')
 
 
+def ha_unit(name):
+    """Home Assistant's own units (1.0.223): core and addon:SLUG - no systemd unit."""
+    n = str(name or '')
+    return n == 'core' or n.startswith('addon:')
+
+
 def op_words(op):
     if 'any' in op:
         return ' || '.join(op_words(a) for a in op['any'])
@@ -177,6 +183,11 @@ class AgentTarget(Base):
     # certificate - this target takes certificates with acme's key too
     device_key_optional = True
     device_key_types = ('ec-256', 'ec-384', 'rsa-2048', 'rsa-3072', 'rsa-4096')
+
+    @staticmethod
+    def cmd_ops(line):
+        return cmd_ops(line)
+
     fields = [
         field('mode', 'Who connects', 'select', default='passive', required=True,
               options=[['passive', 'acme connects to the agent (it listens, 8446)'],
@@ -362,7 +373,7 @@ class AgentTarget(Base):
         ops = {}
         for key, out in (('pre_cmd', 'pre'), ('test_cmd', 'test'), ('reload_cmd', 'reload'),
                          ('post_cmd', 'post')):
-            ops[out] = [o for c in r[key] for o in cmd_ops(c)]
+            ops[out] = [o for c in r[key] for o in self.cmd_ops(c)]
         sc = None
         env, secret = {}, {}
         if r['script']:
@@ -508,6 +519,8 @@ class AgentTarget(Base):
                # the target, for the policy builder the card opens (1.0.118)
                'target': {'id': (info or {}).get('id'), 'name': getattr(
                    self.ctx, 'target_name', '') or ''}}
+        if self.kind == 'agent_homeassistant' or (info or {}).get('platform') == 'homeassistant':
+            out['ha'] = True               # 1.0.224: its lines go in its panel or terminal
         try:
             r = self.resolved(bundle, options, partial=True)
         except PluginError as e:
@@ -600,7 +613,7 @@ def _allow_of(o):
     if 'any' in o:
         return '\n'.join(_allow_of(a) for a in o['any'][:1])
     if 'unit' in o:
-        u = o['unit'] if '.' in o['unit'] else o['unit'] + '.service'
+        u = o['unit'] if '.' in o['unit'] or ha_unit(o['unit']) else o['unit'] + '.service'
         return 'acme-agent allow unit %s %s' % (quote(u), o['verb'])
     if 'argv' in o:
         return 'acme-agent allow test -- %s' % ' '.join(quote(a) for a in o['argv'])
