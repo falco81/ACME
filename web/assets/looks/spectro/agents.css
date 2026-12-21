@@ -917,3 +917,14 @@
 .ag-dc-file.gone .ag-dc-role{background:color-mix(in srgb,var(--tx-mut) 12%,transparent);color:var(--tx-mut)}
 @media (max-width:520px){.ag-dc-file{grid-template-columns:104px minmax(0,1fr);grid-template-areas:"role path" "meta meta"}
   .ag-dc-file .ag-dc-meta{text-align:left}}
+
+/* 1.0.228: a card of several services or sites spans the row; their actions under them, so the
+   files keep the card's width; a file's row wraps whole before its path would break */
+.ag-dc.wide{grid-column:1/-1}
+.ag-dc-tog .ag-dc-svc{grid-template-columns:auto minmax(0,1fr)}
+.ag-dc-tog .ag-dc-svc .ag-dc-site-a{grid-column:2;justify-content:flex-start;align-self:start}
+.ag-dc-file{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:4px}
+.ag-dc-file .ag-dc-role{flex:0 0 104px;width:104px}
+.ag-dc-file .ag-dc-path{flex:1 1 220px;overflow-wrap:break-word;word-break:normal}
+.ag-dc-file .ag-dc-meta{flex:0 0 auto;margin-left:auto;text-align:right}
+@media (max-width:520px){.ag-dc-file .ag-dc-meta{margin-left:116px;text-align:left}}

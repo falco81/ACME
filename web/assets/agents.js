@@ -2829,7 +2829,8 @@ function ownDeploy(row, f, sv, opts) {
   }, [{words: 'Close', close: true}], 'ag-own-box');
 }
 function discCard(row, a, f, v, opts) {
-  var c = el('div', 'ag-dc');
+  // 1.0.228: several services or sites in one card - the whole width, never a narrow column
+  var c = el('div', 'ag-dc' + (arr(f.together).length || arr(f.sites).length > 1 ? ' wide' : ''));
   var h = el('div', 'ag-dc-h');
   h.appendChild(discBadge(f.kind));
   var hw = el('div', 'ag-dc-hw');

@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.228 - not released
 
+- Found on a server: a card of several services or sites (iRedMail, Home Assistant with its
+  proxy, sites sharing a certificate) spans the whole row; each service's buttons sit under it,
+  so its files and paths keep the card's width and are never broken letter by letter.
+
 ## 1.0.227 - 2026-12-21
 
 - Home Assistant: a deployment that restarts what serves /ssl (`ha ssl restart`) is shown as
