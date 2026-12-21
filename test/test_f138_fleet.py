@@ -384,6 +384,77 @@ class GroupTemplates(unittest.TestCase):
         self.assertEqual(FL.group_get(STORE, g['id'])['template'], '')
 
 
+class Watching(unittest.TestCase):
+    """1.0.213: the anomalies and the audit chain of a group's or chosen agents - seen together,
+    weighed again (Check), approved one by one or all at once."""
+    @classmethod
+    def setUpClass(cls):
+        from acmelib.certs import agent_guard as AG
+        cls.AG = AG
+        cls.a = target('wa-one', text=NGINX)
+        cls.b = target('wa-two', text=NGINX)
+        cls.c = target('wa-off', text=NGINX)
+
+    def say(self, row, text):
+        st = G.state(STORE, row['id'])
+        import hashlib
+        st['policy'] = G.clean_policy(LX.policy_report(LX.parse_policy(text),
+                                                       hashlib.sha256(text.encode()).hexdigest()))
+        G.state_put(STORE, row['id'], st)
+
+    def test_watch_check_approve(self):
+        AG = self.AG
+        for r in (self.a, self.b):
+            AG.set_opts(STORE, r, {'anomaly': True}, 'tester')
+            AG.evaluate(STORE, r, G.state(STORE, r['id']))          # its usual
+        AG.set_opts(STORE, self.b, {'audit': True}, 'tester')
+        ids = [self.a['id'], self.b['id'], self.c['id']]
+        rows = {r['name']: r for r in route('GET', '/api/fleet/watch',
+                                            args={'ids': ','.join(map(str, ids))})['rows']}
+        # nothing kept; what is so now (an older agent) is shown, not approved away
+        self.assertEqual((rows['wa-one']['kept'], [x['kind'] for x in rows['wa-one']['live']]),
+                         ([], ['version']))
+        self.assertFalse(rows['wa-off']['anomaly'] or rows['wa-off']['audit'])
+        # the policy is widened on one server, the other's audit chain does not agree
+        self.say(self.a, NGINX + 'allow self-update\n')
+        a = STORE.get_meta(AG.M_AUDIT % self.b['id'])
+        a = json.loads(a) if a else {}
+        a['problems'] = [{'kind': 'gap', 'words': 'entry 4 is missing', 'at': NOW}]
+        STORE.set_meta(AG.M_AUDIT % self.b['id'], json.dumps(a))
+        rows = {r['name']: r for r in route('POST', '/api/fleet/watch_check',
+                                            role='certadmin', body={'ids': ids})['rows']}
+        one = rows['wa-one']
+        self.assertEqual([k['kind'] for k in one['kept']], ['widened'])
+        self.assertEqual(one['kept'][0]['added'], ['self-update'])
+        self.assertEqual(one['worst'], 'bad')
+        self.assertEqual([p['words'] for p in rows['wa-two']['problems']], ['entry 4 is missing'])
+        # the fleet's own view counts it, per agent and per group
+        g = FL.group_save(STORE, {'name': 'Watched', 'members': ids}, 'tester')
+        v = FL.view(STORE)
+        ag = {x['name']: x for x in v['agents']}
+        self.assertEqual((ag['wa-one']['watch']['kept'], ag['wa-two']['watch']['problems']), (1, 1))
+        self.assertIsNone(ag['wa-off']['watch'])
+        gw = [x for x in v['groups'] if x['id'] == g['id']][0]['watch']
+        self.assertEqual((gw['agents'], gw['kept'], gw['on'], gw['bad']), (2, 2, 2, 2))
+        # a certificate administrator looks and checks, never approves
+        with self.assertRaises(E.ApiError):
+            route('POST', '/api/fleet/watch_ack', role='certadmin', body={'ids': ids, 'what': 'both'})
+        got = route('POST', '/api/fleet/watch_ack', body={'ids': ids, 'what': 'both'})
+        self.assertEqual(sorted((d['name'], tuple(d['what'])) for d in got['done']),
+                         [('wa-one', ('anomaly',)), ('wa-two', ('audit',))])
+        rows = {r['name']: r for r in got['rows']}
+        self.assertEqual((rows['wa-one']['kept'], rows['wa-two']['problems']), ([], []))
+        self.assertEqual([x['kind'] for x in rows['wa-one']['live']], ['version'])
+        self.assertTrue(rows['wa-one']['acked']['at'])
+        # approved: the widened policy is its usual now - checking again finds nothing
+        rows = {r['name']: r for r in FL.watch_many(STORE, ids, check=True)}
+        self.assertEqual(rows['wa-one']['kept'], [])
+        self.assertEqual(route('POST', '/api/fleet/watch_ack', body={'ids': ids, 'what': 'both'})['done'], [])
+        with self.assertRaises(ValueError):
+            FL.watch_ack(STORE, ids, 'all', 'tester')
+        FL.group_delete(STORE, g['id'], 'tester')
+
+
 class CentralSettings(unittest.TestCase):
     """1.0.193: a group sets "Watching this agent" for its agents; each agent's own choices are
     kept as they were and count again once no group sets them (the group deleted, the agent
@@ -1301,6 +1372,20 @@ class Pages(unittest.TestCase):
                         'serial': '02', 'not_after': time.time() - 3 * 86400,
                         'sans': ['legacy.example.test'], 'where': ['/etc/ssl/legacy.pem']}]}
         meta['agents:discover:%d' % ids['web-prague-02']] = dict(AD.clean(d), by='tester')
+        # 1.0.213: what the watching found - a widened policy kept, an audit chain that does not
+        # agree; the third web server watched and as usual
+        for n in ('web-prague-01', 'web-prague-02', 'web-brno-01'):
+            meta['agents:guard:%d' % ids[n]] = {'anomaly': True, 'audit': n == 'web-prague-01'}
+        meta['agents:anom:%d' % ids['web-brno-01']] = {
+            'base': {'at': time.time() - 86400, 'hash': 'ab' * 32, 'items': [], 'nets': []},
+            'seen': [{'kind': 'widened', 'level': 'bad', 'at': time.time() - 600,
+                      'hash': 'ff' * 32, 'added': ['self-update'], 'removed': [],
+                      'words': 'the policy of the agent of target web-brno-01 was widened on the '
+                               'server: self-update'}]}
+        meta['agents:audit:%d' % ids['web-prague-01']] = {
+            'problems': [{'kind': 'gap', 'at': time.time() - 300,
+                          'words': 'the audit chain of the agent of target web-prague-01 lacks '
+                                   'entries 41 to 44'}]}
         fn = os.path.join(self.tmp, 'seed.json')
         with open(fn, 'w') as fh:
             json.dump(meta, fh)
@@ -1406,8 +1491,16 @@ class Pages(unittest.TestCase):
             self.assertEqual(c[tag + 'gt_check'], 'ok', tag)
             self.assertIs(c[tag + 'gt_check_open'], True, tag)
             self.assertEqual(c[tag + 'ao_chip'], '+2', tag)
+            # 1.0.213: the group's anomalies - one kept, one audit chain; every one of them runs
+            # an older agent than offered (so right now), so each has a chip and a card
+            self.assertIs(c[tag + 'w_button'], True, tag)
+            self.assertEqual(c[tag + 'w_chips'], 3, tag)
         self.assertEqual(c['en1400_ao_added'], 2)
         self.assertEqual(c.get('ao_updated'), 2)
+        self.assertEqual(c.get('w_cards'), 3, c)
+        self.assertEqual(c.get('w_calm'), 0, c)
+        self.assertEqual(c.get('w_items'), 2, c)
+        self.assertEqual(c.get('w_approved'), 'ok', c)
         self.assertIs(c.get('ao_editor'), True)
         self.assertEqual(c['en1400_tab'], 'Groups')
         self.assertEqual(c['cs1400_tab'], 'Skupiny')

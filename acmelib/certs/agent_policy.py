@@ -83,6 +83,7 @@ SVC = {
     'vsftpd': ('vsftpd', '', ''),
     'proftpd': ('proftpd', 'proftpd -t', 'systemctl reload proftpd'),
     'pureftpd': ('pure-ftpd', '', ''),
+    'pihole': ('pihole-FTL', '', ''),
     'tomcat': ('tomcat', '', ''),
     'mosquitto': ('mosquitto', '', ''),
 }
@@ -129,6 +130,7 @@ TEMPLATES = [
     ('tomcat', 'Tomcat', 'Application servers', 'tomcat', 'tomcat', None, {}),
     ('vsftpd', 'vsftpd', 'File transfer', 'vsftpd', 'vsftpd', None, {}),
     ('pureftpd', 'Pure-FTPd', 'File transfer', 'pureftpd', 'pureftpd', None, {}),
+    ('pihole', 'Pi-hole (FTL)', 'Web', 'pihole', 'pihole', None, {}),
     ('proftpd', 'ProFTPD', 'File transfer', None, 'proftpd',
      [('/etc/proftpd/ssl', 'root', 'root', 0o640)], {}),
     ('docker', 'A Docker container', 'Containers', 'docker', None, None,

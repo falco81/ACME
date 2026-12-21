@@ -84331,6 +84331,170 @@
   "z_4780": {
    "source": "The deployment’s own test checks it.",
    "text": "Ověří to test samotného nasazení."
+  },
+  "z_4781": {
+   "source": "all usual",
+   "text": "vše obvyklé"
+  },
+  "z_4782": {
+   "source": "Anomalies",
+   "text": "Anomálie"
+  },
+  "z_4783": {
+   "source": "Anomalies…",
+   "text": "Anomálie…"
+  },
+  "z_4784": {
+   "source": "Anomalies of",
+   "text": "Anomálie agenta"
+  },
+  "z_4785": {
+   "source": "anomalies",
+   "text": "anomálie"
+  },
+  "z_4786": {
+   "source": "What the watching of the agents found - new networks, a policy changed or widened, drift, the clock, silence, the audit chain: checked again and approved for the whole group at once.",
+   "text": "Co našlo sledování agentů – nové sítě, změněná nebo rozšířená politika, odchylka, hodiny, ticho, auditní řetězec: znovu zkontrolováno a schváleno pro celou skupinu najednou."
+  },
+  "z_4787": {
+   "source": "silent",
+   "text": "nehlásí se"
+  },
+  "z_4788": {
+   "source": "clock",
+   "text": "hodiny"
+  },
+  "z_4789": {
+   "source": "older agent",
+   "text": "starší agent"
+  },
+  "z_4790": {
+   "source": "policy drift",
+   "text": "odchylka politiky"
+  },
+  "z_4791": {
+   "source": "template drift",
+   "text": "odchylka od šablony"
+  },
+  "z_4792": {
+   "source": "command key",
+   "text": "klíč pro příkazy"
+  },
+  "z_4793": {
+   "source": "new network",
+   "text": "nová síť"
+  },
+  "z_4794": {
+   "source": "policy changed",
+   "text": "politika změněna"
+  },
+  "z_4795": {
+   "source": "policy widened",
+   "text": "politika rozšířena"
+  },
+  "z_4796": {
+   "source": "anomaly alerts on",
+   "text": "anomálie sledovány"
+  },
+  "z_4797": {
+   "source": "anomaly alerts off",
+   "text": "anomálie nesledovány"
+  },
+  "z_4798": {
+   "source": "audit chain on",
+   "text": "auditní řetězec zapnut"
+  },
+  "z_4799": {
+   "source": "audit chain off",
+   "text": "auditní řetězec vypnut"
+  },
+  "z_4800": {
+   "source": "Approve all",
+   "text": "Schválit vše"
+  },
+  "z_4801": {
+   "source": "What was kept is put away and what the agent is now becomes its usual.",
+   "text": "Co bylo zachyceno, se odloží a současný stav agenta se stane obvyklým."
+  },
+  "z_4802": {
+   "source": "Kept until looked at",
+   "text": "Zachyceno, dokud se na to někdo nepodívá"
+  },
+  "z_4803": {
+   "source": "Approve to make what the agent is now its usual",
+   "text": "Schválením se současný stav agenta stane obvyklým"
+  },
+  "z_4804": {
+   "source": "The audit chain does not agree",
+   "text": "Auditní řetězec nesouhlasí"
+  },
+  "z_4805": {
+   "source": "What the agent wrote against what acme saw",
+   "text": "Co agent zapsal oproti tomu, co viděl acme"
+  },
+  "z_4806": {
+   "source": "So right now",
+   "text": "Právě teď"
+  },
+  "z_4807": {
+   "source": "They go away by themselves once fixed on the server - approving does not hide them",
+   "text": "Zmizí samy, jakmile se opraví na serveru – schválení je neskryje"
+  },
+  "z_4808": {
+   "source": "Every watched agent is as usual",
+   "text": "Všichni sledovaní agenti jsou v obvyklém stavu"
+  },
+  "z_4809": {
+   "source": "to approve",
+   "text": "ke schválení"
+  },
+  "z_4810": {
+   "source": "audit chain",
+   "text": "auditní řetězec"
+  },
+  "z_4811": {
+   "source": "right now",
+   "text": "právě teď"
+  },
+  "z_4812": {
+   "source": "as usual",
+   "text": "obvyklé"
+  },
+  "z_4813": {
+   "source": "What each is now is its usual from here; a change after this is said again.",
+   "text": "Současný stav každého je od teď obvyklý; další změna se ohlásí znovu."
+  },
+  "z_4814": {
+   "source": "Nothing to approve",
+   "text": "Není co schvalovat"
+  },
+  "z_4815": {
+   "source": "Nothing was kept on the chosen agents.",
+   "text": "U vybraných agentů nebylo nic zachyceno."
+  },
+  "z_4816": {
+   "source": "As usual",
+   "text": "V obvyklém stavu"
+  },
+  "z_4817": {
+   "source": "Not watched",
+   "text": "Nesledováno"
+  },
+  "z_4818": {
+   "source": "Switch on anomaly alerts or the audit chain on the agent’s card, or for the whole group in its settings.",
+   "text": "Zapněte upozornění na anomálie nebo auditní řetězec na kartě agenta, případně pro celou skupinu v jejím nastavení."
+  },
+  "z_4819": {
+   "source": "Reading what the watching found…",
+   "text": "Načítám, co našlo sledování…"
+  },
+  "z_4820": {
+   "source": "what: anomaly, audit or both",
+   "text": "what: anomaly, audit nebo both"
+  },
+  "z_4821": {
+   "source": "Pi-hole (FTL)",
+   "text": "Pi-hole (FTL)"
   }
  },
  "patterns": {
@@ -117297,6 +117461,46 @@
   "pz_1705": {
    "source": "files in {0} of {1} are said twice (line {2} too): only this line counts",
    "text": "soubory v {0} pro {1} jsou uvedeny dvakrát (i na řádku {2}): platí jen tento řádek"
+  },
+  "pz_1706": {
+   "source": "{0} anomaly",
+   "text": "{0} anomálie"
+  },
+  "pz_1707": {
+   "source": "{0} to approve",
+   "text": "{0} ke schválení"
+  },
+  "pz_1708": {
+   "source": "{0} not watched",
+   "text": "{0} nesledováno"
+  },
+  "pz_1709": {
+   "source": "{0} agent needs a look",
+   "text": "{0} agent potřebuje pozornost"
+  },
+  "pz_1710": {
+   "source": "{0} agents need a look",
+   "text": "{0} agentů potřebuje pozornost"
+  },
+  "pz_1711": {
+   "source": "{0} agent watched",
+   "text": "{0} sledovaný agent"
+  },
+  "pz_1712": {
+   "source": "{0} agents watched",
+   "text": "{0} sledovaných agentů"
+  },
+  "pz_1713": {
+   "source": "{0} agent approved",
+   "text": "{0} agent schválen"
+  },
+  "pz_1714": {
+   "source": "{0} agents approved",
+   "text": "{0} agentů schváleno"
+  },
+  "pz_1715": {
+   "source": "the anomalies of the agent of target {0} were not weighed again: {1}",
+   "text": "anomálie agenta targetu {0} nebyly znovu vyhodnoceny: {1}"
   }
  },
  "rich": {

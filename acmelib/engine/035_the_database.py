@@ -827,7 +827,7 @@ class Db(object):
 
     @contextlib.contextmanager
     def transaction(self):
-        """What is under it written all or nothing, on one connection (1.0.214): a code used
+        """What is under it written all or nothing, on one connection (1.0.213): a code used
         up and its row in token_once were two writes, and a database that dropped between
         them left the code used here and the request unanswered - the other node, asked
         next, then refused it as used. SQLite and a transaction already open: as before."""

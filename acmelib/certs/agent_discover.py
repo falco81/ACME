@@ -45,7 +45,7 @@ import time
 from acmelib.plugins.base import PluginError
 
 KINDS_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
-               'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb',
+               'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb', 'pihole',
                'files')
 KINDS_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
                  'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp', 'ndes')
@@ -53,7 +53,7 @@ KIND_TITLES = {
     'nginx': 'nginx', 'apache': 'Apache httpd', 'haproxy': 'HAProxy', 'postfix': 'Postfix',
     'dovecot': 'Dovecot', 'exim': 'Exim', 'tomcat': 'Tomcat', 'proxmox': 'Proxmox VE',
     'pbs': 'Proxmox Backup Server', 'openldap': 'OpenLDAP', 'grafana': 'Grafana',
-    'cockpit': 'Cockpit', 'webmin': 'Webmin', 'vsftpd': 'vsftpd', 'pureftpd': 'Pure-FTPd',
+    'cockpit': 'Cockpit', 'webmin': 'Webmin', 'vsftpd': 'vsftpd', 'pureftpd': 'Pure-FTPd', 'pihole': 'Pi-hole (FTL)',
     'mariadb': 'MySQL / MariaDB',
     'files': 'Certificate files', 'store': 'Machine store', 'iis': 'IIS sites',
     'rdp': 'Remote Desktop', 'sql': 'SQL Server', 'exchange': 'Exchange', 'adfs': 'AD FS',
@@ -67,7 +67,7 @@ FORMATS = ('cert-pem', 'fullchain-pem', 'chain-pem', 'key-pem', 'combined-pem', 
 ROLES = ('cert', 'key', 'chain', 'combined', 'keystore')
 # the test of what a service serves (the check modules, family 'check'): kind -> (check, port)
 WATCH = {'postfix': ('smtp', 25), 'exim': ('smtp', 25), 'mariadb': ('mysql', 3306),
-         'vsftpd': ('ftp', 21), 'pureftpd': ('ftp', 21), 'ftp': ('ftp', 21), 'rdp': ('rdp', 3389), 'sql': ('mssql', 1433),
+         'vsftpd': ('ftp', 21), 'pureftpd': ('ftp', 21), 'pihole': ('https', 443), 'ftp': ('ftp', 21), 'rdp': ('rdp', 3389), 'sql': ('mssql', 1433),
          # 1.0.175: each kind found its own test and port - Dovecot IMAP over TLS, OpenLDAP and
          # LDAPS their LDAP, the web consoles their own ports, Skype for Business SIP over TLS,
          # the Online Responder and NDES over HTTP (OCSP, SCEP)
@@ -135,7 +135,7 @@ def _clean_cert(c):
            'not_after': _num(c.get('not_after')),
            'sans': [_txt(x, 253) for x in (c.get('sans') or [])[:40] if isinstance(x, str)]
            if isinstance(c.get('sans'), list) else []}
-    for k in ('has_key', 'acme', 'missing'):
+    for k in ('has_key', 'acme', 'missing', 'ca'):
         if c.get(k):
             out[k] = True
     if c.get('friendly'):
@@ -145,6 +145,12 @@ def _clean_cert(c):
     if not out['thumbprint'] and not out['subject']:
         return None
     return out
+
+
+def _is_ca(c):
+    # a root as an older agent says it: its own issuer, no name of a server in it
+    return bool(c) and not c.get('sans') and (bool(c.get('ca')) or (bool(c.get('subject')) and
+                                              c.get('subject') == c.get('issuer')))
 
 
 def _words(v, most=40, n=253):
@@ -218,6 +224,9 @@ def clean(d):
     used = set(x['path'] for f in out['found'] if f['kind'] != 'files' for x in f['files'])
     out['found'] = [f for f in out['found'] if f['kind'] != 'files' or not f['files'] or
                     not all(x['path'] in used for x in f['files'])]
+    # 1.0.213: nor an authority's certificate (a root - its subject its issuer - or, as a newer
+    # agent says, CA:TRUE) lying in an allowed folder: no service's own, nothing to deploy there
+    out['found'] = [f for f in out['found'] if f['kind'] != 'files' or not _is_ca(f.get('cert'))]
     for c in (d.get('certs') or [])[:300] if isinstance(d.get('certs'), list) else []:
         c = _clean_cert(c)
         if c:
@@ -534,8 +543,11 @@ def view(store, row, got, by=''):
         f['kind_title'] = KIND_TITLES.get(f['kind'], f['kind'])
         out['found'].append(f)
     out['found'] = _shared(out['found'], platform)
+    served = set((f.get('cert') or {}).get('thumbprint') for f in out['found'])
     for c in got.get('certs') or []:
         c = mark(c)
+        if _is_ca(c) and c.get('thumbprint') not in served:
+            continue            # 1.0.213: an authority's certificate is not one to manage here
         if not c.get('managed') and not c.get('acme'):
             # where it is served: the test of the first service that uses it
             for f in out['found']:

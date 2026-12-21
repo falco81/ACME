@@ -237,6 +237,29 @@ service found serves:
 A certificate in a file no service uses (or a service acme cannot place by itself) is listed
 without *Take over* (Import… or a deployment by hand, from the agent's card).
 
+## Anomalies of a group or of chosen agents (1.0.213)
+
+What *Watching this agent* finds on each agent's card (anomaly alerts, the audit chain) is seen
+for many agents at once:
+
+* **A group's card** has a line with a bell: how many anomalies its members have, on how many
+  agents, how many wait to be approved (all usual: green; members that watch nothing are
+  counted apart). Its **Anomalies** button opens the window for the whole group.
+* **Agents**: a bell chip with the number in an agent's *State* opens the window for it alone;
+  the filter **anomalies** shows only those with any; **Anomalies…** in the bar of the chosen
+  agents opens it for them.
+* **The window** says on top how many agents need a look, with four tiles - *to approve* (kept
+  anomalies: a policy changed or widened, a new network), *audit chain* (what did not agree),
+  *right now* (silence, the clock, an older agent, drift from the design or the template, a
+  command key acme does not have) and *as usual*. A card for each agent that has any: what was
+  kept (with the lines a policy gained or lost), what its audit chain said, and what is so right
+  now. Below them the agents as usual, and those not watched.
+* **Check** weighs each agent again against its usual from what acme knows (the window stays
+  open). **Approve** on a card, or **Approve all**, puts away what was kept and what did not
+  agree in the audit chain - what each agent is now becomes its usual (the same as *Its usual
+  from now* and *Put away* on its card; an event says who). What is so *right now* is not
+  approved away: it goes once fixed on the server (Ask now, update the agent, set the clock).
+
 ## Who may
 
 | | read-only | certificate administrator | full administrator |
@@ -246,6 +269,7 @@ without *Take over* (Import… or a deployment by hand, from the agent's card).
 | templates, groups, *Template…*, Update, rollouts | - | - | yes |
 | a group's template, Check and update, an add-on (made, updated, written) | - | - | yes |
 | Check, an add-on's window | yes | yes | yes |
+| the anomalies' window | yes (sees) | yes (sees, Check) | yes (Approve) |
 
 Every route needs a session that sees every certificate: one limited to its teams' certificates
 (*Certificate administrators manage every certificate* off) is refused.
@@ -277,7 +301,10 @@ name, color, note, members, template, canary}`, `POST /api/fleet/group_delete {i
 `GET /api/fleet/group_common?id=`, `POST /api/fleet/group_template {id, title?}`,
 `GET /api/fleet/template_check?ref=`, `POST /api/fleet/template_update {ref, drop}`,
 `GET /api/fleet/addon?id=`, `POST /api/fleet/addon_save {id, text}`,
-`POST /api/fleet/addon_update {id, drop}`,
+`POST /api/fleet/addon_update {id, drop}`, `GET /api/fleet/watch?ids=` (each agent's
+anomalies and audit chain), `POST /api/fleet/watch_check {ids}` (weighed again first, a
+certificate administrator), `POST /api/fleet/watch_ack {ids, what: anomaly | audit | both}`
+(approved, a full administrator),
 `GET /api/fleet/unmanaged`, `POST /api/fleet/takeover_preview {target, service, names?, name?,
 issuer?}`, `POST /api/fleet/takeover {…, confirm: true, issue_now, auto_renew}`.
 

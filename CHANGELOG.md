@@ -6,6 +6,23 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.213 - not released
 
+- Discovery: an authority's certificate in an allowed folder (a root such as `ca.pem`, an
+  intermediate such as the CA's `.crt` beside the server's) no longer gets a *Certificate files*
+  card nor counts as a certificate acme does not manage - nothing serves it and no deployment
+  writes it. The agent says which certificates are authorities (CA:TRUE); acme also leaves out a
+  root an older agent reports (its own issuer, no server names). A certificate that names servers
+  stays, whatever its flags (a self-signed server certificate).
+- Agent discovery and a preset for Pi-hole 6 (`pihole`): `/etc/pihole/pihole.toml` - its TLS
+  ports (`443os`) and `[webserver.tls] cert` (the certificate and its key in one PEM file) -
+  restarted with `systemctl restart pihole-FTL`, watched on https.
+- Agent fleet: the anomalies and the audit chain of a whole group or of chosen agents in one
+  window - a bell line on each group card and its *Anomalies* button, a bell chip on each agent
+  with a count, the *anomalies* filter, *Anomalies…* for the chosen agents. The window shows
+  what was kept, what the audit chain said and what is so right now, per agent; *Check* weighs
+  them again and stays open, *Approve* / *Approve all* (a full administrator) make what each
+  agent is now its usual. `GET /api/fleet/watch`, `POST /api/fleet/watch_check`,
+  `POST /api/fleet/watch_ack`.
+
 ## 1.0.212 - 2026-12-21
 
 - acme-agent finds Pure-FTPd (pure-ftpd.conf with TLS and CertFile or CertFileAndKey, Debian's

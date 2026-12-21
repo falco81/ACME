@@ -3846,7 +3846,7 @@ def system_info(fresh=False):
 # (HAProxy) is read for its certificate alone. Windows: acme_agent_wincert.discover.
 DISCOVER_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
                   'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb',
-                  'files')
+                  'pihole', 'files')
 DISCOVER_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
                     'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp',
                     'ndes')
@@ -3888,6 +3888,7 @@ DISCOVER_SPEC = {
     'pureftpd': ('Pure-FTPd', 'pureftpd', ('pure-ftpd',), '', 'systemctl restart {unit}', 21),
     'mariadb': ('MySQL / MariaDB', 'mariadb', ('mariadb', 'mysql', 'mysqld'), '',
                 'systemctl restart {unit}', 3306),
+    'pihole': ('Pi-hole (FTL)', 'pihole', ('pihole-FTL',), '', 'systemctl restart {unit}', 443),
     'files': ('Certificate files', 'custom', (), '', '', 0),
 }
 UNIT_DIRS = ('/etc/systemd/system', '/run/systemd/system', '/lib/systemd/system',
@@ -4189,7 +4190,7 @@ def cert_facts(pem):
     args = ['x509', '-noout', '-subject', '-issuer', '-enddate', '-serial', '-fingerprint',
             '-sha1', '-nameopt', 'RFC2253']
     try:
-        out = _openssl(args + ['-ext', 'subjectAltName'], pem)
+        out = _openssl(args + ['-ext', 'subjectAltName,basicConstraints'], pem)
     except Refused:
         out = _openssl(args, pem)                       # an openssl before 1.1.1: no -ext
     f = {'subject': '', 'issuer': '', 'not_after': None, 'serial': '', 'thumbprint': '',
@@ -4197,6 +4198,11 @@ def cert_facts(pem):
     lines = out.splitlines()
     for i, line in enumerate(lines):
         line = line.strip()
+        # 1.0.213: an authority's certificate (CA:TRUE) - a root or an intermediate lying beside
+        # the certificates, no service's own
+        if 'Basic Constraints' in line and i + 1 < len(lines) and \
+                'CA:TRUE' in lines[i + 1].replace(' ', '').upper():
+            f['ca'] = True
         if line.startswith('subject='):
             f['subject'] = _dtext(line[8:].strip())
         elif line.startswith('issuer='):
@@ -4763,6 +4769,49 @@ def _d_pureftpd(D):
     D.add('pureftpd', where, [], files, [])
 
 
+def _toml_flat(text):
+    """A TOML file read only as far as Pi-hole's pihole.toml needs: {'section.key': 'value'} for
+    plain values (strings, numbers, true/false) - arrays and the rest are left out."""
+    out, sec = {}, ''
+    for raw in (text or '').splitlines():
+        line = raw.strip()
+        if not line or line.startswith('#'):
+            continue
+        m = re.match(r'\[\s*([A-Za-z0-9_.-]+)\s*\]$', line.split('#', 1)[0].strip())
+        if m:
+            sec = m.group(1)
+            continue
+        m = re.match(r'([A-Za-z0-9_-]+)\s*=\s*("(?:[^"\\]|\\.)*"|\'[^\']*\'|[^#\s]+)', line)
+        if m:
+            v = m.group(2)
+            if v[:1] in ('"', "'"):
+                v = v[1:-1]
+            out[(sec + '.' if sec else '') + m.group(1)] = v
+    return out
+
+
+def _d_pihole(D):
+    """1.0.213: Pi-hole 6 - its FTL serves the web interface itself: /etc/pihole/pihole.toml,
+    [webserver] port (a port with s among its letters is TLS: "80o,443os,[::]:443os") and
+    [webserver.tls] cert (the certificate and its key in one PEM file; /etc/pihole/tls.pem when
+    not set)."""
+    p = '/etc/pihole/pihole.toml'
+    if not D.isfile(p):
+        return
+    t = _toml_flat(D.text(p) or '')
+    tls = []
+    for x in (t.get('webserver.port') or '').split(','):
+        m = re.match(r'\s*(?:\[[^\]]*\]:|[0-9.]+:)?(\d+)([a-z]*)\s*$', x)
+        if m and 's' in m.group(2) and m.group(1) not in tls:
+            tls.append(m.group(1))
+    if not tls:
+        return
+    cert = t.get('webserver.tls.cert') or '/etc/pihole/tls.pem'
+    names = [n for n in [t.get('webserver.domain')] if n and n != 'pi.hole']
+    D.add('pihole', p, names, [('combined', cert, 'combined-pem')], [x + ' ssl' for x in tls],
+          {'port': int(tls[0])})
+
+
 def _d_mariadb(D):
     confs = []
     for main in ('/etc/mysql/my.cnf', '/etc/my.cnf'):
@@ -4805,7 +4854,10 @@ def _d_files(D):
                 p = D.back(os.path.join(dirpath, n))
                 left -= 1
                 f = D.cert(p, 'files %s' % p)
-                if f:
+                # 1.0.213: an authority's certificate (a root, an intermediate) is no card of its
+                # own - nothing serves it, no deployment writes it
+                if f and (f.get('sans') or not (f.get('ca') or
+                                                f.get('subject') == f.get('issuer'))):
                     D.add('files', top, f.get('sans') or ([f['cn']] if f.get('cn') else []), [
                         ('cert', p, 'fullchain-pem' if (f.get('in_file') or 1) > 1 else
                          'cert-pem')], [], {'dir': top})
@@ -4818,6 +4870,7 @@ DISCOVER_LINUX_FN = {'nginx': _d_nginx, 'apache': _d_apache, 'haproxy': _d_hapro
                      'tomcat': _d_tomcat, 'proxmox': _d_proxmox, 'pbs': _d_pbs,
                      'openldap': _d_openldap, 'grafana': _d_grafana, 'cockpit': _d_cockpit,
                      'webmin': _d_webmin, 'vsftpd': _d_vsftpd, 'pureftpd': _d_pureftpd, 'mariadb': _d_mariadb,
+                     'pihole': _d_pihole,
                      'files': _d_files}
 
 

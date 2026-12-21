@@ -1049,7 +1049,19 @@ def _agent_row(store, row, gmap, offered, gs=None):
                       'extra': len(d['extra'])} if d else None,
             'addon': (t or {}).get('addon') or len((addon_get(store, a['id']) or {}).get('lines')
                                                     or []),
-            'policy': bool(a.get('policy'))}
+            'policy': bool(a.get('policy')), 'watch': _watch_short(store, row)}
+
+
+def _watch_short(store, row):
+    try:
+        w = _watch_of(store, row)
+    except Exception:                                   # noqa: BLE001
+        return None
+    if not (w['anomaly'] or w['audit']):
+        return None
+    return {'anomaly': w['anomaly'], 'audit': w['audit'], 'kept': len(w['kept']),
+            'live': len(w['live']), 'problems': len(w['problems']), 'n': w['n'],
+            'worst': w['worst']}
 
 
 def view(store):
@@ -1103,7 +1115,16 @@ def view(store):
                                             'differs']),
                                versions=[{'version': v, 'count': n} for v, n in sorted(
                                    gv.items(), key=lambda x: _vt(x[0]), reverse=True)],
-                               newer=len([a for a in mem if a['newer']])))
+                               newer=len([a for a in mem if a['newer']]),
+                               watch={'n': sum((a.get('watch') or {}).get('n') or 0 for a in mem),
+                                      'agents': len([a for a in mem
+                                                     if (a.get('watch') or {}).get('n')]),
+                                      'kept': sum((a.get('watch') or {}).get('kept', 0) +
+                                                  (a.get('watch') or {}).get('problems', 0)
+                                                  for a in mem),
+                                      'bad': len([a for a in mem if (a.get('watch') or {})
+                                                  .get('worst') == 'bad']),
+                                      'on': len([a for a in mem if a.get('watch')])}))
     return {'agents': agents, 'groups': out_groups, 'health': count, 'versions': versions,
             'offered': offered, 'signed': bool((pkg or {}).get('signed')),
             'templates': [dict({k: t.get(k) for k in ('ref', 'title', 'note', 'platform',
@@ -1113,6 +1134,92 @@ def view(store):
                           for t in tpls],
             'rollout': rollout_view(store), 'colors': list(COLORS),
             'unmanaged': unmanaged_count(store)}
+
+
+# ---- anomalies and the audit chain of many agents (1.0.213) -------------------------------------
+def _guard_mod():
+    from acmelib.certs import agent_guard
+    return agent_guard
+
+
+def _watch_of(store, row, st=None):
+    """What an agent's watching found: its anomalies (kept until looked at, and what is so now)
+    and what in its audit chain did not agree."""
+    AG = _guard_mod()
+    st = st if st is not None else _G().state(store, row['id'])
+    o = AG.opts(store, row['id'])
+    out = {'id': row['id'], 'name': row['name'], 'anomaly': bool(o.get('anomaly')),
+           'audit': bool(o.get('audit')), 'joined': bool(st.get('cert_fp')), 'kept': [],
+           'live': [], 'problems': [], 'acked': None, 'audit_acked': None}
+    if o.get('anomaly'):
+        v = AG.anomaly_view(store, row, st)
+        for i in v.get('items') or []:
+            x = {'kind': _txt(i.get('kind'), 20), 'level': 'bad' if i.get('level') == 'bad'
+                 else 'warn', 'words': _txt(i.get('words'), 400), 'at': i.get('at')}
+            for k in ('added', 'removed'):
+                if isinstance(i.get(k), list):
+                    x[k] = [_txt(y, 300) for y in i[k][:20]]
+            out['live' if i.get('live') else 'kept'].append(x)
+        out['acked'] = v.get('acked')
+    if o.get('audit'):
+        a = AG.audit_view(store, row, st, full=True)
+        out['problems'] = [{'kind': _txt(p.get('kind'), 30), 'words': _txt(p.get('words') or
+                                                                           p.get('kind'), 400),
+                            'at': p.get('at')} for p in (a.get('problem_list') or [])[:30]]
+        out['audit_state'] = a.get('state')
+        out['audit_acked'] = a.get('acked')
+    items = out['kept'] + out['live']
+    out['worst'] = 'bad' if (out['problems'] or any(i['level'] == 'bad' for i in items)) else \
+        ('warn' if items else 'ok')
+    out['n'] = len(items) + len(out['problems'])
+    return out
+
+
+def watch_many(store, ids, check=False):
+    """Every chosen agent's anomalies and audit chain - check: what acme knows of each is
+    weighed again first (its usual against what it said last)."""
+    AG = _guard_mod()
+    G = _G()
+    out = []
+    for row in _rows_for(store, ids):
+        st = G.state(store, row['id'])
+        if check:
+            try:
+                AG.evaluate(store, row, st)
+            except Exception as e:                      # noqa: BLE001
+                from acmelib import engine as E
+                E.log_sparing('fleet-watch-%s' % row['id'], 'the anomalies of the agent of '
+                              'target %s were not weighed again: %s' % (row['name'], e),
+                              'warn', every=3600)
+        out.append(_watch_of(store, row, st))
+    return out
+
+
+WATCH_WHAT = ('anomaly', 'audit', 'both')
+
+
+def watch_ack(store, ids, what, by):
+    """Looked at, for each chosen agent: what was kept is put away and what each is now becomes
+    its usual. Only what is watched and has something kept is touched."""
+    if what not in WATCH_WHAT:
+        raise ValueError('what: anomaly, audit or both')
+    AG = _guard_mod()
+    rows = _rows_for(store, ids)
+    if not rows:
+        raise ValueError('no agent was chosen')
+    done = []
+    for row in rows:
+        w = _watch_of(store, row)
+        took = []
+        if what in ('anomaly', 'both') and w['anomaly'] and w['kept']:
+            AG.ack(store, row, 'anomaly', by)
+            took.append('anomaly')
+        if what in ('audit', 'both') and w['audit'] and w['problems']:
+            AG.ack(store, row, 'audit', by)
+            took.append('audit')
+        if took:
+            done.append({'id': row['id'], 'name': row['name'], 'what': took})
+    return {'done': done, 'rows': watch_many(store, [r['id'] for r in rows])}
 
 
 # ---- actions on many agents ----------------------------------------------------------------------

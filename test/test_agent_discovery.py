@@ -129,7 +129,7 @@ def make_cert(rel_crt, rel_key, cn, sans, combined=False, chain_rel=None, days=4
 
 def build_tree():
     for u in ('nginx', 'apache2', 'haproxy', 'postfix', 'dovecot', 'exim4', 'tomcat10',
-              'pveproxy', 'proxmox-backup-proxy', 'pure-ftpd'):
+              'pveproxy', 'proxmox-backup-proxy', 'pure-ftpd', 'pihole-FTL'):
         put('/lib/systemd/system/%s.service' % u, '[Unit]\n')
     # 1.0.212: Pure-FTPd as RHEL has it - pure-ftpd.conf with TLS on and CertFile: the certificate
     # and its key in one file
@@ -138,6 +138,15 @@ def build_tree():
         'TLSCipherSuite               HIGH\nCertFile                     /etc/pure-ftpd/cert/server.pem\n')
     make_cert('/etc/pure-ftpd/cert/server.pem', None, 'ftp.example.test', ['ftp.example.test'],
               combined=True)
+    # 1.0.213: Pi-hole 6 - pihole.toml, TLS on 443 (and IPv6), its own certificate file
+    put('/etc/pihole/pihole.toml', '# Pi-hole configuration file (v6)\n[dns]\n  port = 53\n'
+        '[webserver]\n  domain = "pihole.example.test" ### CHANGED, default = "pi.hole"\n'
+        '  port = "80o,443os,[::]:80o,[::]:443os"\n  [webserver.session]\n    timeout = 1800\n'
+        '  [webserver.tls]\n    # cert = "/etc/pihole/tls.pem"\n'
+        '    cert = "/etc/pihole/server.pem" ### CHANGED, default = "/etc/pihole/tls.pem"\n'
+        '    validity = 47\n')
+    make_cert('/etc/pihole/server.pem', None, 'pihole.example.test',
+              ['pihole.example.test', 'pihole'], combined=True)
     # nginx: conf.d, sites-enabled (a link), an include inside a server
     put('/etc/nginx/nginx.conf', 'user www-data;\nevents { }\nhttp {\n  # a comment; with {\n'
         '  include /etc/nginx/conf.d/*.conf;\n  include sites-enabled/*;\n}\n')
@@ -215,6 +224,11 @@ def build_tree():
     # a folder the policy allows
     make_cert('/srv/certs/old/legacy.crt', '/srv/certs/old/legacy.key', 'legacy.example.test',
               ['legacy.example.test'], days=5)
+    # 1.0.213: an authority's certificate lying beside them (a root: CA:TRUE, its own issuer)
+    ca = os.path.join(TREE, 'srv/certs/ca.pem')
+    openssl('req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes',
+            '-keyout', ca + '.key.tmp', '-out', ca, '-days', '30', '-subj', '/CN=Example Root CA')
+    os.unlink(ca + '.key.tmp')
 
 
 build_tree()
@@ -370,6 +384,26 @@ class LinuxDiscover(unittest.TestCase):
         self.assertEqual(o['outputs'], ['combined-pem /etc/pure-ftpd/cert/server.pem 0600 root:root'])
         self.assertEqual(AD.watch_of(f, 'nas.example.test')['kind'], 'ftp')
 
+    def test_pihole(self):
+        ph = by_kind(self.d['found'], 'pihole')
+        self.assertEqual(len(ph), 1, ph)
+        f = ph[0]
+        self.assertEqual((f['config'], f['unit'], f['title'], f['port'], f['listen']),
+                         ('/etc/pihole/pihole.toml', 'pihole-FTL.service', 'Pi-hole (FTL)', 443,
+                          ['443 ssl']))
+        self.assertEqual(f['names'], ['pihole.example.test'])
+        self.assertEqual([(x['role'], x['path'], x['format']) for x in f['files']],
+                         [('combined', '/etc/pihole/server.pem', 'combined-pem')])
+        self.assertEqual(f['cert']['cn'], 'pihole.example.test')
+        self.assertEqual(f['reload'], 'systemctl restart pihole-FTL')
+        o = AD.prefill(AD.clean(self.d)['found'][self.d['found'].index(f)], 'linux')
+        self.assertEqual(o['preset'], 'pihole')
+        self.assertEqual(o['outputs'], ['combined-pem /etc/pihole/server.pem 0600 root:root'])
+        self.assertEqual(AD.watch_of(f, 'pihole.example.test')['kind'], 'https')
+        # no TLS port: nothing to show
+        t = AG._toml_flat('[webserver]\nport = "80o,[::]:80o"\n')
+        self.assertEqual(t['webserver.port'], '80o,[::]:80o')
+
     def test_nginx(self):
         ng = by_kind(self.d['found'], 'nginx')
         self.assertEqual(len(ng), 2, ng)
@@ -440,6 +474,18 @@ class LinuxDiscover(unittest.TestCase):
         self.assertEqual(pb[0]['reload'], 'systemctl reload proxmox-backup-proxy')
         fl = by_kind(self.d['found'], 'files')
         self.assertEqual([f['files'][0]['path'] for f in fl], ['/srv/certs/old/legacy.crt'])
+        # 1.0.213: the root beside it is no card; acme leaves it out of what is not managed too,
+        # and so for an older agent that says no CA flag (its own issuer, no names)
+        root = [c for c in self.d['certs'] if c['cn'] == 'Example Root CA']
+        self.assertEqual(len(root), 1)
+        self.assertTrue(root[0].get('ca'))
+        old = json.loads(json.dumps(self.d))
+        for c in old['certs']:
+            c.pop('ca', None)
+        old['found'].append({'kind': 'files', 'dir': '/srv/certs', 'cert': dict(root[0], ca=False),
+                             'files': [{'role': 'cert', 'format': 'cert-pem', 'path': '/srv/certs/ca.pem'}]})
+        got = AD.clean(old)
+        self.assertNotIn('/srv/certs/ca.pem', [x['path'] for f in got['found'] for x in f['files']])
 
     def test_certs_listed_once(self):
         thumbs = [c['thumbprint'] for c in self.d['certs']]
@@ -448,7 +494,7 @@ class LinuxDiscover(unittest.TestCase):
         legacy = [c for c in self.d['certs'] if c['cn'] == 'legacy.example.test'][0]
         self.assertEqual(self.d['certs'][0], legacy)      # the soonest to end first
         self.assertEqual(set(legacy), {'thumbprint', 'subject', 'issuer', 'cn', 'serial',
-                                       'not_after', 'sans', 'where'})
+                                       'not_after', 'sans', 'where'} | ({'ca'} if 'ca' in legacy else set()))
 
     def test_no_secrets(self):
         secret_free(self, self.got)
@@ -1106,7 +1152,7 @@ class Pages(unittest.TestCase):
         for lang in ('en', 'cs'):
             for w in (1400, 768, 390):
                 t = '%s%d_' % (lang, w)
-                self.assertEqual(c[t + 'cards'], 14, t)    # 1.0.212: Pure-FTPd too
+                self.assertEqual(c[t + 'cards'], 15, t)    # 1.0.212: Pure-FTPd, 1.0.213: Pi-hole too
                 self.assertIs(c[t + 'fits'], True, (t, c[t + 'fits']))
                 self.assertGreaterEqual(c[t + 'unmanaged'], 10, t)
                 if lang == 'en':

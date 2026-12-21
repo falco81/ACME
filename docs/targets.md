@@ -324,6 +324,7 @@ field carries the values in `fills` so the page can show them:
 | Cockpit | `/etc/cockpit/ws-certs.d/90-acme.*` | | restart cockpit | 9090 |
 | vsftpd | combined PEM | | restart vsftpd | |
 | Pure-FTPd | combined PEM (`/etc/ssl/private/pure-ftpd.pem`) | | restart pure-ftpd | |
+| Pi-hole (FTL, 1.0.213) | combined PEM (`/etc/pihole/tls.pem`, `pihole:pihole` 0600 - or the file `[webserver.tls] cert` of `pihole.toml` names) | | restart pihole-FTL | |
 | OpenLDAP | cert, chain, key, group openldap | | restart slapd | 636 |
 | Grafana | `/etc/grafana/`, group grafana | | restart grafana-server | 3000 |
 | Plex | PKCS#12 (set the password in Plex too) | | restart plexmediaserver | 32400 |

@@ -30,6 +30,9 @@ The pages ask them as fleet, fleet/templates, fleet/act ... (admin/index.php rel
     GET  /api/fleet/addon?id=               an agent's add-on against its policy
     POST /api/fleet/addon_save {id, text}   the add-on as written ('' none)          full admin
     POST /api/fleet/addon_update {id, drop} check and update of the add-on           full admin
+    GET  /api/fleet/watch?ids=1,2           1.0.213: each agent's anomalies and audit chain
+    POST /api/fleet/watch_check {ids}       the same, weighed again first
+    POST /api/fleet/watch_ack {ids, what: anomaly | audit | both}   looked at  full administrator
     POST /api/fleet/act {action: ask | update, ids}   a job: asked now (a certificate
                                             administrator) or updated (a full administrator)
     GET  /api/fleet/rollout_plan[?canary=]  who the canary ring would be, who the rest, who not
@@ -159,6 +162,25 @@ def _addon_save(h, s):
 def _addon_update(h, s):
     b = h.body()
     return {'check': FL.addon_update(h.store, b.get('id'), A.who(s), bool(b.get('drop')))}
+
+
+@A.api('GET', '/api/fleet/watch')
+def _watch(h, s):
+    _whole(s)
+    ids = [x for x in str(h.arg('ids') or h.arg('id') or '').split(',') if x.strip()]
+    return {'rows': FL.watch_many(h.store, ids)}
+
+
+@A.api('POST', '/api/fleet/watch_check', 'certadmin')
+def _watch_check(h, s):
+    _whole(s)
+    return {'rows': FL.watch_many(h.store, h.body().get('ids'), check=True)}
+
+
+@A.api('POST', '/api/fleet/watch_ack', 'fulladmin')
+def _watch_ack(h, s):
+    b = h.body()
+    return FL.watch_ack(h.store, b.get('ids'), A._text(b, 'what', 10), A.who(s))
 
 
 @A.api('GET', '/api/fleet/drift')

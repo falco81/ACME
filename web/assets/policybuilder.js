@@ -1793,7 +1793,7 @@ function build(row, d, opts) {
   /* ---- discovery (1.0.125) ----------------------------------------------------------------- */
   var DISC_T = {nginx: 'nginx', apache: 'Apache httpd', haproxy: 'HAProxy', postfix: 'Postfix', dovecot: 'Dovecot', exim: 'Exim', tomcat: 'Tomcat',
     proxmox: 'Proxmox VE', pbs: 'Proxmox Backup Server', openldap: 'OpenLDAP', grafana: 'Grafana', cockpit: 'Cockpit', webmin: 'Webmin',
-    vsftpd: 'vsftpd', pureftpd: 'Pure-FTPd', mariadb: 'MySQL / MariaDB', files: 'certificate files', store: 'machine store', iis: 'IIS sites', rdp: 'Remote Desktop',
+    vsftpd: 'vsftpd', pureftpd: 'Pure-FTPd', pihole: 'Pi-hole', mariadb: 'MySQL / MariaDB', files: 'certificate files', store: 'machine store', iis: 'IIS sites', rdp: 'Remote Desktop',
     sql: 'SQL Server', exchange: 'Exchange', adfs: 'AD FS', wap: 'Web Application Proxy', winrm: 'WinRM HTTPS', ldaps: 'LDAPS', sstp: 'SSTP VPN',
     ftp: 'IIS FTP', ccs: 'Central Certificate Store', rdgw: 'RD Gateway', rds: 'Remote Desktop Services', sharepoint: 'SharePoint',
     wac: 'Windows Admin Center', lync: 'Skype for Business', ocsp: 'Online Responder (OCSP)', ndes: 'NDES (SCEP)'};

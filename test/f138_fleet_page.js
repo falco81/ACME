@@ -156,7 +156,33 @@ const { chromium } = require('playwright');
         await page.waitForTimeout(1500);
         out.checks[tag + 'ao_chip'] = await page.evaluate(() => { const r = Array.from(document.querySelectorAll('.fl-arow')).filter(r => /web-brno-01/.test(r.textContent))[0];
           const b = r && r.querySelector('.fl-addon-b'); return b ? b.textContent.trim() : ''; });
+        // ---- 1.0.213: the anomalies of a group: the bell chips on the agents, the dialog ----
+        out.checks[tag + 'w_chips'] = await page.evaluate(() => document.querySelectorAll('.fl-arow .fl-wchip').length);
         await tab(page, 0);
+        const wOpen = await page.evaluate(() => { const g = Array.from(document.querySelectorAll('.fl-group')).filter(g => /Web servers/.test(g.textContent))[0];
+          const b = g && Array.from(g.querySelectorAll('.fl-group-a .btn')).filter(b => /Anomalies|Anomálie/.test(b.textContent))[0]; if (b) b.click(); return !!b; });
+        out.checks[tag + 'w_button'] = wOpen;
+        if (wOpen) {
+          await page.waitForFunction(() => document.querySelector('#modal-body .fl-whero') || document.querySelector('#modal-body .ct-bad'), null, {timeout: 20000});
+          await page.waitForTimeout(400);
+          if (first) {
+            out.checks.w_cards = await page.evaluate(() => document.querySelectorAll('#modal-body .fl-wcard').length);
+            out.checks.w_calm = await page.evaluate(() => document.querySelectorAll('#modal-body .fl-wcalm:not(.off) .fl-gt-m').length);
+            out.checks.w_items = await page.evaluate(() => document.querySelectorAll('#modal-body .fl-gt-sec.del .fl-wi, #modal-body .fl-gt-sec.bad .fl-wi').length);
+          }
+          f = await fits(page);
+          if (f !== true && out.checks[tag + 'fits'] === true) out.checks[tag + 'fits'] = 'anomalies: ' + f;
+          await shot(page, tag + 'anomalies', '#modal-box');
+          if (first) {
+            await page.evaluate(() => Array.from(document.querySelectorAll('#modal-foot .btn.primary')).slice(-1)[0].click());
+            await page.waitForFunction(() => document.querySelector('#modal-body .fl-gt-ban'), null, {timeout: 20000}).catch(() => {});
+            await page.waitForTimeout(500);
+            out.checks.w_approved = await page.evaluate(() => { const b = document.querySelector('#modal-body .fl-gt-ban');
+              return b && !document.querySelector('#modal-body .fl-wcard .fl-gt-sec.del') ? b.className.split(' ').pop() : 'none'; });
+            await shot(page, tag + 'anomalies_approved', '#modal-box');
+          }
+          await close(page);
+        }
       }
       // ---- agents: two chosen, the bulk bar, Compare ----
       await tab(page, 1);

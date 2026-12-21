@@ -144,6 +144,10 @@ PRESETS = {
         'title': 'Pure-FTPd',
         'outputs': ['combined-pem /etc/ssl/private/pure-ftpd.pem 0600 root:root'],
         'reload_cmd': ['systemctl restart pure-ftpd'], 'port': 21},
+    'pihole': {
+        'title': 'Pi-hole (FTL)',
+        'outputs': ['combined-pem /etc/pihole/tls.pem 0600 pihole:pihole'],
+        'reload_cmd': ['systemctl restart pihole-FTL'], 'port': 443},
     'openldap': {
         'title': 'OpenLDAP (slapd)',
         'outputs': ['cert-pem /etc/ldap/ssl/{name}.crt 0644 root:openldap',

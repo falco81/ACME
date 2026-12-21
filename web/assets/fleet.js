@@ -418,6 +418,21 @@ function groupCard(g) {
     else cf.appendChild(el('span', 'muted', 'watching: each agent its own'));
     facts.appendChild(cf);
   }
+  var gw = g.watch || {};
+  if (gw.on) {
+    var wf = el('div', 'fl-fact fl-watch-fact');
+    wf.appendChild(icon('bell', 14));
+    if (gw.n) {
+      var wt = el('button', 'tag fl-wpill ' + (gw.bad ? 'bad' : 'warn'), cnt(gw.n, 'anomaly', 'anomalies'));
+      wt.type = 'button';
+      wt.onclick = function () { watchDialog(arr(g.members), g.loose ? '' : g.name); };
+      wf.appendChild(wt);
+      wf.appendChild(el('span', 'muted small', cnt(gw.agents, 'agent', 'agents')));
+      if (gw.kept) wf.appendChild(el('span', 'fl-chip fl-wkept', cnt(gw.kept, 'to approve', 'to approve')));
+    } else wf.appendChild(el('span', 'tag ok', 'all usual'));
+    if (gw.on < arr(g.members).length) wf.appendChild(el('span', 'muted small', cnt(arr(g.members).length - gw.on, 'not watched', 'not watched')));
+    facts.appendChild(wf);
+  }
   c.appendChild(facts);
   /* actions on all of it */
   var acts = el('div', 'fl-group-a');
@@ -437,6 +452,12 @@ function groupCard(g) {
     explain(a3, 'Each agent’s policy against the template it should follow: the lines missing on the server and those it has besides.');
     a3.onclick = function () { driftView(ids, g.loose ? '' : g.name); };
     acts.appendChild(a3);
+  }
+  if (gw.on && ids.length) {
+    var a8 = cmdButton('Anomalies', 'bell', 'small' + (gw.n ? ' fl-wbtn ' + (gw.bad ? 'bad' : 'warn') : ''));
+    explain(a8, 'What the watching of the agents found - new networks, a policy changed or widened, drift, the clock, silence, the audit chain: checked again and approved for the whole group at once.');
+    a8.onclick = function () { watchDialog(ids, g.loose ? '' : g.name); };
+    acts.appendChild(a8);
   }
   if (FULL && !g.loose && ids.length) {
     var a6 = cmdButton(g.template_own ? 'Group template…' : 'Make a group template…', 'shield', 'small');
@@ -715,7 +736,7 @@ function drawAgents(body, d) {
   top.appendChild(q);
   var seg = el('div', 'fl-seg');
   V.health = V.health || '';
-  [['', 'all'], ['bad', 'in trouble'], ['warn', 'to look at'], ['drift', 'drifted'], ['newer', 'to update']].forEach(function (x) {
+  [['', 'all'], ['bad', 'in trouble'], ['warn', 'to look at'], ['anom', 'anomalies'], ['drift', 'drifted'], ['newer', 'to update']].forEach(function (x) {
     var b = el('button', 'fl-seg-b' + (V.health === x[0] ? ' on' : ''), x[1]);
     b.type = 'button';
     b.setAttribute('aria-pressed', V.health === x[0] ? 'true' : 'false');
@@ -739,6 +760,7 @@ function drawAgents(body, d) {
       if (V.health === 'warn' && a.health !== 'warn') return false;
       if (V.health === 'drift' && !(a.drift && a.drift.state === 'differs')) return false;
       if (V.health === 'newer' && !a.newer) return false;
+      if (V.health === 'anom' && !(a.watch && a.watch.n)) return false;
       if (!s) return true;
       var g = arr(a.groups).map(function (x) { return (gname[x] || {}).name || ''; }).join(' ');
       return (a.name + ' ' + a.host + ' ' + a.version + ' ' + a.kind + ' ' + g + ' ' + (a.template ? a.template.title : '')).toLowerCase().indexOf(s) >= 0;
@@ -772,6 +794,11 @@ function drawAgents(body, d) {
     bar.appendChild(el('span', 'fl-bulk-w', 'chosen'));
     if (MANAGE) { var b1 = cmdButton('Ask now', 'refresh', 'small'); b1.onclick = function () { act('ask', ids, b1); }; bar.appendChild(b1); }
     if (FULL) { var b2 = cmdButton('Update', 'up', 'small'); b2.onclick = function () { updateAsk(ids, b2); }; bar.appendChild(b2); }
+    if (ids.some(function (i) { return (agentById(i) || {}).watch; })) {
+      var b6 = cmdButton('Anomalies…', 'bell', 'small');
+      b6.onclick = function () { watchDialog(ids, ''); };
+      bar.appendChild(b6);
+    }
     var b3 = cmdButton('Compare with the template', 'eye', 'small fl-cmp');
     b3.onclick = function () { driftView(ids, ''); };
     bar.appendChild(b3);
@@ -824,6 +851,16 @@ function agentRow(a, gname, repaint) {
     var w = el('span', 'fl-why ' + a.health, a.why[0]);
     if (a.why.length > 1) explain(w, a.why.map(tr).join('\n'));
     st.appendChild(w);
+  }
+  if (a.watch && a.watch.n) {
+    var wb = el('button', 'fl-wchip ' + (a.watch.worst === 'bad' ? 'bad' : 'warn'), '');
+    wb.type = 'button';
+    wb.appendChild(icon('bell', 12));
+    wb.appendChild(data('span', '', String(a.watch.n)));
+    wb.setAttribute('aria-label', tr('Anomalies of') + ' ' + a.name);
+    explain(wb, cnt(a.watch.n, 'anomaly', 'anomalies') + (a.watch.kept + a.watch.problems ? ' · ' + cnt(a.watch.kept + a.watch.problems, 'to approve', 'to approve') : ''));
+    wb.onclick = function () { watchDialog([a.id], a.name); };
+    st.appendChild(wb);
   }
   r.appendChild(st);
   var v = el('div', 'fl-a-ver');
@@ -945,6 +982,179 @@ function addToGroup(ids) {
 }
 
 /* ---- the drift: each agent's policy against its template --------------------------------------- */
+/* ---- anomalies and the audit chain of many agents (1.0.213) ---------------------------------- */
+var WATCH_KIND = {quiet: ['silent', 'clock'], clock: ['clock', 'clock'], version: ['older agent', 'up'], drift: ['policy drift', 'shield'],
+  template: ['template drift', 'shield'], cmdkey: ['command key', 'key'], network: ['new network', 'globe'], net: ['new network', 'globe'],
+  policy: ['policy changed', 'shield'], widened: ['policy widened', 'shield']};
+function watchKind(k) { return WATCH_KIND[k] || [k || 'anomaly', 'bell']; }
+function watchItem(i, tone) {
+  var x = el('div', 'fl-wi ' + (i.level === 'bad' ? 'bad' : 'warn') + (tone ? ' ' + tone : ''));
+  var k = watchKind(i.kind);
+  var ic = el('span', 'fl-wi-ic');
+  ic.appendChild(icon(k[1], 14));
+  x.appendChild(ic);
+  var w = el('div', 'fl-wi-w');
+  var h = el('div', 'fl-wi-h');
+  h.appendChild(el('span', 'fl-wi-k', k[0]));
+  if (i.at) h.appendChild(el('span', 'muted small', ago(i.at)));
+  w.appendChild(h);
+  w.appendChild(el('div', 'fl-wi-t', i.words));
+  if (arr(i.added).length || arr(i.removed).length) {
+    var diff = el('div', 'fl-diff fl-wi-diff');
+    arr(i.added).forEach(function (l) { var y = el('div', 'fl-diff-l add'); y.appendChild(data('span', 'fl-diff-mk', '+')); y.appendChild(data('code', '', l)); diff.appendChild(y); });
+    arr(i.removed).forEach(function (l) { var y = el('div', 'fl-diff-l del'); y.appendChild(data('span', 'fl-diff-mk', '−')); y.appendChild(data('code', '', l)); diff.appendChild(y); });
+    w.appendChild(diff);
+  }
+  x.appendChild(w);
+  return x;
+}
+function watchCard(r, act) {
+  var c = el('div', 'fl-wcard ' + r.worst);
+  var h = el('div', 'fl-wcard-h');
+  h.appendChild(avatar(r.name, 'small h-' + (r.worst === 'ok' ? 'ok' : r.worst)));
+  var w = el('div', 'fl-wcard-w');
+  var nb = data('button', 'fl-link', r.name);
+  nb.type = 'button';
+  nb.onclick = function () { var a = agentById(r.id); if (a) openAgent(a); };
+  w.appendChild(nb);
+  var sub = el('div', 'fl-wcard-sub');
+  sub.appendChild(el('span', 'fl-chip ' + (r.anomaly ? 'on' : 'off'), r.anomaly ? 'anomaly alerts on' : 'anomaly alerts off'));
+  sub.appendChild(el('span', 'fl-chip ' + (r.audit ? 'on' : 'off'), r.audit ? 'audit chain on' : 'audit chain off'));
+  if (r.acked && r.acked.at) {
+    var ak = el('span', 'muted small', 'approved');
+    ak.appendChild(noI18n(document.createTextNode(' ' + ago(r.acked.at) + ' · ')));
+    ak.appendChild(data('span', '', r.acked.by || ''));
+    sub.appendChild(ak);
+  }
+  w.appendChild(sub);
+  h.appendChild(w);
+  var n = r.kept.length + r.problems.length;
+  if (FULL && n) {
+    var b = cmdButton('Approve', 'check', 'small primary');
+    explain(b, 'What was kept is put away and what the agent is now becomes its usual.');
+    b.onclick = function () { act([r.id], b); };
+    h.appendChild(b);
+  }
+  c.appendChild(h);
+  if (r.kept.length) {
+    var s1 = gtSection('Kept until looked at', r.kept.length, 'del', 'bell', 'Approve to make what the agent is now its usual');
+    var l1 = el('div', 'fl-wlist');
+    r.kept.forEach(function (i) { l1.appendChild(watchItem(i)); });
+    s1.appendChild(l1);
+    c.appendChild(s1);
+  }
+  if (r.problems.length) {
+    var s2 = gtSection('The audit chain does not agree', r.problems.length, 'bad', 'flag', 'What the agent wrote against what acme saw');
+    var l2 = el('div', 'fl-wlist');
+    r.problems.forEach(function (i) { l2.appendChild(watchItem({kind: i.kind, words: i.words, at: i.at, level: 'bad'})); });
+    s2.appendChild(l2);
+    c.appendChild(s2);
+  }
+  if (r.live.length) {
+    var s3 = gtSection('So right now', r.live.length, 'info', 'eye', 'They go away by themselves once fixed on the server - approving does not hide them');
+    var l3 = el('div', 'fl-wlist');
+    r.live.forEach(function (i) { l3.appendChild(watchItem(i, 'live')); });
+    s3.appendChild(l3);
+    c.appendChild(s3);
+  }
+  return c;
+}
+/** What the watching of the chosen agents found: checked again, approved one by one or all. */
+function watchDialog(ids, title) {
+  var W = null, S = {rows: []};
+  var draw2 = function (rows, done) {
+    clear(W);
+    S.rows = rows;
+    var watched = rows.filter(function (r) { return r.anomaly || r.audit; });
+    var off = rows.filter(function (r) { return !(r.anomaly || r.audit); });
+    var found = watched.filter(function (r) { return r.n; });
+    var calm = watched.filter(function (r) { return !r.n; });
+    var kept = 0, live = 0, probs = 0;
+    watched.forEach(function (r) { kept += r.kept.length; live += r.live.length; probs += r.problems.length; });
+    var hero = el('div', 'fl-whero ' + (probs || found.some(function (r) { return r.worst === 'bad'; }) ? 'bad' : found.length ? 'warn' : 'ok'));
+    var big = el('div', 'fl-whero-big');
+    var bi = el('span', 'fl-whero-ic');
+    bi.appendChild(icon(found.length ? 'bell' : 'check', 26));
+    big.appendChild(bi);
+    var bw = el('div', '');
+    bw.appendChild(el('b', '', found.length ? cnt(found.length, 'agent needs a look', 'agents need a look') : 'Every watched agent is as usual'));
+    bw.appendChild(el('span', 'muted small', cnt(watched.length, 'agent watched', 'agents watched')));
+    big.appendChild(bw);
+    hero.appendChild(big);
+    var tiles = el('div', 'fl-whero-tiles');
+    [[kept, 'to approve', 'warn', 'bell'], [probs, 'audit chain', 'bad', 'flag'], [live, 'right now', 'info', 'eye'], [calm.length, 'as usual', 'ok', 'check']].forEach(function (t) {
+      var x = el('div', 'fl-wtile ' + t[2] + (t[0] ? '' : ' zero'));
+      var xi = el('span', 'fl-wtile-ic');
+      xi.appendChild(icon(t[3], 14));
+      x.appendChild(xi);
+      x.appendChild(data('b', '', String(t[0])));
+      x.appendChild(el('span', '', t[1]));
+      tiles.appendChild(x);
+    });
+    hero.appendChild(tiles);
+    W.appendChild(hero);
+    if (done) {
+      W.appendChild(done.length ? gtBanner('ok', 'check', cnt(done.length, 'agent approved', 'agents approved'),
+        'What each is now is its usual from here; a change after this is said again.')
+        : gtBanner('ok', 'check', 'Nothing to approve', 'Nothing was kept on the chosen agents.'));
+    }
+    found.forEach(function (r) { W.appendChild(watchCard(r, approve)); });
+    if (calm.length) {
+      var c = el('div', 'fl-wcalm');
+      var ci = el('span', 'fl-wcalm-h');
+      ci.appendChild(icon('check', 14));
+      ci.appendChild(el('span', '', 'As usual'));
+      c.appendChild(ci);
+      calm.forEach(function (r) { var x = el('span', 'fl-gt-m ok'); x.appendChild(avatar(r.name, 'tiny h-ok')); x.appendChild(data('span', '', r.name)); c.appendChild(x); });
+      W.appendChild(c);
+    }
+    if (off.length) {
+      var o = el('div', 'fl-wcalm off');
+      var oi = el('span', 'fl-wcalm-h');
+      oi.appendChild(icon('eye', 14));
+      oi.appendChild(el('span', '', 'Not watched'));
+      o.appendChild(oi);
+      off.forEach(function (r) { var x = el('span', 'fl-gt-m idle'); x.appendChild(avatar(r.name, 'tiny h-idle')); x.appendChild(data('span', '', r.name)); o.appendChild(x); });
+      o.appendChild(el('span', 'muted small fl-wcalm-hint', 'Switch on anomaly alerts or the audit chain on the agent’s card, or for the whole group in its settings.'));
+      W.appendChild(o);
+    }
+    explainWhatWasDrawn(W);
+  };
+  var load = function (b, check, done) {
+    if (b) busy(b, true);
+    var t0 = modalTicket();
+    var p = check ? ask('fleet/watch_check', {ids: ids}) : ask('fleet/watch?ids=' + ids.join(','));
+    return p.then(function (x) { if (modalStill(t0)) draw2(arr(x && x.rows), done); })
+      .catch(function (e) { if (modalStill(t0)) { clear(W); W.appendChild(el('p', 'ct-bad', String((e && e.message) || e))); } })
+      .then(function () { if (b) busy(b, false); });
+  };
+  var approve = function (which, b) {
+    busy(b, true);
+    var t0 = modalTicket();
+    ask('fleet/watch_ack', {ids: which, what: 'both'}).then(function (x) {
+      toast(arr(x.done).length ? tr('approved') : tr('nothing to approve'), 'good');
+      if (modalStill(t0)) draw2(arr(x.rows).length === ids.length ? arr(x.rows) : S.rows.map(function (r) {
+        var n = arr(x.rows).filter(function (y) { return y.id === r.id; })[0];
+        return n || r;
+      }), arr(x.done));
+      pane(true);
+    }).catch(oops).then(function () { busy(b, false); });
+  };
+  modal(title ? tr('Anomalies') + ' - ' + title : tr('Anomalies'), function (body) {
+    W = el('div', 'fl-watch');
+    W.appendChild(el('div', 'fl-asking', 'Reading what the watching found…'));
+    body.appendChild(W);
+    load();
+  }, [
+    {words: 'Close', close: true},
+    {words: 'Check', icon: 'refresh', noConfirm: true, go: function (b) { load(b, true); }},
+    FULL ? {words: 'Approve all', cls: 'primary', icon: 'check', noConfirm: true, go: function (b) {
+      var todo = S.rows.filter(function (r) { return r.kept.length || r.problems.length; }).map(function (r) { return r.id; });
+      if (!todo.length) { toast(tr('nothing to approve'), 'good'); return; }
+      approve(todo, b);
+    }} : null
+  ], 'fl-box');
+}
 function driftView(ids, title) {
   modal(title ? 'Compared with the template: ' + title : 'Compared with the template', function (body) {
     var w = el('div', 'fl-drift');

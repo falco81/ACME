@@ -1308,8 +1308,14 @@ SSLCertificateFile, KeyFile, ChainFile), `haproxy` (bind ... crt FILE or folder,
 ssl_key, !include, local_name blocks), `exim` (tls_certificate / MAIN_TLS_* of Debian's split
 configuration), `tomcat` (server.xml connectors: keystores - never their passwords - and PEM
 files), `proxmox` (pveproxy-ssl.pem), `pbs` (proxy.pem), `openldap`, `grafana`, `cockpit`,
-`webmin`, `vsftpd`, `pureftpd` (1.0.212: Pure-FTPd's `pure-ftpd.conf` - `TLS`, `CertFile`, `CertFileAndKey` - or Debian's `/etc/pure-ftpd/conf/`; TLS on and no file named: `/etc/ssl/private/pure-ftpd.pem`), `mariadb`, `files` (certificate files in the folders the policy's `allow
-file` lines name). **Windows kinds:** `iis` (sites and their https bindings, the bound
+`webmin`, `vsftpd`, `pureftpd` (1.0.212: Pure-FTPd's `pure-ftpd.conf` - `TLS`, `CertFile`, `CertFileAndKey` - or Debian's `/etc/pure-ftpd/conf/`; TLS on and no file named: `/etc/ssl/private/pure-ftpd.pem`), `mariadb`, `pihole` (1.0.213: Pi-hole 6's `/etc/pihole/pihole.toml` - a TLS port in
+`[webserver] port` (a port with `s` among its letters, `443os`) and the file `[webserver.tls]
+cert` names, the certificate and its key in one PEM, `/etc/pihole/tls.pem` when not set; FTL is
+restarted. Pi-hole renews only a certificate it made itself, so its `validity` does not touch
+acme's), `files` (certificate files in the folders the policy's `allow
+file` lines name; from 1.0.213 not an authority's own certificate - a root or an intermediate
+that names no server (CA:TRUE, or its own issuer) lying there gets no card, and is not counted
+among the certificates acme does not manage unless a service serves it). **Windows kinds:** `iis` (sites and their https bindings, the bound
 thumbprint), `rdp` (the listener), `store` (LocalMachine\My: every certificate, whether acme
 imported it; a certificate a binding or the listener takes from another store of the machine -
 IIS' Web Hosting, the listener's own Remote Desktop store - is read there, not said missing) and the roles of acme_agent_winroles (`sql` with each instance's certificate, `winrm`
