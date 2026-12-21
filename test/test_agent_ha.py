@@ -417,6 +417,34 @@ class Switch(unittest.TestCase):
         self.assertEqual(SUP.core.get('ssl'), False)
         self.assertEqual(HA.https_state()['mode'], 'http')
 
+    def test_proxy_not_left_running(self):
+        # 1.0.231: a switch to the proxy that does not go through stops the app it started
+        SUP.addons[HA.NGINX] = {'state': 'stopped', 'options': {}, 'network': {}}
+        before = read_cfg()
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)   # nothing answers 443
+        self.assertEqual(job['state'], 'rolled-back', job['steps'])
+        self.assertEqual(read_cfg(), before)
+        self.assertEqual(SUP.addons[HA.NGINX]['state'], 'stopped')
+
+    def test_proxy_left_running_repaired(self):
+        # a switch before 1.0.231 left the app running and Home Assistant without the setting
+        SUP.addons[HA.NGINX] = {'state': 'started', 'options': {}, 'network': {}}
+        st = os.path.join(TMP, 'data', 'ha-https.json')
+        if os.path.exists(st):
+            os.remove(st)
+        self.assertIn('set up for the NGINX proxy', HA.proxy_repair(restart=False))
+        cfg = read_cfg()
+        self.assertIn('use_x_forwarded_for: true', cfg)
+        self.assertIn('    - 172.30.32.0/23', cfg)
+        self.assertEqual(HA.https_state()['mode'], 'nginx')
+        self.assertEqual(HA.proxy_repair(restart=False), 'nothing to repair')
+        # a proxy setting of the user's own: left alone
+        HA.https_switch('http', sync=True)
+        write_cfg('http:\n  use_x_forwarded_for: false\n')
+        SUP.addons[HA.NGINX]['state'] = 'started'
+        self.assertEqual(HA.proxy_repair(restart=False), 'not switched to the proxy')
+        self.assertIn('use_x_forwarded_for: false', read_cfg())
+
     def test_check_refused_put_back(self):
         before = read_cfg()
         SUP.check_ok = False

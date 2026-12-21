@@ -720,6 +720,9 @@ def _switch(job, mode, domain, facts, close, wait):
         values = {'use_x_forwarded_for': True, 'trusted_proxies': list(TRUSTED_PROXIES)}
         if close:
             values['server_host'] = [HA_INSIDE]
+    # 1.0.231: the proxy app as it was - a switch that does not go through stops it again, never
+    # leaves it running in front of a Home Assistant not set up for it (400 Bad Request)
+    nginx_was = (addon_info(NGINX) or {}).get('state')
     if mode == 'nginx':
         _nginx_up(job, domain, facts)
     edit = http_edit(cfg, values)
@@ -731,6 +734,7 @@ def _switch(job, mode, domain, facts, close, wait):
     if not ok:
         write_text(edit['file'], edit['before'])
         _step(job, 'Home Assistant\'s check refused the change - put back: %s' % words, 'bad')
+        _nginx_back(job, mode, nginx_was)
         job['state'] = 'failed'
         return
     _step(job, 'Home Assistant\'s check: %s' % words, 'ok')
@@ -756,6 +760,7 @@ def _switch(job, mode, domain, facts, close, wait):
         st['redirect'] = was.get('mode') == 'native'
         _jsave(state_file(), st)
         _kick_redirect()
+        _nginx_back(job, mode, nginx_was)
         sv_try('POST', '/core/restart', timeout=wait)
         core_up(wait)
         job['state'] = 'rolled-back'
@@ -778,6 +783,13 @@ def _switch(job, mode, domain, facts, close, wait):
              'http': 'Home Assistant is back on http, port 8123'}[mode]
     _step(job, words, 'ok')
     job['state'] = 'done'
+
+
+def _nginx_back(job, mode, was):
+    """A switch to the proxy that did not go through: the app stopped again unless it ran before."""
+    if mode == 'nginx' and was != 'started' and (addon_info(NGINX) or {}).get('state') == 'started':
+        sv_try('POST', '/addons/%s/stop' % NGINX, timeout=60)
+        _step(job, 'the NGINX proxy app stopped again (it did not run before)', 'ok')
 
 
 def _nginx_up(job, domain, facts):
@@ -1272,13 +1284,35 @@ def proxy_repair(restart=True):
     the proxy really comes from and Home Assistant restarted - only when acme-agent's own switch
     is in force and the line is its own; anything else written there is left as it is."""
     st = _jload(state_file(), {})
-    if (st.get('switched') or {}).get('mode') != 'nginx':
-        return 'not switched to the proxy'
     cfg = config_dir()
     probe = http_edit(cfg, {})
     vals = removed_values(probe['removed'])
     have = vals.get('trusted_proxies')
     have = have if isinstance(have, list) else ([have] if have else [])
+    if (st.get('switched') or {}).get('mode') != 'nginx':
+        # 1.0.231: the NGINX proxy app runs (a switch before 1.0.231 left it so when it was put
+        # back), but Home Assistant has no proxy setting at all - every page is 400 Bad Request.
+        # Only then, and only with nothing of the user's in the way: the setting the switch
+        # writes, the state recorded as switched (so "Back to http" undoes it)
+        if (addon_info(NGINX) or {}).get('state') != 'started' or have or \
+                vals.get('use_x_forwarded_for') is not None:
+            return 'not switched to the proxy'
+        vals['use_x_forwarded_for'] = True
+        vals['trusted_proxies'] = list(TRUSTED_PROXIES)
+        edit = http_edit(cfg, vals)
+        before_vals = removed_values(probe['removed'])
+        backup(edit['file'], edit['before'])
+        write_text(edit['file'], edit['after'])
+        ok, words = core_check()
+        if not ok:
+            write_text(edit['file'], edit['before'])
+            return 'Home Assistant\'s check refused it - put back: %s' % words
+        st['switched'] = {'mode': 'nginx', 'domain': '', 'at': time.time(), 'port': 8123,
+                          'before': before_vals, 'closed': False}
+        _jsave(state_file(), st)
+        if restart:
+            sv_try('POST', '/core/restart', timeout=CORE_WAIT_S)
+        return 'Home Assistant set up for the NGINX proxy app that runs in front of it'
     if not have or any(x in have for x in TRUSTED_PROXIES[:1]):
         return 'nothing to repair'
     vals['trusted_proxies'] = have + [x for x in TRUSTED_PROXIES if x not in have]

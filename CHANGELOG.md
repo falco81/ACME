@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.231 - not released
 
+- Home Assistant: a switch to the NGINX proxy app that did not go through put Home Assistant's
+  settings back but left the app running in front of it - every page then **400: Bad Request**
+  ("not set-up for reverse proxies"). The app is now stopped again when the switch did not start
+  it; and a Home Assistant found in that state (the app running, no proxy setting at all - none
+  of the user's) is set up for it when the agent starts, its check first, then restarted and
+  recorded as switched, so "Back to http" undoes it.
+
 ## 1.0.230 - 2026-12-21
 
 - Found on a server: every card is one tile in the colour of its service - what runs on top, its
