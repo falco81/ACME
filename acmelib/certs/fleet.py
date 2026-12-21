@@ -13,6 +13,9 @@ the agents' own state and designs are):
     fleet:group:<id>        a group of agents: its name, colour, note, members (target ids), the
                             template its members should follow, whether it is the canary ring
     fleet:assign:<tid>      the template one agent should follow (before its groups')
+    fleet:addon:<tid>       1.0.210: what one agent has besides its template - the lines only
+                            it needs (its versions, the last ten); its drift is judged against
+                            the template and these together
     fleet:rollout           the update rollout under way (rings: the canary first, the rest after
                             a wait and when the canary is healthy)
 
@@ -315,7 +318,7 @@ def _own_all(store):
                     'builtin': False, 'state': cur.get('state') or {},
                     'text': cur.get('text') or '', 'lines': cur.get('lines') or [],
                     'n': cur.get('n'), 'at': cur.get('at'), 'by': cur.get('by') or '',
-                    'versions': len(vs)})
+                    'versions': len(vs), 'group': str(d.get('group') or '')})
     out.sort(key=lambda t: t['title'].lower())
     return out
 
@@ -392,7 +395,11 @@ def template_save(store, b, by):
          'note': _txt(b.get('note'), NOTE_MOST).strip(), 'platform': platform, 'text': text,
          'state': st, 'lines': m.policy_lines(got['pol']) if got.get('pol') else
          _canon(platform, text), 'hash': hashlib.sha256(text.encode('utf-8')).hexdigest()}
-    _put(store, TPL_PREFIX + ref, {'versions': (vs + [v])[-TPL_KEPT:]})
+    keep = {k: d[k] for k in ('group',) if d.get(k)}
+    if b.get('group') is not None:                     # 1.0.210: made for a group (its members)
+        gl = str(b.get('group') or '')
+        keep = dict(keep, group=gl) if gl else {k: x for k, x in keep.items() if k != 'group'}
+    _put(store, TPL_PREFIX + ref, dict(keep, versions=(vs + [v])[-TPL_KEPT:]))
     store.add_event('certificates', 'the fleet template %s was saved by %s (version %d, %d '
                     'line(s)) - documentation only: acme never sends a policy' % (
                         title, by, n, len(v['lines'])), who=by)
@@ -644,7 +651,7 @@ def assigned(store, tid):
     return _meta(store, ASSIGN_PREFIX + str(int(tid)), {}).get('ref') or ''
 
 
-def agent_template(store, agent_id, gs=None):
+def agent_template(store, agent_id, gs=None, addon=True):
     """The template the agent should follow - its own assignment, else that of its first group
     (by name) that has one -> {ref, title, note, platform, builtin, text, lines, via: agent |
     group, group: name or ''} or None. For the alerts of drift (agentsec): compare `lines`
@@ -664,10 +671,22 @@ def agent_template(store, agent_id, gs=None):
     t = template_get(store, ref)
     if not t:
         return None
-    return {'ref': t['ref'], 'title': t['title'], 'note': t.get('note') or '',
-            'platform': t['platform'], 'builtin': t['builtin'], 'text': t['text'],
-            'lines': list(t['lines']), 'n': t.get('n'), 'via': via, 'group': gname,
-            'target': row['name'], 'target_id': row['id']}
+    out = {'ref': t['ref'], 'title': t['title'], 'note': t.get('note') or '',
+           'platform': t['platform'], 'builtin': t['builtin'], 'text': t['text'],
+           'lines': list(t['lines']), 'n': t.get('n'), 'via': via, 'group': gname,
+           'target': row['name'], 'target_id': row['id'], 'addon': 0}
+    # 1.0.210: the lines only this agent needs, on top of its template
+    ad = addon_get(store, row['id']) if addon else None
+    if ad and ad['lines'] and ad['platform'] == t['platform']:
+        text = t['text'].rstrip('\n') + '\n# only on %s (acme fleet add-on %d)\n' % (
+            row['name'], ad['n']) + '\n'.join(ad['lines']) + '\n'
+        try:
+            out['lines'] = _canon(t['platform'], text)
+            out['text'] = text
+            out['addon'] = len(ad['lines'])
+        except Exception:                               # noqa: BLE001
+            pass
+    return out
 
 
 def assign(store, ids, ref, by):
@@ -715,6 +734,244 @@ def drift(store, row, policy=None, tpl=None):
     c = _P().compare(t['text'], policy, _mod(plat))
     return {'state': c['state'], 'missing': c['added'], 'extra': c['removed'],
             'template': head}
+
+
+# ---- 1.0.210: a group's template made from its members, kept up to date; each agent's add-on ----
+ADDON_PREFIX = 'fleet:addon:'
+
+
+def _policy_lines(store, row):
+    """(platform, the policy's lines as the agent last said it - None when it said none)."""
+    G = _G()
+    plat = G.platform_of(store, row)
+    st = G.state(store, row['id'])
+    pol = st.get('policy') if isinstance(st.get('policy'), dict) else None
+    if pol is None:
+        return plat, None
+    return plat, _P()._canon_lines(_mod(plat), pol)
+
+
+def group_common(store, gid):
+    """What every member of a group allows alike - the lines of its template-to-be: {group,
+    platform, lines, members: [{id, name, known, platform}], unknown, other} (the members whose
+    policy acme has not heard, of the other platform, left out of the common lines)."""
+    g = group_get(store, gid)
+    if not g:
+        raise LookupError('there is no such group')
+    mem = []
+    for x in g['members']:
+        row = _row_of(store, x)
+        if not row:
+            continue
+        plat, lines = _policy_lines(store, row)
+        mem.append({'id': row['id'], 'name': row['name'], 'platform': plat,
+                    'known': lines is not None, 'lines': lines or []})
+    known = [m for m in mem if m['known']]
+    plats = [m['platform'] for m in known]
+    plat = max(set(plats), key=plats.count) if plats else 'linux'
+    use = [m for m in known if m['platform'] == plat]
+    lines = []
+    if use:
+        lines = [x for x in use[0]['lines'] if all(x in m['lines'] for m in use[1:])]
+    return {'group': {'id': g['id'], 'name': g['name'], 'template': g.get('template') or ''},
+            'platform': plat, 'lines': lines,
+            'members': [{k: m[k] for k in ('id', 'name', 'known', 'platform')} for m in mem],
+            'used': [m['name'] for m in use],
+            'unknown': [m['name'] for m in mem if not m['known']],
+            'other': [m['name'] for m in known if m['platform'] != plat],
+            '_mem': use}
+
+
+def _text_of(platform, lines):
+    return _head(platform) + '\n'.join(lines) + ('\n' if lines else '')
+
+
+def group_template(store, gid, by, title=''):
+    """The group's template made from what its members allow alike, and given to the group (a
+    template made for it before: a new version of it)."""
+    c = group_common(store, gid)
+    if not c['used']:
+        raise ValueError('acme has not heard the policy of any member of %s yet - ask them first'
+                         % c['group']['name'])
+    if not c['lines']:
+        raise ValueError('the members of %s allow nothing alike' % c['group']['name'])
+    g = group_get(store, gid)
+    own = [t for t in _own_all(store) if t.get('group') == g['id']]
+    ref = own[0]['ref'] if own else ''
+    title = _one_line(title, NAME_MOST) or (own[0]['title'] if own else
+                                           'Group %s' % g['name'])[:NAME_MOST]
+    t = template_save(store, {'ref': ref, 'title': title, 'platform': c['platform'],
+                              'note': 'What every member of the group %s allows alike - made by '
+                                      'acme from their policies.' % g['name'],
+                              'text': _text_of(c['platform'], c['lines']), 'group': g['id']}, by)
+    if g.get('template') != t['ref']:
+        group_save(store, {'id': g['id'], 'template': t['ref']}, by)
+    return {'template': t, 'common': {k: v for k, v in c.items() if k != '_mem'}}
+
+
+def template_groups(store, ref):
+    t = template_get(store, ref)
+    if not t:
+        return []
+    return [g for g in groups(store) if g.get('template') == ref or g['id'] == t.get('group')]
+
+
+def template_check(store, ref):
+    """A group's template against what its members allow alike now: {state, added (alike on
+    every member now, not in it), gone: [{line, lacking}] (in it, not on every member any more),
+    group, used, unknown, other}."""
+    t = template_get(store, ref)
+    if not t:
+        raise LookupError('there is no such template')
+    gs = [g for g in template_groups(store, ref) if g['id'] == t.get('group')] or \
+        template_groups(store, ref)
+    if not gs:
+        raise ValueError('no group follows the template %s - it is checked against a group\'s '
+                         'members' % t['title'])
+    c = group_common(store, gs[0]['id'])
+    use = c.pop('_mem')
+    if c['platform'] != t['platform'] and use:
+        raise ValueError('the template is for %s, the members of %s run on %s' % (
+            t['platform'], c['group']['name'], c['platform']))
+    have = list(t['lines'])
+    added = [x for x in c['lines'] if x not in have]
+    gone = []
+    for x in have:
+        lacking = [m['name'] for m in use if x not in m['lines']]
+        if lacking:
+            gone.append({'line': x, 'lacking': lacking})
+    return {'state': 'unknown' if not use else ('differs' if added or gone else 'matches'),
+            'added': added, 'gone': gone, 'kept': len(have) - len(gone),
+            'template': {'ref': t['ref'], 'title': t['title'], 'n': t.get('n'),
+                         'platform': t['platform']},
+            'group': c['group'], 'used': c['used'], 'unknown': c['unknown'],
+            'other': c['other']}
+
+
+def template_update(store, ref, by, drop=False):
+    """Check and update: what every member allows alike now added to the group's template (a
+    new version); with drop, what is not on every member any more taken out."""
+    t = template_get(store, ref)
+    if not t or t.get('builtin'):
+        raise LookupError('there is no such template of yours')
+    c = template_check(store, ref)
+    gone = [x['line'] for x in c['gone']]
+    lines = [x for x in t['lines'] if not (drop and x in gone)] + c['added']
+    if lines == list(t['lines']):
+        return dict(c, changed=False, template=t)
+    if not lines:
+        raise ValueError('the template would allow nothing - left as it is')
+    nt = template_save(store, {'ref': ref, 'title': t['title'], 'platform': t['platform'],
+                               'note': t.get('note') or '', 'text': _text_of(t['platform'], lines)},
+                       by)
+    store.add_event('certificates', 'the fleet template %s was brought up to date with the group '
+                    '%s by %s: %d line(s) added%s' % (
+                        t['title'], c['group']['name'], by, len(c['added']),
+                        ', %d taken out' % len(gone) if drop and gone else ''), who=by)
+    return dict(c, changed=True, template=nt, taken=gone if drop else [])
+
+
+def addon_get(store, tid):
+    try:
+        tid = int(tid)
+    except (TypeError, ValueError):
+        return None
+    d = _meta(store, ADDON_PREFIX + str(tid), {})
+    vs = d.get('versions') if isinstance(d.get('versions'), list) else []
+    if not vs:
+        return None
+    cur = vs[-1]
+    return {'lines': list(cur.get('lines') or []), 'n': cur.get('n'), 'at': cur.get('at'),
+            'by': cur.get('by') or '', 'platform': _platform(cur.get('platform')),
+            'versions': len(vs)}
+
+
+def _need_row(store, tid):
+    row = _row_of(store, tid)
+    if not row:
+        raise LookupError('there is no such target with acme-agent')
+    return row
+
+
+def addon_check(store, tid):
+    """The agent's add-on against its policy: {template (its own or its group's, without the
+    add-on), addon, added (on the server, in neither: to add), gone (in the add-on, not on the
+    server any more), missing (of the template, not on the server - its drift)}."""
+    row = _need_row(store, tid)
+    t = agent_template(store, row['id'], addon=False)
+    plat, have = _policy_lines(store, row)
+    ad = addon_get(store, row['id'])
+    mine = ad['lines'] if ad else []
+    base = list(t['lines']) if t else []
+    head = {k: t[k] for k in ('ref', 'title', 'via', 'group', 'platform')} if t else None
+    if have is None:
+        return {'state': 'unknown', 'template': head, 'addon': ad, 'added': [], 'gone': [],
+                'missing': [], 'target': {'id': row['id'], 'name': row['name']},
+                'platform': plat}
+    added = [x for x in have if x not in base and x not in mine]
+    gone = [x for x in mine if x not in have]
+    missing = [x for x in base if x not in have]
+    return {'state': 'differs' if added or gone else 'matches', 'template': head, 'addon': ad,
+            'added': added, 'gone': gone, 'missing': missing,
+            'target': {'id': row['id'], 'name': row['name']}, 'platform': plat}
+
+
+def addon_save(store, tid, text, by):
+    """The agent's add-on as the administrator wrote it (read as the agent reads a policy);
+    nothing in it: no add-on."""
+    row = _need_row(store, tid)
+    plat = _G().platform_of(store, row)
+    text = text if isinstance(text, str) else ''
+    if len(text.encode('utf-8')) > TEXT_MOST or '\x00' in text:
+        raise ValueError('an add-on is %d bytes at most, without NUL' % TEXT_MOST)
+    m = _mod(plat)
+    got = m.policy_check(text)
+    if got['errors']:
+        e = got['errors'][0]
+        raise ValueError('line %d of the add-on: %s' % (e['line'], e['words']))
+    lines = m.policy_lines(got['pol']) if text.strip() else []
+    return _addon_put(store, row, plat, lines, by)
+
+
+def _addon_put(store, row, plat, lines, by):
+    k = ADDON_PREFIX + str(row['id'])
+    if not lines:
+        if store.get_meta(k):
+            _drop(store, k)
+            store.add_event('certificates', 'the fleet add-on of %s was taken away by %s' % (
+                row['name'], by), who=by)
+        return None
+    d = _meta(store, k, {})
+    vs = d.get('versions') if isinstance(d.get('versions'), list) else []
+    if vs and list(vs[-1].get('lines') or []) == list(lines):
+        return addon_get(store, row['id'])
+    n = max([int(v.get('n') or 0) for v in vs] + [0]) + 1
+    _put(store, k, {'versions': (vs + [{'n': n, 'at': time.time(), 'by': _txt(by, 120),
+                                         'platform': plat, 'lines': list(lines)}])[-TPL_KEPT:]})
+    store.add_event('certificates', 'the fleet add-on of %s was saved by %s (version %d, %d '
+                    'line(s)) - documentation only: acme never sends a policy' % (
+                        row['name'], by, n, len(lines)), who=by)
+    return addon_get(store, row['id'])
+
+
+def addon_update(store, tid, by, drop=False):
+    """Check and update: what only this server allows (in neither its template nor its add-on)
+    added to its add-on; with drop, what is not on the server any more taken out."""
+    row = _need_row(store, tid)
+    c = addon_check(store, row['id'])
+    if c['state'] == 'unknown':
+        raise ValueError('acme has not heard the policy of %s yet - ask it first' % row['name'])
+    mine = (c['addon'] or {}).get('lines') or []
+    lines = [x for x in mine if not (drop and x in c['gone'])] + c['added']
+    if lines == mine:
+        return dict(c, changed=False)
+    try:
+        lines = _canon(c['platform'], '\n'.join(lines) + '\n')
+    except Exception:                                   # noqa: BLE001
+        pass
+    ad = _addon_put(store, row, c['platform'], lines, by)
+    out = addon_check(store, row['id'])
+    return dict(out, changed=True, took=c['added'], taken=c['gone'] if drop else [], addon=ad)
 
 
 # ---- the fleet as the pages show it -----------------------------------------------------------
@@ -790,6 +1047,8 @@ def _agent_row(store, row, gmap, offered, gs=None):
             'assigned': assigned(store, a['id']),
             'drift': {'state': d['state'], 'missing': len(d['missing']),
                       'extra': len(d['extra'])} if d else None,
+            'addon': (t or {}).get('addon') or len((addon_get(store, a['id']) or {}).get('lines')
+                                                    or []),
             'policy': bool(a.get('policy'))}
 
 
@@ -839,6 +1098,7 @@ def view(store):
         out_groups.append(dict(g, members=[a['id'] for a in mem], health=hc,
                                settings=clean_settings(g.get('settings')),
                                template_title=t['title'] if t else '',
+                               template_own=bool(t and t.get('group') == g['id']),
                                drifted=len([a for a in mem if (a['drift'] or {}).get('state') ==
                                             'differs']),
                                versions=[{'version': v, 'count': n} for v, n in sorted(
@@ -848,7 +1108,8 @@ def view(store):
             'offered': offered, 'signed': bool((pkg or {}).get('signed')),
             'templates': [dict({k: t.get(k) for k in ('ref', 'title', 'note', 'platform',
                                                       'builtin', 'lines', 'n', 'at', 'by',
-                                                      'versions')}, used=used.get(t['ref'], 0))
+                                                      'versions', 'group')},
+                               used=used.get(t['ref'], 0))
                           for t in tpls],
             'rollout': rollout_view(store), 'colors': list(COLORS),
             'unmanaged': unmanaged_count(store)}

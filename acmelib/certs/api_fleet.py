@@ -22,6 +22,14 @@ The pages ask them as fleet, fleet/templates, fleet/act ... (admin/index.php rel
     POST /api/fleet/group_delete {id}                                        full administrator
     POST /api/fleet/assign {ids, template}  the template these agents follow  full administrator
     GET  /api/fleet/drift?ids=1,2           each agent's template against its policy
+    GET  /api/fleet/group_common?id=        1.0.210: what every member of a group allows alike
+    POST /api/fleet/group_template {id, title?}   the group's template made of it  full admin
+    GET  /api/fleet/template_check?ref=     a group's template against its members now
+    POST /api/fleet/template_update {ref, drop}   check and update (drop: take out what is
+                                            not on every member any more)            full admin
+    GET  /api/fleet/addon?id=               an agent's add-on against its policy
+    POST /api/fleet/addon_save {id, text}   the add-on as written ('' none)          full admin
+    POST /api/fleet/addon_update {id, drop} check and update of the add-on           full admin
     POST /api/fleet/act {action: ask | update, ids}   a job: asked now (a certificate
                                             administrator) or updated (a full administrator)
     GET  /api/fleet/rollout_plan[?canary=]  who the canary ring would be, who the rest, who not
@@ -103,6 +111,54 @@ def _group_delete(h, s):
 def _assign(h, s):
     b = h.body()
     return {'done': FL.assign(h.store, b.get('ids'), A._text(b, 'template', 80), A.who(s))}
+
+
+# 1.0.210: a group's template made from its members, checked and brought up to date; each
+# agent's add-on (the lines only it needs)
+@A.api('GET', '/api/fleet/group_common')
+def _group_common(h, s):
+    _whole(s)
+    c = FL.group_common(h.store, h.arg('id'))
+    c.pop('_mem', None)
+    return {'common': c}
+
+
+@A.api('POST', '/api/fleet/group_template', 'fulladmin')
+def _group_template(h, s):
+    b = h.body()
+    return FL.group_template(h.store, A._text(b, 'id', 40), A.who(s), A._text(b, 'title', 80))
+
+
+@A.api('GET', '/api/fleet/template_check')
+def _template_check(h, s):
+    _whole(s)
+    return {'check': FL.template_check(h.store, h.arg('ref'))}
+
+
+@A.api('POST', '/api/fleet/template_update', 'fulladmin')
+def _template_update(h, s):
+    b = h.body()
+    return {'check': FL.template_update(h.store, A._text(b, 'ref', 80), A.who(s),
+                                        bool(b.get('drop')))}
+
+
+@A.api('GET', '/api/fleet/addon')
+def _addon(h, s):
+    _whole(s)
+    return {'check': FL.addon_check(h.store, h.arg('id'))}
+
+
+@A.api('POST', '/api/fleet/addon_save', 'fulladmin')
+def _addon_save(h, s):
+    b = h.body()
+    FL.addon_save(h.store, b.get('id'), b.get('text'), A.who(s))
+    return {'check': FL.addon_check(h.store, b.get('id'))}
+
+
+@A.api('POST', '/api/fleet/addon_update', 'fulladmin')
+def _addon_update(h, s):
+    b = h.body()
+    return {'check': FL.addon_update(h.store, b.get('id'), A.who(s), bool(b.get('drop')))}
 
 
 @A.api('GET', '/api/fleet/drift')

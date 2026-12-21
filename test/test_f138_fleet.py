@@ -299,6 +299,91 @@ class GroupsAndDrift(unittest.TestCase):
 
 
 # ---- B3: update rings ------------------------------------------------------------------------------
+class GroupTemplates(unittest.TestCase):
+    """1.0.210: a group's template made of what its members allow alike, checked and brought up
+    to date; each agent's add-on - the lines only it needs - checked, updated, in its drift."""
+    @classmethod
+    def setUpClass(cls):
+        cls.a = target('gt-web1', text=NGINX + 'allow file /srv/a owner=root:root mode=0644\n')
+        cls.b = target('gt-web2', text=NGINX + 'allow discover\n')
+        cls.n = target('gt-new')                               # no policy said yet
+
+    def say(self, row, text):
+        st = G.state(STORE, row['id'])
+        st['policy'] = G.clean_policy(LX.policy_report(LX.parse_policy(text), 'ab' * 32))
+        G.state_put(STORE, row['id'], st)
+
+    def test_group_template_and_addons(self):
+        g = FL.group_save(STORE, {'name': 'GT web', 'members': [self.a['id'], self.b['id'],
+                                                                 self.n['id']]}, 'tester')
+        c = route('GET', '/api/fleet/group_common', args={'id': g['id']})['common']
+        self.assertEqual(sorted(c['used']), ['gt-web1', 'gt-web2'])
+        self.assertEqual(c['unknown'], ['gt-new'])
+        self.assertEqual(c['lines'], LX.policy_lines(LX.parse_policy(NGINX)))
+        got = route('POST', '/api/fleet/group_template', body={'id': g['id']})
+        t = got['template']
+        self.assertEqual((t['title'], t['group']), ('Group GT web', g['id']))
+        self.assertEqual(FL.group_get(STORE, g['id'])['template'], t['ref'])
+        self.assertEqual(FL.drift(STORE, self.a)['extra'], ['allow file /srv/a owner=root:root mode=0644'])
+        # made again: a new version of the same template
+        t2 = FL.group_template(STORE, g['id'], 'tester')['template']
+        self.assertEqual((t2['ref'], t2['n']), (t['ref'], 2))
+        self.assertEqual(route('GET', '/api/fleet/template_check', args={'ref': t['ref']})['check']['state'],
+                         'matches')
+        # the members change: both allow a new line, one loses the test
+        self.say(self.a, NGINX + 'allow file /srv/a owner=root:root mode=0644\nallow self-update\n')
+        self.say(self.b, NGINX.replace('allow test -- nginx -t\n', '') + 'allow discover\nallow self-update\n')
+        ck = FL.template_check(STORE, t['ref'])
+        self.assertEqual(ck['state'], 'differs')
+        self.assertEqual(ck['added'], ['allow self-update'])
+        self.assertEqual([(x['line'], x['lacking']) for x in ck['gone']], [('allow test -- nginx -t', ['gt-web2'])])
+        up = route('POST', '/api/fleet/template_update', body={'ref': t['ref']})['check']
+        self.assertTrue(up['changed'])
+        now = FL.template_get(STORE, t['ref'])
+        self.assertIn('allow self-update', now['lines'])
+        self.assertIn('allow test -- nginx -t', now['lines'])           # only told, kept
+        up = FL.template_update(STORE, t['ref'], 'tester', drop=True)
+        self.assertEqual(up['taken'], ['allow test -- nginx -t'])
+        self.assertNotIn('allow test -- nginx -t', FL.template_get(STORE, t['ref'])['lines'])
+        self.assertFalse(FL.template_update(STORE, t['ref'], 'tester')['changed'])
+        self.assertEqual(FL.group_get(STORE, g['id'])['template'], t['ref'])
+        # the add-on of gt-web1: what only it allows
+        ac = route('GET', '/api/fleet/addon', args={'id': self.a['id']})['check']
+        self.assertEqual(ac['added'], ['allow file /srv/a owner=root:root mode=0644', 'allow test -- nginx -t'])   # the test the template dropped
+        self.assertIsNone(ac['addon'])
+        self.assertEqual(FL.drift(STORE, self.a)['state'], 'differs')
+        au = route('POST', '/api/fleet/addon_update', body={'id': self.a['id']})['check']
+        self.assertTrue(au['changed'])
+        self.assertEqual(au['addon']['lines'], ['allow file /srv/a owner=root:root mode=0644', 'allow test -- nginx -t'])
+        self.assertEqual(FL.drift(STORE, self.a)['state'], 'matches')   # template + add-on
+        self.assertEqual(FL.drift(STORE, self.b)['extra'], ['allow discover'])   # its own: none
+        v = {x['name']: x for x in FL.view(STORE)['agents']}
+        self.assertEqual((v['gt-web1']['addon'], v['gt-web1']['health']), (2, 'ok'))
+        gv = [x for x in FL.view(STORE)['groups'] if x['id'] == g['id']][0]
+        self.assertTrue(gv['template_own'])
+        # the server loses its own line: told, kept - taken out with drop
+        self.say(self.a, NGINX.replace('allow test -- nginx -t\n', '') + 'allow self-update\n')
+        ac = FL.addon_check(STORE, self.a['id'])
+        self.assertEqual(ac['gone'], ['allow file /srv/a owner=root:root mode=0644', 'allow test -- nginx -t'])
+        self.assertTrue(FL.addon_update(STORE, self.a['id'], 'tester', drop=True)['changed'])
+        self.assertIsNone(FL.addon_get(STORE, self.a['id']))
+        # written by hand; a line the agent would not read refused; nothing: no add-on
+        route('POST', '/api/fleet/addon_save', body={'id': self.a['id'], 'text': 'allow discover\n'})
+        self.assertEqual(FL.addon_get(STORE, self.a['id'])['lines'], ['allow discover'])
+        with self.assertRaises(ValueError):
+            FL.addon_save(STORE, self.a['id'], 'allow everything please\n', 'tester')
+        FL.addon_save(STORE, self.a['id'], '', 'tester')
+        self.assertIsNone(FL.addon_get(STORE, self.a['id']))
+        # who may: a certificate administrator looks, does not change
+        with self.assertRaises(E.ApiError):
+            route('POST', '/api/fleet/group_template', role='certadmin', body={'id': g['id']})
+        with self.assertRaises(ValueError):
+            FL.group_template(STORE, FL.group_save(STORE, {'name': 'GT empty', 'members': [self.n['id']]},
+                                                   'tester')['id'], 'tester')
+        FL.template_delete(STORE, t['ref'], 'tester')
+        self.assertEqual(FL.group_get(STORE, g['id'])['template'], '')
+
+
 class CentralSettings(unittest.TestCase):
     """1.0.193: a group sets "Watching this agent" for its agents; each agent's own choices are
     kept as they were and count again once no group sets them (the group deleted, the agent
