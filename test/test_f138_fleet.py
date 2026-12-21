@@ -363,6 +363,9 @@ class GroupTemplates(unittest.TestCase):
         self.assertEqual([x['line'] for x in po['lines'] if x['from'] == 'addon'],
                          ['allow file /srv/a owner=root:root mode=0644', 'allow test -- nginx -t'])
         self.assertIn('allow self-update', [x['line'] for x in po['lines'] if x['from'] == 'template'])
+        # 1.0.217: what the server lacks of it, on its own
+        self.assertEqual(po['state'], FL.drift(STORE, self.a)['state'])
+        self.assertEqual([x['line'] for x in po['missing']], FL.drift(STORE, self.a)['missing'])
         self.assertEqual(FL.drift(STORE, self.b)['extra'], ['allow discover'])   # its own: none
         v = {x['name']: x for x in FL.view(STORE)['agents']}
         self.assertEqual((v['gt-web1']['addon'], v['gt-web1']['health']), (2, 'ok'))
@@ -1494,6 +1497,9 @@ class Pages(unittest.TestCase):
             self.assertIsInstance(c[tag + 'pc_lines'], int, (tag, c[tag + 'pc_lines']))
             self.assertGreaterEqual(c[tag + 'pc_lines'], 1, tag)
             self.assertIs(c[tag + 'pc_copied'], True, tag)
+            self.assertEqual(c[tag + 'pc_tiles'], 4, tag)
+            self.assertGreaterEqual(c[tag + 'v_sum'], 1, tag)
+            self.assertGreaterEqual(c[tag + 'v_names'], 1, tag)
         self.assertIs(c.get('made_shown'), True)   # 1.0.208: shown without F5
         self.assertIs(c.get('member_shown'), True)
         # 1.0.210: the group's template from its members, its Check (open after Check again),

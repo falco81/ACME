@@ -216,6 +216,7 @@ const { chromium } = require('playwright');
         await page.waitForSelector('.fl-pc', {timeout: 20000});
         await page.waitForTimeout(300);
         out.checks[tag + 'pc_lines'] = await page.evaluate(() => document.querySelectorAll('.fl-pc .fl-cmds-r').length);
+        out.checks[tag + 'pc_tiles'] = await page.evaluate(() => document.querySelectorAll('.fl-pc .fl-pc-tile').length);
         out.checks[tag + 'pc_copied'] = await page.evaluate(() => (window.COPIED || '').split('\n').filter(x => x).every(x => /^(sudo )?acme-agent \S/.test(x)) && !!window.COPIED);
         f = await fits(page);
         if (f !== true && out.checks[tag + 'fits'] === true) out.checks[tag + 'fits'] = 'policy: ' + f;
@@ -230,6 +231,9 @@ const { chromium } = require('playwright');
       await shot(page, tag + 'templates');
       // ---- updates ----
       await tab(page, 3);
+      // 1.0.217: the versions said at once, each version with its agents by name
+      out.checks[tag + 'v_sum'] = await page.evaluate(() => document.querySelectorAll('.fl-vsum').length);
+      out.checks[tag + 'v_names'] = await page.evaluate(() => document.querySelectorAll('.fl-upd .fl-vnames .fl-chip').length);
       await page.waitForFunction(() => document.querySelector('.fl-plan .fl-plan-r'), null, {timeout: 20000}).catch(() => {});
       out.checks[tag + 'plan'] = await page.evaluate(() => document.querySelectorAll('.fl-plan .fl-plan-r').length);
       f = await fits(page);

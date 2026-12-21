@@ -84787,6 +84787,34 @@
   "z_4894": {
    "source": "A node in maintenance for long, or a rebuild from the other node that failed.",
    "text": "Uzel dlouho v údržbě, nebo selhaná obnova z druhého uzlu."
+  },
+  "z_4895": {
+   "source": "What the server lacks is already on the clipboard - pasted there, its policy matches; then Ask and compare.",
+   "text": "To, co serveru chybí, už je ve schránce - po vložení na serveru bude jeho politika odpovídat; pak Zeptat se a porovnat."
+  },
+  "z_4896": {
+   "source": "All of its policy",
+   "text": "Celá jeho politika"
+  },
+  "z_4897": {
+   "source": "The server has every line already. All of its policy is on the clipboard - for a new server, say.",
+   "text": "Server už má všechny řádky. Celá jeho politika je ve schránce - třeba pro nový server."
+  },
+  "z_4898": {
+   "source": "on the newest",
+   "text": "na nejnovější"
+  },
+  "z_4899": {
+   "source": "Every agent runs the version acme offers.",
+   "text": "Všichni agenti běží na verzi, kterou acme nabízí."
+  },
+  "z_4900": {
+   "source": "older",
+   "text": "starší"
+  },
+  "z_4901": {
+   "source": "newer",
+   "text": "novější"
   }
  },
  "patterns": {
@@ -117841,6 +117869,10 @@
   "pz_1727": {
    "source": "EAP method: {0}",
    "text": "metoda EAP: {0}"
+  },
+  "pz_1728": {
+   "source": "{0} agents run an older version - Update, or a rollout in rings.",
+   "text": "{0} agentů běží na starší verzi - Aktualizovat, nebo postupně po kruzích."
   }
  },
  "rich": {

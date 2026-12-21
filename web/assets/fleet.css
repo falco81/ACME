@@ -62,19 +62,30 @@
 .fl-dot.ok{background:var(--ok)}.fl-dot.warn{background:var(--warn)}.fl-dot.bad{background:var(--crit)}
 
 /* ---- the versions' chart ---- */
-.fl-vchart{display:flex;flex-direction:column;gap:6px;min-width:0}
-.fl-vstack{display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden;background:var(--panel)}
+.fl-vchart{display:flex;flex-direction:column;gap:10px;min-width:0}
+.fl-vsum{display:flex;align-items:center;gap:10px;min-width:0}
+.fl-vsum-ic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:999px;flex:none}
+.fl-vsum.ok .fl-vsum-ic{background:var(--ok-bg);color:var(--ok)}
+.fl-vsum.warn .fl-vsum-ic{background:var(--warn-bg);color:var(--warn)}
+.fl-vsum-w{display:flex;flex-direction:column;gap:1px;min-width:0}
+.fl-vsum-n{display:flex;align-items:baseline;gap:6px}
+.fl-vsum-n b{font-size:19px;font-variant-numeric:tabular-nums}
+.fl-vsum.ok .fl-vsum-n > span{color:var(--ok);font-weight:650}
+.fl-vsum.warn .fl-vsum-n > span{color:var(--warn);font-weight:650}
+.fl-vstack{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;background:var(--panel)}
 .fl-vseg{display:block;min-width:4px}
 .fl-vseg.cur{background:var(--ok)}.fl-vseg.old{background:var(--warn)}
-.fl-vseg + .fl-vseg.old{background:color-mix(in srgb,var(--warn) 70%,var(--panel))}
-.fl-vrow{display:grid;grid-template-columns:minmax(90px,auto) minmax(40px,1fr) auto;gap:10px;align-items:center;font-size:12.5px}
-.fl-vlab{display:flex;align-items:center;gap:6px;min-width:0}
-.fl-vlab .tag{font-size:10px}
-.fl-vbar{height:8px;border-radius:999px;background:var(--panel);overflow:hidden}
-.fl-vfill{display:block;height:100%;border-radius:999px}
-.fl-vfill.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--ok) 70%,transparent),var(--ok))}
-.fl-vfill.old{background:linear-gradient(90deg,color-mix(in srgb,var(--warn) 60%,transparent),var(--warn))}
-.fl-vn{color:var(--tx-dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fl-vlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+.fl-vrow{display:flex;flex-direction:column;gap:6px;padding:8px 12px;min-width:0}
+.fl-vrow + .fl-vrow{border-top:1px solid var(--line)}
+.fl-vrow-h{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px}
+.fl-vdot{width:8px;height:8px;border-radius:999px;flex:none}
+.fl-vrow.cur .fl-vdot{background:var(--ok)}.fl-vrow.old .fl-vdot{background:var(--warn)}
+.fl-vver{font-weight:650}
+.fl-vrow-h .tag{font-size:10px}
+.fl-vnames{display:flex;flex-wrap:wrap;gap:4px;padding-left:16px}
+.fl-vn{margin-left:auto;display:inline-flex;gap:4px;align-items:baseline;color:var(--tx-dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fl-vn b{color:var(--tx)}
 
 /* ---- the views' tabs ---- */
 .fl-tabs{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:13px;background:var(--panel);overflow-x:auto;scrollbar-width:none}
@@ -354,7 +365,6 @@
   .fl-to-g{grid-template-columns:minmax(0,1fr)}
   .fl-find{max-width:none}
   .fl-mem{grid-template-columns:minmax(0,1fr)}
-  .fl-vrow{grid-template-columns:minmax(80px,auto) minmax(30px,1fr) auto}
 }
 
 /* 1.0.193: what a group sets for its agents ("Watching this agent") */
@@ -553,7 +563,7 @@
   cursor:pointer;color:var(--tx-dim);background:transparent;border:1px solid var(--line)}
 .fl-pcmd-b:hover,.fl-pcmd-b:focus-visible{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 60%,var(--line));outline:0}
 .fl-pc{display:flex;flex-direction:column;gap:14px;min-width:0}
-.fl-pc-hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fl-pc-hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .fl-pc-tile{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);min-width:0}
 .fl-pc-tile > div{display:flex;flex-direction:column;gap:1px;min-width:0}
 .fl-pc-tile b{font-size:19px;line-height:1.1}
@@ -572,3 +582,11 @@
 .fl-arow:hover .fl-a-re,.fl-a-re:focus-visible{opacity:1}
 .fl-dcard-h .fl-dcard-re{margin-left:auto}
 .fl-dcard-h .fl-dcard-re + .tag{margin-left:0}
+/* 1.0.217: what the server lacks, then all of its policy folded */
+.fl-pc-tile.miss .fl-pc-ic{background:var(--warn-bg);color:var(--warn)}
+.fl-pc-tile.miss b{color:var(--warn)}
+.fl-pc-all{border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.fl-pc-all > summary{cursor:pointer;padding:10px 0;font-weight:650;color:var(--tx-dim)}
+.fl-pc-all[open] > summary{color:inherit}
+.fl-pc-all > .fl-cmds{margin-bottom:12px}
+@media (max-width:900px){.fl-pc-hero{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -125,36 +125,64 @@ function legend(h) {
   });
   return l;
 }
-/** The versions as bars: the one acme offers green, older ones amber. */
+/** The versions (1.0.217, made clearer): how many agents run what acme offers, said at once
+    with a mark; the share of each version only when there is more than one; under each version
+    its agents by name (Updates). */
 function versionChart(versions, offered, compact) {
   var c = el('div', 'fl-vchart' + (compact ? ' compact' : ''));
-  var most = Math.max.apply(null, [1].concat(arr(versions).map(function (v) { return v.count; })));
-  var total = arr(versions).reduce(function (n, v) { return n + v.count; }, 0);
-  if (!arr(versions).length) { c.appendChild(el('p', 'muted small', 'No agent has said its version yet.')); return c; }
-  /* the whole as one stacked bar */
-  var stack = el('div', 'fl-vstack');
-  arr(versions).forEach(function (v) {
-    var seg = noI18n(el('span', 'fl-vseg ' + (v.current ? 'cur' : 'old')));
-    seg.style.flexGrow = String(v.count);
-    seg.title = v.version + ': ' + v.count;
-    stack.appendChild(seg);
+  var vs = arr(versions);
+  if (!vs.length) { c.appendChild(el('p', 'muted small', 'No agent has said its version yet.')); return c; }
+  var total = vs.reduce(function (n, v) { return n + v.count; }, 0);
+  var cur = vs.reduce(function (n, v) { return n + (v.current ? v.count : 0); }, 0);
+  var all = cur === total;
+  var sum = el('div', 'fl-vsum ' + (all ? 'ok' : 'warn'));
+  var si = el('span', 'fl-vsum-ic');
+  si.appendChild(icon(all ? 'check' : 'up', 16));
+  sum.appendChild(si);
+  var sw = el('div', 'fl-vsum-w');
+  var sb = el('div', 'fl-vsum-n');
+  sb.appendChild(data('b', '', cur + ' / ' + total));
+  sb.appendChild(el('span', '', all ? 'up to date' : 'on the newest'));
+  sw.appendChild(sb);
+  sw.appendChild(el('span', 'muted small', all ? 'Every agent runs the version acme offers.'
+    : tr('{0} agents run an older version - Update, or a rollout in rings.').replace('{0}', total - cur)));
+  sum.appendChild(sw);
+  c.appendChild(sum);
+  if (vs.length > 1) {
+    /* the whole as one bar - only when there is something to compare */
+    var stack = el('div', 'fl-vstack');
+    vs.forEach(function (v) {
+      var seg = noI18n(el('span', 'fl-vseg ' + (v.current ? 'cur' : 'old')));
+      seg.style.flexGrow = String(v.count);
+      seg.title = v.version + ': ' + v.count;
+      stack.appendChild(seg);
+    });
+    c.appendChild(stack);
+  }
+  if (compact && all && vs.length === 1) return c;
+  var list = el('div', 'fl-vlist');
+  vs.slice(0, compact ? 3 : 50).forEach(function (v) {
+    var row = el('div', 'fl-vrow ' + (v.current ? 'cur' : 'old'));
+    var top = el('div', 'fl-vrow-h');
+    top.appendChild(noI18n(el('span', 'fl-vdot')));
+    top.appendChild(data('span', 'mono fl-vver', v.version));
+    top.appendChild(el('span', 'tag ' + (v.current ? 'ok' : 'warn'), v.current ? (v.version === offered ? 'offered' : 'newer') : 'older'));
+    var n = el('span', 'fl-vn');
+    n.appendChild(data('b', '', String(v.count)));
+    n.appendChild(el('span', '', v.count === 1 ? 'agent' : 'agents'));
+    if (vs.length > 1 && total) n.appendChild(data('span', 'muted', '· ' + Math.round(v.count / total * 100) + ' %'));
+    top.appendChild(n);
+    row.appendChild(top);
+    if (!compact && arr(v.names).length) {
+      var names = el('div', 'fl-vnames');
+      v.names.forEach(function (nm) { names.appendChild(data('span', 'fl-chip', nm)); });
+      if (v.count > v.names.length) names.appendChild(data('span', 'muted small', '+' + (v.count - v.names.length)));
+      row.appendChild(names);
+    }
+    list.appendChild(row);
   });
-  c.appendChild(stack);
-  arr(versions).slice(0, compact ? 4 : 50).forEach(function (v) {
-    var row = el('div', 'fl-vrow');
-    var lab = el('span', 'fl-vlab');
-    lab.appendChild(data('span', 'mono', v.version));
-    if (v.current) lab.appendChild(el('span', 'tag ok', v.version === offered ? 'offered' : 'newest'));
-    row.appendChild(lab);
-    var bar = el('span', 'fl-vbar');
-    var fill = noI18n(el('span', 'fl-vfill ' + (v.current ? 'cur' : 'old')));
-    fill.style.width = Math.max(4, Math.round(v.count / most * 100)) + '%';
-    bar.appendChild(fill);
-    row.appendChild(bar);
-    row.appendChild(data('span', 'fl-vn', v.count + (total ? ' · ' + Math.round(v.count / total * 100) + ' %' : '')));
-    c.appendChild(row);
-  });
-  if (compact && versions.length > 4) c.appendChild(el('span', 'muted small', 'more under Updates'));
+  c.appendChild(list);
+  if (compact && vs.length > 3) c.appendChild(el('span', 'muted small', 'more under Updates'));
   return c;
 }
 
@@ -1029,7 +1057,7 @@ var WATCH_KIND = {quiet: ['silent', 'clock'], clock: ['clock', 'clock'], version
   template: ['template drift', 'shield'], cmdkey: ['command key', 'key'], network: ['new network', 'globe'], net: ['new network', 'globe'],
   policy: ['policy changed', 'shield'], widened: ['policy widened', 'shield']};
 function watchKind(k) { return WATCH_KIND[k] || [k || 'anomaly', 'bell']; }
-function watchItem(i, tone) {
+function watchItem(i, tone, win) {
   var x = el('div', 'fl-wi ' + (i.level === 'bad' ? 'bad' : 'warn') + (tone ? ' ' + tone : ''));
   var k = watchKind(i.kind);
   var ic = el('span', 'fl-wi-ic');
@@ -1046,6 +1074,9 @@ function watchItem(i, tone) {
     arr(i.added).forEach(function (l) { var y = el('div', 'fl-diff-l add'); y.appendChild(data('span', 'fl-diff-mk', '+')); y.appendChild(data('code', '', l)); diff.appendChild(y); });
     arr(i.removed).forEach(function (l) { var y = el('div', 'fl-diff-l del'); y.appendChild(data('span', 'fl-diff-mk', '−')); y.appendChild(data('code', '', l)); diff.appendChild(y); });
     w.appendChild(diff);
+    /* 1.0.217: the lines the server lacks (a drift from its template or its design) as the
+       commands that add them - as in Compare */
+    if (arr(i.added).length && (i.kind === 'template' || i.kind === 'drift')) w.appendChild(cmdBlock(i.added, !!win, 'missing on the server'));
   }
   x.appendChild(w);
   return x;
@@ -1095,7 +1126,8 @@ function watchCard(r, act) {
   if (r.live.length) {
     var s3 = gtSection('So right now', r.live.length, 'info', 'eye', 'They go away by themselves once fixed on the server - approving does not hide them');
     var l3 = el('div', 'fl-wlist');
-    r.live.forEach(function (i) { l3.appendChild(watchItem(i, 'live')); });
+    var rwin = (agentById(r.id) || {}).platform === 'windows';
+    r.live.forEach(function (i) { l3.appendChild(watchItem(i, 'live', rwin)); });
     s3.appendChild(l3);
     c.appendChild(s3);
   }
@@ -1293,9 +1325,11 @@ function driftCard(r) {
 function policyCmds(a, btn) {
   ask('fleet/policy_of?id=' + encodeURIComponent(a.id)).then(function (x) {
     var p = x.policy || {};
-    var lines = arr(p.lines);
+    var lines = arr(p.lines), miss = arr(p.missing);
     var win = p.platform === 'windows' || a.platform === 'windows';
-    if (lines.length) copyText(linesCommands(lines, win).join('\n') + '\n', btn, 'on the clipboard');
+    /* 1.0.217: what the server lacks is copied when it lacks something - else all of it */
+    var first = miss.length ? miss : lines;
+    if (first.length) copyText(linesCommands(first, win).join('\n') + '\n', btn, 'on the clipboard');
     var nt = lines.filter(function (l) { return l.from !== 'addon'; }).length;
     modal(tr('The policy of') + ' ' + a.name, function (body) {
       var w = el('div', 'fl-pc');
@@ -1315,12 +1349,23 @@ function policyCmds(a, btn) {
       tile(nt, 'from its template', p.template ? p.template + (p.group ? ' · ' + p.group : '') : '', 'tpl', 'shield');
       tile(lines.length - nt, 'from its add-on', '', 'own', 'list');
       tile(lines.length, 'in all', '', 'all', 'copy');
+      tile(miss.length, 'missing on the server', p.state === 'unknown' ? tr('not asked yet') : '', miss.length ? 'miss' : 'all', miss.length ? 'flag' : 'check');
       w.appendChild(hero);
       if (!lines.length) {
         w.appendChild(el('p', 'fl-pc-none', 'Neither a template nor an add-on gives this server any line yet.'));
       } else {
-        w.appendChild(el('p', 'fl-pc-lead', 'Already on the clipboard. Pasted on the server they give its policy every line it should have - a line it has already stays as it is.'));
-        w.appendChild(cmdBlock(lines, win, 'its template and its add-on'));
+        if (miss.length) {
+          w.appendChild(el('p', 'fl-pc-lead', 'What the server lacks is already on the clipboard - pasted there, its policy matches; then Ask and compare.'));
+          w.appendChild(cmdBlock(miss, win, 'missing on the server'));
+          var all = el('details', 'fl-pc-all');
+          all.appendChild(el('summary', '', tr('All of its policy') + ' (' + lines.length + ')'));
+          all.appendChild(cmdBlock(lines, win, 'its template and its add-on'));
+          w.appendChild(all);
+        } else {
+          w.appendChild(el('p', 'fl-pc-lead', p.state === 'matches' ? 'The server has every line already. All of its policy is on the clipboard - for a new server, say.'
+            : 'Already on the clipboard. Pasted on the server they give its policy every line it should have - a line it has already stays as it is.'));
+          w.appendChild(cmdBlock(lines, win, 'its template and its add-on'));
+        }
       }
       body.appendChild(w);
     }, [{words: 'Close', close: true}], 'fl-pc-box');

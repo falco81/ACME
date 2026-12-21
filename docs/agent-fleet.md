@@ -187,6 +187,14 @@ policy has no allow self-update*, *updated to …*. The page shows the job and a
 when it ends. An update is only ever acme's own signed package and only where the agent's policy
 says `allow self-update` ([target-agent.md](target-agent.md), *Updates of the agent*).
 
+## Versions (1.0.217)
+
+The *Versions* card (in the summary and on the *Updates* tab) says first how many agents run the
+version acme offers (*3 / 7 up to date*, green, or *0 / 7 on the newest*, amber), then one row per
+version: a dot, the version, a chip *offered*, *older* or *newer*, how many agents run it and their
+share - and on the *Updates* tab the names of those agents. The coloured bar is shown only when the
+agents run more than one version: its parts are the versions' shares, green the offered one.
+
 ## Updates in rings
 
 **Updates → An update in rings** (a full administrator):
@@ -254,6 +262,12 @@ should have - its template's (its own or its group's) and its add-on's, merged -
 its command line, and shows them: tiles with how many come from the template and how many from
 the add-on, each line with its own copy icon and an *add-on* chip where it is from the add-on.
 Pasted on the server they give its policy every line; a line it already has stays as it is.
+
+**What is missing first (1.0.217).** When the server lacks lines of its policy (a drift), the
+window has a fourth tile *missing on the server*, the copy takes **only the missing lines** and
+they are shown first; the whole policy is folded below (*All of its policy*). Without a drift the
+copy takes the whole policy as before. In the *Anomalies* window a drift (or a changed template)
+shows its missing lines as commands too, each with its copy icon and *Copy* for all of them.
 
 **Asked again on the spot.** The refresh icon at an agent's state asks that one agent now (its
 state, policy and drift checked again) and redraws the pane; *Ask and compare* in the comparison

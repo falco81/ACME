@@ -700,13 +700,21 @@ def policy_of(store, agent_id):
     full = agent_template(store, row['id'])
     base = agent_template(store, row['id'], addon=False)
     out = {'id': row['id'], 'name': row['name'], 'platform': '', 'template': '', 'via': '',
-           'group': '', 'addon': 0, 'lines': []}
+           'group': '', 'addon': 0, 'lines': [], 'missing': [], 'state': 'unknown'}
     if full:
         own = set(base['lines'] if base else [])
         out.update(platform=full['platform'], template=full['title'], via=full['via'],
                    group=full['group'], addon=full['addon'])
         out['lines'] = [{'line': l, 'from': 'template' if l in own else 'addon'}
                         for l in full['lines']]
+        # 1.0.217: what the server lacks of them (as its last said policy has it)
+        try:
+            d = drift(store, row, tpl=full) or {}
+        except Exception:                               # noqa: BLE001
+            d = {}
+        out['state'] = d.get('state') or 'unknown'
+        miss = set(d.get('missing') or [])
+        out['missing'] = [x for x in out['lines'] if x['line'] in miss]
         return out
     ad = addon_get(store, row['id'])
     if ad and ad['lines']:
@@ -1111,11 +1119,14 @@ def view(store):
     count = {'ok': 0, 'warn': 0, 'bad': 0, 'idle': 0}
     for a in agents:
         count[a['health']] = count.get(a['health'], 0) + 1
-    vers = {}
+    vers, vnames = {}, {}
     for a in agents:
         if a['joined'] and a['version']:
             vers[a['version']] = vers.get(a['version'], 0) + 1
-    versions = [{'version': v, 'count': n, 'current': _vt(v) >= _vt(offered)}
+            vnames.setdefault(a['version'], []).append(a['name'])
+    # 1.0.217: the agents of each version by name (the pages list them under it)
+    versions = [{'version': v, 'count': n, 'current': _vt(v) >= _vt(offered),
+                 'names': sorted(vnames.get(v) or [], key=str.lower)[:40]}
                 for v, n in sorted(vers.items(), key=lambda x: _vt(x[0]), reverse=True)]
     tpls = templates(store)
     used = {}
