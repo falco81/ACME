@@ -1864,6 +1864,38 @@ def clean_policy(p):
 
 
 # ---- calling an agent ---------------------------------------------------------------------------
+def _targets_dns(store):
+    """The names of passive agents asked of the DNS set of "Targets" (Settings → DNS), as a
+    deploy asks them - the join, a test and a page's call too, not the system's resolver."""
+    from acmelib.certs import dnssets
+    return dnssets.scope('targets', store)
+
+
+def _addresses_of(host, port, store=None):
+    """The addresses a name gave (1.0.202): a connection tries each in turn and says only the
+    last one's error - "Network is unreachable" for an IPv6 address acme has no route to hides
+    that the IPv4 one was refused or timed out. Empty for an address or a name that gives one."""
+    import ipaddress
+    import socket
+    try:
+        ipaddress.ip_address(str(host).strip('[]'))
+        return ''
+    except ValueError:
+        pass
+    try:
+        with _targets_dns(store):
+            got = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return ''
+    addrs = []
+    for _f, _t, _p, _c, sa in got:
+        if sa[0] not in addrs:
+            addrs.append(sa[0])
+    if len(addrs) < 2:
+        return ' (%s is %s)' % (host, addrs[0]) if addrs else ''
+    return ' (%s is %s - each was tried, the error is the last one\'s)' % (host, ', '.join(addrs))
+
+
 def _passive_ctx(store, joining=False):
     c = ctl(store)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -1917,7 +1949,8 @@ def _passive_post(store, row, path, body, joining=False, timeout=None):
                                            timeout=timeout)
     try:
         raw = json.dumps(body).encode()
-        conn.connect()
+        with _targets_dns(store):          # the agent's name: Settings → DNS, Targets (1.0.202)
+            conn.connect()
         der = conn.sock.getpeercert(True) or b''
         fp = hashlib.sha256(der).hexdigest()
         peer = None
@@ -1948,7 +1981,8 @@ def _passive_post(store, row, path, body, joining=False, timeout=None):
             got = {'ok': False, 'said': 'HTTP %d' % r.status}
         return got, peer
     except (OSError, ssl.SSLError, http.client.HTTPException) as e:
-        raise PluginError('the agent at %s:%d does not answer: %s' % (host, port, e))
+        raise PluginError('the agent at %s:%d does not answer: %s%s'
+                          % (host, port, e, _addresses_of(host, port, store)))
     finally:
         conn.close()
 
@@ -2271,7 +2305,8 @@ def tunnel(store, row, host, port, timeout=20):
             hop = ssh_hop(store, row, via)
             raw = hop.tunnel(ahost, aport, timeout)
         else:
-            raw = socket.create_connection((ahost, aport), timeout=timeout)
+            with _targets_dns(store):
+                raw = socket.create_connection((ahost, aport), timeout=timeout)
         tls = _passive_ctx(store).wrap_socket(raw, server_hostname=None)
         fp = hashlib.sha256(tls.getpeercert(True) or b'').hexdigest()
         if fp not in (st.get('cert_fp'), st.get('cert_prev_fp')):

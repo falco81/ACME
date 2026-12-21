@@ -116785,6 +116785,14 @@
   "pz_1696": {
    "source": "From acme: the link is good for an hour and only for this file; the server needs to reach {0} and trust its certificate.",
    "text": "Z acme: odkaz platí hodinu a jen pro tento soubor; server musí mít přístup na {0} a důvěřovat jeho certifikátu."
+  },
+  "pz_1697": {
+   "source": "the agent at {0} does not answer: {1} ({2} is {3} - each was tried, the error is the last one's)",
+   "text": "agent na {0} neodpovídá: {1} ({2} má adresy {3} - zkoušela se každá, chyba je od poslední)"
+  },
+  "pz_1698": {
+   "source": "the agent at {0} does not answer: {1} ({2} is {3})",
+   "text": "agent na {0} neodpovídá: {1} ({2} má adresu {3})"
   }
  },
  "rich": {
