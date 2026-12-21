@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.234 - not released
+## 1.0.234 - 2026-12-21
 
 - Home Assistant 2026.8 and later keep the http setup (proxy, port, certificate) in
   `.storage/http` and leave the `http:` block of configuration.yaml unread - the agent's
