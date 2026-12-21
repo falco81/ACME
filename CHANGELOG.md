@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.231 - not released
+## 1.0.231 - 2026-12-21
 
 - Home Assistant: a switch to the NGINX proxy app that did not go through put Home Assistant's
   settings back but left the app running in front of it - every page then **400: Bad Request**
