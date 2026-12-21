@@ -1479,6 +1479,7 @@ class Pages(unittest.TestCase):
             self.assertGreaterEqual(c[tag + 'unmanaged'], 2, tag)
             self.assertIs(c[tag + 'takeover'], True, tag)
             self.assertIs(c[tag + 'drift'], True, tag)
+            self.assertIsInstance(c[tag + 'drift_cmds'], int, (tag, c[tag + 'drift_cmds']))
             self.assertGreaterEqual(c[tag + 'drift_cmds'], 1, tag)
             self.assertIs(c[tag + 'drift_copied'], True, tag)
         self.assertIs(c.get('made_shown'), True)   # 1.0.208: shown without F5

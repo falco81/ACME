@@ -546,3 +546,5 @@
 .fl-cmds-one{flex:none;opacity:.7}
 .fl-cmds-r:hover .fl-cmds-one{opacity:1}
 @media (max-width:760px){.fl-cmds-h{flex-wrap:wrap}.fl-cmds-h .btn{width:100%;justify-content:center}}
+.fl-cmds-sudo{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);
+  font-size:12px;cursor:pointer;flex:none}

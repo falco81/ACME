@@ -1231,16 +1231,17 @@ function driftCard(r) {
 /* ---- policy lines as commands for the server's command line (1.0.213) ------------------------ */
 /** A policy line (as the agent writes it) made the command that adds it: `allow file DIR
     owner=U:G mode=M` → `acme-agent allow file DIR --owner U:G --mode M`; the rest as it is. */
+function sudoOn() { try { return localStorage.getItem('acme.pb.sudo') !== '0'; } catch (e) { return true; } }
 function lineCommand(line, win) {
   var l = String(line || '').trim();
   var m = /^allow file (.+?) owner=(\S+) mode=(\S+)$/.exec(l);
   if (m) l = 'allow file ' + m[1] + ' --owner ' + m[2] + ' --mode ' + m[3];
-  return (win ? '' : 'sudo ') + 'acme-agent ' + l;
+  return (win || !sudoOn() ? '' : 'sudo ') + 'acme-agent ' + l;
 }
 function linesCommands(lines, win) { return arr(lines).map(function (x) { return lineCommand(typeof x === 'string' ? x : x.line, win); }); }
 /** The commands that add the lines - shown, copied all at once or one by one. */
 function cmdBlock(lines, win, title) {
-  var cmds = linesCommands(lines, win);
+  var cmds = [];
   var box = el('div', 'fl-cmds');
   var h = el('div', 'fl-cmds-h');
   var hi = el('span', 'fl-cmds-ic');
@@ -1248,14 +1249,28 @@ function cmdBlock(lines, win, title) {
   h.appendChild(hi);
   var hw = el('div', 'fl-cmds-w');
   hw.appendChild(el('b', '', win ? 'Commands for an elevated prompt on the server' : 'Commands for the server’s shell'));
-  hw.appendChild(el('span', 'muted small', cnt(cmds.length, 'line', 'lines') + ' · ' + tr(title || 'missing on the server')));
+  hw.appendChild(el('span', 'muted small', cnt(arr(lines).length, 'line', 'lines') + ' · ' + tr(title || 'missing on the server')));
   h.appendChild(hw);
-  var all = cmdButton(cmds.length === 1 ? 'Copy the command' : 'Copy all the commands', 'copy', 'small primary');
+  if (!win) {
+    /* the same choice as the policy builder's: with sudo or as root */
+    var su = el('label', 'fl-cmds-sudo');
+    var sc = el('input', '');
+    sc.type = 'checkbox';
+    sc.checked = sudoOn();
+    sc.onchange = function () { try { localStorage.setItem('acme.pb.sudo', sc.checked ? '1' : '0'); } catch (e) { /* not kept */ } paintCmds(); };
+    su.appendChild(sc);
+    su.appendChild(data('span', 'mono', 'sudo'));
+    h.appendChild(su);
+  }
+  var all = cmdButton(lines.length === 1 ? 'Copy the command' : 'Copy all the commands', 'copy', 'small primary');
   all.onclick = function () { copyText(cmds.join('\n') + '\n', all, 'on the clipboard'); };
   explain(all, 'Paste them on the server as they are: each adds its line to the policy there; then Ask now and the drift is gone.');
   h.appendChild(all);
   box.appendChild(h);
   var list = el('div', 'fl-cmds-l');
+  var paintCmds = function () {
+  clear(list);
+  cmds = linesCommands(lines, win);
   cmds.forEach(function (c) {
     var row = el('div', 'fl-cmds-r');
     var code = noI18n(el('code', ''));
@@ -1267,6 +1282,8 @@ function cmdBlock(lines, win, title) {
     row.appendChild(b);
     list.appendChild(row);
   });
+  };
+  paintCmds();
   box.appendChild(list);
   return box;
 }
