@@ -81,10 +81,16 @@ const path = require('path');
     await page.waitForTimeout(2000);
     const words = () => page.evaluate(() => document.querySelector('#modal-body .ct-drop').textContent);
     out.dropFirst = await words();
+    const keyBox = () => page.evaluate(() => { const k = document.querySelector('#modal-body .ct-keyrow .ct-drop'); return k ? k.textContent : ''; });
+    out.keyBoxFirst = await keyBox();
     await inp.setInputFiles([path.join(dir, 'two.crt')]);
     await page.waitForTimeout(2000);
     out.dropSecond = await words();
     out.keyNameSecond = await page.evaluate(() => { const k = document.querySelector('#modal-body .ct-keyname'); return k ? k.textContent : null; });
+    await inp.setInputFiles([path.join(dir, 'two.crt'), path.join(dir, 'privkey.txt')]);
+    await page.waitForTimeout(2000);
+    out.keyBoxThird = await keyBox();
+    out.keyNameThird = await page.evaluate(() => { const k = document.querySelector('#modal-body .ct-keyname'); return k ? k.textContent : ''; });
     await shut(page);
 
     // a CSR for an outside CA: refused after the save (the first ask of its CSR fails), then

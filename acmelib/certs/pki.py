@@ -1381,6 +1381,49 @@ def chain_fits(leaf_pem, chain_pems):
         return True
 
 
+_SYSTEM_ROOTS = {}
+
+
+def system_roots():
+    """1.0.221: the self-signed authorities this system trusts (its CA bundle), as PEM - read once
+    an hour. Empty where the bundle cannot be read."""
+    import ssl
+    import time as _t
+    got = _SYSTEM_ROOTS.get('v')
+    if got is not None and _t.time() - _SYSTEM_ROOTS.get('at', 0) < 3600:
+        return got
+    out = []
+    try:
+        ctx = ssl.create_default_context()
+        for der in ctx.get_ca_certs(binary_form=True) or []:
+            out.append(ssl.DER_cert_to_PEM_cert(der))
+    except Exception:                                   # noqa: BLE001
+        out = []
+    _SYSTEM_ROOTS.update(v=out, at=_t.time())
+    return out
+
+
+def issuer_root(top_pem, extra=()):
+    """1.0.221: the root that issued `top_pem` (the last of a chain that ends without its root):
+    looked for among `extra` (the authorities acme knows) and then this system's trusted roots.
+    None when it is itself a root or none is found. Only read - nothing is added to a chain."""
+    try:
+        top = cert_info(top_pem)
+    except PkiError:
+        return None
+    if top['self_signed']:
+        return None
+    for p in list(extra or []) + system_roots():
+        try:
+            i = cert_info(p)
+        except Exception:                               # noqa: BLE001
+            continue
+        if i.get('self_signed') and i.get('subject_dn') == top.get('issuer_dn') \
+                and _issued_by(top, i):
+            return cert_pem(p)
+    return None
+
+
 def complete_chain(leaf_pem, pems, fetch=None, timeout=10):
     """(chain, notes): the chain above the leaf out of `pems`, as order_chain gives it; when
     none of them issued the leaf, its issuer is fetched from the leaf's caIssuers address(es)

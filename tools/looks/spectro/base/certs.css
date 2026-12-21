@@ -1664,3 +1664,8 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
 .ct-chain-one > div{min-width:0;overflow-wrap:anywhere}
 .ct-chain-n{flex:none;width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--info-bg);color:var(--info);font-size:12px;font-weight:650}
 .ct-chain-note{color:var(--tx-dim);padding-left:2px}
+.ct-chain-one > div:not(.ct-chain-n){flex:1 1 auto}
+.ct-chain-one.stored{background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--line) 35%,transparent) 8px 9px);border-top-style:dashed}
+.ct-chain-one.stored .ct-chain-n{background:var(--ok-bg);color:var(--ok)}
+.ct-chain-one.stored b{color:var(--tx-dim)}
+.ct-chain-dl{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px}

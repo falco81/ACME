@@ -276,6 +276,46 @@ class Known(Fetch, unittest.TestCase):
             deployer.S.cert_need = old
 
 
+class StoredRoot(Fetch, unittest.TestCase):
+    """1.0.221: the root above a chain without it - shown and downloadable, never sent."""
+
+    def setUp(self):
+        super(StoredRoot, self).setUp()
+        self.old = pki.system_roots
+        pki.system_roots = lambda: [W.pem('root')]
+
+    def tearDown(self):
+        pki.system_roots = self.old
+        super(StoredRoot, self).tearDown()
+
+    def test_found(self):
+        self.assertIn('BEGIN', pki.issuer_root(W.pem('ca2')))
+        self.assertIsNone(pki.issuer_root(W.pem('root')))
+
+    def test_dialog_shows_it_apart(self):
+        rows = {5: {'id': 5, 'name': 'x', 'version': 1, 'cert_pem': W.pem('leaf'),
+                    'chain_pem': W.pem('ca2')}}
+        st = Store()
+        st.db.rows = lambda sql, args=(): []
+        old = deployer.S.cert_need
+        deployer.S.cert_need = lambda store, cid: rows[cid]
+        try:
+            x = deployer.chain_check(st, 5, 'tester')
+        finally:
+            deployer.S.cert_need = old
+        self.assertEqual(x['after'], 1)                 # the chain itself unchanged
+        self.assertTrue(x['chain'][-1]['stored'] and x['chain'][-1]['root'])
+        self.assertEqual(rows[5]['chain_pem'], W.pem('ca2'))
+
+    def test_downloads(self):
+        from acmelib.certs import bundle, portal
+        b = bundle.CertBundle('x', W.pem('leaf'), None, [W.pem('ca2')])
+        self.assertIn(b'BEGIN', b.as_format('root-pem'))
+        self.assertNotIn(W.pem('root').strip()[70:130], b.fullchain_pem)
+        portal._CA_SEEN.clear()
+        self.assertIn('root-pem', portal.ca_formats({'chain_pem': W.pem('ca2')}))
+
+
 class Import(Fetch, unittest.TestCase):
     def test_import_says_what_was_fetched(self):
         got, notes = pki.fitting_chain(W.pem('leaf'), [])

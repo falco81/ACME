@@ -830,6 +830,16 @@ the chain now, completes and saves what is missing (also an intermediate missing
 that otherwise fits), and shows the chain - each certificate, who issued it, how long it is valid,
 whether acme's trust store trusts the whole of it, and what was done.
 
+**The root (1.0.221).** A chain ends without its root - the server never sends it. The
+*Chain…* window still shows it as the last row, apart: found among this system's trusted
+authorities (or those acme knows), marked *in the clients' store - not sent*, with a download of
+it by itself. The portal's *Root CA* and an export as `root-pem`/`root-der` give the same; the
+chain, the full chain and every deployment stay without it.
+
+**Several files at once (1.0.221).** In the import window, choose (or drop) the certificate and
+its key together: the key is known by what is in it, whatever its name, and shown in *The key, if
+it is in a file of its own* - nothing to drop twice.
+
 **The store looked through (1.0.220).** The renewer looks through all the certificates at most
 once an hour (in a thread of its own, at most 25 a time): one whose chain is missing or does not
 fit is completed and kept so - the same as before a deployment, an event says it. Each version is

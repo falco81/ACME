@@ -84907,6 +84907,26 @@
   "z_4924": {
    "source": "Its chain",
    "text": "Jeho řetězec"
+  },
+  "z_4925": {
+   "source": "in the clients' store - not sent",
+   "text": "v úložišti klientů - neposílá se"
+  },
+  "z_4926": {
+   "source": "Root (PEM)",
+   "text": "Kořen (PEM)"
+  },
+  "z_4927": {
+   "source": "The root by itself - to trust on the clients that do not know it yet.",
+   "text": "Samotný kořen - k důvěře na klientech, kteří ho ještě neznají."
+  },
+  "z_4928": {
+   "source": "The root is shown from the trusted authorities of this system: the server does not send it - clients have it in their own store, so acme never adds it to the chain.",
+   "text": "Kořen je zobrazen z důvěryhodných autorit tohoto systému: server ho neposílá - klienti ho mají ve vlastním úložišti, proto ho acme do řetězce nikdy nepřidává."
+  },
+  "z_4929": {
+   "source": "found among the chosen files",
+   "text": "nalezen mezi vybranými soubory"
   }
  },
  "patterns": {

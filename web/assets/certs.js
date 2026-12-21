@@ -7391,10 +7391,12 @@ function importDialog(into) {
     files.forEach(function (f) {
       var isKey = KEY_EXT.test(f.name);
       var p = fileB64(f).then(function (b64) {
-        if (!isKey && /\.pem$/i.test(f.name)) {
+        /* 1.0.221: a key is known by what is in it, whatever its name (privkey.pem, key.txt,
+           a file without an extension) - not a container (PFX/P12, JKS, DER, ZIP) */
+        if (!isKey && !/\.(pfx|p12|jks|der|cer|p7b|p7c|zip)$/i.test(f.name)) {
           var text = '';
-          try { text = atob(b64); } catch (e) { }
-          if (/PRIVATE KEY/.test(text) && !/CERTIFICATE/.test(text)) isKey = true;
+          try { text = atob(b64.slice(0, 400000)); } catch (e) { }
+          if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text) && !/-----BEGIN CERTIFICATE-----/.test(text)) isKey = true;
         }
         if (isKey && (held.main || files.length > 1)) { held.key = f; held.keyB64 = b64; held.keyFor = true; }
         else if (mains++ === 0) { held.main = f; held.mainB64 = b64; }
@@ -7404,7 +7406,10 @@ function importDialog(into) {
         drop._words.textContent = [held.main ? held.main.name : ''].concat(held.more.map(function (m) { return m.f.name; }))
           .filter(Boolean).join(' + ') + (held.key ? ' + ' + held.key.name : '');
         drop.classList.add('has');
-        if (held.key) keyRow.querySelector('.ct-keyname').textContent = held.key.name + ' · ' + bytes(held.key.size);
+        if (held.key) {
+          keyRow.querySelector('.ct-keyname').textContent = tr('found among the chosen files') + ': ' + held.key.name + ' · ' + bytes(held.key.size);
+          if (keyDrop) { keyDrop._words.textContent = held.key.name; keyDrop.classList.add('has'); }   // 1.0.221: shown where it goes
+        }
         if (held.main && (!isKey || files.length === 1)) parse();
         else if (held.parsed) drawFound(held.parsed);
       }).catch(oops);
@@ -8698,12 +8703,14 @@ function chainDialog(c) {
       W.appendChild(head);
       var list = el('div', 'ct-chain-list');
       arr(x.chain).forEach(function (one, i) {
-        var r = el('div', 'ct-chain-one');
-        r.appendChild(data('span', 'ct-chain-n', String(i + 1)));
+        var r = el('div', 'ct-chain-one' + (one.stored ? ' stored' : ''));
+        r.appendChild(data('span', 'ct-chain-n', one.stored ? '' : String(i + 1)));
+        if (one.stored) r.firstChild.innerHTML = iconMarkup('lock', 12);
         var t = el('div', '');
         var tt = el('div', 'ct-found-t');
         tt.appendChild(data('b', '', one.cn || one.subject || '?'));
         tt.appendChild(el('span', 'tag ' + (i === 0 ? 'info' : 'violet'), i === 0 ? 'the certificate' : one.root ? 'root' : 'authority'));
+        if (one.stored) tt.appendChild(el('span', 'tag', 'in the clients\' store - not sent'));
         if (one.not_after) tt.appendChild(daysTag(one.not_after));
         t.appendChild(tt);
         var sub = el('div', 'muted small');
@@ -8711,10 +8718,28 @@ function chainDialog(c) {
         sub.appendChild(mono(one.issuer || '?'));
         t.appendChild(sub);
         r.appendChild(t);
+        if (one.stored && one.pem) {
+          var dl = el('button', 'btn sm ct-chain-dl');
+          dl.type = 'button';
+          dl.innerHTML = iconMarkup('download', 14);
+          dl.appendChild(el('span', '', 'Root (PEM)'));
+          dl.title = tr('The root by itself - to trust on the clients that do not know it yet.');
+          dl.onclick = function () {
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([one.pem], {type: 'application/x-pem-file'}));
+            a.download = String(one.cn || 'root').replace(/[^A-Za-z0-9._-]+/g, '-') + '.root.crt';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+          };
+          r.appendChild(dl);
+        }
         list.appendChild(r);
       });
       W.appendChild(list);
-      if (arr(x.chain).length && !arr(x.chain)[arr(x.chain).length - 1].root && st !== 'self-signed')
+      var last = arr(x.chain)[arr(x.chain).length - 1];
+      if (last && last.stored)
+        W.appendChild(el('p', 'muted small', 'The root is shown from the trusted authorities of this system: the server does not send it - clients have it in their own store, so acme never adds it to the chain.'));
+      else if (last && !last.root && st !== 'self-signed')
         W.appendChild(el('p', 'muted small', 'Without the root at the end: clients have it in their own store - acme never adds it.'));
       arr(x.notes).forEach(function (n) { W.appendChild(data('div', 'ct-chain-note small', n)); });
       if (st === 'completed') CT.refresh();

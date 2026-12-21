@@ -254,6 +254,19 @@ def chain_check(store, cid, by=''):
                           'ca': bool(i.get('is_ca')), 'root': bool(i.get('self_signed'))})
         except Exception:                               # noqa: BLE001
             continue
+    stored = None
+    if not leaf['self_signed']:
+        try:                                            # 1.0.221: the root clients keep themselves
+            top = chain[-1] if chain else row['cert_pem']
+            stored = pki.issuer_root(top, known_authorities(store))
+            if stored:
+                i = pki.cert_info(stored)
+                items.append({'cn': i.get('cn') or i.get('subject_dn'),
+                              'subject': i.get('subject_dn'), 'issuer': i.get('issuer_dn'),
+                              'not_after': i.get('not_after'), 'ca': True, 'root': True,
+                              'stored': True, 'pem': stored})
+        except Exception:                               # noqa: BLE001
+            stored = None
     try:
         trusted, words = pki.verify_chain(row['cert_pem'], chain)
     except Exception as e:                              # noqa: BLE001

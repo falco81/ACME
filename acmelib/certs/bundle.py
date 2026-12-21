@@ -204,6 +204,16 @@ class CertBundle(Bundle):
         return last if last and pki.cert_info(last).get('self_signed') else None
 
     @property
+    def stored_root_pem(self):
+        """1.0.221: the root above a chain that ends without it, from this system's trusted roots
+        - only to download by itself; never part of the chain or any other file."""
+        try:
+            top = self.chain_pems[-1] if self.chain_pems else self.cert_pem
+            return pki.issuer_root(top, self.chain_pems) if top else None
+        except Exception:                               # noqa: BLE001
+            return None
+
+    @property
     def intermediate_pems(self):
         root = self.root_pem
         return [c for c in self.chain_pems if c is not root]
@@ -258,12 +268,12 @@ class CertBundle(Bundle):
                 raise PkiError('an encrypted key needs a password')
             return pki.key_traditional_encrypt(self._need_key(fmt), password).encode('ascii')
         if fmt in ('root-pem', 'root-der'):
-            if not self.root_pem:
+            root = self.root_pem or self.stored_root_pem
+            if not root:
                 raise PkiError('the chain of %s does not end with its root - its CA gives the '
                                'root apart (a public one is in the clients already)'
                                % (self.name or 'the certificate'), retry=False)
-            return self.root_pem.encode('ascii') if fmt == 'root-pem' \
-                else pki.pem_to_der(self.root_pem)
+            return root.encode('ascii') if fmt == 'root-pem' else pki.pem_to_der(root)
         if fmt == 'intermediate-pem':
             if not self.intermediate_pems:
                 raise PkiError('%s is signed by its root itself: there is no intermediate'

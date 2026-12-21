@@ -338,7 +338,8 @@ def ca_formats(row):
     if key not in _CA_SEEN:
         try:
             pems = S.pki().certs_in(chain)
-            root = bool(pems) and bool(S.pki().cert_info(pems[-1]).get('self_signed'))
+            root = bool(pems) and (bool(S.pki().cert_info(pems[-1]).get('self_signed')) or
+                                   bool(S.pki().issuer_root(pems[-1], pems)))   # 1.0.221
             mids = len(pems) - (1 if root else 0)
         except Exception:                               # noqa: BLE001
             root, mids = False, 0

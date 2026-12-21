@@ -363,6 +363,7 @@ class HuntQ3Daemon(unittest.TestCase):
             key = pki.make_key('ec-256')
             made[n + '.crt'] = pki.self_signed(key, ['q3-%s.example.test' % n], days=30)
             made[n + '.key'] = key
+        made['privkey.txt'] = made['two.key']          # 1.0.221: a key known by what is in it
         for n, body in made.items():
             with open(os.path.join(files, n), 'w') as f:
                 f.write(body)
@@ -400,6 +401,9 @@ class HuntQ3Daemon(unittest.TestCase):
         self.assertIn('one.key', seen['dropFirst'], seen)
         self.assertNotIn('.key', seen['dropSecond'], seen)
         self.assertEqual(seen['keyNameSecond'], '', seen)
+        self.assertIn('one.key', seen['keyBoxFirst'], seen)      # shown in the key's own box
+        self.assertIn('privkey.txt', seen['keyBoxThird'], seen)
+        self.assertIn('privkey.txt', seen['keyNameThird'], seen)
         # the CSR failed, then made with the same certificate
         self.assertIn('openssl went away', seen['csrFirst'], seen)
         self.assertEqual(seen['csrAsked'], 2, seen)

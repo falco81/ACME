@@ -4,7 +4,14 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.221 - not released
+## 1.0.221 - 2026-12-21
+
+- Chains: the root above a chain that ends without it is found among this system's trusted
+  authorities (or those acme knows) - shown in the *Chain…* window apart, as the clients' own,
+  with a download; the portal and exports offer it as *Root CA*. It is still never sent or put
+  into a chain or a full chain.
+- Import: several files chosen at once - the private key among them is known by what is in it
+  (privkey.pem, key.txt, no extension) and shown in the key's own box; no second drop.
 
 ## 1.0.220 - 2026-12-21
 
