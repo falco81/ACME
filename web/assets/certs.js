@@ -4370,6 +4370,9 @@ function certPeek(id) {
       buttons.push({words: 'Change the source…', icon: 'swap',
         says: 'Another source for it - an imported one to Let\u2019s Encrypt or an authority, an issued one to another source or to by hand. Its deployments, tests and everything else stay.',
         go: function () { over(function () { certWizard(c, d, {move: true}); }, back); }});
+    if (mayOn(c, 'cert.edit') && c.not_after) buttons.push({words: 'Chain…', icon: 'link',
+      says: 'Its chain checked now: what is missing or does not fit is looked for among the authorities acme knows, then fetched from the issuers\u2019 addresses - and kept. A chain that fits stays; a root is never added.',
+      go: function () { over(function () { chainDialog(c); }, back); }});
     if (mayOn(c, 'cert.edit') && (c.not_after || versions.length)) buttons.push({words: 'Export', icon: 'download', go: function () { over(function () { exportDialog(c, versions); }, back); }});
     if (mayOn(c, 'cert.edit') && waiting) buttons.push({words: 'Upload the answer', cls: 'primary', icon: 'upload', go: function () { over(function () { csrAnswer(c); }, back); }});
     if (mayOn(c, 'cert.edit') && !c.issuer && !waiting) buttons.push({words: 'Import a new one', icon: 'upload', go: function () { over(function () { importDialog(c); }, back); }});
@@ -7341,6 +7344,20 @@ function importDialog(into) {
       r.appendChild(sub);
       box.appendChild(r);
     });
+    /* 1.0.220: no authority in the file - acme fetches the chain itself on import */
+    var lone = certs.filter(function (x) { return !x.is_ca && !x.twin; });
+    if (lone.length && !certs.some(function (x) { return x.is_ca; }) && !lone[0].self_signed) {
+      var nc = el('div', 'ct-found-one ct-found-chain');
+      var nct = el('div', 'ct-found-t');
+      var nci = el('span', 'ct-found-ci');
+      nci.innerHTML = iconMarkup('link', 14);
+      nct.appendChild(nci);
+      nct.appendChild(el('b', '', 'No chain in the file'));
+      nct.appendChild(el('span', 'tag info', 'fetched on import'));
+      nc.appendChild(nct);
+      nc.appendChild(el('div', 'muted small', 'On import acme fetches the issuer from the address the certificate names (its Authority Information Access), and the authorities above it - without the root, which clients have. What was fetched is said after the import and in the events.'));
+      box.appendChild(nc);
+    }
     rowsOf(d.notes || d.warnings).filter(function (w) {
       if (keyApart && /no private key in the file/.test(String(w))) return false;
       return !(d.needs_password && /password|encrypted/i.test(String(w)));
@@ -7455,6 +7472,7 @@ function importDialog(into) {
                           as: into && asBox ? asBox.value : undefined,
                           owner: into ? undefined : ownerI.value}).then(function (d) {
       toast(said(d, 'imported'), 'good');
+      if (d && arr(d.chain_notes).length) toast(tr('Its chain:') + ' ' + arr(d.chain_notes).join('; '), arr(d.chain_notes).some(function (n) { return /could not|did not|names no/.test(n); }) ? 'warn' : 'good');
       closeModal();
       CT.refresh();
       if (d && d.id && !into) certPeek(d.id);
@@ -8654,6 +8672,60 @@ function caImport() {
 function signCsr(ca) {
   /* Which authority signs is chosen here - the default one first. */
   casNow(true).catch(function () { return CAS; }).then(function () { signCsrForm(ca); });
+}
+/* 1.0.220: a certificate's chain checked and completed now (POST certs/chain) */
+function chainDialog(c) {
+  var W;
+  var run = function (b) {
+    if (b) busy(b, true);
+    clear(W);
+    W.appendChild(el('div', 'muted', tr('Checking the chain…')));
+    capi('certs/chain', {id: c.id}).then(function (x) {
+      clear(W);
+      var st = String(x.state || '');
+      var tone = st === 'completed' ? 'ok' : (st === 'missing' || st === 'unfit') ? 'warn' : 'info';
+      var head = el('div', 'ct-chain-h ' + tone);
+      var hi = el('span', 'ct-chain-hi');
+      hi.innerHTML = iconMarkup(tone === 'warn' ? 'flag' : tone === 'ok' ? 'check' : 'link', 18);
+      head.appendChild(hi);
+      var ht = el('div', '');
+      ht.appendChild(el('b', '', {'completed': 'The chain was completed and kept', 'as-is': 'The chain is whole - nothing to add',
+        'self-signed': 'It signed itself - it has no chain', 'missing': 'The chain is missing and could not be found',
+        'unfit': 'The chain does not fit and could not be mended'}[st] || st));
+      ht.appendChild(el('div', 'muted small', x.trusted === true ? tr('This system trusts it through the chain.') :
+        x.trusted === false ? tr('This system does not trust it through the chain:') + ' ' + String(x.verify || '') : ''));
+      head.appendChild(ht);
+      W.appendChild(head);
+      var list = el('div', 'ct-chain-list');
+      arr(x.chain).forEach(function (one, i) {
+        var r = el('div', 'ct-chain-one');
+        r.appendChild(data('span', 'ct-chain-n', String(i + 1)));
+        var t = el('div', '');
+        var tt = el('div', 'ct-found-t');
+        tt.appendChild(data('b', '', one.cn || one.subject || '?'));
+        tt.appendChild(el('span', 'tag ' + (i === 0 ? 'info' : 'violet'), i === 0 ? 'the certificate' : one.root ? 'root' : 'authority'));
+        if (one.not_after) tt.appendChild(daysTag(one.not_after));
+        t.appendChild(tt);
+        var sub = el('div', 'muted small');
+        sub.appendChild(document.createTextNode('issued by '));
+        sub.appendChild(mono(one.issuer || '?'));
+        t.appendChild(sub);
+        r.appendChild(t);
+        list.appendChild(r);
+      });
+      W.appendChild(list);
+      if (arr(x.chain).length && !arr(x.chain)[arr(x.chain).length - 1].root && st !== 'self-signed')
+        W.appendChild(el('p', 'muted small', 'Without the root at the end: clients have it in their own store - acme never adds it.'));
+      arr(x.notes).forEach(function (n) { W.appendChild(data('div', 'ct-chain-note small', n)); });
+      if (st === 'completed') CT.refresh();
+    }).catch(function (e) { clear(W); W.appendChild(data('p', 'ct-bad', String((e && e.message) || e))); })
+      .then(function () { if (b) busy(b, false); });
+  };
+  modal(tr('Its chain') + ' - ' + c.name, function (body) {
+    W = el('div', 'ct-chain');
+    body.appendChild(W);
+    run();
+  }, [{words: 'Close', close: true}, {words: 'Check again', icon: 'refresh', noConfirm: true, go: function (b) { run(b); }}]);
 }
 function signCsrForm(ca) {
   /* 1.0.23: the request is read as soon as it is pasted or read from a file

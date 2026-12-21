@@ -1475,7 +1475,7 @@ def _cert_of_job(store, ident):
 MANAGE_ROUTES = {'/api/certs/auto', '/api/certs/delete', '/api/certs/renew', '/api/certs/deploy',
                  '/api/certs/revoke', '/api/certs/export', '/api/certs/csr_answer',
                  '/api/certs/plan', '/api/certs/check', '/api/certs/dry_run', '/api/certs/keep',
-                 '/api/certs/add_key',
+                 '/api/certs/add_key', '/api/certs/chain',
                  # held or let go for another team's certificate (1.0.88: not checked)
                  '/api/certs/hold'}
 # The capability each of them needs (1.0.125) - the old right manage holds every one of them,
@@ -1486,7 +1486,7 @@ ROUTE_CAPS = {'/api/certs/auto': 'cert.auto', '/api/certs/delete': 'cert.delete'
               '/api/certs/csr_answer': 'cert.edit', '/api/certs/plan': 'cert.edit',
               '/api/certs/check': 'cert.edit', '/api/certs/dry_run': 'cert.renew',
               '/api/certs/keep': 'cert.edit', '/api/certs/add_key': 'cert.edit',
-              '/api/certs/hold': 'cert.auto'}
+              '/api/certs/hold': 'cert.auto', '/api/certs/chain': 'cert.edit'}
 
 
 def route_cap(path, b=None):

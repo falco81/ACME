@@ -1409,6 +1409,13 @@ def scan(store, by='the renewer'):
         orphans(store, t)
     except Exception as e:                              # noqa: BLE001
         E.log_sparing('certs-orphans', 'looking at renewals left: %s' % e, 'warn', every=3600)
+    # Chains missing or not fitting completed from the issuer's address (1.0.220): at most once an
+    # hour, in a thread of its own - nothing that fits is touched.
+    try:
+        from acmelib.certs import deployer
+        deployer.chains_sweep(store)
+    except Exception as e:                              # noqa: BLE001
+        E.log_sparing('certs-chains', 'the chains of the certificates: %s' % e, 'warn', every=3600)
     # The teams' governance (1.0.138, teamgov.tick): elevations ending, access reviews, escalation.
     try:
         from acmelib.certs import teamgov

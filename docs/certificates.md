@@ -808,6 +808,35 @@ mended the same way, kept so, and the job and the events say it; one that cannot
 address unreachable through the proxy, for one) goes out as it is, with a warning in the job.
 A chain that fits is never changed and nothing is fetched for it.
 
+**A missing chain (1.0.220).** A certificate with no chain at all (a file of the certificate
+alone, a `.cer`) is completed the same way: on import - the import dialog says *No chain in the
+file - fetched on import*, and after the import what was fetched (or why not) is said and kept
+in the events - and before a deployment. The issuer is fetched, then the authorities above it
+from their own addresses; the root is never added (clients have it; one the file brought stays
+as it was). A certificate its root signed itself, or one that names no address, stays as it is.
+
+**Known authorities first (1.0.220).** Before any address is asked, the issuer is looked for
+among the authorities acme already knows: its own *Authorities* and the chains of the
+certificates in the store. A private authority (AD CS, an internal CA) with no address at all is
+completed this way, without the internet. Then the issuer's http(s) address (AIA) is asked - an
+AD CS `CertEnroll` page over http works when acme reaches it; `ldap://` addresses are not
+fetched. An authority neither known nor reachable cannot be completed - the events say so;
+importing its chain once (or adding it as an authority) makes it known to every certificate. A
+certificate of only itself and its key is completed the same way; the root is never added (the
+clients have it in their own store), one already in the file stays.
+
+**The *Chain…* button (1.0.220).** A certificate's page has *Chain…* next to *Export*: it checks
+the chain now, completes and saves what is missing (also an intermediate missing above a chain
+that otherwise fits), and shows the chain - each certificate, who issued it, how long it is valid,
+whether acme's trust store trusts the whole of it, and what was done.
+
+**The store looked through (1.0.220).** The renewer looks through all the certificates at most
+once an hour (in a thread of its own, at most 25 a time): one whose chain is missing or does not
+fit is completed and kept so - the same as before a deployment, an event says it. Each version is
+tried once while acme runs: a node that cannot reach the addresses (no internet, a proxy) does
+not ask again and nothing is changed. Downloads (fullchain, chain, p7b, pfx) and every
+deployment then carry the whole chain.
+
 ### SSH (for target modules)
 
 `ctx.ssh(conn)` runs the `ssh` and `scp` programs of OpenSSH. The server's

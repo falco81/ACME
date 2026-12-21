@@ -1648,3 +1648,19 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
   box-shadow:0 1px 0 rgba(255,255,255,.04) inset;white-space:normal;overflow-wrap:anywhere;text-decoration:none}
 .dep-chip::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#58a6ff;box-shadow:0 0 0 2px rgba(88,166,255,.22)}
 .dep-chip.block{display:flex;width:fit-content;margin-top:5px}
+/* 1.0.220: no chain in the imported file - fetched on import */
+.ct-found-chain{background:color-mix(in srgb,var(--info) 6%,transparent)}
+.ct-found-chain .ct-found-ci{display:inline-flex;color:var(--info)}
+/* 1.0.220: a certificate's chain checked and completed */
+.ct-chain{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ct-chain-h{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.ct-chain-h.ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:var(--ok-bg)}
+.ct-chain-h.warn{border-color:color-mix(in srgb,var(--warn) 40%,var(--line));background:var(--warn-bg)}
+.ct-chain-hi{display:inline-flex;color:var(--info)}
+.ct-chain-h.ok .ct-chain-hi{color:var(--ok)}.ct-chain-h.warn .ct-chain-hi{color:var(--warn)}
+.ct-chain-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ct-chain-one{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;min-width:0}
+.ct-chain-one + .ct-chain-one{border-top:1px solid var(--line)}
+.ct-chain-one > div{min-width:0;overflow-wrap:anywhere}
+.ct-chain-n{flex:none;width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--info-bg);color:var(--info);font-size:12px;font-weight:650}
+.ct-chain-note{color:var(--tx-dim);padding-left:2px}

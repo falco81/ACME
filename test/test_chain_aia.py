@@ -171,6 +171,117 @@ class Deploy(Fetch, unittest.TestCase):
         self.assertIn('Issuing CA', steps[0][0])
         self.assertEqual(st.db.ran, [])
 
+    def test_missing_chain_completed_once(self):
+        # 1.0.220: no chain kept at all - completed before it goes out, tried once a version
+        deployer._NO_CHAIN_TRIED.clear()
+        st, steps = Store(), []
+        got = deployer.chain_repaired(st, dict(self.cert([]), id=8),
+                                      lambda t, lvl='info': steps.append((t, lvl)))
+        self.assertTrue(got['chain_pem'].startswith(W.pem('ca2').strip()[:60]))
+        self.assertIn('was missing', steps[0][0])
+        self.assertIn('was missing', st.events[0])
+        self.serve = OSError('timed out')
+        st, steps = Store(), []
+        c = dict(self.cert([]), id=9)
+        self.assertIs(deployer.chain_repaired(st, c, lambda *a: steps.append(a)), c)
+        self.assertEqual((st.db.ran, steps), ([], []))      # quietly as it was
+        n = len(self.asked)
+        self.assertIs(deployer.chain_repaired(st, c, lambda *a: steps.append(a)), c)
+        self.assertEqual(len(self.asked), n)                 # not asked again for that version
+
+    def test_missing_chain_of_a_root_alone_left(self):
+        # a certificate its root signed itself: fetching gives the root only - left as it was
+        deployer._NO_CHAIN_TRIED.clear()
+        self.serve = W.raw('root.pem') if False else W.pem('root').encode()
+        st = Store()
+        c = {'id': 10, 'name': 'ca2', 'version': 1, 'cert_pem': W.pem('ca2'), 'chain_pem': ''}
+        self.assertIs(deployer.chain_repaired(st, c, lambda *a: None), c)
+        self.assertEqual(st.db.upd, [])
+
+
+class Sweep(Fetch, unittest.TestCase):
+    def test_store_swept(self):
+        # 1.0.220: the store looked through - only a missing or not fitting chain is completed
+        deployer._NO_CHAIN_TRIED.clear()
+        deployer._SWEEP_TRIED.clear()
+        deployer._SWEEP['at'] = 0.0
+        st = Store()
+        rows = [{'id': 1, 'name': 'nochain', 'version': 1, 'cert_pem': W.pem('leaf'), 'chain_pem': ''},
+                {'id': 2, 'name': 'fits', 'version': 1, 'cert_pem': W.pem('leaf'),
+                 'chain_pem': W.pem('ca2') + W.pem('root')},
+                {'id': 3, 'name': 'root', 'version': 1, 'cert_pem': W.pem('root'), 'chain_pem': ''},
+                {'id': 4, 'name': 'stale', 'version': 2, 'cert_pem': W.pem('leaf'), 'chain_pem': W.pem('old')}]
+        st.db.rows = lambda sql, args=(): rows
+        deployer.chains_sweep(st, wait=True)
+        self.assertEqual(sorted(u[1] for u in st.db.upd), [1, 4])
+        self.assertEqual(len(st.events), 2)
+        # not again within the hour; and a version once tried is not asked again
+        self.assertIsNone(deployer.chains_sweep(st))
+        n = len(self.asked)
+        deployer._SWEEP['at'] = 0.0
+        deployer.chains_sweep(st, wait=True)
+        self.assertEqual(len(self.asked), n)
+
+
+class Known(Fetch, unittest.TestCase):
+    """1.0.220: a private authority - no address to fetch from: its issuer found among the
+    authorities acme knows (its own, the chains of the store), no internet asked."""
+
+    def store(self, cas=(), chains=()):
+        st = Store()
+
+        def rows(sql, args=()):
+            if 'cert_cas' in sql:
+                return [{'cert_pem': c, 'chain_pem': ''} for c in cas]
+            return [{'chain_pem': c, 'alt_chain_pem': ''} for c in chains]
+        st.db.rows = rows
+        return st
+
+    def test_found_among_acme_authorities(self):
+        self.serve = OSError('no internet')
+        st = self.store(cas=[W.pem('ca2'), W.pem('root')])
+        got, notes = deployer._completed(st, pki, W.pem('leaf'), [])
+        self.assertEqual([pki.cert_info(x)['cn'] for x in got], ['Issuing CA 2'])   # no new root
+        self.assertIn('authorities acme knows', notes[0])
+        self.assertEqual(self.asked, [])
+
+    def test_found_in_another_certificates_chain(self):
+        st = self.store(chains=[W.pem('ca2') + W.pem('root')])
+        deployer._NO_CHAIN_TRIED.clear()
+        c = {'id': 21, 'name': 'priv', 'version': 1, 'cert_pem': W.pem('leaf'), 'chain_pem': ''}
+        got = deployer.chain_repaired(st, c, lambda *a: None)
+        self.assertTrue(got['chain_pem'].startswith(W.pem('ca2').strip()[:60]))
+        self.assertNotIn(W.pem('root').strip()[60:120], got['chain_pem'])
+        self.assertEqual(self.asked, [])
+
+    def test_a_root_in_the_file_stays(self):
+        st = self.store(cas=[W.pem('ca2')])
+        got, _ = deployer._completed(st, pki, W.pem('leaf'), [W.pem('root')])
+        self.assertEqual([pki.cert_info(x)['cn'] for x in got], ['Issuing CA 2', 'Test Root'])
+
+    def test_chain_button(self):
+        rows = {5: {'id': 5, 'name': 'priv', 'version': 2, 'cert_pem': W.pem('leaf'), 'chain_pem': ''}}
+        st = self.store(cas=[W.pem('ca2')])
+        old = deployer.S.cert_need
+        deployer.S.cert_need = lambda store, cid: rows[cid]
+        try:
+            x = deployer.chain_check(st, 5, 'tester')
+            self.assertEqual((x['state'], x['before'], x['after']), ('completed', 0, 1))
+            self.assertEqual([i['cn'] for i in x['chain']], ['mail.example.test', 'Issuing CA 2'])
+            rows[5]['chain_pem'] = W.pem('ca2') + W.pem('root')
+            x = deployer.chain_check(st, 5, 'tester')
+            self.assertEqual(x['state'], 'as-is')
+            self.assertEqual(x['chain'][-1]['root'], True)
+        finally:
+            deployer.S.cert_need = old
+
+
+class Import(Fetch, unittest.TestCase):
+    def test_import_says_what_was_fetched(self):
+        got, notes = pki.fitting_chain(W.pem('leaf'), [])
+        self.assertEqual([pki.cert_info(x)['cn'] for x in got], ['Issuing CA 2'])
+        self.assertTrue(any('fetched' in n for n in notes), notes)
+
 
 if __name__ == '__main__':
     unittest.main()

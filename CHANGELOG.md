@@ -4,7 +4,15 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.220 - not released
+## 1.0.220 - 2026-12-21
+
+- Chains: a certificate with no chain at all is completed from its issuer's address (AIA) - on
+  import (the dialog says so beforehand, what was fetched is said after), before a deployment, and
+  by a look through the store at most once an hour (missing or not fitting chains only; one that
+  fits is never touched; the root is never added; each version tried once).
+- Chains: the authorities acme knows (its own, the chains in the store) are asked first - private
+  authorities with no address are completed without the internet. A certificate's page has a
+  **Chain…** button: check, complete and show the chain now.
 
 ## 1.0.219 - 2026-12-21
 

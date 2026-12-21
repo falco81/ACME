@@ -84843,6 +84843,70 @@
   "z_4908": {
    "source": "all as usual",
    "text": "vše jako obvykle"
+  },
+  "z_4909": {
+   "source": "No chain in the file",
+   "text": "V souboru není řetězec"
+  },
+  "z_4910": {
+   "source": "fetched on import",
+   "text": "stáhne se při importu"
+  },
+  "z_4911": {
+   "source": "On import acme fetches the issuer from the address the certificate names (its Authority Information Access), and the authorities above it - without the root, which clients have. What was fetched is said after the import and in the events.",
+   "text": "Při importu acme stáhne vydavatele z adresy uvedené v certifikátu (Authority Information Access) i autority nad ním - bez kořene, ten mají klienti vlastní. Co se stáhlo, se ukáže po importu a v událostech."
+  },
+  "z_4912": {
+   "source": "Its chain:",
+   "text": "Jeho řetězec:"
+  },
+  "z_4913": {
+   "source": "Chain…",
+   "text": "Řetězec…"
+  },
+  "z_4914": {
+   "source": "Its chain checked now: what is missing or does not fit is looked for among the authorities acme knows, then fetched from the issuers’ addresses - and kept. A chain that fits stays; a root is never added.",
+   "text": "Zkontroluje jeho řetězec hned: co chybí nebo nesedí, hledá nejdřív mezi autoritami, které acme zná, pak to stáhne z adres vydavatelů - a uloží. Řetězec, který sedí, zůstane; kořen se nikdy nepřidává."
+  },
+  "z_4915": {
+   "source": "Checking the chain…",
+   "text": "Kontroluji řetězec…"
+  },
+  "z_4916": {
+   "source": "The chain was completed and kept",
+   "text": "Řetězec byl doplněn a uložen"
+  },
+  "z_4917": {
+   "source": "The chain is whole - nothing to add",
+   "text": "Řetězec je celý - není co doplnit"
+  },
+  "z_4918": {
+   "source": "It signed itself - it has no chain",
+   "text": "Podepsal se sám - řetězec nemá"
+  },
+  "z_4919": {
+   "source": "The chain is missing and could not be found",
+   "text": "Řetězec chybí a nepodařilo se ho najít"
+  },
+  "z_4920": {
+   "source": "The chain does not fit and could not be mended",
+   "text": "Řetězec nesedí a nepodařilo se ho opravit"
+  },
+  "z_4921": {
+   "source": "This system trusts it through the chain.",
+   "text": "Tento systém mu přes řetězec důvěřuje."
+  },
+  "z_4922": {
+   "source": "This system does not trust it through the chain:",
+   "text": "Tento systém mu přes řetězec nedůvěřuje:"
+  },
+  "z_4923": {
+   "source": "Without the root at the end: clients have it in their own store - acme never adds it.",
+   "text": "Bez kořene na konci: klienti ho mají ve vlastním úložišti - acme ho nikdy nepřidává."
+  },
+  "z_4924": {
+   "source": "Its chain",
+   "text": "Jeho řetězec"
   }
  },
  "patterns": {

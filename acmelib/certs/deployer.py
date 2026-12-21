@@ -59,16 +59,81 @@ def target_context(store, job, target_row):
                               on_hostkey=hostkey_keeper(store, target_row))
 
 
-def chain_repaired(store, cert, step):
+_NO_CHAIN_TRIED = set()
+
+
+def known_authorities(store):
+    """1.0.220: the authorities acme knows already - its own (Authorities) and those of every
+    certificate's chain in the store: a private CA's issuer is found here, with no address and
+    no internet."""
+    pki = S.pki()
+    out, seen = [], set()
+
+    def take(text):
+        for p in S.chain_list(text):
+            k = p.strip()
+            if k in seen:
+                continue
+            seen.add(k)
+            try:
+                if pki.cert_info(p).get('is_ca'):
+                    out.append(p)
+            except Exception:                           # noqa: BLE001
+                continue
+    for sql in ("SELECT cert_pem, chain_pem FROM cert_cas", "SELECT chain_pem, alt_chain_pem "
+                "FROM certs WHERE chain_pem != '' OR alt_chain_pem != ''"):
+        try:
+            for row in store.db.rows(sql) or []:
+                for v in dict(row).values():
+                    if v and len(out) < 2000:
+                        take(v)
+        except Exception:                               # noqa: BLE001
+            continue
+    return out
+
+
+def _completed(store, pki, leaf, chain):
+    """(chain, notes): the chain above `leaf` - first out of what acme knows (its own
+    authorities, the chains in its store), then from the issuer's address (AIA). A root is
+    never added that `chain` did not have already."""
+    orig = {p.strip() for p in chain}
+
+    def no_new_root(got):
+        return [p for p in got if p.strip() in orig or not pki.cert_info(p)['self_signed']]
+    try:
+        known = [p for p in known_authorities(store) if p.strip() not in orig]
+    except Exception:                                   # noqa: BLE001
+        known = []
+    local = no_new_root(pki.order_chain(leaf, list(chain) + known)) if known else []
+    if local:
+        return local, ['its issuer %s was found among the authorities acme knows' %
+                       pki.cert_info(local[0])['subject_dn']]
+    got, notes = pki.complete_chain(leaf, list(chain) + known, timeout=5 if not chain else 10)
+    return no_new_root(got), notes
+
+
+def chain_repaired(store, cert, step, force=False):
     """The certificate's chain, when it does not fit the certificate (its first one is not the
     issuer), completed from the issuer's address before it goes out - and kept so (1.0.199).
     A chain that fits, or one that cannot be completed, is left as it is (the latter said)."""
     try:
         pki = S.pki()
         chain = S.chain_list(cert.get('chain_pem'))
-        if not cert.get('cert_pem') or pki.chain_fits(cert['cert_pem'], chain):
+        if not cert.get('cert_pem') or pki.chain_fits(cert['cert_pem'], chain) and \
+                (chain or pki.cert_info(cert['cert_pem'])['self_signed']):
             return cert
-        got, notes = pki.complete_chain(cert['cert_pem'], chain)
+        if not chain:
+            # tried once a version (a server that cannot reach the address waits no longer
+            # at each deployment)
+            k = (cert.get('id'), cert.get('version'))
+            if k in _NO_CHAIN_TRIED and not force:
+                return cert
+            _NO_CHAIN_TRIED.add(k)
+        got, notes = _completed(store, pki, cert['cert_pem'], chain)
+        if not chain and (not got or all(pki.cert_info(p)['self_signed'] for p in got)):
+            # 1.0.220: no chain kept at all (an older import): completed when its issuer can be
+            # fetched; a root alone, or nothing fetched, leaves it as it was - quietly
+            return cert
         if not got:
             step('the chain of %s does not fit the certificate (%s is not its issuer) - it goes '
                  'out as it is: %s' % (cert['name'], pki.cert_info(chain[0])['subject_dn'],
@@ -79,14 +144,122 @@ def chain_repaired(store, cert, step):
         store.db.run('UPDATE cert_versions SET chain_pem = ? WHERE cert_id = ? AND version = ?'
                          " AND variant = ''", (text, cert['id'], cert.get('version') or 0))
         store.db.update('certs', cert['id'], {'chain_pem': text})
-        step('the chain of %s did not fit the certificate - %s; the chain is mended for good'
-             % (cert['name'], '; '.join(notes)), 'warn')
-        store.add_event('certificates', 'certificate %s: its chain did not fit the certificate '
-                        '- %s' % (cert['name'], '; '.join(notes)))
+        step('the chain of %s %s - %s; the chain is mended for good'
+             % (cert['name'], 'did not fit the certificate' if chain else 'was missing',
+                '; '.join(notes)), 'warn')
+        store.add_event('certificates', 'certificate %s: its chain %s - %s' % (
+            cert['name'], 'did not fit the certificate' if chain else 'was missing',
+            '; '.join(notes)))
         return dict(cert, chain_pem=text)
     except Exception as e:                              # noqa: BLE001
         step('whether the chain of %s fits could not be checked: %s' % (cert['name'], e), 'warn')
         return cert
+
+
+# 1.0.220: the store looked through now and then (the renewer's scan, at most once an hour, in a
+# thread of its own): a certificate whose chain is missing or does not fit gets it completed from
+# its issuer's address, as before it goes out. A chain that fits is never touched; each version
+# tried once (a node that cannot reach the address asks no more); at most CHAIN_SWEEP_MOST a time
+CHAIN_SWEEP_EVERY = 3600
+CHAIN_SWEEP_MOST = 25
+_SWEEP = {'at': 0.0, 'thread': None}
+_SWEEP_TRIED = set()
+
+
+def chains_sweep(store, now=None, wait=False):
+    import threading
+    now = time.time() if now is None else now
+    th = _SWEEP['thread']
+    if th is not None and th.is_alive() or now - _SWEEP['at'] < CHAIN_SWEEP_EVERY:
+        return None
+    _SWEEP['at'] = now
+    t = threading.Thread(target=_chains_sweep, args=(store,), name='acme-chains', daemon=True)
+    _SWEEP['thread'] = t
+    t.start()
+    if wait:
+        t.join()
+    return t
+
+
+def _chains_sweep(store):
+    pki = S.pki()
+    done = 0
+    rows = store.db.rows("SELECT id, name, version, cert_pem, chain_pem FROM certs WHERE "
+                         "cert_pem IS NOT NULL AND cert_pem != '' ORDER BY id") or []
+    for row in rows:
+        if done >= CHAIN_SWEEP_MOST:
+            break
+        row = dict(row)
+        k = (row['id'], row.get('version'))
+        if k in _SWEEP_TRIED:
+            continue
+        try:
+            chain = S.chain_list(row.get('chain_pem'))
+            if pki.cert_info(row['cert_pem'])['self_signed'] or \
+                    (chain and pki.chain_fits(row['cert_pem'], chain)):
+                continue
+        except Exception:                               # noqa: BLE001
+            continue
+        _SWEEP_TRIED.add(k)
+        done += 1
+        said = []
+        got = chain_repaired(store, row, lambda t, lvl='info': said.append((t, lvl)))
+        if got is not row and got.get('chain_pem') != row.get('chain_pem'):
+            E.log('certificate %s: %s' % (row['name'], said[0][0] if said else
+                                          'its chain was completed'))
+
+
+def chain_check(store, cid, by=''):
+    """1.0.220, the certificate's *Chain…* button: its chain checked now and completed from the
+    issuers' addresses where it is missing or does not fit - or, fitting, where intermediates
+    above it are missing (never a root); what it is then, and whether this system trusts it."""
+    pki = S.pki()
+    row = dict(S.cert_need(store, cid))
+    if not row.get('cert_pem'):
+        raise ValueError('%s has not been issued yet' % row['name'])
+    said = []
+    before = S.chain_list(row.get('chain_pem'))
+    leaf = pki.cert_info(row['cert_pem'])
+    state = 'as-is'
+    if leaf['self_signed']:
+        state = 'self-signed'
+    elif not before or not pki.chain_fits(row['cert_pem'], before):
+        got = chain_repaired(store, row, lambda t, lvl='info': said.append(t), force=True)
+        if got.get('chain_pem') != row.get('chain_pem'):
+            state, row = 'completed', got
+        else:
+            state = 'missing' if not before else 'unfit'
+    else:
+        top = pki.cert_info(before[-1])
+        if not top['self_signed']:
+            notes = []
+            up = pki._chain_upward(list(before), before, None, 10, notes)
+            if len(up) > len(before):
+                text = ''.join(p if p.endswith('\n') else p + '\n' for p in up)
+                store.db.run('UPDATE cert_versions SET chain_pem = ? WHERE cert_id = ? AND '
+                             "version = ? AND variant = ''", (text, row['id'], row.get('version') or 0))
+                store.db.update('certs', row['id'], {'chain_pem': text})
+                store.add_event('certificates', 'certificate %s: its chain was completed upward '
+                                'by %s - %s' % (row['name'], by or 'acme', '; '.join(notes)), who=by)
+                row['chain_pem'] = text
+                state = 'completed'
+            said += notes
+    chain = S.chain_list(row.get('chain_pem'))
+    items = []
+    for p in [row['cert_pem']] + chain:
+        try:
+            i = pki.cert_info(p)
+            items.append({'cn': i.get('cn') or i.get('subject_dn'), 'subject': i.get('subject_dn'),
+                          'issuer': i.get('issuer_dn'), 'not_after': i.get('not_after'),
+                          'ca': bool(i.get('is_ca')), 'root': bool(i.get('self_signed'))})
+        except Exception:                               # noqa: BLE001
+            continue
+    try:
+        trusted, words = pki.verify_chain(row['cert_pem'], chain)
+    except Exception as e:                              # noqa: BLE001
+        trusted, words = None, str(e)
+    return {'state': state, 'chain': items, 'notes': said[:12], 'trusted': trusted,
+            'verify': str(words or '')[:400], 'before': len(before), 'after': len(chain)}
 
 
 def pick_variant(bundle, options, target_cls):

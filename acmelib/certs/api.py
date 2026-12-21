@@ -1234,6 +1234,13 @@ def start_renew(store, ref, force, by):
         raise E.ApiError(409, str(e))
 
 
+@api('POST', '/api/certs/chain', 'certadmin')
+def _cert_chain(h, s):
+    # 1.0.220: its chain checked and completed now (the certificate's Chain… button)
+    from acmelib.certs import deployer
+    return deployer.chain_check(h.store, _id(h.body().get('id')), who(s))
+
+
 @api('POST', '/api/certs/renew', 'certadmin')
 def _cert_renew(h, s):
     b = h.body()
@@ -1595,7 +1602,7 @@ def _may_see(store, s):
     return lambda r: teams.cert_may(store, s, r, 'view')
 
 
-def cert_import(store, b, by, s=None):
+def cert_import(store, b, by, s=None, out=None):
     data = _b64(b.get('data_b64'))
     more = _more_of(b)
     _out, got = parse_file(data, _text(b, 'filename', 300), _text(b, 'password', 1000), more)
@@ -1632,9 +1639,19 @@ def cert_import(store, b, by, s=None):
         except Exception:                               # noqa: BLE001
             pass
     chain = [p for p in (got.get('chain') or []) if p.strip() != leaf.strip()]
+    chain_notes = []
     try:
-        # completed from the issuer's address when it does not fit (1.0.199)
-        chain = S.pki().fitting_chain(leaf, chain)[0]
+        # completed from the issuer's address when it does not fit or is not there (1.0.199)
+        pk = S.pki()
+        ordered = pk.order_chain(leaf, chain)
+        if ordered or pk.cert_info(leaf)['self_signed']:
+            chain = [p for p in ordered if p.strip() != leaf.strip()] if ordered else chain
+        else:
+            # 1.0.220: the authorities acme knows first (a private CA, no internet), then the
+            # issuer's address
+            from acmelib.certs import deployer
+            got_chain, chain_notes = deployer._completed(store, pk, leaf, chain)
+            chain = got_chain or chain
     except Exception:                                   # noqa: BLE001
         pass
     info = S.info_of(leaf)
@@ -1725,6 +1742,12 @@ def cert_import(store, b, by, s=None):
     version = S.save_version(store, cid, leaf, chain, key, 'import', by, info=info)
     store.add_event('certificates', 'certificate %s imported by %s (version %d%s)' % (
         S.cert_need(store, cid)['name'], by, version, '' if key else ', without its key'), who=by)
+    if chain_notes:
+        # 1.0.220: what of its chain was fetched from the issuer's address (or why not) - said
+        store.add_event('certificates', 'certificate %s: %s' % (
+            S.cert_need(store, cid)['name'], '; '.join(chain_notes)[:900]), who=by)
+        if out is not None:
+            out['chain_notes'] = list(chain_notes)
     if second:
         s_leaf, s_key, s_info = second
         s_chain = [p for p in (got.get('certs') or []) if p.strip() not in (leaf.strip(), s_leaf.strip())
@@ -1823,8 +1846,12 @@ def _names_covered(row, info, force, what='the certificate brought in',
 
 @api('POST', '/api/certs/import', 'certadmin')
 def _cert_import(h, s):
-    cid, version = cert_import(h.store, h.body(), who(s), s=s)
-    return {'id': cid, 'version': version}
+    out = {}
+    cid, version = cert_import(h.store, h.body(), who(s), s=s, out=out)
+    r = {'id': cid, 'version': version}
+    if out.get('chain_notes'):
+        r['chain_notes'] = out['chain_notes']
+    return r
 
 
 FORMAT_FILES = {
