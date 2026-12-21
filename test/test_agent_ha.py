@@ -526,6 +526,15 @@ class Switch(unittest.TestCase):
             json.dump(d, f)
         self.assertEqual(HA.https_state()['job']['state'], 'interrupted')
         self.assertEqual(json.load(open(st))['job']['state'], 'interrupted')
+        # 1.0.242: cut short, but what it switched to is in place - done
+        now = HA.https_state()['mode']
+        d = json.load(open(st))
+        d['job'] = {'id': 'y', 'mode': now, 'state': 'running', 'steps': []}
+        with open(st, 'w') as f:
+            json.dump(d, f)
+        job = HA.https_state()['job']
+        self.assertEqual(job['state'], 'done')
+        self.assertIn('in place all the same', job['steps'][-1]['words'])
 
     def test_yaml_block_taken_out_on_store(self):
         # 1.0.237: its own http: block in configuration.yaml unread on HA 2026.8+ - taken out

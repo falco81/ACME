@@ -6,6 +6,9 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.242 - not released
 
+- Home Assistant panel: a switch cut short by an update of the app, whose mode is the one in
+  place, is shown done ("it is in place all the same"), not "cut short - switch again".
+
 ## 1.0.241 - 2026-12-21
 
 - Home Assistant panel: the step of the switch says Home Assistant is restarted once (it is

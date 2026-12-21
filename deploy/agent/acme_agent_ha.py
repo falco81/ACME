@@ -756,7 +756,7 @@ def https_state():
            'nginx': {'installed': bool(ngx), 'state': ngx.get('state') or '',
                      'options': {k: (ngx.get('options') or {}).get(k) for k in
                                  ('domain', 'certfile', 'keyfile')} if ngx else {}},
-           'switched': st.get('switched') or None, 'job': _job_alive(st),
+           'switched': st.get('switched') or None, 'job': _job_settled(st, mode),
            'config': os.path.join(cfg, '.storage', 'http') if sv_ is not None else
            os.path.join(cfg, 'configuration.yaml')}
     return out
@@ -775,6 +775,21 @@ def _job_alive(st):
             'at': round(time.time(), 1), 'level': 'warn',
             'words': 'the switch was cut short (the app restarted) - check the state above and '
                      'switch again if needed'}]
+        st['job'] = job
+        _jsave(state_file(), st)
+    return job
+
+
+def _job_settled(st, mode):
+    """1.0.242: a switch cut short whose mode is the one now in place is done - its setup was
+    written before the app restarted, nothing is to be switched again."""
+    job = _job_alive(st)
+    if isinstance(job, dict) and job.get('state') == 'interrupted' and job.get('mode') == mode:
+        job = dict(job, state='done')
+        job['steps'] = list(job.get('steps') or []) + [{
+            'at': round(time.time(), 1), 'level': 'ok',
+            'words': 'it is in place all the same - the setup was written before the app '
+                     'restarted, nothing to switch again'}]
         st['job'] = job
         _jsave(state_file(), st)
     return job
