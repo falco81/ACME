@@ -539,6 +539,26 @@ class Switch(unittest.TestCase):
         finally:
             os.remove(path)
 
+    def test_store_server_port_kept(self):
+        # 1.0.238: server_port is never taken out of .storage/http, put back when missing
+        stdir = os.path.join(TMP, 'config', '.storage')
+        os.makedirs(stdir, exist_ok=True)
+        path = os.path.join(stdir, 'http')
+        d = {'version': 3, 'key': 'http', 'data': {
+            'stable': {'ip_ban_enabled': True}, 'pending': None, 'yaml_migration_done': True}}
+        self.assertEqual(json.loads(HA.store_text(d, {}))['data']['stable']['server_port'], 8123)
+        got = json.loads(HA.store_text(dict(d, data=dict(d['data'], stable={
+            'server_port': 8123, 'use_x_forwarded_for': True})), {'server_host': ['1.2.3.4']}))
+        self.assertEqual(got['data']['stable'], {'server_port': 8123})
+        with open(path, 'w') as f:
+            json.dump(d, f)
+        try:
+            SUP.addons[HA.NGINX] = {'state': 'stopped', 'options': {}, 'network': {}}
+            HA.proxy_repair()
+            self.assertEqual(json.load(open(path))['data']['stable']['server_port'], 8123)
+        finally:
+            os.remove(path)
+
     def test_check_refused_put_back(self):
         before = read_cfg()
         SUP.check_ok = False

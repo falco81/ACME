@@ -502,13 +502,20 @@ def store_text(d, values):
     d = json.loads(json.dumps(d))
     stb = d['data']['stable']
     for k in MANAGED:
-        stb.pop(k, None)
+        if k != 'server_port':
+            stb.pop(k, None)
     for k, v in (values or {}).items():
         if k == 'server_port' and str(v).isdigit():
             v = int(v)
         elif k == 'use_x_forwarded_for' and isinstance(v, str):
             v = v.lower() == 'true'
+        if k == 'server_host':
+            continue                    # 1.0.236: Home Assistant's http does not start with it
         stb[k] = v
+    # 1.0.238: Home Assistant's http does not start without server_port in .storage/http - it
+    # is never taken out, and put back as 8123 when it is missing
+    if not isinstance(stb.get('server_port'), int):
+        stb['server_port'] = 8123
     return json.dumps(d, indent=2, ensure_ascii=False)
 
 
@@ -1535,6 +1542,18 @@ def _repair_store(st, cfg, restart):
     gone = yaml_cleanup(cfg)
     if gone:
         sys.stderr.write('acme-agent: %s\n' % gone)
+    if not isinstance(d['data']['stable'].get('server_port'), int):
+        # 1.0.238: a switch of 1.0.234-1.0.237 took server_port out - Home Assistant's http
+        # does not start without it; put back (8123) and Home Assistant started again
+        before = json.dumps(d, indent=2, ensure_ascii=False)
+        backup(path, before)
+        text = store_text(d, store_values(cfg) or {})
+        if restart:
+            store_write(path, text)
+        else:
+            write_text(path, text)
+        sys.stderr.write('acme-agent: server_port 8123 put back into %s\n' % path)
+        path, d = http_store(cfg)
     vals = store_values(cfg) or {}
     have = vals.get('trusted_proxies')
     have = have if isinstance(have, list) else ([have] if have else [])

@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.238 - not released
 
+- Home Assistant 2026.8+: a switch (to https or back to http) took `server_port` out of
+  `.storage/http` - Home Assistant's http then did not start (no page, not even on 8123).
+  It is never taken out now, and the agent puts it back (8123) when it starts and finds it
+  missing.
+
 ## 1.0.237 - 2026-12-21
 
 - Home Assistant 2026.8+: the `http:` block acme-agent wrote into configuration.yaml before
