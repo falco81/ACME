@@ -91,6 +91,7 @@ once, not at every run.
 | `mssql` | Microsoft SQL Server: PRELOGIN, TLS inside TDS | 1433 |
 | `xmpp` | XMPP STARTTLS | 5222 |
 | `mqtts`, `sips`, `dot` | MQTT, SIP, DNS over TLS | 8883, 5061, 853 |
+| `eap` | EAP over RADIUS (802.1X, 1.0.215): the certificate a Wi-Fi (WPA-Enterprise) or wired 802.1X client gets in PEAP, EAP-TTLS or EAP-TLS - acme asks as a RADIUS client | 1812 (UDP) |
 | `radsec` | RADIUS over TLS (RadSec, 1.0.214): the server's certificate read even when it asks for a client certificate and refuses the handshake without one | 2083 |
 | `ocsp` | an OCSP responder (the Online Responder of Windows): asked about the certificate tested, the answer's signing certificate compared | 80 |
 | `scep` | a SCEP service (NDES of Windows): GetCACert, its RA certificate compared | 80 |
@@ -104,6 +105,61 @@ with what the deployment does beneath. A test ticked on one of them runs after t
 only, and failing fails that deployment only (stored as `target#deployment id`). A target with
 one deployment is offered by its name, as before; a test tied to the whole target runs after
 any deployment there. A deployment taken away is taken out of its tests.
+
+### EAP over RADIUS - 802.1X (1.0.215)
+
+The certificate of a RADIUS server's EAP is the one every Wi-Fi (WPA-Enterprise) and wired
+802.1X client checks before it sends a password. It is not served on a TCP port of its own: it
+travels inside RADIUS (UDP 1812), in the TLS of PEAP, EAP-TTLS or EAP-TLS. The `eap` test does
+what a client's access point does: it sends Access-Requests (signed with Message-Authenticator)
+with an outer identity, asks for the method chosen (a Nak when the server offers another first),
+and runs the TLS handshake in EAP fragments until it has the server's certificate - TLS 1.2 or
+1.3. No user and no password is needed: the certificate comes before any inner authentication,
+and the test stops there (an Access-Reject after the certificate - EAP-TLS without a client
+certificate - is fine and said). Every answer is checked to be signed with the shared secret.
+
+It runs from acme itself (not through a connector: SSH carries TCP only) - acme must be a client
+of the RADIUS server.
+
+**What to set on the RADIUS server**
+
+*FreeRADIUS 3* (`/etc/raddb` on RHEL, `/etc/freeradius/3.0` on Debian):
+
+1. A client for acme in `clients.conf` - acme's address (each node of an acme cluster, or the
+   network they are in) and a secret of its own, long and random:
+
+   ```
+   client acme-check {
+       ipaddr    = 192.0.2.10        # acme (a second node: a second client, or 192.0.2.0/28)
+       secret    = a-long-random-secret
+       shortname = acme-check
+       require_message_authenticator = yes
+   }
+   ```
+
+2. Check the configuration and restart: `radiusd -C && systemctl restart radiusd`
+   (Debian: `freeradius -C && systemctl restart freeradius`).
+3. The firewall lets acme in on UDP 1812 (`firewall-cmd --permanent --add-rich-rule='rule
+   family=ipv4 source address=192.0.2.10 port port=1812 protocol=udp accept' && firewall-cmd
+   --reload`).
+4. Nothing else: no user is made for it. The method asked for must be allowed -
+   `default_eap_type` of `mods-enabled/eap` need not be it (the test asks for its own), but a
+   method left out of `eap { }` cannot be tested. A test every few hours shows in `radius.log`
+   as an unfinished conversation of the outer identity (`anonymous` - set the test's *Outer
+   identity* to `acme-check` to tell it apart).
+
+*Windows NPS*: a RADIUS client (NPS → RADIUS Clients and Servers → RADIUS Clients → New) with
+acme's address and the shared secret; a network policy whose constraints allow the method (PEAP
+or Smart Card / other certificate for EAP-TLS) for the conditions the test meets (no NAS-Port-Type
+condition other than Wireless - IEEE 802.11, which the test sends).
+
+**In acme.** Tests → add → *EAP over RADIUS (802.1X)*: the RADIUS server's address, port 1812,
+the shared secret (kept sealed, as every secret), the method (PEAP, EAP-TTLS, EAP-TLS) and the
+outer identity. A FreeRADIUS EAP card of an agent's discovery offers it with *Watch it* (the
+secret is filled in by hand). After each renewal the test shows that clients are now handed the
+new certificate - the one point where a Wi-Fi client with the old certificate pinned (Windows'
+"Connect to these servers", a phone's profile) would stop trusting it: the new one must be
+issued by an authority the clients trust and hold the name they check.
 
 ### RadSec (1.0.214)
 

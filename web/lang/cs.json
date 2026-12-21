@@ -84663,6 +84663,66 @@
   "z_4863": {
    "source": "commands",
    "text": "příkazy"
+  },
+  "z_4864": {
+   "source": "EAP over RADIUS (802.1X)",
+   "text": "EAP přes RADIUS (802.1X)"
+  },
+  "z_4865": {
+   "source": "A RADIUS server's EAP certificate - the one Wi-Fi (WPA-Enterprise) and wired 802.1X clients get in PEAP, EAP-TTLS or EAP-TLS: FreeRADIUS, Windows NPS, ISE, ClearPass. acme asks as a RADIUS client with the shared secret of clients.conf - no user, no password.",
+   "text": "Certifikát EAP serveru RADIUS - ten, který dostávají klienti Wi-Fi (WPA-Enterprise) a drátového 802.1X v PEAP, EAP-TTLS nebo EAP-TLS: FreeRADIUS, Windows NPS, ISE, ClearPass. acme se ptá jako klient RADIUS se sdíleným tajemstvím z clients.conf - bez uživatele a bez hesla."
+  },
+  "z_4866": {
+   "source": "The secret of the RADIUS client this machine is to the server (FreeRADIUS: its client in clients.conf; NPS: a RADIUS client). Kept sealed.",
+   "text": "Tajemství klienta RADIUS, kterým je tento stroj pro server (FreeRADIUS: jeho klient v clients.conf; NPS: klient RADIUS). Uloženo zapečetěné."
+  },
+  "z_4867": {
+   "source": "EAP method",
+   "text": "Metoda EAP"
+  },
+  "z_4868": {
+   "source": "The method asked for; the server's certificate is the same in each (FreeRADIUS: tls-common) unless it is set otherwise.",
+   "text": "Metoda, o kterou se acme požádá; certifikát serveru je ve všech stejný (FreeRADIUS: tls-common), pokud není nastaveno jinak."
+  },
+  "z_4869": {
+   "source": "Outer identity",
+   "text": "Vnější identita"
+  },
+  "z_4870": {
+   "source": "The User-Name of the requests - no such user is needed, the test ends before any password. A realm (anonymous@example.cz) when the server sends EAP of a realm elsewhere.",
+   "text": "User-Name v požadavcích - takový uživatel nemusí existovat, test skončí dřív, než dojde na heslo. Realm (anonymous@example.cz), když server posílá EAP některého realmu jinam."
+  },
+  "z_4871": {
+   "source": "an EAP test speaks RADIUS over UDP - a connector (SSH) carries TCP only",
+   "text": "test EAP mluví RADIUS přes UDP - konektor (SSH) přenáší jen TCP"
+  },
+  "z_4872": {
+   "source": "no address to ask - set it in the test, or the target has none",
+   "text": "není se na co zeptat - nastavte adresu v testu, target žádnou nemá"
+  },
+  "z_4873": {
+   "source": "the shared secret is not set",
+   "text": "sdílené tajemství není nastavené"
+  },
+  "z_4874": {
+   "source": "the RADIUS answer is not signed with this shared secret",
+   "text": "odpověď RADIUS není podepsaná tímto sdíleným tajemstvím"
+  },
+  "z_4875": {
+   "source": "a broken RADIUS answer",
+   "text": "poškozená odpověď RADIUS"
+  },
+  "z_4876": {
+   "source": "a RADIUS packet of more than 4096 bytes",
+   "text": "paket RADIUS delší než 4096 bajtů"
+  },
+  "z_4877": {
+   "source": "the server did not take our fragments",
+   "text": "server nepřijal naše fragmenty"
+  },
+  "z_4878": {
+   "source": "the server refused (Access-Reject) before sending its certificate",
+   "text": "server odmítl (Access-Reject) dřív, než poslal svůj certifikát"
   }
  },
  "patterns": {
@@ -117673,6 +117733,50 @@
   "pz_1716": {
    "source": "{0} services, one certificate",
    "text": "{0} služby, jeden certifikát"
+  },
+  "pz_1717": {
+   "source": "{0} gave no RADIUS answer - this machine is not a client of the server (clients.conf), the shared secret is not the client's (a request signed with another one is dropped without a word), or a firewall stands between",
+   "text": "{0} na RADIUS neodpověděl - tento stroj není klientem serveru (clients.conf), sdílené tajemství není to klientovo (požadavek podepsaný jiným server bez odpovědi zahodí), nebo je mezi nimi firewall"
+  },
+  "pz_1718": {
+   "source": "{0} does not answer RADIUS: {1}",
+   "text": "{0} neodpovídá na RADIUS: {1}"
+  },
+  "pz_1719": {
+   "source": "the server does not do {0} here (it wants {1})",
+   "text": "server zde nepodporuje {0} (chce {1})"
+  },
+  "pz_1720": {
+   "source": "the server did not start {0}",
+   "text": "server nezahájil {0}"
+  },
+  "pz_1721": {
+   "source": "the server left {0}",
+   "text": "server opustil {0}"
+  },
+  "pz_1722": {
+   "source": "the server did not ask for EAP (RADIUS code {0})",
+   "text": "server nežádal o EAP (kód RADIUS {0})"
+  },
+  "pz_1723": {
+   "source": "the server refused (Access-Reject) before sending its certificate - {0} is not allowed for this client or realm",
+   "text": "server odmítl (Access-Reject) dřív, než poslal svůj certifikát - {0} není pro tohoto klienta nebo realm povolená"
+  },
+  "pz_1724": {
+   "source": "the server refused the test after sending its certificate ({0} wants a client certificate, or the client is not allowed it) - its certificate was read before that",
+   "text": "server test po odeslání svého certifikátu odmítl ({0} chce klientský certifikát, nebo ji klient nemá povolenou) - jeho certifikát se přečetl ještě předtím"
+  },
+  "pz_1725": {
+   "source": "the server ended the {0} handshake ({1}) - its certificate was read before that",
+   "text": "server ukončil handshake {0} ({1}) - jeho certifikát se přečetl ještě předtím"
+  },
+  "pz_1726": {
+   "source": "the TLS handshake in {0} failed: {1}",
+   "text": "handshake TLS v {0} selhal: {1}"
+  },
+  "pz_1727": {
+   "source": "EAP method: {0}",
+   "text": "metoda EAP: {0}"
   }
  },
  "rich": {

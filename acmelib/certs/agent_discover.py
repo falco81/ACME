@@ -400,9 +400,10 @@ def watch_of(f, host):
     if k in ('ccs',):
         return None                         # files in a folder: nothing listens for them
     if k == 'freeradius':
-        # 1.0.214: EAP is inside RADIUS over UDP (no test reads it); a RadSec listener: radsec
+        # 1.0.214: a RadSec listener: radsec; 1.0.215: EAP read through RADIUS (UDP 1812) by
+        # the eap test - it wants the shared secret of a client acme is (clients.conf)
         if not str(f.get('port') or '').isdigit() or not int(f['port']):
-            return None
+            return {'kind': 'eap', 'host': host or '', 'port': 1812, 'sni': ''}
         names = list((f.get('cert') or {}).get('sans') or [])
         return {'kind': 'radsec', 'host': host or '', 'port': int(f['port']),
                 'sni': next((n for n in names if '*' not in n), '')}

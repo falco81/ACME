@@ -444,7 +444,8 @@ class LinuxDiscover(unittest.TestCase):
                                         'key-pem /etc/raddb/certs/server.key 0600 root:root'])
         self.assertEqual(o['test_cmd'], ['radiusd -C'])
         self.assertEqual(o['reload_cmd'], ['systemctl restart radiusd'])
-        self.assertIsNone(AD.watch_of(eap, 'radius.example.test'))      # EAP is inside RADIUS
+        w = AD.watch_of(eap, 'radius.example.test')                     # 1.0.215: through RADIUS
+        self.assertEqual((w['kind'], w['port']), ('eap', 1812))
         w = AD.watch_of(sec, 'radius.example.test')
         self.assertEqual((w['kind'], w['port'], w['sni']), ('radsec', 2083, 'radsec.example.test'))
 

@@ -4,7 +4,13 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.215 - not released
+## 1.0.215 - 2026-12-21
+
+- An `eap` test (EAP over RADIUS, 802.1X): acme asks a RADIUS server as a client (UDP 1812,
+  shared secret, no user) for PEAP, EAP-TTLS or EAP-TLS and reads the certificate Wi-Fi and
+  802.1X clients get - TLS 1.2 and 1.3, fragments, another method offered first, a reject after
+  the certificate. Tested against FreeRADIUS 3. A FreeRADIUS EAP card's *Watch it* offers it.
+  docs/checks.md says what to set on the RADIUS server (clients.conf, firewall; NPS).
 
 ## 1.0.214 - 2026-12-21
 
