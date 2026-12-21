@@ -1040,6 +1040,11 @@ during the overlap, not after (restore a newer backup, or join them again).
 
 Events: `agent_cmdkey_new`, `agent_cmdkey_moved`, `agent_enckey_new`, `agent_cmdkey_retired`.
 
+**Check again** (1.0.204): on a deployment's card *The agent's policy*, once the lines are
+allowed on the server - acme asks the agent for the policy it has now and judges the deployment
+again; the form being written stays open. **Watch it** (discovery) first lists the tests that
+check that place already (the same port, its host or name): open one, or make another.
+
 **An agent switched off for a long time** (its server off, say, for a year): acme's command key it
 pins is kept while it pins it (never retired under it) and the schedule moves it to the current
 key once it answers again. Its own certificate (30 days, renewed 10 days before its end) has

@@ -158,6 +158,11 @@
 .ag-need-l .mono{font-size:12.5px;overflow-wrap:anywhere;min-width:0}
 .ag-need .dbs-cmd{margin:0}
 .ag-needs-all{margin-top:8px}
+.ag-watch-same{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.ag-watch-r{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.ag-watch-w{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.ag-watch-w b{font-size:13px;overflow-wrap:anywhere}
+.ag-watch-w .mono{font-size:12px;overflow-wrap:anywhere}
 
 /* phase 3 and 4: what goes through the agent, a newer one offered, a deployment it blocked,
    the keys made on the server */

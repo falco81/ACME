@@ -419,6 +419,51 @@ class Served(unittest.TestCase):
             self.assertEqual((cfg['host'], cfg['port']), ('2001:db8::16', 8443))
 
 
+class Chosen(unittest.TestCase):
+    """1.0.204: a new deployment's test of what it serves chosen in its form."""
+
+    def setUp(self):
+        self.n = getattr(Chosen, 'n', 0) + 1
+        Chosen.n = self.n
+        self.t = 'esxc%d' % self.n
+        A.family_save(STORE, 'target', {'kind': 'esxi', 'name': self.t, 'config': {
+            'host': '%s.example.test' % self.t, 'user': 'root', 'password': 'x'}}, 'tester')
+        self.cid = A.cert_save(STORE, {'names': ['%s.example.test' % self.t]}, 'tester')
+
+    def test_none_makes_none_and_stays(self):
+        dep = A.deploy_save(STORE, {'cert_id': self.cid, 'target': self.t, 'options': {},
+                                    'served_tests': 'none'}, 'tester')
+        self.assertEqual(tests_of(self.cid), {})
+        # its options saved again later: still none made
+        A.deploy_save(STORE, {'id': dep, 'cert_id': self.cid, 'target': self.t,
+                              'options': {}}, 'tester')
+        self.assertEqual(tests_of(self.cid), {})
+        # deleted: its mark goes with it
+        STORE.db.run('DELETE FROM cert_deploys WHERE id = ?', (dep,))
+        C.served_off(STORE, dep, False)
+        self.assertFalse(STORE.get_meta('certs:served_off:%s' % dep))
+
+    def test_existing_attached_after_this_target(self):
+        A.family_save(STORE, 'check', {'kind': 'tls', 'name': 'mine-%d' % self.n, 'config': {
+            'host': 'other.example.test', 'port': 8443}}, 'tester')
+        A.deploy_save(STORE, {'cert_id': self.cid, 'target': self.t, 'options': {},
+                              'served_tests': 'existing', 'tests': ['mine-%d' % self.n]},
+                      'tester')
+        self.assertEqual(tests_of(self.cid), {('other.example.test', 8443): self.t})
+
+    def test_existing_unknown_refused_nothing_left(self):
+        with self.assertRaises(LookupError):
+            A.deploy_save(STORE, {'cert_id': self.cid, 'target': self.t, 'options': {},
+                                  'served_tests': 'existing', 'tests': ['no-such']}, 'tester')
+        self.assertIsNone(STORE.db.row('SELECT id FROM cert_deploys WHERE cert_id = ?',
+                                       (self.cid,)))
+
+    def test_auto_as_before(self):
+        A.deploy_save(STORE, {'cert_id': self.cid, 'target': self.t, 'options': {},
+                              'served_tests': 'auto'}, 'tester')
+        self.assertEqual(tests_of(self.cid).get(('%s.example.test' % self.t, 443)), self.t)
+
+
 class RoundThreeB(unittest.TestCase):
     """What the final UI sweep (round 3b) found in What happens and the events."""
 

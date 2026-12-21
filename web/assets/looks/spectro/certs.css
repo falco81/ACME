@@ -1253,6 +1253,16 @@ table.ct-issued td:nth-child(2){min-width:210px;max-width:250px;white-space:norm
 .tt-row:not(.on){opacity:.62}
 .tt-row.on{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .tt-row.pending{border-style:dashed}
+.tt-choice{display:flex;flex-direction:column;gap:10px}
+.tt-choice .seg{align-self:flex-start;flex-wrap:wrap}
+.tt-choice .note{margin:0}
+.tt-pick{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto;padding-right:4px}
+.tt-pick-r{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);cursor:pointer}
+.tt-pick-r:has(input:checked){border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.tt-pick-r input{margin:0;flex:none}
+.tt-pick-w{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tt-pick-w b{font-size:13px;overflow-wrap:anywhere}
+.tt-pick-w .mono{font-size:12px;overflow-wrap:anywhere}
 .tt-row-w{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .tt-row-w b{font-size:13px}
 .tt-row-sub{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--tx-mut)}

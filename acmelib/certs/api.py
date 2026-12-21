@@ -3737,6 +3737,18 @@ def _deploy_save_in(store, b, by, full, made):
         opts = S.jload(cur.get('options'), {}) or {}
         C.verify_to_tests(store, cur, opts, by)
         store.db.update('cert_deploys', row['id'], {'options': json.dumps(opts)})
+    if made and str(b.get('served_tests') or 'auto') in ('none', 'existing'):
+        # 1.0.204: a new deployment's test of what it serves chosen in the form - none made by
+        # acme ("None", or tests of yours attached instead); "auto" (or not said): as before
+        from acmelib.certs import checks as C
+        names = [str(x) for x in (b.get('tests') or []) if isinstance(x, str)][:20] \
+            if b.get('served_tests') == 'existing' else []
+        for n in names:
+            if not S.plugin_row(store, 'check', n):
+                raise LookupError('there is no test called %s' % n)
+        C.served_off(store, row['id'], True)
+        if names:
+            C.attach(store, cert['id'], names, by, after_target=trow['name'])
     if made or moved_from or 'options' in b:
         # what the target serves, as a test of it (1.0.93): its module checked it itself until
         # 1.0.92 - a new deployment, one moved to another target, or its options changed
@@ -3821,6 +3833,7 @@ def _deploy_delete(h, s):
         raise ValueError('a job is working on %s - wait for it to end' % row['target'])
     h.store.db.run('DELETE FROM cert_deploys WHERE id = ?', (row['id'],))
     from acmelib.certs import checks as C
+    C.served_off(h.store, row['id'], False)
     C.target_gone(h.store, row['cert_id'], row['target'])
     h.store.add_event('certificates', 'a deployment to %s deleted by %s' % (row['target'], who(s)),
                       who=who(s))

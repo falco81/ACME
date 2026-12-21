@@ -210,6 +210,12 @@ def clean(d):
         if f.get('default_cert'):
             one['default_cert'] = _clean_cert(f.get('default_cert'))
         out['found'].append(one)
+    # 1.0.204: a certificate file a service already names (nginx's ssl_certificate) is not a
+    # card of its own under "Certificate files" too - the folder allowed for a deployment
+    # (allow file /etc/nginx/certs) showed the same file twice
+    used = set(x['path'] for f in out['found'] if f['kind'] != 'files' for x in f['files'])
+    out['found'] = [f for f in out['found'] if f['kind'] != 'files' or not f['files'] or
+                    not all(x['path'] in used for x in f['files'])]
     for c in (d.get('certs') or [])[:300] if isinstance(d.get('certs'), list) else []:
         c = _clean_cert(c)
         if c:

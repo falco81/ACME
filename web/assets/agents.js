@@ -1870,7 +1870,7 @@ function wizard(row, a0, after) {
 /* ==========================================================================
    A deployment on an agent: what it needs of the policy (the preview's d.agent)
    ========================================================================== */
-function needs(d) {
+function needs(d, recheck) {
   var box = el('div', 'ag-needs');
   var items = arr(d && d.items);
   /* a Windows server's agent (1.0.120): its lines are typed in an elevated prompt - no sudo */
@@ -1920,6 +1920,27 @@ function needs(d) {
   }
   /* 1.0.118: the whole policy, clicked together - what every deployment there needs offered */
   if (d && d.target && (d.target.id || d.target.name)) br.appendChild(designButton({id: d.target.id || d.target.name, name: d.target.name}, {}, 'small'));
+  /* 1.0.204: lines allowed on the server - "Check again" asks the agent for its policy and this
+     card is drawn again; the form being written stays open as it is */
+  if (typeof recheck === 'function' && d && d.target && d.target.id && (bad.length || unk.length || err)) {
+    var rc = cmdButton('Check again', 'refresh', 'primary small');
+    rc.title = 'Asks the agent for the policy it has now and judges this deployment again';
+    rc.onclick = function () {
+      rc.disabled = true;
+      rc.classList.add('busy');
+      recheck(d.target.id).then(function (a) {
+        /* the card is drawn anew by the preview; what the agent said when it did not answer */
+        if (a && a.said) toast(String(a.said), 'bad');
+        else toast('The agent told its policy - the deployment judged again', 'ok');
+      }).catch(function (e) {
+        toast((e && e.message) || String(e), 'bad');
+      }).then(function () {
+        rc.disabled = false;
+        rc.classList.remove('busy');
+      });
+    };
+    br.insertBefore(rc, br.firstChild);
+  }
   if (br.firstChild) box.appendChild(br);
   return box;
 }
@@ -2513,7 +2534,41 @@ function discCard(row, a, f, v, opts) {
   if (acts.childNodes.length) c.appendChild(acts);
   return c;
 }
+/* 1.0.204: "Watch it" offers the tests that check that place already (the same port, the host or
+   its name) before a new one is made - one made by hand, or by a deployment, is not made twice */
 function watch(row, w, opts) {
+  if (!H.tests) { watchNew(row, w, opts); return; }
+  H.tests().then(function (rows) {
+    var names = [w.host, w.sni].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
+    var same = arr(rows).filter(function (t) {
+      var c = t.config || {};
+      if (Number(c.port || 0) !== Number(w.port || 0)) return false;
+      var hs = [c.host, c.sni].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
+      return hs.some(function (x) { return names.indexOf(x) >= 0; });
+    });
+    if (!same.length) { watchNew(row, w, opts); return; }
+    var go = function (b) { watchNew(row, w, opts); };
+    modal(tr('Watch {0}').replace('{0}', (w.sni || w.host || row.name) + ':' + w.port), function (body) {
+      body.appendChild(el('p', 'note', same.length === 1 ? 'A test checks this place already. Open it, or make another one.' : 'Tests check this place already. Open one, or make another one.'));
+      var list = el('div', 'ag-watch-same');
+      same.forEach(function (t) {
+        var r = el('div', 'ag-watch-r');
+        var tw = el('div', 'ag-watch-w');
+        tw.appendChild(data('b', '', t.name));
+        var c = t.config || {};
+        tw.appendChild(mono((c.host || '') + ':' + c.port + (c.via ? '  ' + tr('through') + ' ' + c.via : '')));
+        r.appendChild(tw);
+        var ob = cmdButton('Open it', 'edit', 'small');
+        ob.onclick = function () { closeModal(); if (H.openTest) H.openTest(t, opts.reopen); };
+        r.appendChild(ob);
+        list.appendChild(r);
+      });
+      body.appendChild(list);
+    }, [{words: 'Close', go: function () { closeModal(); if (opts.reopen) opts.reopen(); }},
+        {words: 'Make another test', cls: 'primary', icon: 'add', go: function () { closeModal(); go(); }}]);
+  }).catch(function () { watchNew(row, w, opts); });
+}
+function watchNew(row, w, opts) {
   var cfg = {host: w.host, port: w.port, sni: w.sni || ''};
   if (w.path) cfg.path = w.path;          /* 1.0.175: OCSP, SCEP - the service's path */
   H.newTest(w.kind, {config: cfg, name: ('watch-' + (w.sni || w.host || row.name) + '-' + w.port).replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60),
@@ -3419,6 +3474,6 @@ window.ACME_AGENTS = {
   pane: pane, settle: settle, card: card, wizard: wizard, needs: needs, policyView: policyView,
   statePill: statePill, chips: chips, updateBox: updateBox, blockedBox: blockedBox, keysBox: keysBox,
   sysPanel: sysPanel, sysLine: sysLine, serversTable: serversTable, discoverBox: discoverBox,
-  guardBox: guardBox, servedNote: servedNote, keysReport: keysReport
+  guardBox: guardBox, servedNote: servedNote, keysReport: keysReport, watch: watch
 };
 }());

@@ -83855,6 +83855,54 @@
   "z_4661": {
    "source": "only a release’s package is there",
    "text": "je tam jen balíček z vydání"
+  },
+  "z_4662": {
+   "source": "Asks the agent for the policy it has now and judges this deployment again",
+   "text": "Zeptá se agenta na jeho současnou politiku a nasazení posoudí znovu"
+  },
+  "z_4663": {
+   "source": "The agent told its policy - the deployment judged again",
+   "text": "Agent sdělil svou politiku - nasazení je posouzené znovu"
+  },
+  "z_4664": {
+   "source": "Make a test",
+   "text": "Vytvořit test"
+  },
+  "z_4665": {
+   "source": "Use a test of mine",
+   "text": "Použít můj test"
+  },
+  "z_4666": {
+   "source": "acme makes a test of what the target serves once the deployment is saved (one like it already there is used) - it runs after each deployment here.",
+   "text": "acme po uložení nasazení vytvoří test toho, co target poskytuje (pokud stejný už existuje, použije ho) - spustí se po každém nasazení sem."
+  },
+  "z_4667": {
+   "source": "The tests chosen are attached to the certificate and run after each deployment here - acme makes none.",
+   "text": "Vybrané testy se připojí k certifikátu a spustí se po každém nasazení sem - acme žádný nevytvoří."
+  },
+  "z_4668": {
+   "source": "No test is made or attached: what the target serves is not checked after a deployment here. Attach one later on the deployment.",
+   "text": "Žádný test se nevytvoří ani nepřipojí: po nasazení sem se nekontroluje, co target poskytuje. Test můžete připojit později u nasazení."
+  },
+  "z_4669": {
+   "source": "There is no test yet - Tests → Add a test.",
+   "text": "Zatím tu není žádný test - Testy → Přidat test."
+  },
+  "z_4670": {
+   "source": "choose the tests to attach - or another way to check what is served",
+   "text": "vyberte testy k připojení - nebo jiný způsob kontroly toho, co se poskytuje"
+  },
+  "z_4671": {
+   "source": "A test checks this place already. Open it, or make another one.",
+   "text": "Toto místo už jeden test kontroluje. Otevřete ho, nebo vytvořte další."
+  },
+  "z_4672": {
+   "source": "Tests check this place already. Open one, or make another one.",
+   "text": "Toto místo už kontrolují testy. Otevřete jeden z nich, nebo vytvořte další."
+  },
+  "z_4673": {
+   "source": "Make another test",
+   "text": "Vytvořit další test"
   }
  },
  "patterns": {
@@ -116797,6 +116845,10 @@
   "pz_1699": {
    "source": "the certificate of the agent of target {0} ended {1} - acme cannot renew it any more: join it again (Join again… on its card, acme-agent join CODE on the server; its policy stays)",
    "text": "certifikát agenta targetu {0} skončil {1} - acme ho už obnovit nemůže: připojte agenta znovu (Připojit znovu… na jeho kartě, na serveru acme-agent join KÓD; jeho politika zůstane)"
+  },
+  "pz_1700": {
+   "source": "Watch {0}",
+   "text": "Sledovat {0}"
   }
  },
  "rich": {

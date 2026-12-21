@@ -595,6 +595,20 @@ class WindowsDiscover(WinBase):
 
 # ---- acme's side -------------------------------------------------------------------------------
 class Prefill(unittest.TestCase):
+
+    def test_file_a_service_names_is_not_twice(self):
+        # 1.0.204: nginx's certificate in an allowed folder was a "Certificate files" card too
+        d = {'found': [
+            {'kind': 'nginx', 'files': [{'role': 'cert', 'format': 'fullchain-pem',
+                                         'path': '/etc/nginx/certs/a.pem'}]},
+            {'kind': 'files', 'dir': '/etc/nginx/certs', 'files': [
+                {'role': 'cert', 'format': 'fullchain-pem', 'path': '/etc/nginx/certs/a.pem'}]},
+            {'kind': 'files', 'dir': '/etc/nginx/certs', 'files': [
+                {'role': 'cert', 'format': 'cert-pem', 'path': '/etc/nginx/certs/b.pem'}]}]}
+        got = [(f['kind'], [x['path'] for x in f['files']]) for f in AD.clean(d)['found']]
+        self.assertEqual(got, [('nginx', ['/etc/nginx/certs/a.pem']),
+                               ('files', ['/etc/nginx/certs/b.pem'])])
+
     @classmethod
     def setUpClass(cls):
         with Root(LX, 'allow discover\n') as r:

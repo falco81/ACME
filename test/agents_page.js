@@ -401,6 +401,44 @@ const path = require('path');
           && !!n.querySelector('.ag-badge.bad') && !!n.querySelector('.ag-needs-all .btn');
       });
       out.checks[tag + 'needs_fits'] = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+      // 1.0.204: "Watch it" offers a test that checks the place already; none there: a new one
+      out.checks[tag + 'watch_same'] = await page.evaluate(async () => {
+        var hh = ACME_AGENTS.hands(), made = [], opened = [];
+        var was = [hh.tests, hh.newTest, hh.openTest];
+        hh.tests = function () { return Promise.resolve([{name: 'mine', kind: 'tls', config: {host: 'www.example.test', port: 443}}]); };
+        hh.newTest = function (k, keep) { made.push(keep.config.host); };
+        hh.openTest = function (t) { opened.push(t.name); };
+        ACME_AGENTS.watch({name: 'web1'}, {kind: 'tls', host: 'other.example.test', port: 443}, {});
+        await new Promise(function (r) { setTimeout(r, 50); });
+        var ok = made.length === 1 && made[0] === 'other.example.test';
+        ACME_AGENTS.watch({name: 'web1'}, {kind: 'tls', host: 'WWW.example.test', port: 443}, {});
+        await new Promise(function (r) { setTimeout(r, 50); });
+        var rows = document.querySelectorAll('#modal-body .ag-watch-r');
+        ok = ok && rows.length === 1 && made.length === 1;
+        rows[0].querySelector('.btn').click();
+        ok = ok && opened.length === 1 && opened[0] === 'mine';
+        hh.tests = was[0]; hh.newTest = was[1]; hh.openTest = was[2];
+        return ok;
+      });
+      // 1.0.204: "Check again" - only with a recheck given; it calls it with the target, the card stays
+      out.checks[tag + 'needs_recheck'] = await page.evaluate(async () => {
+        var none = !document.querySelector('#needs-host .ag-needs-all .btn.primary');
+        var asked = [];
+        var h = document.createElement('div');
+        document.body.appendChild(h);
+        h.appendChild(ACME_AGENTS.needs(NEEDS, function (id) { asked.push(id); return Promise.resolve({}); }));
+        var b = h.querySelector('.ag-needs-all .btn.primary');
+        if (!b) return false;
+        b.click();
+        await new Promise(function (r) { setTimeout(r, 50); });
+        var ok = none && asked.length === 1 && asked[0] === 1 && !b.disabled;
+        var good = {state: 'answers', target: {id: 1, name: 'web1'}, items: [{kind: 'file', label: 'file', what: '/x 0644', ok: true, allow: ''}]};
+        h.innerHTML = '';
+        h.appendChild(ACME_AGENTS.needs(good, function () { return Promise.resolve({}); }));
+        ok = ok && !h.querySelector('.ag-needs-all .btn.primary');
+        h.remove();
+        return ok;
+      });
       if (shots) await page.locator('#needs-host .ag-needs').screenshot({path: path.join(shots, 'needs-' + lang + width + '.png')});
       // ---- a deployment whose key the agent makes, and a test through it
       await page.evaluate(() => {

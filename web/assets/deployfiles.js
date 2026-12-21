@@ -996,7 +996,7 @@
       }
       said(d.problems);
       /* a server with acme-agent (1.0.116): what the deployment needs of its policy, before it runs */
-      if (d.agent && window.ACME_AGENTS) flist.appendChild(window.ACME_AGENTS.needs(d.agent));
+      if (d.agent && window.ACME_AGENTS) flist.appendChild(window.ACME_AGENTS.needs(d.agent, MANAGE ? ctx.recheckAgent : null));
       drawEnv(d.env);
       envCard.hidden = !(d.script || ctx.scriptOn && ctx.scriptOn());
     };
@@ -1200,6 +1200,14 @@
         if (d && d.dual !== undefined) { ctx.dual = !!d.dual; files.dual(ctx.dual); }
         preview.draw(d);
       }).catch(function (e) { if (n === asked) preview.failed(e); });
+    };
+    /* 1.0.204: "Check again" on the agent's policy - the agent asked for the policy it has now
+       (lines just allowed on the server), then the preview asked again; the form stays open */
+    ctx.recheckAgent = function (id) {
+      return CT.api('agents/look', {id: id}, 60).then(function (x) {
+        ask();
+        return x && x.agent;
+      });
     };
     node.addEventListener('input', changed);
     node.addEventListener('change', changed);

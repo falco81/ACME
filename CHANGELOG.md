@@ -4,7 +4,18 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.204 - not released
+## 1.0.204 - 2026-12-21
+
+- A deployment's card *The agent's policy* has **Check again**: once the lines are allowed on the
+  server, acme asks the agent for its policy and judges the deployment again - the form stays
+  open as it is (before: closed and opened again).
+- A new deployment's *What it serves* asks how it is checked: **Make a test** (as before), **Use a
+  test of mine** (the tests ticked attached, none made) or **None** - acme made its own test even
+  where one of yours checked the place already. **Watch it** (an agent's discovery) lists the tests
+  that check the place already before making another.
+- An agent's discovery showed a certificate file twice - under its service (nginx) and again as
+  *Certificate files* once its folder was allowed for a deployment. A file a service names is now
+  shown there only.
 
 ## 1.0.203 - 2026-12-21
 

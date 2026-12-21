@@ -3161,7 +3161,7 @@ var CERT_NAME_OF = {};
    Certificates → Tests) or make a new one of this target. One that fails after a deployment
    here fails the deployment. `saved`: the deployment is there already - before it is, a test
    made waits in `pending` and is made when it is saved. */
-function targetTestsPart(certId, t, saved, pending) {
+function targetTestsPart(certId, t, saved, pending, choice) {
   var box = el('section', 'tt');
   var head = el('div', 'tt-head');
   var hic = el('span', 'tt-head-ic');
@@ -3197,6 +3197,61 @@ function targetTestsPart(certId, t, saved, pending) {
       if (!want.length) want = ['-'];
     }
     return capi('checks/after', {id: x.id, target: want});
+  };
+  /* 1.0.204: a new deployment - how what it serves is checked, chosen before it is saved */
+  var paintChoice = function () {
+    clear(list);
+    var w = el('div', 'tt-choice');
+    var seg = el('div', 'seg');
+    var says = el('p', 'note small');
+    var pick = el('div', 'tt-pick');
+    var modes = [['auto', 'Make a test'], ['existing', 'Use a test of mine'], ['none', 'None']];
+    var paint = function () {
+      Array.prototype.forEach.call(seg.children, function (x, i) { x.classList.toggle('on', modes[i][0] === choice.mode); });
+      says.textContent = tr(choice.mode === 'auto' ? 'acme makes a test of what the target serves once the deployment is saved (one like it already there is used) - it runs after each deployment here.'
+        : choice.mode === 'existing' ? 'The tests chosen are attached to the certificate and run after each deployment here - acme makes none.'
+        : 'No test is made or attached: what the target serves is not checked after a deployment here. Attach one later on the deployment.');
+      pick.hidden = choice.mode !== 'existing';
+    };
+    modes.forEach(function (m) {
+      var bt = el('button', '', m[1]);
+      bt.type = 'button';
+      bt.onclick = function () { choice.mode = m[0]; paint(); };
+      seg.appendChild(bt);
+    });
+    w.appendChild(seg);
+    w.appendChild(says);
+    w.appendChild(pick);
+    list.appendChild(w);
+    loadRows('tests').catch(function () { return []; }).then(function (rows) {
+      clear(pick);
+      rows = arr(rows).filter(function (x) { return x && x.name; });
+      if (!rows.length) { pick.appendChild(el('p', 'muted small', 'There is no test yet - Tests → Add a test.')); return; }
+      rows.forEach(function (x) {
+        var lab = el('label', 'tt-pick-r');
+        var cb = el('input');
+        cb.type = 'checkbox';
+        cb.checked = choice.tests.indexOf(x.name) >= 0;
+        cb.onchange = function () {
+          choice.tests = choice.tests.filter(function (n) { return n !== x.name; });
+          if (cb.checked) choice.tests.push(x.name);
+        };
+        lab.appendChild(cb);
+        var pl = plugOf('check', x.kind || '');
+        var ic = el('span', 'ct-kind-ic v-' + String((pl && pl.vendor) || 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+        ic.textContent = kindLetters(pl, x.kind || '') || 'T';
+        noI18n(ic);
+        lab.appendChild(ic);
+        var tw = el('span', 'tt-pick-w');
+        tw.appendChild(data('b', '', x.name));
+        var cfg = obj(x.config);
+        var where = (cfg.host || cfg.url || '') + (cfg.port ? ':' + cfg.port : '');
+        if (where) tw.appendChild(data('span', 'mono muted', where));
+        lab.appendChild(tw);
+        pick.appendChild(lab);
+      });
+    });
+    paint();
   };
   var draw = function () {
     clear(list);
@@ -3273,6 +3328,7 @@ function targetTestsPart(certId, t, saved, pending) {
         list.appendChild(e);
       }
     };
+    if (!saved && choice && MANAGE) { paintChoice(); return; }
     if (!saved) { paintRows([]); return; }
     Promise.all([capi('checks' + qs({cert_id: certId})), capi('deploys' + qs({cert_id: certId})).catch(function () { return {}; }),
                  loadRows('tests').catch(function () { return []; })]).then(function (got) {
@@ -3519,12 +3575,15 @@ function deployEdit(o) {
     var tSel = null, cSel = null, formHost = el('div'), form = null, on = null, pickHost = null;
     var certPick = null, certHost = null;
     var testsHost = el('div'), pendingTests = [];
+    /* 1.0.204: a new deployment's test of what it serves - made by acme (as before), tests of
+       yours, or none (deploys/save: served_tests, tests) */
+    var servedChoice = {mode: 'auto', tests: []};
     var drawTests = function () {
       clear(testsHost);
       var t = target();
       var cid = cSel ? cSel.value : certId;
       if (!t.name || !cid) return;
-      testsHost.appendChild(targetTestsPart(isNaN(Number(cid)) ? cid : Number(cid), t, !!d.id, pendingTests));
+      testsHost.appendChild(targetTestsPart(isNaN(Number(cid)) ? cid : Number(cid), t, !!d.id, pendingTests, d.id ? null : servedChoice));
     };
     var target = function () {
       var n = tSel ? tSel.value : tName;
@@ -3615,8 +3674,14 @@ function deployEdit(o) {
       var cid = cSel ? cSel.value : certId;
       if (!ready()) return;
       busy(b, true);
-      capi('deploys/save', {id: d.id, cert_id: isNaN(Number(cid)) ? cid : Number(cid), target: t.name,
-                            options: form ? form.read() : {}, enabled: on._get()}).then(function (x) {
+      var sb = {id: d.id, cert_id: isNaN(Number(cid)) ? cid : Number(cid), target: t.name,
+                options: form ? form.read() : {}, enabled: on._get()};
+      if (!d.id && servedChoice.mode !== 'auto') {
+        if (servedChoice.mode === 'existing' && !servedChoice.tests.length) { busy(b, false); toast('choose the tests to attach - or another way to check what is served', 'bad'); return; }
+        sb.served_tests = servedChoice.mode;
+        sb.tests = servedChoice.mode === 'existing' ? servedChoice.tests.slice() : [];
+      }
+      capi('deploys/save', sb).then(function (x) {
         var id = (x && (x.id || x.deploy_id)) || d.id;
         /* Saved: pressed again (the deployment run after it refused - not issued
            yet), it is this one saved again, not a second one made. (1.0.19) */
@@ -11370,6 +11435,11 @@ window.ACME_AGENTS_HANDS = {capi: capi, over: over, openTarget: function (name) 
     if (!p) { toast('no test of that kind here', 'bad'); return; }
     over(function () { modForm('tests', null, p, false, keep || {config: {}}); }, back);
   }).catch(fail);
+}, tests: function () {
+  /* 1.0.204: "Watch it" - the tests there are, to offer one that checks the place already */
+  return loadRows('tests', true);
+}, openTest: function (row, back) {
+  over(function () { modEdit('tests', row); }, back);
 }, importCert: function (back) {
   over(function () { importDialog(); }, back);
 }};

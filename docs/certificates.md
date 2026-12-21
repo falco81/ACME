@@ -747,6 +747,13 @@ deployment's options, with its secrets opened. The module:
    controller's LDAPS on 636...) gets that test attached with a new deployment
    (1.0.93; once for the deployments made before).
 
+**Chosen for a new deployment** (1.0.204): the form's *What it serves* asks how what it
+serves is checked - **Make a test** (as before: acme makes that test, one like it already there
+is taken), **Use a test of mine** (the tests ticked are attached and run after each deployment
+there; acme makes none) or **None**. Kept while the deployment is: none of acme's is made for it
+later either (its options changed). `POST /api/deploys/save` takes `served_tests`
+(`auto` | `existing` | `none`, for a new deployment) and `tests` (the names, with `existing`).
+
 **The tests acme made from a deployment** (1.0.96) follow it: where the deployment's
 options or the target's own settings (its address, a CUCM unit, a VCF component) change
 what is served, the test of the new place is attached and acme's test of the old one is

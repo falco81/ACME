@@ -457,10 +457,22 @@ def served_places(store, dep):
     return out
 
 
+def served_off(store, dep_id, on):
+    """1.0.204: no test of what a deployment serves made by acme for it (chosen when it was
+    made: none, or tests of a person's attached instead) - kept while the deployment is."""
+    k = 'certs:served_off:%s' % int(dep_id)
+    if on:
+        store.set_meta(k, '1')
+    else:
+        store.db.run('DELETE FROM meta WHERE k = ?', (k,))
+
+
 def served_tests(store, dep, by):
     """Tests of where the target serves the certificate (its module's served_places), made
     with a new deployment (1.0.93): the module checked them itself after a deployment until
     1.0.92 - what is served is checked by the tests attached only. -> the names."""
+    if dep and dep.get('id') and store.get_meta('certs:served_off:%s' % int(dep['id'])):
+        return []
     places = served_places(store, dep)
     made = []
     for host, port, want in places or []:
