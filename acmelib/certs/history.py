@@ -1223,7 +1223,7 @@ def trash_preview(store, s, ident):
     if table == 'certs':
         notes.append('It comes back as a request, not issued: its key and its certificates were '
                      'not kept - Issue now issues a new one.')
-    if table == 'cert_targets' and str(row.get('kind') or '') in ('agent', 'agent_windows'):
+    if table == 'cert_targets' and str(row.get('kind') or '') in ('agent', 'agent_windows', 'agent_homeassistant'):
         notes.append('Its agent was let go when it was deleted: pair the agent again after.')
     if table == 'cert_issuers':
         notes.append('An account it had at its CA is used again when it opens; else a new one '
@@ -1286,7 +1286,8 @@ def _restore_one(store, h, s, r, name=None, cert_map=None):
     new = _route_id(table, got, row) or _find_new(store, table, row, row.get(col) if col else None)
     if new and table in S.FAMILY_OF and row.get('state') not in (None, '', '{}') and \
             not (table == 'cert_targets' and str(row.get('kind') or '') in ('agent',
-                                                                            'agent_windows')):
+                                                                            'agent_windows',
+                                                                            'agent_homeassistant')):
         # the module's own memory (an account at its CA), as it was
         store.db.update(table, int(new), {'state': row['state']})
     if table == 'cert_teams' and new and (row.get('extras') or row.get('hooks_sealed')):

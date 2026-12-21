@@ -720,7 +720,7 @@ def agent_of(store, trow):
     """A server with acme-agent (1.0.116): what its plan shows of its agent - the mode, where
     it is reached, the policy it last said (each file, command and script judged against it).
     None for any other target."""
-    if not trow or trow.get('kind') not in ('agent', 'agent_windows'):
+    if not trow or trow.get('kind') not in ('agent', 'agent_windows', 'agent_homeassistant'):
         return None
     from acmelib.certs import agents
     try:
@@ -1082,7 +1082,7 @@ def _agent_vias(store, phases):
     as it is - the agent connects (allow connect), nobody signs in there. No agent target: the
     phases as they are."""
     names = {r['name'] for r in store.db.rows("SELECT name FROM cert_targets WHERE kind IN "
-                                              "('agent', 'agent_windows')")}
+                                              "('agent', 'agent_windows', 'agent_homeassistant')")}
     if not names:
         return phases
 
@@ -5290,7 +5290,7 @@ def plan(store, cert, deploys, full=False):
         kw['ssh_answers'] = ssh_answers_of(trow['kind'], scfg, sopts, version=_answer_ver(tcls))
         if trow['kind'] == 'acme_push':
             kw['push_pin'] = push_pin_of(store, tcls, tcfg)
-        if trow['kind'] in ('agent', 'agent_windows'):
+        if trow['kind'] in ('agent', 'agent_windows', 'agent_homeassistant'):
             kw['agent'] = agent_of(store, trow)
         kept = kept_of(store, trow, tcls, tcfg, opts, cert)
         if kept:
@@ -5831,7 +5831,7 @@ def checks_phase(store, cert, names):
             g['host'] = '%s:%s' % (cfg.get('host') or first or '?',
                                    cfg.get('port') or cls.default_port)
             arow = store.db.row("SELECT * FROM cert_targets WHERE name = ? AND kind IN "
-                                "('agent', 'agent_windows')",
+                                "('agent', 'agent_windows', 'agent_homeassistant')",
                                 (str(cfg.get('via') or ''),)) if cfg.get('via') else None
             ag = dict(agent_of(store, arow) or {}, name=arow['name']) if arow else None
             steps += _test_steps(cls, mcfg, names, agent=ag)

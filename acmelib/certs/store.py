@@ -1836,7 +1836,7 @@ def deploy_public(store, row, full=False, targets=None):
             trow = None                 # found by its id (plugin_row), not by this name
     out['target_off'] = bool(trow) and not int(trow.get('enabled') if trow.get('enabled')
                                                is not None else 1)
-    if trow and trow.get('kind') in ('agent', 'agent_windows'):
+    if trow and trow.get('kind') in ('agent', 'agent_windows', 'agent_homeassistant'):
         # 1.0.138 (B6): what the service on the agent's server serves - "deployed, but it
         # still serves the old certificate" (agent_guard)
         from acmelib.certs import agent_guard

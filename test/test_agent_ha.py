@@ -691,5 +691,32 @@ class Addon(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(out, 'repository.yaml')))
             self.assertTrue(os.path.isfile(os.path.join(out, 'acme_agent', 'icon.png')))
 
+
+class Kind(unittest.TestCase):
+    """1.0.222: Home Assistant's agent - a target kind of its own in acme."""
+    def test_kind(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        import acme  # noqa: F401
+        from acmelib.certs import agents as G
+        from acmelib.plugins import base
+        base.REGISTRY.reload()
+        c = base.REGISTRY.get('target', 'agent_homeassistant')
+        self.assertEqual(c.title, 'Home Assistant with acme-agent')
+        p = [f for f in c.deploy_fields if f['key'] == 'preset'][0]
+        self.assertEqual(p['default'], 'homeassistant')
+        self.assertEqual([o[0] for o in p['options']], ['homeassistant', 'ha-nginx', 'custom'])
+        self.assertIn('agent_homeassistant', G.AGENT_KINDS)
+        self.assertEqual(G.enroll_kind_of('homeassistant'), 'agent_homeassistant')
+        self.assertEqual(G.enroll_kind_of('linux'), 'agent')
+        self.assertEqual(G.enroll_kind_of('windows'), 'agent_windows')
+        # a team that takes Linux agents only: its Home Assistant as before 1.0.222
+        self.assertEqual(G.enroll_kind_of('homeassistant', ['agent']), 'agent')
+        self.assertEqual(G.enroll_kind_of('homeassistant', ['agent_homeassistant']),
+                         'agent_homeassistant')
+        self.assertEqual(G.enroll_kind({'target_kinds': ['agent_homeassistant']}),
+                         'agent_homeassistant')
+
 if __name__ == '__main__':
     unittest.main()

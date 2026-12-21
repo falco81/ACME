@@ -84979,6 +84979,26 @@
   "z_4942": {
    "source": "NGINX Home Assistant SSL proxy",
    "text": "NGINX SSL proxy pro Home Assistant"
+  },
+  "z_4943": {
+   "source": "Home Assistant with acme-agent",
+   "text": "Home Assistant s acme-agentem"
+  },
+  "z_4944": {
+   "source": "acme holds none of Home Assistant's credentials: its app acme agent writes the certificate to /ssl, checks Home Assistant's configuration and restarts it (or the NGINX SSL proxy app) - only what its own policy allows. Its panel in Home Assistant switches it to https on 443.",
+   "text": "acme nedrží žádné přihlašovací údaje Home Assistantu: jeho aplikace acme agent zapíše certifikát do /ssl, zkontroluje konfiguraci Home Assistantu a restartuje ho (nebo aplikaci NGINX SSL proxy) - jen to, co dovolí jeho vlastní politika. Jeho panel v Home Assistantu ho přepne na https na portu 443."
+  },
+  "z_4945": {
+   "source": "Home Assistant: /ssl/fullchain.pem and /ssl/privkey.pem, then Home Assistant restarted (its configuration checked first). The NGINX SSL proxy app: the same files, only the app restarted.",
+   "text": "Home Assistant: /ssl/fullchain.pem a /ssl/privkey.pem, pak restart Home Assistantu (nejdřív se zkontroluje jeho konfigurace). Aplikace NGINX SSL proxy: stejné soubory, restartuje se jen aplikace."
+  },
+  "z_4946": {
+   "source": "In Home Assistant",
+   "text": "V Home Assistantu"
+  },
+  "z_4947": {
+   "source": "Side bar → acme agent → Connection to acme: paste the code and press Join acme. The agent makes its own key there (it never leaves Home Assistant) and shows its fingerprint - acme shows it next, to compare.",
+   "text": "Postranní lišta → acme agent → Připojení k acme: vložte kód a dejte Připojit k acme. Agent si tam vytvoří vlastní klíč (nikdy neopustí Home Assistant) a ukáže jeho otisk - acme ho ukáže v dalším kroku k porovnání."
   }
  },
  "patterns": {

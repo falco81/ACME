@@ -407,7 +407,7 @@ def fam_do(con, fam, r):
     if any(f.get('type') == 'sshkey' for f in (_plugin(con, fam, r.get('kind')) or {}).get(
             'fields') or []):
         opts.append(('key', 'Its SSH key (make, public half, your own, forget, try)'))
-    if fam == 'target' and r.get('kind') in ('agent', 'agent_windows'):
+    if fam == 'target' and r.get('kind') in ('agent', 'agent_windows', 'agent_homeassistant'):
         opts.append(('agent', 'Its acme-agent (state, join code, confirm, ask it, policy, '
                               'renew, update, forget)'))
     opts.append(('del', 'Delete it'))

@@ -1530,7 +1530,7 @@ function timelineBox(d) {
    DEVICES (and their agents)
    ============================================================================================= */
 var KIND_ICON = {ssh: 'terminal', local: 'terminal', windows_ssh: 'windows', winrm: 'windows', iis: 'windows',
-  agent: 'agent', agent_windows: 'agent', webhook: 'plug', fake: 'server'};
+  agent: 'agent', agent_windows: 'agent', agent_homeassistant: 'agent', webhook: 'plug', fake: 'server'};
 function kindIconOf(kind) {
   if (KIND_ICON[kind]) return KIND_ICON[kind];
   if (/win/.test(kind)) return 'windows';
@@ -1538,7 +1538,7 @@ function kindIconOf(kind) {
   if (/k8s|kube|vault|azure|aws|gcp|cloud/.test(kind)) return 'db';
   return 'router';
 }
-function isAgent(r) { return r.kind === 'agent' || r.kind === 'agent_windows'; }
+function isAgent(r) { return r.kind === 'agent' || r.kind === 'agent_windows' || r.kind === 'agent_homeassistant'; }
 function agentsOk() {
   var t = teamOf(WS.team);
   var list = t ? [t] : teams();
@@ -1546,7 +1546,7 @@ function agentsOk() {
     if (arr(x.caps).indexOf('target.manage') < 0) return false;
     var p = x.policy || {};
     if (p.agents === false) return false;
-    return !p.target_kinds || arr(p.target_kinds).some(function (k) { return k === 'agent' || k === 'agent_windows'; });
+    return !p.target_kinds || arr(p.target_kinds).some(function (k) { return k === 'agent' || k === 'agent_windows' || k === 'agent_homeassistant'; });
   });
 }
 /** Rows of several teams asked at once (each with below=1), nothing twice. */

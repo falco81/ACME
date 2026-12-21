@@ -906,7 +906,7 @@ AGENT_WORDS = {'answers': 'answers', 'quiet': 'quiet', 'refused': 'refused',
 
 def agent_rows(store, sc):
     got = store.db.rows("SELECT id, name, kind, owner, config, enabled FROM cert_targets WHERE "
-                        "kind IN ('agent', 'agent_windows') ORDER BY name")
+                        "kind IN ('agent', 'agent_windows', 'agent_homeassistant') ORDER BY name")
     return [r for r in got if _in(sc, r.get('owner'))]
 
 

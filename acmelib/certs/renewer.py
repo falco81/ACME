@@ -1452,7 +1452,7 @@ def scan(store, by='the renewer'):
     # Target agents (1.0.116): passive ones asked how they are, their certificates renewed.
     try:
         if store.db.value("SELECT COUNT(*) FROM cert_targets WHERE kind IN ('agent', "
-                          "'agent_windows')", (), 0):
+                          "'agent_windows', 'agent_homeassistant')", (), 0):
             from acmelib.certs import agents
             agents.tick(store)
     except Exception as e:                              # noqa: BLE001
@@ -1764,7 +1764,7 @@ def alerts(store):
     # Target agents not heard from, their certificates running out (1.0.116).
     try:
         if store.db.value("SELECT COUNT(*) FROM cert_targets WHERE kind IN ('agent', "
-                          "'agent_windows')", (), 0):
+                          "'agent_windows', 'agent_homeassistant')", (), 0):
             from acmelib.certs import agents
             out += agents.alerts(store)
     except Exception as e:                              # noqa: BLE001

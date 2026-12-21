@@ -1017,7 +1017,7 @@
     var tiles = el('div', 'tmx-tiles');
     box.appendChild(tiles);
     var devs = (UI.targets || []).filter(function (r) { return low(r.owner) === n.key; });
-    var agents = devs.filter(function (r) { return r.kind === 'agent' || r.kind === 'agent_windows'; });
+    var agents = devs.filter(function (r) { return r.kind === 'agent' || r.kind === 'agent_windows' || r.kind === 'agent_homeassistant'; });
     var mem = t.members || [];
     var ending = mem.filter(function (m) { return m.until && !m.expired && daysTo(m.until) <= 30; }).length;
     var paint = function (c) {
@@ -2003,7 +2003,7 @@
     box.appendChild(list);
   }
   function deviceRow(r, n) {
-    var agent = r.kind === 'agent' || r.kind === 'agent_windows';
+    var agent = r.kind === 'agent' || r.kind === 'agent_windows' || r.kind === 'agent_homeassistant';
     var row = el('div', 'tmx-drow');
     row.dataset.name = r.name;
     var i = el('span', 'tmx-dic' + (agent ? ' agent' : ''));
@@ -2069,7 +2069,7 @@
           cb.checked = !!picked[r.id];
           cb.onchange = function () { if (cb.checked) picked[r.id] = r; else delete picked[r.id]; };
           it.appendChild(cb);
-          it.appendChild(ic(r.kind === 'agent' || r.kind === 'agent_windows' ? 'terminal' : 'router', 16));
+          it.appendChild(ic(r.kind === 'agent' || r.kind === 'agent_windows' || r.kind === 'agent_homeassistant' ? 'terminal' : 'router', 16));
           it.appendChild(data('b', '', r.name));
           it.appendChild(dataChip(r.title || r.kind, 'dim'));
           if (r.owner) { var oc = dataChip(r.owner, 'violet', 'people'); it.appendChild(oc); }

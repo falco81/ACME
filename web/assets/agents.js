@@ -1130,6 +1130,7 @@ function card(row, opts) {
     head.appendChild(el('b', '', 'acme-agent'));
     head.appendChild(modeBadge(a.mode));
     if (a.platform === 'windows' || row.kind === 'agent_windows') head.appendChild(platformBadge('windows', true));
+    else if (a.platform === 'homeassistant' || row.kind === 'agent_homeassistant') head.appendChild(platformBadge('homeassistant', true));
     var sp = el('span', 'ag-card-st');
     sp.appendChild(statePill(a));
     head.appendChild(sp);
@@ -1773,8 +1774,14 @@ function wizard(row, a0, after) {
       : 'acme connects to the agent on port 8446: the installer opens it in Windows Firewall at the join (only to the addresses of acme-agent allow from, when there are any).'));
     host.appendChild(m);
   }
+  /* 1.0.222: Home Assistant's agent (agent_homeassistant) - its app, its panel */
+  function isHa() {
+    var a = W.d || W.a || {};
+    return a.kind === 'agent_homeassistant' || a.platform === 'homeassistant' || row.kind === 'agent_homeassistant';
+  }
   function one(host) {
     if (isWin()) return oneWin(host);
+    if (isHa()) { host.appendChild(haLines('')); return; }
     var lead = el('div', 'ha-lead');
     lead.appendChild(noI18n(el('span', 'ha-lead-ico'))).innerHTML = iconMarkup('terminal', 22);
     var lw = el('div', '');
@@ -1844,7 +1851,10 @@ function wizard(row, a0, after) {
     left.appendChild(el('span', '', 'valid once, until'));
     left.appendChild(document.createTextNode(' ' + when(c.until)));
     host.appendChild(left);
-    if (isWin()) {
+    if (isHa()) {
+      host.appendChild(el('h4', 'dbw-h', 'In Home Assistant'));
+      host.appendChild(el('p', 'note small', 'Side bar → acme agent → Connection to acme: paste the code and press Join acme. The agent makes its own key there (it never leaves Home Assistant) and shows its fingerprint - acme shows it next, to compare.'));
+    } else if (isWin()) {
       host.appendChild(el('h4', 'dbw-h', 'On the server, in an elevated prompt (Run as administrator)'));
       host.appendChild(cmdBox('acme-agent join ' + c.code));
       host.appendChild(el('p', 'note small', 'Or paste it at the MSI’s Join step - or silently: msiexec /i ' + msiName(W.d || {}) + ' /qn JOINCODE=CODE. The agent makes its own key there (it never leaves the server) and shows its fingerprint - acme shows it next, to compare.'));

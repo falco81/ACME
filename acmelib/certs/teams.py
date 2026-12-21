@@ -1652,7 +1652,7 @@ def team_counts(store):
     devices = grouped('SELECT LOWER(TRIM(owner)) AS o, COUNT(*) AS n FROM cert_targets WHERE '
                       + by_owner)
     agents = grouped("SELECT LOWER(TRIM(owner)) AS o, COUNT(*) AS n FROM cert_targets WHERE "
-                     "kind IN ('agent', 'agent_windows') AND " + by_owner)
+                     "kind IN ('agent', 'agent_windows', 'agent_homeassistant') AND " + by_owner)
     agents_waiting = {}
     if agents:
         try:

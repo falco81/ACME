@@ -78,8 +78,8 @@ SYS_ASKED = {}                  # active agents asked their server's facts: when
 M_CA, M_CMD, M_CTL = 'agents:ca', 'agents:cmd', 'agents:ctl'
 # the kinds of target with acme-agent (1.0.120): a Linux / Unix server, a Windows server - an
 # agent everywhere (cards, join, monitoring, connectors, tests through it)
-AGENT_KINDS = ('agent', 'agent_windows')
-KINDS_SQL = "('agent', 'agent_windows')"
+AGENT_KINDS = ('agent', 'agent_windows', 'agent_homeassistant')
+KINDS_SQL = "('agent', 'agent_windows', 'agent_homeassistant')"
 
 
 def is_agent_kind(k):
@@ -1038,6 +1038,19 @@ def _int_in(v, lo, hi, what, default):
     return n
 
 
+def enroll_kind_of(platform, kinds=None):
+    """The kind of target a server that enrolls is made: Windows, Home Assistant (1.0.222) or
+    a Linux / Unix server. A team that takes Linux agents and not yet Home Assistant's: its Home
+    Assistant is a Linux agent's target, as before 1.0.222."""
+    p = str(platform or '')
+    k = {'windows': 'agent_windows', 'homeassistant': 'agent_homeassistant'}.get(p, 'agent')
+    if k == 'agent_homeassistant' and kinds is not None:
+        low = {str(x).strip().lower() for x in kinds}
+        if k not in low and 'agent' in low:
+            return 'agent'
+    return k
+
+
 def enroll_kind(eff):
     """The agent kind a team's enrollment code is checked against (hunt R t2): either kind its
     target_kinds allow will do - 'agent' unless only 'agent_windows' is allowed (the kind of
@@ -1046,7 +1059,9 @@ def enroll_kind(eff):
     if kinds is None:
         return 'agent'
     low = {str(k).strip().lower() for k in kinds}
-    return 'agent_windows' if 'agent' not in low and 'agent_windows' in low else 'agent'
+    if 'agent' in low:
+        return 'agent'
+    return next((k for k in ('agent_windows', 'agent_homeassistant') if k in low), 'agent')
 
 
 def enroll_new(store, by, title='', mode='passive', port=PASSIVE_PORT, days=7, most=10,
@@ -1263,7 +1278,7 @@ def enroll_take(store, body, ip=''):
         tm = T.team_get(store, ec['team'])
         eff = T.effective_policy(store, tm['name']) if tm else {}
         kinds = eff.get('target_kinds')
-        kind_ = 'agent_windows' if str(body.get('platform') or '') == 'windows' else 'agent'
+        kind_ = enroll_kind_of(body.get('platform'), kinds)
         if not tm or not T.policy_value(eff, 'agents') or (
                 kinds is not None and kind_ not in {str(k).lower() for k in kinds}):
             _enroll_refused(store, ec, ip, 'its team %s %s' % (
@@ -1280,7 +1295,10 @@ def enroll_take(store, body, ip=''):
     fqdn = _txt(fqdn_said, 253).strip().lower().rstrip('.')
     host = _txt(body.get('host'), 120).strip()
     windows = str(body.get('platform') or '') == 'windows'
-    kind = 'agent_windows' if windows else 'agent'
+    if ec.get('team'):
+        kind = kind_
+    else:
+        kind = enroll_kind_of(body.get('platform'))
     by = 'the enrollment code "%s"' % (ec.get('title') or eid)
     with LOCK:
         row = _enrolled_row(store, fqdn, fp, ec.get('team'))

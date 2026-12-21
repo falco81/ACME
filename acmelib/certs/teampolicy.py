@@ -179,7 +179,7 @@ def need_key_download(store, team, who=''):
 def kinds_allowed(eff):
     kinds = eff.get('target_kinds')
     if kinds is not None and not T.policy_value(eff, 'agents'):
-        kinds = [k for k in kinds if k not in ('agent', 'agent_windows')]
+        kinds = [k for k in kinds if k not in ('agent', 'agent_windows', 'agent_homeassistant')]
     elif kinds is None and not T.policy_value(eff, 'agents'):
         return ('!agents',)
     return kinds
@@ -192,7 +192,7 @@ def need_target_kind(store, team, kind, who=''):
     if not team:
         return
     eff = _eff(store, team)
-    agent = kind in ('agent', 'agent_windows')
+    agent = kind in ('agent', 'agent_windows', 'agent_homeassistant')
     if agent and not T.policy_value(eff, 'agents'):
         refuse(store, who, _from(eff, 'agents', team), 'it has no target agents')
     kinds = eff.get('target_kinds')

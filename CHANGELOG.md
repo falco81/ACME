@@ -17,7 +17,9 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
   configuration kept, checked, and put back by itself when Home Assistant does not answer.
 - Deployment presets *Home Assistant* and *Home Assistant - NGINX SSL proxy app*; discovery of
   Home Assistant and the proxy app; a Home Assistant tab under Agents → Add an agent and a badge.
-  Docs: agent-homeassistant.md.
+  A target kind of its own, **Home Assistant with acme-agent** (`agent_homeassistant`); updates
+  from acme as on Linux, or as a new version of the app in Home Assistant. Docs:
+  agent-homeassistant.md.
 
 ## 1.0.221 - 2026-12-21
 

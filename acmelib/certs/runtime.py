@@ -1189,7 +1189,7 @@ class SshSession(base.SshSession):
         if not row and store:
             # a server with acme-agent, passive (1.0.116): its agent as the connector
             arow = store.db.row("SELECT * FROM cert_targets WHERE name = ? AND kind IN "
-                                "('agent', 'agent_windows')",
+                                "('agent', 'agent_windows', 'agent_homeassistant')",
                                 (name,))
             if arow:
                 if arow.get('enabled') == 0:

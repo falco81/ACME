@@ -5,9 +5,21 @@ package on. acme's agent comes there as the app **acme agent** - the same `acme_
 Linux server (its two sides, its policy, its signed jobs, its self-update), with a hook for Home
 Assistant (`acme_agent_ha.py`) and a panel in Home Assistant's side bar.
 
-In acme it is an agent like any other: its target is *Server with acme-agent*, its badge says
-**Home Assistant**, its deployments, tests, discovery, policy designer, fleet and alerts are the
-ones of every agent.
+In acme it is an agent like any other, with a target kind of its own - **Home Assistant with
+acme-agent** (`agent_homeassistant`), beside *Server with acme-agent* (Linux) and *Windows server
+with acme-agent*. Its badge says **Home Assistant**; its deployments, tests, discovery, policy
+designer, fleet, alerts, anomalies and updates are the ones of every agent. A company enrollment
+code makes a Home Assistant that enrolls this kind of target (a team that takes Linux agents and
+not this kind: a Linux agent's target, as before).
+
+## Updates
+
+* **From acme** - Agents → *Update* (or *Update all agents*), as on Linux: the signed agent package
+  is sent, checked against the release key and written to the app's data (`/data/lib`); both
+  sides start again. It needs `allow self-update`.
+* **From Home Assistant** - a new release of acme is a new version of the app: Home Assistant
+  offers its update under Settings → Apps. The app takes the newer of its own program and the one
+  acme sent.
 
 ## Install
 
