@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.230 - not released
+## 1.0.230 - 2026-12-21
 
 - Found on a server: every card is one tile in the colour of its service - what runs on top, its
   certificate, files and buttons in its foot at the bottom, so cards side by side are the same
