@@ -4,7 +4,10 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.206 - not released
+## 1.0.206 - 2026-12-21
+
+- isemon: the page threw "arr is not defined" (1.0.205) and **Switch off and
+  clean up…** did nothing when clicked. Fixed; a browser test now presses it.
 
 ## 1.0.205 - 2026-12-21
 

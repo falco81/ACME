@@ -3783,6 +3783,7 @@ function nodeBig(c, value, words) {
   c.appendChild(big);
 }
 function nodeFresh(n) { return n.at && Date.now() / 1000 - n.at < 300; }
+function arr(x) { return Array.isArray(x) ? x : []; }
 /* A test only a node can make, asked of it (or of every node) and its answer
    followed: onEach(node, answer) as each comes, onDone() at the end. */
 function askNodes(what, body, onEach, onDone) {
