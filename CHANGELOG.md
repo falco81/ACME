@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.242 - not released
+## 1.0.242 - 2026-12-21
 
 - Home Assistant panel: a switch cut short by an update of the app, whose mode is the one in
   place, is shown done ("it is in place all the same"), not "cut short - switch again".
