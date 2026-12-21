@@ -82,6 +82,7 @@ SVC = {
     'gitlab': ('', '', 'gitlab-ctl hup nginx'),
     'vsftpd': ('vsftpd', '', ''),
     'proftpd': ('proftpd', 'proftpd -t', 'systemctl reload proftpd'),
+    'pureftpd': ('pure-ftpd', '', ''),
     'tomcat': ('tomcat', '', ''),
     'mosquitto': ('mosquitto', '', ''),
 }
@@ -127,6 +128,7 @@ TEMPLATES = [
      [('/etc/mosquitto/certs', 'root', 'mosquitto', 0o640)], {}),
     ('tomcat', 'Tomcat', 'Application servers', 'tomcat', 'tomcat', None, {}),
     ('vsftpd', 'vsftpd', 'File transfer', 'vsftpd', 'vsftpd', None, {}),
+    ('pureftpd', 'Pure-FTPd', 'File transfer', 'pureftpd', 'pureftpd', None, {}),
     ('proftpd', 'ProFTPD', 'File transfer', None, 'proftpd',
      [('/etc/proftpd/ssl', 'root', 'root', 0o640)], {}),
     ('docker', 'A Docker container', 'Containers', 'docker', None, None,

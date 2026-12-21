@@ -45,14 +45,16 @@ import time
 from acmelib.plugins.base import PluginError
 
 KINDS_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
-               'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'mariadb', 'files')
+               'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb',
+               'files')
 KINDS_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
                  'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp', 'ndes')
 KIND_TITLES = {
     'nginx': 'nginx', 'apache': 'Apache httpd', 'haproxy': 'HAProxy', 'postfix': 'Postfix',
     'dovecot': 'Dovecot', 'exim': 'Exim', 'tomcat': 'Tomcat', 'proxmox': 'Proxmox VE',
     'pbs': 'Proxmox Backup Server', 'openldap': 'OpenLDAP', 'grafana': 'Grafana',
-    'cockpit': 'Cockpit', 'webmin': 'Webmin', 'vsftpd': 'vsftpd', 'mariadb': 'MySQL / MariaDB',
+    'cockpit': 'Cockpit', 'webmin': 'Webmin', 'vsftpd': 'vsftpd', 'pureftpd': 'Pure-FTPd',
+    'mariadb': 'MySQL / MariaDB',
     'files': 'Certificate files', 'store': 'Machine store', 'iis': 'IIS sites',
     'rdp': 'Remote Desktop', 'sql': 'SQL Server', 'exchange': 'Exchange', 'adfs': 'AD FS',
     'wap': 'Web Application Proxy', 'winrm': 'WinRM HTTPS', 'ldaps': 'LDAPS', 'sstp': 'SSTP VPN',
@@ -65,7 +67,7 @@ FORMATS = ('cert-pem', 'fullchain-pem', 'chain-pem', 'key-pem', 'combined-pem', 
 ROLES = ('cert', 'key', 'chain', 'combined', 'keystore')
 # the test of what a service serves (the check modules, family 'check'): kind -> (check, port)
 WATCH = {'postfix': ('smtp', 25), 'exim': ('smtp', 25), 'mariadb': ('mysql', 3306),
-         'vsftpd': ('ftp', 21), 'ftp': ('ftp', 21), 'rdp': ('rdp', 3389), 'sql': ('mssql', 1433),
+         'vsftpd': ('ftp', 21), 'pureftpd': ('ftp', 21), 'ftp': ('ftp', 21), 'rdp': ('rdp', 3389), 'sql': ('mssql', 1433),
          # 1.0.175: each kind found its own test and port - Dovecot IMAP over TLS, OpenLDAP and
          # LDAPS their LDAP, the web consoles their own ports, Skype for Business SIP over TLS,
          # the Online Responder and NDES over HTTP (OCSP, SCEP)

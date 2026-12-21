@@ -3845,7 +3845,8 @@ def system_info(fresh=False):
 # opened: only whether it is there, its owner and mode. A file holding a key and its certificate
 # (HAProxy) is read for its certificate alone. Windows: acme_agent_wincert.discover.
 DISCOVER_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
-                  'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'mariadb', 'files')
+                  'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb',
+                  'files')
 DISCOVER_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
                     'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp',
                     'ndes')
@@ -3884,6 +3885,7 @@ DISCOVER_SPEC = {
     'cockpit': ('Cockpit', 'cockpit', ('cockpit',), '', 'systemctl restart {unit}', 9090),
     'webmin': ('Webmin', 'webmin', ('webmin',), '', 'systemctl restart {unit}', 10000),
     'vsftpd': ('vsftpd', 'vsftpd', ('vsftpd',), '', 'systemctl restart {unit}', 21),
+    'pureftpd': ('Pure-FTPd', 'pureftpd', ('pure-ftpd',), '', 'systemctl restart {unit}', 21),
     'mariadb': ('MySQL / MariaDB', 'mariadb', ('mariadb', 'mysql', 'mysqld'), '',
                 'systemctl restart {unit}', 3306),
     'files': ('Certificate files', 'custom', (), '', '', 0),
@@ -4727,6 +4729,40 @@ def _d_vsftpd(D):
             return
 
 
+def _d_pureftpd(D):
+    """1.0.212: Pure-FTPd - its pure-ftpd.conf (TLS, CertFile, CertFileAndKey) or Debian's
+    /etc/pure-ftpd/conf/ (a file an option); TLS on and no file named: its default
+    /etc/ssl/private/pure-ftpd.pem (the certificate and its key in one file)."""
+    opts, where = {}, ''
+    for p in ('/etc/pure-ftpd/pure-ftpd.conf', '/etc/pure-ftpd.conf'):
+        if not D.isfile(p):
+            continue
+        for raw in (D.text(p) or '').splitlines():
+            line = raw.strip()
+            if not line or line.startswith('#'):
+                continue
+            w = line.split(None, 1)
+            opts[w[0].lower()] = w[1].strip() if len(w) > 1 else ''
+        where = p
+        break
+    for k in ('TLS', 'CertFile', 'CertFileAndKey'):
+        p = '/etc/pure-ftpd/conf/' + k
+        if D.isfile(p):
+            txt = (D.text(p) or '').strip()
+            opts[k.lower()] = txt.splitlines()[0] if txt else ''
+            where = where or '/etc/pure-ftpd/conf'
+    tls = opts.get('tls', '').strip()
+    if not where or not tls or tls == '0':
+        return
+    both = shlex.split(opts.get('certfileandkey') or '') if opts.get('certfileandkey') else []
+    if len(both) == 2:
+        files = [('cert', both[0], 'fullchain-pem'), ('key', both[1], 'key-pem')]
+    else:
+        files = [('combined', (shlex.split(opts.get('certfile') or '') or
+                               ['/etc/ssl/private/pure-ftpd.pem'])[0], 'combined-pem')]
+    D.add('pureftpd', where, [], files, [])
+
+
 def _d_mariadb(D):
     confs = []
     for main in ('/etc/mysql/my.cnf', '/etc/my.cnf'):
@@ -4781,7 +4817,7 @@ DISCOVER_LINUX_FN = {'nginx': _d_nginx, 'apache': _d_apache, 'haproxy': _d_hapro
                      'postfix': _d_postfix, 'dovecot': _d_dovecot, 'exim': _d_exim,
                      'tomcat': _d_tomcat, 'proxmox': _d_proxmox, 'pbs': _d_pbs,
                      'openldap': _d_openldap, 'grafana': _d_grafana, 'cockpit': _d_cockpit,
-                     'webmin': _d_webmin, 'vsftpd': _d_vsftpd, 'mariadb': _d_mariadb,
+                     'webmin': _d_webmin, 'vsftpd': _d_vsftpd, 'pureftpd': _d_pureftpd, 'mariadb': _d_mariadb,
                      'files': _d_files}
 
 

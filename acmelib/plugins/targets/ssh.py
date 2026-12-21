@@ -140,6 +140,10 @@ PRESETS = {
         'title': 'vsftpd',
         'outputs': ['combined-pem /etc/ssl/private/vsftpd.pem 0600 root:root'],
         'reload_cmd': ['systemctl restart vsftpd']},
+    'pureftpd': {
+        'title': 'Pure-FTPd',
+        'outputs': ['combined-pem /etc/ssl/private/pure-ftpd.pem 0600 root:root'],
+        'reload_cmd': ['systemctl restart pure-ftpd'], 'port': 21},
     'openldap': {
         'title': 'OpenLDAP (slapd)',
         'outputs': ['cert-pem /etc/ldap/ssl/{name}.crt 0644 root:openldap',

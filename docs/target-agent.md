@@ -204,7 +204,7 @@ agent checks it, and copied to the server. acme never sends a policy: root write
   test of what it serves (`allow probe local`): nginx, Apache httpd (RHEL) and apache2 (Debian),
   lighttpd, Caddy, HAProxy, Traefik, Squid, Postfix, Dovecot, Exim, Zimbra (its script, pinned on
   the server), OpenLDAP, PostgreSQL, MySQL, MariaDB, Grafana, Cockpit, Webmin, Proxmox VE and
-  Backup Server, GitLab, Mosquitto, Tomcat, vsftpd, ProFTPD, a Docker container, any systemd
+  Backup Server, GitLab, Mosquitto, Tomcat, vsftpd, Pure-FTPd, ProFTPD, a Docker container, any systemd
   service, a folder for certificates (`acmelib/certs/agent_policy.py`).
 * **What the deployments need**: each deployment to the target, item by item (its files with
   their modes and owners, units, commands, scripts, the hash of a script written in acme, the
@@ -1308,7 +1308,7 @@ SSLCertificateFile, KeyFile, ChainFile), `haproxy` (bind ... crt FILE or folder,
 ssl_key, !include, local_name blocks), `exim` (tls_certificate / MAIN_TLS_* of Debian's split
 configuration), `tomcat` (server.xml connectors: keystores - never their passwords - and PEM
 files), `proxmox` (pveproxy-ssl.pem), `pbs` (proxy.pem), `openldap`, `grafana`, `cockpit`,
-`webmin`, `vsftpd`, `mariadb`, `files` (certificate files in the folders the policy's `allow
+`webmin`, `vsftpd`, `pureftpd` (1.0.212: Pure-FTPd's `pure-ftpd.conf` - `TLS`, `CertFile`, `CertFileAndKey` - or Debian's `/etc/pure-ftpd/conf/`; TLS on and no file named: `/etc/ssl/private/pure-ftpd.pem`), `mariadb`, `files` (certificate files in the folders the policy's `allow
 file` lines name). **Windows kinds:** `iis` (sites and their https bindings, the bound
 thumbprint), `rdp` (the listener), `store` (LocalMachine\My: every certificate, whether acme
 imported it; a certificate a binding or the listener takes from another store of the machine -

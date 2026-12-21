@@ -4,7 +4,12 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.212 - not released
+## 1.0.212 - 2026-12-21
+
+- acme-agent finds Pure-FTPd (pure-ftpd.conf with TLS and CertFile or CertFileAndKey, Debian's
+  /etc/pure-ftpd/conf/): its card under "Found on this server" with the combined file, Make a
+  deployment (the new Pure-FTPd preset: the certificate and key in one file, restart pure-ftpd)
+  and Watch it (an FTP test on port 21). Pure-FTPd is in the policy designer too.
 
 - acme-agent: a folder whose files belong to different owners (Apache's certificate
   apache:apache and its key root:root in /etc/httpd/cert) could not be allowed - each

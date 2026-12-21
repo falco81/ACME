@@ -129,8 +129,15 @@ def make_cert(rel_crt, rel_key, cn, sans, combined=False, chain_rel=None, days=4
 
 def build_tree():
     for u in ('nginx', 'apache2', 'haproxy', 'postfix', 'dovecot', 'exim4', 'tomcat10',
-              'pveproxy', 'proxmox-backup-proxy'):
+              'pveproxy', 'proxmox-backup-proxy', 'pure-ftpd'):
         put('/lib/systemd/system/%s.service' % u, '[Unit]\n')
+    # 1.0.212: Pure-FTPd as RHEL has it - pure-ftpd.conf with TLS on and CertFile: the certificate
+    # and its key in one file
+    put('/etc/pure-ftpd/pure-ftpd.conf', '# Pure-FTPd\nPassivePortRange             30000 30100\n'
+        '# CertFile /etc/ssl/private/old.pem\nTLS                          1\n'
+        'TLSCipherSuite               HIGH\nCertFile                     /etc/pure-ftpd/cert/server.pem\n')
+    make_cert('/etc/pure-ftpd/cert/server.pem', None, 'ftp.example.test', ['ftp.example.test'],
+              combined=True)
     # nginx: conf.d, sites-enabled (a link), an include inside a server
     put('/etc/nginx/nginx.conf', 'user www-data;\nevents { }\nhttp {\n  # a comment; with {\n'
         '  include /etc/nginx/conf.d/*.conf;\n  include sites-enabled/*;\n}\n')
@@ -347,6 +354,21 @@ class LinuxDiscover(unittest.TestCase):
             self.assertIn('acme-agent allow discover nginx,apache', no['said'])
             bad = r.ask({'kinds': ['nginx', 'rm -rf']})
             self.assertFalse(bad['ok'])
+
+    def test_pureftpd(self):
+        pf = by_kind(self.d['found'], 'pureftpd')
+        self.assertEqual(len(pf), 1, pf)
+        f = pf[0]
+        self.assertEqual((f['config'], f['unit'], f['title']),
+                         ('/etc/pure-ftpd/pure-ftpd.conf', 'pure-ftpd.service', 'Pure-FTPd'))
+        self.assertEqual([(x['role'], x['path'], x['format']) for x in f['files']],
+                         [('combined', '/etc/pure-ftpd/cert/server.pem', 'combined-pem')])
+        self.assertEqual(f['cert']['cn'], 'ftp.example.test')
+        self.assertEqual(f['reload'], 'systemctl restart pure-ftpd')
+        o = AD.prefill(AD.clean(self.d)['found'][self.d['found'].index(f)], 'linux')
+        self.assertEqual(o['preset'], 'pureftpd')
+        self.assertEqual(o['outputs'], ['combined-pem /etc/pure-ftpd/cert/server.pem 0600 root:root'])
+        self.assertEqual(AD.watch_of(f, 'nas.example.test')['kind'], 'ftp')
 
     def test_nginx(self):
         ng = by_kind(self.d['found'], 'nginx')
@@ -1084,7 +1106,7 @@ class Pages(unittest.TestCase):
         for lang in ('en', 'cs'):
             for w in (1400, 768, 390):
                 t = '%s%d_' % (lang, w)
-                self.assertEqual(c[t + 'cards'], 13, t)
+                self.assertEqual(c[t + 'cards'], 14, t)    # 1.0.212: Pure-FTPd too
                 self.assertIs(c[t + 'fits'], True, (t, c[t + 'fits']))
                 self.assertGreaterEqual(c[t + 'unmanaged'], 10, t)
                 if lang == 'en':

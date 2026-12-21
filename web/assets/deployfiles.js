@@ -166,6 +166,7 @@
     ['grafana', 'Grafana', 'Panels and appliances', 'grafana-server', '', '', ''],
     ['gitlab', 'GitLab (Omnibus)', 'Panels and appliances', '', '', '', 'gitlab-ctl hup nginx', 'Its bundled nginx is told to read the certificate again.'],
     ['vsftpd', 'vsftpd', 'File transfer', 'vsftpd', 'vsftpd', '', ''],
+    ['pureftpd', 'Pure-FTPd', 'File transfer', 'pure-ftpd', 'pure-ftpd', '', ''],
     ['proftpd', 'ProFTPD', 'File transfer', 'proftpd', 'proftpd', 'proftpd -t', 'systemctl reload proftpd'],
     ['tomcat', 'Tomcat', 'Application servers', 'tomcat', '', '', '', 'The unit is tomcat, tomcat9 or tomcat10 - change it if it is not.'],
     ['mosquitto', 'Mosquitto (MQTT)', 'Application servers', 'mosquitto', 'mosquitto', '', ''],

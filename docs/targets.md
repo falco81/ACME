@@ -323,6 +323,7 @@ field carries the values in `fills` so the page can show them:
 | Webmin | `/etc/webmin/miniserv.pem` (combined) | | restart webmin | 10000 |
 | Cockpit | `/etc/cockpit/ws-certs.d/90-acme.*` | | restart cockpit | 9090 |
 | vsftpd | combined PEM | | restart vsftpd | |
+| Pure-FTPd | combined PEM (`/etc/ssl/private/pure-ftpd.pem`) | | restart pure-ftpd | |
 | OpenLDAP | cert, chain, key, group openldap | | restart slapd | 636 |
 | Grafana | `/etc/grafana/`, group grafana | | restart grafana-server | 3000 |
 | Plex | PKCS#12 (set the password in Plex too) | | restart plexmediaserver | 32400 |
