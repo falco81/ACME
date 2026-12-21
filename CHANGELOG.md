@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+##  - not released
+
 ## 1.0.226 - 2026-12-21
 
 - **iRedMail 1.8** (AlmaLinux 9): found as it is - Postfix (25, 465, 587), Dovecot and nginx on
