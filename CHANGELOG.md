@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.236 - not released
+## 1.0.236 - 2026-12-21
 
 - Home Assistant 2026.8+: the switch to the NGINX proxy app wrote `server_host` into
   `.storage/http` ("close port 8123") - Home Assistant's http then did not start at all - and
