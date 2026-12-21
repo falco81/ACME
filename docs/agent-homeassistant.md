@@ -106,6 +106,9 @@ nothing and may be deleted.
 Only the proxy's own settings are changed there, the rest is kept; *close port 8123* is not
 done on such a Home Assistant (it does not start its http with a listening address written
 there), port 8123 stays open.
+An `http:` block the agent wrote into `configuration.yaml` before (marked `# acme-agent`, only its
+keys) is taken out when the agent starts on such a Home Assistant - the repair *HTTP YAML
+configuration is ignored after migration* then goes away.
 
 The address in the Companion app and in Settings → System → Network then is `https://NAME`.
 

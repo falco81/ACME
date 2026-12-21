@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.237 - not released
 
+- Home Assistant 2026.8+: the `http:` block acme-agent wrote into configuration.yaml before
+  1.0.234 is unread there (Home Assistant shows a repair, 2027.2 refuses it) - the agent
+  takes it out when it starts, only when the block is its own (its mark, only its keys);
+  a block with anything of the user's is left alone.
+
 ## 1.0.236 - 2026-12-21
 
 - Home Assistant 2026.8+: the switch to the NGINX proxy app wrote `server_host` into

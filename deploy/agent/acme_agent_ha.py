@@ -1486,9 +1486,55 @@ def proxy_repair(restart=True):
         _core_restart() if restart else '')
 
 
+def yaml_cleanup(cfg):
+    """1.0.237: on a Home Assistant that keeps its http setup in .storage/http, the http: block
+    of configuration.yaml is unread (a repair asks to delete it, 2027.2 refuses it). Taken out
+    when it is acme-agent's own - its mark in it and nothing but the keys the agent writes;
+    anything of the user's in it: left as it is. -> what was done, '' when nothing."""
+    try:
+        path, text, start, end, ind = http_where(cfg)
+    except Refused:
+        return ''
+    if start is None or start == 0 or os.path.basename(path) != 'configuration.yaml':
+        return ''
+    lines = text.split('\n')
+    block = lines[start:end]
+    ours = False
+    for ln in block:
+        t = ln.strip()
+        if not t:
+            continue
+        if t.startswith(MARK):
+            ours = True
+            continue
+        m = re.match(r'([A-Za-z_]+)\s*:', t)
+        if m and _indent(ln) == ind:
+            if m.group(1) not in MANAGED:
+                return ''
+            continue
+        if t.startswith('- ') and _indent(ln) >= ind:
+            continue
+        return ''                                       # a comment or line of the user's
+    if not ours:
+        return ''
+    head = start - 1
+    while head > 0 and not lines[head - 1].strip():
+        head -= 1
+    new = lines[:head] + lines[end:]
+    while new and not new[-1].strip():
+        new.pop()
+    backup(path, text)
+    write_text(path, '\n'.join(new) + '\n')
+    return 'its own http: block taken out of configuration.yaml (Home Assistant keeps the ' \
+        'setup in .storage/http and reads it no more)'
+
+
 def _repair_store(st, cfg, restart):
     """proxy_repair on a Home Assistant that keeps its http setup in .storage/http."""
     path, d = http_store(cfg)
+    gone = yaml_cleanup(cfg)
+    if gone:
+        sys.stderr.write('acme-agent: %s\n' % gone)
     vals = store_values(cfg) or {}
     have = vals.get('trusted_proxies')
     have = have if isinstance(have, list) else ([have] if have else [])

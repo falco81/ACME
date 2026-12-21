@@ -514,6 +514,31 @@ class Switch(unittest.TestCase):
         self.assertEqual(HA.https_state()['job']['state'], 'interrupted')
         self.assertEqual(json.load(open(st))['job']['state'], 'interrupted')
 
+    def test_yaml_block_taken_out_on_store(self):
+        # 1.0.237: its own http: block in configuration.yaml unread on HA 2026.8+ - taken out
+        stdir = os.path.join(TMP, 'config', '.storage')
+        os.makedirs(stdir, exist_ok=True)
+        path = os.path.join(stdir, 'http')
+        with open(path, 'w') as f:
+            json.dump({'version': 3, 'key': 'http', 'data': {
+                'stable': {'server_port': 8123, 'use_x_forwarded_for': True,
+                           'trusted_proxies': ['172.30.32.0/23']},
+                'pending': None, 'yaml_migration_done': True}}, f)
+        head = 'default_config:\n\nautomation: !include automations.yaml\n'
+        try:
+            write_cfg(head + '\nhttp:\n  # acme-agent: 2026-12-21 22:45\n  use_x_forwarded_for: '
+                      'true\n  trusted_proxies:\n    - 172.30.32.0/23\n    - ::1\n')
+            HA.proxy_repair()
+            self.assertEqual(read_cfg(), head)
+            # a block with a line of the user's own: left alone
+            mine = head + '\nhttp:\n  # acme-agent: 2026-12-21 22:45\n  use_x_forwarded_for: ' \
+                'true\n  cors_allowed_origins: https://x.example.test\n'
+            write_cfg(mine)
+            HA.proxy_repair()
+            self.assertEqual(read_cfg(), mine)
+        finally:
+            os.remove(path)
+
     def test_check_refused_put_back(self):
         before = read_cfg()
         SUP.check_ok = False
