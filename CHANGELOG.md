@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.208 - not released
+## 1.0.208 - 2026-12-21
 
 - Agent: a server whose clock is behind acme's refused the certificate acme had just made
   it ("the certificate is not one of the authority this agent pinned" - it was *not yet valid*
