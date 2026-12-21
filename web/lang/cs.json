@@ -85091,6 +85091,14 @@
   "z_4970": {
    "source": "look on the server first",
    "text": "nejdřív se na serveru podívejte (zjišťování)"
+  },
+  "z_4971": {
+   "source": "Network interface",
+   "text": "Síťové rozhraní"
+  },
+  "z_4972": {
+   "source": "Network interfaces",
+   "text": "Síťová rozhraní"
   }
  },
  "patterns": {

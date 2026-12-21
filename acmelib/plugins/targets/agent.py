@@ -158,11 +158,45 @@ def ha_unit(name):
     return n == 'core' or n.startswith('addon:')
 
 
+HA_SERVICE_RE = re.compile(r'\b(ssl|core|addon:[a-z0-9_]{1,64})\.service\b')
+
+
+def ha_need(n):
+    """A need the Linux check wrote for Home Assistant's own units (ssl, core, addon:SLUG):
+    the names as its agent takes them, without '.service'."""
+    n = dict(n)
+    for k in ('what', 'allow'):
+        if isinstance(n.get(k), str):
+            n[k] = HA_SERVICE_RE.sub(r'\1', n[k])
+    return n
+
+
+def ha_policy(pol):
+    """Home Assistant's policy as the Linux check reads it: its units ssl, core and
+    addon:SLUG also under the name the check looks for (NAME.service) - 1.0.227."""
+    units = (pol or {}).get('units')
+    if not isinstance(units, dict):
+        return pol
+    pol = dict(pol)
+    pol['units'] = dict(units)
+    for u, vs in units.items():
+        if u in ('ssl', 'core') or str(u).startswith('addon:'):
+            pol['units'].setdefault(u + '.service', vs)
+    return pol
+
+
 def op_words(op):
     if 'any' in op:
         return ' || '.join(op_words(a) for a in op['any'])
     if 'unit' in op:
-        return 'systemctl %s %s' % (op['verb'], op['unit'])
+        u = str(op['unit'])
+        if u == 'core' and op.get('ha'):                    # Home Assistant's own (1.0.227)
+            return 'ha core %s' % op['verb']
+        if u.startswith('addon:'):
+            return 'ha apps %s %s' % (op['verb'], u[len('addon:'):])
+        if u == 'ssl' and op.get('ha'):
+            return 'ha ssl %s' % op['verb']
+        return 'systemctl %s %s' % (op['verb'], u)
     if 'argv' in op:
         return ' '.join(quote(a) for a in op['argv'])
     return ' '.join([op.get('script') or '?'] + [quote(a) for a in op.get('args') or []])
@@ -543,7 +577,9 @@ class AgentTarget(Base):
                 out['items'].append({'kind': kind, 'label': label, 'what': what, 'ok': None,
                                      'allow': allow_guess})
                 return
-            needs = check(pol, part)
+            needs = check(ha_policy(pol) if out.get('ha') else pol, part)
+            if out.get('ha'):
+                needs = [ha_need(n) for n in needs]     # 1.0.227: no '.service' in Home Assistant
             it = {'kind': kind, 'label': label, 'what': what, 'ok': not needs,
                   'allow': '\n'.join(n['allow'] for n in needs if n.get('allow')) if needs
                   else allow_guess}

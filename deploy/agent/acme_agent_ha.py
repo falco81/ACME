@@ -198,6 +198,8 @@ def addon_info(slug):
 def norm_unit(name):
     n = str(name or '').strip()
     low = n.lower()
+    if low.endswith('.service'):
+        low = low[:-len('.service')]   # 1.0.227: a line written for a Linux server (ssl.service)
     if low in ('core', 'homeassistant', 'home-assistant', 'home_assistant', 'ha'):
         return 'core'
     if low == 'ssl':

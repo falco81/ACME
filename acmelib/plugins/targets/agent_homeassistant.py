@@ -25,12 +25,12 @@ def ha_cmd_ops(line):
         rest = argv[1:]
         if len(rest) == 2 and rest[0] in ('core', 'homeassistant') and \
                 rest[1] in ('restart', 'reload'):
-            return [{'unit': 'core', 'verb': rest[1]}]
+            return [{'unit': 'core', 'verb': rest[1], 'ha': True}]
         if len(rest) == 2 and rest[0] == 'ssl' and rest[1] in ('restart', 'reload'):
             return [{'unit': 'ssl', 'verb': rest[1], 'ha': True}]   # 1.0.225: what serves /ssl now
         if len(rest) == 3 and rest[0] in ('apps', 'addons', 'app', 'addon') and \
                 rest[1] in ('restart', 'reload') and SLUG_RE.match(rest[2].lower()):
-            return [{'unit': 'addon:' + rest[2].lower(), 'verb': rest[1]}]
+            return [{'unit': 'addon:' + rest[2].lower(), 'verb': rest[1], 'ha': True}]
     return AG.cmd_ops(line)
 
 

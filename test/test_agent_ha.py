@@ -301,7 +301,7 @@ class Units(unittest.TestCase):
         self.assertEqual(AG.cmd_check(pol, {'argv': ['ha', 'info']}, []), {'argv': ['ha', 'info']})
 
     def test_words(self):
-        self.assertEqual(AG.op_words({'unit': 'addon:core_nginx_proxy', 'verb': 'restart'}),
+        self.assertEqual(AG.op_words({'unit': 'addon:core_nginx_proxy', 'verb': 'restart', 'ha': True}),
                          'ha apps restart core_nginx_proxy')
         self.assertEqual(AG.op_words({'argv': ['true']}), 'true')
 
@@ -824,7 +824,7 @@ class Kind(unittest.TestCase):
         from acmelib.plugins.targets import agent as AT
         from acmelib.plugins.targets import agent_homeassistant as AH
         from acmelib.certs import agent_policy as P
-        self.assertEqual(AH.ha_cmd_ops('ha core restart'), [{'unit': 'core', 'verb': 'restart'}])
+        self.assertEqual(AH.ha_cmd_ops('ha core restart'), [{'unit': 'core', 'verb': 'restart', 'ha': True}])
         got = AH.ha_cmd_ops('ha apps restart core_nginx_proxy')
         self.assertIn('addon:core_nginx_proxy', repr(got))
         self.assertTrue(AT.ha_unit('core'))
@@ -955,6 +955,40 @@ class Terminal(unittest.TestCase):
             else:
                 with open(pol, 'w') as f:
                     f.write(before)
+
+
+class DeployLines(unittest.TestCase):
+    """1.0.227: a deployment of ha ssl restart is shown and asked for as Home Assistant takes
+    it - never systemctl restart ssl or allow unit ssl.service."""
+
+    def test_words_and_needs(self):
+        sys.path.insert(0, ROOT)
+        from acmelib.plugins.targets import agent as AG
+        from acmelib.plugins.targets import agent_homeassistant as AH
+        from acmelib.certs import agents
+        op = AH.ha_cmd_ops('ha ssl restart')[0]
+        self.assertEqual(AG.op_words(op), 'ha ssl restart')
+        self.assertEqual(AG.op_words(AH.ha_cmd_ops('ha core restart')[0]), 'ha core restart')
+        # a Linux unit named core stays a systemd unit
+        self.assertEqual(AG.op_words({'unit': 'core', 'verb': 'restart'}), 'systemctl restart core')
+        m = agents.agent_mod()
+        part = {'files': [], 'stale': [], 'pre': [], 'test': [], 'reload': [op], 'post': [],
+                'script': None}
+        try:
+            m.plan_check(m.parse_policy(''), part)
+            self.fail('allowed without a line')
+        except m.Refused as e:
+            needs = [AG.ha_need(n) for n in e.needs]
+        self.assertEqual(needs[0]['allow'], 'acme-agent allow unit ssl restart')
+        # the policy the agent in Home Assistant reports: units without .service
+        pol = AG.ha_policy({'units': {'ssl': ['restart']}, 'files': [], 'tests': []})
+        full = dict(m.parse_policy(''))
+        full['units'] = pol['units']
+        m.plan_check(full, part)            # passes
+
+    def test_panel_takes_a_linux_line(self):
+        self.assertEqual(HA.norm_unit('ssl.service'), 'ssl')
+        self.assertEqual(HA.norm_unit('core.service'), 'core')
 
 if __name__ == '__main__':
     unittest.main()

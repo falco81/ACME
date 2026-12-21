@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.227 - not released
 
+- Home Assistant: a deployment that restarts what serves /ssl (`ha ssl restart`) is shown as
+  that - never as `systemctl restart ssl` - and the line it asks for is `acme-agent allow unit
+  ssl restart` (not `ssl.service`); the policy the agent in Home Assistant reports is read as it
+  is, so the check turns green once the line is there. Its panel also takes a line written with
+  `.service` (`ssl.service`, `core.service`).
+- A server's network interfaces on a row of their own: one card an interface, its IPv4 and IPv6
+  under each other, never broken in the middle.
+- Found on a server: a file on one line - what it is, its path, its mode and owner - the paths
+  under each other.
+
 ## 1.0.226 - 2026-12-21
 
 - **iRedMail 1.8** (AlmaLinux 9): found as it is - Postfix (25, 465, 587), Dovecot and nginx on

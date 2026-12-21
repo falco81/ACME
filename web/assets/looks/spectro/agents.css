@@ -892,3 +892,28 @@
 .ag-dc-diff-r.del .ag-dc-diff-mk{color:var(--crit)}
 .ag-dc-diff-r.add .ag-dc-diff-mk{color:var(--ok)}
 .ag-dc-diff-r.file .ag-dc-diff-mk{color:var(--warn)}
+
+/* 1.0.227: the network interfaces on a row of their own */
+.ag-sys-t.full{grid-column:1/-1}
+.ag-sys-nics{display:flex;flex-wrap:wrap;gap:8px}
+.ag-sys-nic{display:flex;align-items:stretch;border:1px solid color-mix(in srgb,var(--info) 28%,var(--line));
+  border-radius:12px;overflow:hidden;background:var(--panel);min-width:0}
+.ag-sys-nic .ag-sys-if{padding:6px 10px;font-size:12px;border-right:1px solid color-mix(in srgb,var(--info) 22%,var(--line))}
+.ag-sys-nic-a{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:6px 12px 6px 10px;min-width:0}
+.ag-sys-nic-r{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.ag-sys-nic-r .mono{font-size:13px;color:var(--tx)}
+.ag-sys-nic-v{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--tx-mut);min-width:30px}
+.ag-sys-nic-p{color:var(--tx-dim)}
+@media (max-width:640px){.ag-sys-nic-r{white-space:normal;overflow-wrap:anywhere}}
+/* 1.0.227: a file on one line - what it is, its path, its mode and owner */
+.ag-dc-files{gap:0;padding:2px 0;overflow:hidden}
+.ag-dc-file{grid-template-columns:104px minmax(0,1fr) auto;grid-template-areas:"role path meta";gap:10px;align-items:center;
+  padding:6px 10px}
+.ag-dc-file + .ag-dc-file{padding-top:6px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.ag-dc-file .ag-dc-role{display:block;box-sizing:border-box;width:100%;text-align:center;padding:2px 8px;border-radius:999px;
+  background:color-mix(in srgb,var(--info) 12%,transparent);color:var(--info);letter-spacing:.4px}
+.ag-dc-file .ag-dc-path{color:var(--tx);overflow-wrap:anywhere;min-width:0}
+.ag-dc-file .ag-dc-meta:empty{display:none}
+.ag-dc-file.gone .ag-dc-role{background:color-mix(in srgb,var(--tx-mut) 12%,transparent);color:var(--tx-mut)}
+@media (max-width:520px){.ag-dc-file{grid-template-columns:104px minmax(0,1fr);grid-template-areas:"role path" "meta meta"}
+  .ag-dc-file .ag-dc-meta{text-align:left}}

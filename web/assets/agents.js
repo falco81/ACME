@@ -2172,17 +2172,38 @@ function sysPanel(row, a, ask) {
   else if (f.workgroup) { dom.appendChild(el('span', 'ag-sys-l', 'workgroup')); dom.appendChild(data('b', '', f.workgroup)); }
   else if (f.domain) { dom.appendChild(el('span', 'ag-sys-l', 'domain')); dom.appendChild(data('b', '', f.domain)); }
   if (dom.firstChild) host.appendChild(dom);
-  if (arr(f.addrs).length) {
-    var ips = el('div', 'ag-sys-ips');
-    arr(f.addrs).forEach(function (x) {
-      var c = noI18n(el('span', 'ag-sys-ip'));
-      if (x['if']) c.appendChild(el('span', 'ag-sys-if', x['if']));
-      c.appendChild(el('span', 'mono', x.ip));
-      ips.appendChild(c);
-    });
-    host.appendChild(ips);
-  }
   grid.appendChild(host);
+  /* 1.0.227: the addresses on a row of their own, one card a network interface - IPv4 and
+     IPv6 under each other, never broken in the middle */
+  var net = null;
+  if (arr(f.addrs).length) {
+    var byIf = [], seen = {};
+    arr(f.addrs).forEach(function (x) {
+      var k = x['if'] || '';
+      if (!seen.hasOwnProperty(k)) { seen[k] = {name: k, ips: []}; byIf.push(seen[k]); }
+      seen[k].ips.push(String(x.ip || ''));
+    });
+    net = sysTile('globe', byIf.length === 1 ? 'Network interface' : 'Network interfaces', 'full');
+    var nl = el('div', 'ag-sys-nics');
+    byIf.forEach(function (g) {
+      var c = noI18n(el('div', 'ag-sys-nic'));
+      c.appendChild(el('span', 'ag-sys-if', g.name || '–'));
+      var ad = el('div', 'ag-sys-nic-a');
+      g.ips.forEach(function (ip) {
+        var v6 = ip.indexOf(':') >= 0, cut = ip.lastIndexOf('/');
+        var r = el('div', 'ag-sys-nic-r');
+        r.appendChild(el('span', 'ag-sys-nic-v', v6 ? 'IPv6' : 'IPv4'));
+        var m = el('span', 'mono');
+        m.appendChild(document.createTextNode(cut > 0 ? ip.slice(0, cut) : ip));
+        if (cut > 0) m.appendChild(el('span', 'ag-sys-nic-p', ip.slice(cut)));
+        r.appendChild(m);
+        ad.appendChild(r);
+      });
+      c.appendChild(ad);
+      nl.appendChild(c);
+    });
+    net.appendChild(nl);
+  }
   if (f.cpu || f.cores) {
     var cpu = sysTile('pulse', 'Processor');
     if (f.cpu) cpu.appendChild(data('div', 'ag-sys-cpu', f.cpu));
@@ -2258,6 +2279,7 @@ function sysPanel(row, a, ask) {
   sk.appendChild(skewPill(sv));
   tm.appendChild(sk);
   grid.appendChild(up);
+  if (net) grid.appendChild(net);
   box.appendChild(grid);
   /* the services (Linux) or the roles (Windows) a certificate is used by */
   var svcs = arr(f.services);
@@ -2697,7 +2719,7 @@ function discTogether(row, f, opts) {
       var fr = el('div', 'ag-dc-file' + (x.there ? '' : ' gone'));
       fr.appendChild(el('span', 'ag-dc-role', DISC_ROLE[x.role] || x.role));
       fr.appendChild(mono(x.path, 'ag-dc-path'));
-      if (x.there) fr.appendChild(mono((x.mode || '') + ' ' + (x.owner ? x.owner + ':' + (x.group || x.owner) : ''), 'ag-dc-meta'));
+      if (x.there) fr.appendChild(mono(((x.mode || '') + ' ' + (x.owner ? x.owner + ':' + (x.group || x.owner) : '')).trim(), 'ag-dc-meta'));
       fl.appendChild(fr);
     });
     w.appendChild(fl);
@@ -2855,7 +2877,7 @@ function discCard(row, a, f, v, opts) {
       var r = el('div', 'ag-dc-file' + (x.there ? '' : ' gone'));
       r.appendChild(el('span', 'ag-dc-role', DISC_ROLE[x.role] || x.role));
       r.appendChild(mono(x.path, 'ag-dc-path'));
-      if (x.there) r.appendChild(mono((x.mode || '') + ' ' + (x.owner ? x.owner + ':' + (x.group || x.owner) : ''), 'ag-dc-meta'));
+      if (x.there) r.appendChild(mono(((x.mode || '') + ' ' + (x.owner ? x.owner + ':' + (x.group || x.owner) : '')).trim(), 'ag-dc-meta'));
       else r.appendChild(el('span', 'ag-dc-meta warn', x.dynamic ? 'set at run time' : 'not there yet'));
       fl.appendChild(r);
     });
