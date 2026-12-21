@@ -15,6 +15,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 - Agent discovery and a preset for Pi-hole 6 (`pihole`): `/etc/pihole/pihole.toml` - its TLS
   ports (`443os`) and `[webserver.tls] cert` (the certificate and its key in one PEM file) -
   restarted with `systemctl restart pihole-FTL`, watched on https.
+- Agent fleet: what an agent's policy lacks against its template is shown as the commands that
+  add it (`sudo acme-agent allow file DIR --owner U:G --mode M`, …) - *Copy all the commands* or
+  each one, to paste on the server as they are - on each drift card (*Compare*, *drifted*), and
+  in a group template's *Check* for each member that lacks a line the others have.
 - Agent fleet: the anomalies and the audit chain of a whole group or of chosen agents in one
   window - a bell line on each group card and its *Anomalies* button, a bell chip on each agent
   with a count, the *anomalies* filter, *Anomalies…* for the chosen agents. The window shows

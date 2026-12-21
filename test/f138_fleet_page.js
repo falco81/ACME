@@ -197,6 +197,12 @@ const { chromium } = require('playwright');
       await page.waitForFunction(() => document.querySelector('.fl-dcard') || document.querySelector('.fl-drift-none'), null, {timeout: 20000});
       await page.waitForTimeout(400);
       out.checks[tag + 'drift'] = await page.evaluate(() => !!document.querySelector('.fl-dcard'));
+      // 1.0.213: what is missing as commands for the server, copied all at once
+      out.checks[tag + 'drift_cmds'] = await page.evaluate(() => { const c = document.querySelector('.fl-dcard.differs .fl-cmds');
+        if (!c) return 'none'; const l = Array.from(c.querySelectorAll('.fl-cmds-r code')).map(x => x.textContent);
+        window.copyText = function (t) { window.COPIED = t; }; c.querySelector('.fl-cmds-h .btn').click(); return l.length > 0 && l.every(x => /^sudo acme-agent allow \S/.test(x)) ? l.length : l.join(' | '); });
+      await page.waitForTimeout(300);
+      out.checks[tag + 'drift_copied'] = await page.evaluate(() => /^sudo acme-agent allow \S/.test(window.COPIED || '') && !/owner=/.test(window.COPIED || ''));
       f = await fits(page);
       if (f !== true && out.checks[tag + 'fits'] === true) out.checks[tag + 'fits'] = 'drift: ' + f;
       await shot(page, tag + 'drift', '#modal-box');

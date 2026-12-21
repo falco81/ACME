@@ -1204,6 +1204,8 @@ function driftCard(r) {
   leg.appendChild(el('span', 'add', 'missing on the server'));
   leg.appendChild(el('span', 'del', 'on the server besides the template'));
   c.appendChild(leg);
+  /* 1.0.213: only what is missing, as commands to paste on the server as they are */
+  if (arr(d.missing).length) c.appendChild(cmdBlock(d.missing, a.platform === 'windows', 'missing on the server'));
   /* to make it match: the template written on the server (root) */
   var tb = el('div', 'fl-dcard-a');
   var cp = cmdButton('Copy the lines to make it match', 'copy', 'small');
@@ -1224,6 +1226,49 @@ function driftCard(r) {
   tb.appendChild(cp);
   c.appendChild(tb);
   return c;
+}
+
+/* ---- policy lines as commands for the server's command line (1.0.213) ------------------------ */
+/** A policy line (as the agent writes it) made the command that adds it: `allow file DIR
+    owner=U:G mode=M` → `acme-agent allow file DIR --owner U:G --mode M`; the rest as it is. */
+function lineCommand(line, win) {
+  var l = String(line || '').trim();
+  var m = /^allow file (.+?) owner=(\S+) mode=(\S+)$/.exec(l);
+  if (m) l = 'allow file ' + m[1] + ' --owner ' + m[2] + ' --mode ' + m[3];
+  return (win ? '' : 'sudo ') + 'acme-agent ' + l;
+}
+function linesCommands(lines, win) { return arr(lines).map(function (x) { return lineCommand(typeof x === 'string' ? x : x.line, win); }); }
+/** The commands that add the lines - shown, copied all at once or one by one. */
+function cmdBlock(lines, win, title) {
+  var cmds = linesCommands(lines, win);
+  var box = el('div', 'fl-cmds');
+  var h = el('div', 'fl-cmds-h');
+  var hi = el('span', 'fl-cmds-ic');
+  hi.appendChild(icon('copy', 14));
+  h.appendChild(hi);
+  var hw = el('div', 'fl-cmds-w');
+  hw.appendChild(el('b', '', win ? 'Commands for an elevated prompt on the server' : 'Commands for the server’s shell'));
+  hw.appendChild(el('span', 'muted small', cnt(cmds.length, 'line', 'lines') + ' · ' + tr(title || 'missing on the server')));
+  h.appendChild(hw);
+  var all = cmdButton(cmds.length === 1 ? 'Copy the command' : 'Copy all the commands', 'copy', 'small primary');
+  all.onclick = function () { copyText(cmds.join('\n') + '\n', all, 'on the clipboard'); };
+  explain(all, 'Paste them on the server as they are: each adds its line to the policy there; then Ask now and the drift is gone.');
+  h.appendChild(all);
+  box.appendChild(h);
+  var list = el('div', 'fl-cmds-l');
+  cmds.forEach(function (c) {
+    var row = el('div', 'fl-cmds-r');
+    var code = noI18n(el('code', ''));
+    code.textContent = c;
+    row.appendChild(code);
+    var b = iconButton('copy', tr('Copy the command'));
+    b.classList.add('fl-cmds-one');
+    b.onclick = function () { copyText(c + '\n', b, 'on the clipboard'); };
+    row.appendChild(b);
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+  return box;
 }
 
 /* ---- a group's own template, its check; each agent's add-on (1.0.210) ------------------------ */
@@ -1402,6 +1447,19 @@ function tplCheckDialog(ref) {
     if (arr(x.gone).length) {
       var g2 = gtSection('Not on every member any more', x.gone.length, 'del', 'flag', 'kept in the template unless you take them out below');
       g2.appendChild(lineList(x.gone, '−', 'del'));
+      /* 1.0.213: or put them back on the servers that lack them - the commands for each */
+      var lack = {};
+      arr(x.gone).forEach(function (y) { arr(y.lacking).forEach(function (n) { (lack[n] = lack[n] || []).push(y.line); }); });
+      Object.keys(lack).sort().forEach(function (n) {
+        var ag = arr((V.d || {}).agents).filter(function (q) { return q.name === n; })[0] || {};
+        var cb = cmdBlock(lack[n], ag.platform === 'windows', 'missing on the server');
+        var who = el('div', 'fl-cmds-who');
+        who.appendChild(avatar(n, 'tiny h-warn'));
+        who.appendChild(el('span', '', 'to put back on'));
+        who.appendChild(data('b', '', n));
+        cb.insertBefore(who, cb.firstChild);
+        g2.appendChild(cb);
+      });
       var dl = el('label', 'fl-gt-drop');
       var dc = el('input', '');
       dc.type = 'checkbox';

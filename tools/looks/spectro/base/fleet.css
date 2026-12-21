@@ -528,3 +528,21 @@
 .fl-wcalm.off .fl-wcalm-h{color:var(--tx-dim)}
 .fl-wcalm-hint{flex-basis:100%}
 @media (max-width:760px){.fl-whero{grid-template-columns:1fr}.fl-whero-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 1.0.213: the missing lines as commands for the server */
+.fl-cmds{border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 7%,var(--panel2)),var(--panel2))}
+.fl-gt-sec .fl-cmds{margin:0 14px 12px}
+.fl-cmds-who{display:flex;align-items:center;gap:7px;padding:9px 14px 0;font-size:12.5px;color:var(--tx-dim)}
+.fl-cmds-who b{color:var(--tx);overflow-wrap:anywhere}
+.fl-cmds-h{display:flex;align-items:center;gap:11px;padding:10px 14px}
+.fl-cmds-ic{flex:none;width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.fl-cmds-w{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.fl-cmds-w b{font-size:13.5px}
+.fl-cmds-l{display:flex;flex-direction:column;border-top:1px solid var(--line);background:var(--panel)}
+.fl-cmds-r{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-top:1px solid var(--line)}
+.fl-cmds-r:first-child{border-top:0}
+.fl-cmds-r code{flex:1;min-width:0;font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere;white-space:pre-wrap}
+.fl-cmds-one{flex:none;opacity:.7}
+.fl-cmds-r:hover .fl-cmds-one{opacity:1}
+@media (max-width:760px){.fl-cmds-h{flex-wrap:wrap}.fl-cmds-h .btn{width:100%;justify-content:center}}

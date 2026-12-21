@@ -84495,6 +84495,26 @@
   "z_4821": {
    "source": "Pi-hole (FTL)",
    "text": "Pi-hole (FTL)"
+  },
+  "z_4822": {
+   "source": "Commands for an elevated prompt on the server",
+   "text": "Příkazy pro příkazový řádek správce na serveru"
+  },
+  "z_4823": {
+   "source": "Commands for the server’s shell",
+   "text": "Příkazy pro shell serveru"
+  },
+  "z_4824": {
+   "source": "Copy all the commands",
+   "text": "Zkopírovat všechny příkazy"
+  },
+  "z_4825": {
+   "source": "Paste them on the server as they are: each adds its line to the policy there; then Ask now and the drift is gone.",
+   "text": "Vložte je na serveru tak, jak jsou: každý přidá svůj řádek do tamní politiky; pak dejte Zeptat se teď a odchylka zmizí."
+  },
+  "z_4826": {
+   "source": "to put back on",
+   "text": "vrátit na"
   }
  },
  "patterns": {

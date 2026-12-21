@@ -237,6 +237,16 @@ service found serves:
 A certificate in a file no service uses (or a service acme cannot place by itself) is listed
 without *Take over* (Import… or a deployment by hand, from the agent's card).
 
+## The missing lines as commands (1.0.213)
+
+Where an agent lacks lines of its template (*Compare*, the *drifted* pill) or a group template's
+*Check* finds lines some members lack, a box shows them as the commands that add each one on the
+server - `sudo acme-agent allow file DIR --owner U:G --mode M`, `sudo acme-agent allow
+self-update`, … (no `sudo` on Windows: an elevated prompt). *Copy all the commands* puts them on
+the clipboard at once, the icon at each line one of them; pasted on the server as they are, each
+adds its line (nothing else of the policy changes). Ask now afterwards and the drift is gone.
+*Copy the lines to make it match* still writes the whole template in place of the policy.
+
 ## Anomalies of a group or of chosen agents (1.0.213)
 
 What *Watching this agent* finds on each agent's card (anomaly alerts, the audit chain) is seen
