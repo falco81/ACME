@@ -930,3 +930,25 @@
 .ag-dc-file .ag-dc-path{flex:1 1 220px;overflow-wrap:break-word;word-break:normal}
 .ag-dc-file .ag-dc-meta{flex:0 0 auto;margin-left:auto;text-align:right}
 @media (max-width:520px){.ag-dc-file .ag-dc-meta{margin-left:116px;text-align:left}}
+
+/* 1.0.230: every card one tile - its colour on top, what runs there, then its foot (certificate,
+   files, actions) at the bottom, so cards in a row are the same height; services sharing one
+   certificate as tiles of the same size, the certificate once in a shared foot under them */
+.ag-dc.t-g,.ag-dc-tile.t-g{--dc-c:var(--ok)} .ag-dc.t-r,.ag-dc-tile.t-r{--dc-c:var(--crit)} .ag-dc.t-b,.ag-dc-tile.t-b{--dc-c:var(--info)}
+.ag-dc.t-v,.ag-dc-tile.t-v{--dc-c:var(--violet)} .ag-dc.t-o,.ag-dc-tile.t-o{--dc-c:var(--warn)} .ag-dc.t-m,.ag-dc-tile.t-m{--dc-c:var(--tx-dim)}
+.ag-dc{border-top:3px solid var(--dc-c,var(--line))}
+.ag-dc.wide{border-top-color:var(--violet)}
+.ag-dc-foot{margin-top:auto;display:flex;flex-direction:column;gap:9px;min-width:0}
+.ag-dc-foot .ag-dc-cert{padding-top:10px}
+.ag-dc-foot.shared{margin-top:2px;padding:12px 14px;border-radius:12px;
+  border:1px solid color-mix(in srgb,var(--violet) 35%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--violet) 9%,var(--panel)),var(--panel))}
+.ag-dc-foot.shared .ag-dc-cert{padding-top:0;border-top:0}
+.ag-dc-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));grid-auto-rows:1fr;gap:10px;min-width:0}
+.ag-dc-tile{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--panel);min-width:0;
+  border:1px solid var(--line);border-top:3px solid var(--dc-c,var(--line))}
+.ag-dc-tile-h{display:flex;gap:10px;align-items:center;min-width:0}
+.ag-dc-tile-h .ag-dc-site-w{min-width:0}
+.ag-dc-tile-b{display:flex;flex-direction:column;gap:7px;min-width:0;flex:1}
+.ag-dc-tile-b .ag-dc-where{overflow-wrap:anywhere}
+.ag-dc-tile-a{margin-top:auto;justify-content:flex-start}

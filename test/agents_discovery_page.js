@@ -68,10 +68,31 @@ const { chromium } = require('playwright');
       out.checks[tag + 'acme_badge'] = await page.evaluate((c) => { const x = eval(c); return x ? x.querySelector('.ag-dc-acme').textContent : ''; }, cardOf('www.example.test'));
       out.checks[tag + 'buttons'] = await page.evaluate((c) => { const x = eval(c); return x ? Array.from(x.querySelectorAll('.ag-dc-acts .btn')).map(b => b.textContent.trim()) : []; }, cardOf('www.example.test'));
       out.checks[tag + 'fits'] = await fits(page);
+      // 1.0.230: services sharing one certificate - tiles of one size, the certificate once below
+      out.checks[tag + 'shared'] = await page.evaluate(() => {
+        const g = document.querySelector('.ag-disc .ag-dc-grid'); if (!g || !window.ACME_AGENTS.discCard) return null;
+        const files = [{role: 'cert', path: '/etc/pki/tls/certs/server.crt', there: true, mode: '0644', owner: 'root'},
+                       {role: 'key', path: '/etc/pki/tls/private/server.key', there: true, mode: '0600', owner: 'root'}];
+        const sv = (kind, t, unit, cfg, listen, rl) => ({kind: kind, kind_title: t, unit: unit, config: cfg, listen: listen, names: [],
+          files: files, prefill: {reload_cmd: [rl]}});
+        const f = {kind: 'nginx', title: 'iRedMail 1.8.11 - nginx + Postfix + Dovecot', files: files, items: [],
+          cert: null, prefill: {outputs: 'x'}, together: [
+            sv('nginx', 'nginx', 'nginx.service', '/etc/nginx/sites-enabled/00-default-ssl.conf', ['*:443', '*:80'], 'systemctl reload nginx'),
+            sv('postfix', 'Postfix', 'postfix.service', '/etc/postfix/main.cf', ['*:25', '*:465', '*:587'], 'systemctl reload postfix'),
+            sv('dovecot', 'Dovecot', 'dovecot.service', '/etc/dovecot/conf.d/10-ssl.conf', ['*:993', '*:995'], 'systemctl reload dovecot')]};
+        const c = window.ACME_AGENTS.discCard({name: 'web1'}, {}, f, {}, {});
+        c.id = 'shared-test';
+        g.insertBefore(c, g.firstChild);
+        const hs = Array.from(c.querySelectorAll('.ag-dc-tile')).map(t => Math.round(t.getBoundingClientRect().height));
+        return {tiles: hs.length, same: hs.every(h => h === hs[0]), foot: !!c.querySelector('.ag-dc-foot.shared .ag-dc-files'),
+                files_in_tiles: c.querySelectorAll('.ag-dc-tile .ag-dc-file').length};
+      });
       if (shots) {
         await page.evaluate(() => { const d = document.querySelector('.ag-disc'); if (d) d.scrollIntoView(); });
         await page.waitForTimeout(300);
         await page.screenshot({path: shots + '/' + tag + 'card.png', fullPage: false});
+        // the dialog unclipped for the picture: every card of the section, not the scrolled view
+        await page.evaluate(() => { for (let n = document.querySelector('.ag-disc'); n && n !== document.body; n = n.parentElement) { n.style.maxHeight = 'none'; n.style.overflow = 'visible'; n.style.height = 'auto'; } });
         const el = await page.$('.ag-disc');
         if (el) await el.screenshot({path: shots + '/' + tag + 'disc.png'});
       }

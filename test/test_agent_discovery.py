@@ -1234,6 +1234,10 @@ class Pages(unittest.TestCase):
                 t = '%s%d_' % (lang, w)
                 self.assertEqual(c[t + 'cards'], 17, t)    # 1.0.212: Pure-FTPd, 1.0.213: Pi-hole, 1.0.214: FreeRADIUS (EAP, RadSec)
                 self.assertIs(c[t + 'fits'], True, (t, c[t + 'fits']))
+                sh = c[t + 'shared']                       # 1.0.230: one size, files once below
+                self.assertEqual((sh['tiles'], sh['foot'], sh['files_in_tiles']), (3, True, 0), (t, sh))
+                if w > 390:
+                    self.assertTrue(sh['same'], (t, sh))
                 self.assertGreaterEqual(c[t + 'unmanaged'], 10, t)
                 if lang == 'en':
                     self.assertEqual(c[t + 'head'], 'Found on this server')

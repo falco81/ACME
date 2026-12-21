@@ -6,6 +6,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.230 - not released
 
+- Found on a server: every card is one tile in the colour of its service - what runs on top, its
+  certificate, files and buttons in its foot at the bottom, so cards side by side are the same
+  height. Services that share one certificate (iRedMail, Home Assistant with its proxy) are tiles
+  of one size, every row the same height; the certificate and the files they all read are shown
+  once, in a shared foot under them.
+
 ## 1.0.229 - 2026-12-21
 
 - Home Assistant behind the NGINX SSL proxy app answered **400: Bad Request**: the app runs in

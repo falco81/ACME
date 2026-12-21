@@ -2700,29 +2700,50 @@ function discDiff(row, f, opts) {
   } else box.appendChild(el('p', 'muted small', 'A full administrator can make it match (its commands run on the server).'));
   return box;
 }
+/** The files of a shared card that every service reads the same (1.0.230): shown once in its
+    foot; a service with files of its own shows them on its tile. */
+function sharedFiles(f) {
+  var svs = arr(f.together);
+  if (!svs.length) return arr(f.files);
+  var key = function (sv) { return arr(sv.files).map(function (x) { return x.role + ' ' + x.path; }).sort().join('|'); };
+  var k0 = key(svs[0]);
+  return svs.every(function (sv) { return key(sv) === k0; }) ? arr(svs[0].files) : [];
+}
 /** The services of a card that serve one certificate (1.0.214): each with its files, what
     restarts it, its test and a way to give it its own deployment. */
 function discTogether(row, f, opts) {
-  var box = el('div', 'ag-dc-sites ag-dc-tog');
+  var box = el('div', 'ag-dc-tiles');
+  var common = sharedFiles(f).length > 0;
   arr(f.together).forEach(function (sv) {
-    var r = el('div', 'ag-dc-site ag-dc-svc');
-    r.appendChild(discBadge(sv.kind));
+    var r = el('div', 'ag-dc-tile t-' + (DISC_TONE[sv.kind] || 'm'));
+    var th = el('div', 'ag-dc-tile-h');
+    th.appendChild(discBadge(sv.kind));
+    r.appendChild(th);
     var w = el('div', 'ag-dc-site-w');
     var t = el('div', 'ag-dc-ht');
     t.appendChild(noI18n(el('b', '', sv.kind_title)));
     if (sv.title && sv.title !== sv.kind_title) t.appendChild(noI18n(el('span', 'muted small', sv.title)));
     if (sv.unit) t.appendChild(mono(sv.unit, 'ag-dc-unit'));
     w.appendChild(t);
+    th.appendChild(w);
+    w = el('div', 'ag-dc-tile-b');
+    r.appendChild(w);
     if (sv.config) w.appendChild(mono(sv.config, 'ag-dc-where'));
+    if (arr(sv.names).length || arr(sv.listen).length) {
+      var nc = el('div', 'ag-dc-chips');
+      arr(sv.names).slice(0, 6).forEach(function (n) { nc.appendChild(mono(n, 'ag-dc-name')); });
+      arr(sv.listen).slice(0, 4).forEach(function (l) { nc.appendChild(mono(l, 'ag-dc-port')); });
+      w.appendChild(nc);
+    }
     var fl = el('div', 'ag-dc-files');
-    arr(sv.files).forEach(function (x) {
+    arr(common ? [] : sv.files).forEach(function (x) {
       var fr = el('div', 'ag-dc-file' + (x.there ? '' : ' gone'));
       fr.appendChild(el('span', 'ag-dc-role', DISC_ROLE[x.role] || x.role));
       fr.appendChild(mono(x.path, 'ag-dc-path'));
       if (x.there) fr.appendChild(mono(((x.mode || '') + ' ' + (x.owner ? x.owner + ':' + (x.group || x.owner) : '')).trim(), 'ag-dc-meta'));
       fl.appendChild(fr);
     });
-    w.appendChild(fl);
+    if (fl.firstChild) w.appendChild(fl);
     var rl = arr((sv.prefill || {}).reload_cmd)[0];
     if (rl) {
       var rr = el('div', 'ag-dc-chips');
@@ -2732,8 +2753,7 @@ function discTogether(row, f, opts) {
       rr.appendChild(rx);
       w.appendChild(rr);
     }
-    r.appendChild(w);
-    var acts = el('div', 'ag-dc-site-a');
+    var acts = el('div', 'ag-dc-site-a ag-dc-tile-a');
     if (discMay(opts) && sv.watch && H.newTest) {
       var wb = el('button', 'ag-dc-mini', '');
       wb.type = 'button';
@@ -2746,7 +2766,7 @@ function discTogether(row, f, opts) {
     if (sv.now) {
       var nw = el('div', 'ag-dc-chips');
       nw.appendChild(el('span', 'ag-badge ' + (sv.now === 'serves' ? 'ok' : 'dim'), sv.now === 'serves' ? 'serves /ssl now' : 'does not read /ssl now'));
-      w.insertBefore(nw, w.firstChild.nextSibling);
+      w.insertBefore(nw, w.firstChild);
     }
     if (discMay(opts) && sv.prefill && H.newDeploy && !f.one_place) {
       var ob = el('button', 'ag-dc-mini own', '');
@@ -2830,7 +2850,10 @@ function ownDeploy(row, f, sv, opts) {
 }
 function discCard(row, a, f, v, opts) {
   // 1.0.228: several services or sites in one card - the whole width, never a narrow column
-  var c = el('div', 'ag-dc' + (arr(f.together).length || arr(f.sites).length > 1 ? ' wide' : ''));
+  var c = el('div', 'ag-dc t-' + (DISC_TONE[f.kind] || 'm') + (arr(f.together).length || arr(f.sites).length > 1 ? ' wide' : ''));
+  /* 1.0.230: every card the same tile - what runs on top, its certificate, files and actions in
+     its foot, at the bottom whatever the card above holds; one shared certificate one foot */
+  var foot = el('div', 'ag-dc-foot' + (arr(f.together).length ? ' shared' : ''));
   var h = el('div', 'ag-dc-h');
   h.appendChild(discBadge(f.kind));
   var hw = el('div', 'ag-dc-hw');
@@ -2872,9 +2895,19 @@ function discCard(row, a, f, v, opts) {
     arr(f.listen).slice(0, 3).forEach(function (l) { ch.appendChild(mono(l, 'ag-dc-port')); });
     c.appendChild(ch);
   }
-  if (arr(f.files).length && !arr(f.together).length) {
+  var reload0 = !arr(f.together).length && arr((f.prefill || {}).reload_cmd)[0];
+  if (reload0) {
+    var rc = el('div', 'ag-dc-chips');
+    var rx0 = el('span', 'ag-dc-bind');
+    rx0.appendChild(icon('refresh', 12));
+    rx0.appendChild(mono(reload0));
+    rc.appendChild(rx0);
+    c.appendChild(rc);
+  }
+  var fileList = arr(f.together).length ? sharedFiles(f) : arr(f.files);
+  if (fileList.length) {
     var fl = el('div', 'ag-dc-files');
-    arr(f.files).forEach(function (x) {
+    fileList.forEach(function (x) {
       var r = el('div', 'ag-dc-file' + (x.there ? '' : ' gone'));
       r.appendChild(el('span', 'ag-dc-role', DISC_ROLE[x.role] || x.role));
       r.appendChild(mono(x.path, 'ag-dc-path'));
@@ -2882,7 +2915,7 @@ function discCard(row, a, f, v, opts) {
       else r.appendChild(el('span', 'ag-dc-meta warn', x.dynamic ? 'set at run time' : 'not there yet'));
       fl.appendChild(r);
     });
-    c.appendChild(fl);
+    foot.appendChild(fl);
   }
   if (arr(f.bindings).length) {
     var bl = el('div', 'ag-dc-chips');
@@ -2901,11 +2934,12 @@ function discCard(row, a, f, v, opts) {
     arr(f.listeners).forEach(function (i) { var x = el('span', 'ag-dc-bind'); x.appendChild(icon('plug', 12)); x.appendChild(mono((i.host || '*') + ':' + (i.port || '5986'))); il.appendChild(x); });
     c.appendChild(il);
   }
-  c.appendChild(certLine(f.cert));
-  if (f.note) c.appendChild(data('p', 'note small ag-dc-note', f.note));
+  foot.insertBefore(certLine(f.cert), foot.firstChild);
+  if (f.note) foot.appendChild(data('p', 'note small ag-dc-note', f.note));
   /* 1.0.226: its deployment tests or reloads what the server no longer needs (iRedMail 1.3's
      MariaDB, gone in 1.8) or lacks one - said, and made right in one click */
-  if (f.deploy_diff) c.appendChild(discDiff(row, f, opts));
+  if (f.deploy_diff) foot.appendChild(discDiff(row, f, opts));
+  c.appendChild(foot);
   var acts = el('div', 'ag-dc-acts');
   if (discMay(opts)) {
     var has = f.prefill && Object.keys(f.prefill).length;
@@ -2952,10 +2986,10 @@ function discCard(row, a, f, v, opts) {
       tb.onclick = function () { if (same.length === 1) H.openTest(same[0], opts.reopen); else watch(row, f.watch, opts); };
       var old = acts.querySelector('.ag-dc-watch');
       if (old) acts.replaceChild(tb, old); else acts.appendChild(tb);
-      if (!acts.parentNode) c.appendChild(acts);
+      if (!acts.parentNode) foot.appendChild(acts);
     });
   }
-  if (acts.childNodes.length) c.appendChild(acts);
+  if (acts.childNodes.length) foot.appendChild(acts);
   return c;
 }
 /* 1.0.207: the target's deployments and the tests, asked once for all the cards */
@@ -3942,7 +3976,7 @@ function haOf(a, row) {
   return a.ha === true || a.platform === 'homeassistant' || a.kind === 'agent_homeassistant' || row.kind === 'agent_homeassistant';
 }
 window.ACME_AGENTS = {
-  init: init, haWhere: haWhere, haOf: haOf, hands: function () { return H; }, designBox: designBox,
+  init: init, haWhere: haWhere, haOf: haOf, discCard: discCard, hands: function () { return H; }, designBox: designBox,
   pane: pane, settle: settle, card: card, wizard: wizard, needs: needs, policyView: policyView,
   statePill: statePill, chips: chips, updateBox: updateBox, blockedBox: blockedBox, keysBox: keysBox,
   sysPanel: sysPanel, sysLine: sysLine, serversTable: serversTable, discoverBox: discoverBox,
