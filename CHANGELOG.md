@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.225 - not released
 
+- **Home Assistant: one deployment of /ssl.** Home Assistant and its NGINX SSL proxy app read
+  the same `/ssl` files and only one serves https at a time: discovery now shows them as one
+  card with one deployment, preset **Home Assistant - whatever serves /ssl** (the new default).
+  After the files the agent restarts only what reads them now - Home Assistant (checked first)
+  or the proxy app, nothing on http; a stopped proxy is never started. A switch in the panel
+  needs no change in acme. Policy line: `allow unit ssl restart` (in the panel's recommended
+  lines and its *Add an entry* menu). The presets Home Assistant and NGINX SSL proxy app stay
+  as they were.
+
 ## 1.0.224 - 2026-12-21
 
 - **Home Assistant, the same everywhere**: wherever acme shows the lines for a Home Assistant

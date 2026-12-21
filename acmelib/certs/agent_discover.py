@@ -404,7 +404,7 @@ def items(f, platform):
             for op in ops:
                 a = op['any'][0] if 'any' in op and op['any'] else op
                 if 'unit' in a:
-                    u = a['unit'] if '.' in a['unit'] or AT.ha_unit(a['unit']) else \
+                    u = a['unit'] if '.' in a['unit'] or AT.ha_unit(a['unit']) or a.get('ha') else \
                         a['unit'] + '.service'
                     out.append({'kind': 'unit', 'unit': u, 'verb': a['verb'], 'step': step,
                                 'allow': AT._allow_of(a)})
@@ -625,6 +625,53 @@ def _together(found, platform, suite=None):
     return out
 
 
+def _ha_one(found, platform):
+    """1.0.225: Home Assistant and its NGINX SSL proxy app read the same /ssl files, and only one
+    of them serves https at a time: one card, one deployment (the preset 'Whatever serves /ssl' -
+    the agent restarts only what reads them now, nothing while Home Assistant is on http)."""
+    if platform == 'windows':
+        return found
+    ha = [f for f in found if f.get('kind') == 'homeassistant']
+    px = [f for f in found if f.get('kind') == 'nginxproxy']
+    if len(ha) != 1 or len(px) != 1:
+        return found
+    h, p = ha[0], px[0]
+    paths = lambda f: sorted(x.get('path') for x in f.get('files') or [] if x.get('path'))
+    if not paths(h) or paths(h) != paths(p):
+        return found                    # Home Assistant's own https from other files: two cards
+    native = any('https' in str(x) for x in h.get('listen') or [])
+    running = str(p.get('state') or '').lower() == 'started'
+    svcs = []
+    for x, now in ((h, 'serves' if native else 'idle'),
+                   (p, 'serves' if running and not native else 'idle')):
+        svcs.append({'kind': x['kind'], 'kind_title': x.get('kind_title') or x['kind'],
+                     'title': x.get('title') or '', 'config': x.get('config') or '',
+                     'unit': x.get('unit') or '', 'files': list(x.get('files') or []),
+                     'names': list(x.get('names') or []), 'listen': list(x.get('listen') or []),
+                     'watch': x.get('watch'), 'prefill': x.get('prefill'),
+                     'items': list(x.get('items') or []), 'sites': 0, 'now': now})
+    f = dict(h, preset='ha-ssl', reload='ha ssl restart', test='')
+    f['prefill'] = prefill(f, platform)
+    f['items'] = items(f, platform)
+    names = []
+    for x in (h, p):
+        names += [n for n in (x.get('names') or []) if n not in names]
+    listen = []
+    for x in (h, p):
+        listen += [n for n in (x.get('listen') or []) if n not in listen]
+    f.update(id='ha-ssl', title='Home Assistant + NGINX Home Assistant SSL proxy', site='',
+             unit='', config='', together=svcs, names=names, listen=listen, one_place=True,
+             watch=p.get('watch') or h.get('watch'), cert=h.get('cert') or p.get('cert'))
+    f.pop('sites', None)
+    out = []
+    for x in found:
+        if x is h:
+            out.append(f)
+        elif x is not p:
+            out.append(x)
+    return out
+
+
 def view(store, row, got, by=''):
     """A discovery (as kept) for the pages: each service with what acme makes of it."""
     G = _G()
@@ -660,7 +707,8 @@ def view(store, row, got, by=''):
         f['watch'] = watch_of(f, host)
         f['kind_title'] = KIND_TITLES.get(f['kind'], f['kind'])
         out['found'].append(f)
-    out['found'] = _together(_shared(out['found'], platform), platform, out.get('suite'))
+    out['found'] = _together(_shared(_ha_one(out['found'], platform), platform), platform,
+                             out.get('suite'))
     served = set((f.get('cert') or {}).get('thumbprint') for f in out['found'])
     for c in got.get('certs') or []:
         c = mark(c)

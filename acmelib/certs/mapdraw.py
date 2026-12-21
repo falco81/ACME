@@ -58,7 +58,7 @@ PRESET_WORDS = {'nginx': ('nginx', 'NGX'), 'apache': ('Apache httpd', 'APA'),
                 'openldap': ('OpenLDAP', 'LDAP'), 'grafana': ('Grafana', 'GRF'),
                 'plex': ('Plex', 'PLEX'), 'mariadb': ('MySQL / MariaDB', 'SQL'),
                 'unifi': ('UniFi Network', 'UNI'),
-                'homeassistant': ('Home Assistant', 'HA'), 'ha-nginx': ('NGINX SSL proxy', 'HA')}
+                'homeassistant': ('Home Assistant', 'HA'), 'ha-ssl': ('Home Assistant', 'HA'), 'ha-nginx': ('NGINX SSL proxy', 'HA')}
 
 
 def _on(v):

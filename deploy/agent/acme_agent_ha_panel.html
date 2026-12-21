@@ -174,7 +174,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     'Run them': 'Provést', 'Take away': 'Odebrat', 'Nothing is allowed yet - add an entry below.': 'Zatím není nic povoleno - přidejte položku níže.',
     'All of them are there already': 'Všechny už tam jsou',
     'Files in a folder': 'Soubory ve složce', 'Folder': 'Složka', 'Owner': 'Vlastník', 'At most the mode': 'Nejvýš práva',
-    'A restart': 'Restart', 'Of': 'Čeho', 'Home Assistant (core)': 'Home Assistant (core)', 'the NGINX SSL proxy app': 'aplikace NGINX SSL proxy', 'another app…': 'jiná aplikace…',
+    'A restart': 'Restart', 'Of': 'Čeho', 'Home Assistant (core)': 'Home Assistant (core)', 'whatever serves /ssl now': 'to, co právě používá /ssl', 'the NGINX SSL proxy app': 'aplikace NGINX SSL proxy', 'another app…': 'jiná aplikace…',
     'The app (its slug)': 'Aplikace (její slug)', 'How': 'Jak', 'both': 'obojí', 'Discovery': 'Zjišťování', 'Tests from here': 'Testy odsud',
     'this Home Assistant': 'tento Home Assistant', 'Updates from acme': 'Aktualizace z acme', 'Audit chain': 'Auditní řetězec', 'Kept': 'Vedený',
     'acme only from': 'acme jen z adresy', 'Address[/bits]': 'Adresa[/bity]', 'Names': 'Jména', 'Names (spaces between)': 'Jména (oddělená mezerou)',
@@ -337,7 +337,7 @@ textarea.cmds{min-height:120px;resize:vertical}
   var KINDS = [
     ['file', 'Files in a folder', 'allow file', [['path', 'Folder', '/ssl'], ['owner', 'Owner', 'root:root'], ['mode', 'At most the mode', '0600']],
       function (v) { return 'allow file ' + v.path + (v.owner ? ' owner=' + v.owner : '') + (v.mode ? ' mode=' + v.mode : ''); }],
-    ['unit', 'A restart', 'allow unit', [['unit', 'Of', 'core', [['core', 'Home Assistant (core)'], ['addon:core_nginx_proxy', 'the NGINX SSL proxy app'], ['other', 'another app…']]], ['slug', 'The app (its slug)', ''], ['verb', 'How', 'restart', [['restart', 'restart'], ['reload', 'reload'], ['restart,reload', 'both']]]],
+    ['unit', 'A restart', 'allow unit', [['unit', 'Of', 'ssl', [['ssl', 'whatever serves /ssl now'], ['core', 'Home Assistant (core)'], ['addon:core_nginx_proxy', 'the NGINX SSL proxy app'], ['other', 'another app…']]], ['slug', 'The app (its slug)', ''], ['verb', 'How', 'restart', [['restart', 'restart'], ['reload', 'reload'], ['restart,reload', 'both']]]],
       function (v) { var u = v.unit === 'other' ? 'addon:' + (v.slug || 'SLUG') : v.unit; return 'allow unit ' + u + ' ' + v.verb; }],
     ['discover', 'Discovery', 'allow discover', [], function () { return 'allow discover'; }],
     ['probe', 'Tests from here', 'allow probe', [['where', 'Of', 'local', [['local', 'this Home Assistant'], ['host', 'HOST:PORT…']]], ['host', 'HOST:PORT', '']],

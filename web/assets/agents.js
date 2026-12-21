@@ -2670,7 +2670,13 @@ function discTogether(row, f, opts) {
       wb.onclick = function () { watch(row, sv.watch, opts); };
       acts.appendChild(wb);
     }
-    if (discMay(opts) && sv.prefill && H.newDeploy) {
+    /* 1.0.225: Home Assistant and its proxy read the same files in /ssl - one deployment, never two */
+    if (sv.now) {
+      var nw = el('div', 'ag-dc-chips');
+      nw.appendChild(el('span', 'ag-badge ' + (sv.now === 'serves' ? 'ok' : 'dim'), sv.now === 'serves' ? 'serves /ssl now' : 'does not read /ssl now'));
+      w.insertBefore(nw, w.firstChild.nextSibling);
+    }
+    if (discMay(opts) && sv.prefill && H.newDeploy && !f.one_place) {
       var ob = el('button', 'ag-dc-mini own', '');
       ob.type = 'button';
       ob.appendChild(icon('key', 12));

@@ -254,6 +254,39 @@ class Units(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn('not installed', said)
 
+    def test_ssl_restarts_what_serves(self):
+        # 1.0.225: unit ssl - only what reads /ssl now; a stopped proxy is never started by it
+        write_cfg(BASE)
+        SUP.addons[HA.NGINX] = {'state': 'stopped', 'options': {}, 'network': {}}
+        self.assertEqual(AG.norm_unit('ssl'), 'ssl')
+        rc, said = HA.unit_restart('ssl', 'restart')
+        self.assertEqual(rc, 0, said)
+        self.assertIn('nothing serves /ssl', said)
+        self.assertEqual([c for c in SUP.calls if c[0] == 'POST'], [])
+        self.assertEqual(SUP.addons[HA.NGINX]['state'], 'stopped')
+        SUP.addons[HA.NGINX]['state'] = 'started'
+        rc, said = HA.unit_restart('ssl', 'restart')
+        self.assertEqual(rc, 0, said)
+        posts = [c[1] for c in SUP.calls if c[0] == 'POST']
+        self.assertIn('/addons/%s/restart' % HA.NGINX, posts)
+        self.assertNotIn('/core/restart', posts)
+        SUP.reset()
+        SUP.addons[HA.NGINX] = {'state': 'stopped', 'options': {}, 'network': {}}
+        write_cfg(BASE + '\nhttp:\n  ssl_certificate: /ssl/fullchain.pem\n'
+                  '  ssl_key: /ssl/privkey.pem\n')
+        try:
+            rc, said = HA.unit_restart('ssl', 'restart')
+            self.assertEqual(rc, 0, said)
+            posts = [c[1] for c in SUP.calls if c[0] == 'POST']
+            self.assertEqual(posts, ['/core/check', '/core/restart'])
+            self.assertTrue(said.startswith('Home Assistant'), said)
+        finally:
+            write_cfg(BASE)
+        pol = AG.parse_policy('allow unit ssl restart')
+        self.assertEqual(pol['problems'], [])
+        self.assertEqual(AG.cmd_check(pol, {'argv': ['ha', 'ssl', 'restart']}, []),
+                         {'unit': 'ssl', 'verb': 'restart'})
+
     def test_ha_command_lines(self):
         pol = AG.parse_policy('allow unit core restart\nallow unit addon:core_nginx_proxy restart')
         needs = []
@@ -443,14 +476,14 @@ class Discovery(unittest.TestCase):
         found = {f['kind']: f for f in out['found']}
         h = found['homeassistant']
         self.assertEqual((h['unit'], h['port'], h['reload'], h['preset']),
-                         ('core', 8123, 'ha core restart', 'homeassistant'))
+                         ('core', 8123, 'ha ssl restart', 'ha-ssl'))
         self.assertEqual(h['listen'], ['8123 http'])
         self.assertEqual([f['path'] for f in h['files']],
                          [os.path.join(TMP, 'ssl', 'fullchain.pem'),
                           os.path.join(TMP, 'ssl', 'privkey.pem')])
         n = found['nginxproxy']
         self.assertEqual((n['unit'], n['port'], n['reload'], n['names']),
-                         ('addon:core_nginx_proxy', 443, 'ha apps restart core_nginx_proxy',
+                         ('addon:core_nginx_proxy', 443, 'ha ssl restart',
                           ['ha.example.test']))
         self.assertEqual(n['cert']['subject'], 'CN=ha.example.test')
         self.assertEqual(out['suite']['name'], 'Home Assistant')
@@ -767,8 +800,9 @@ class Kind(unittest.TestCase):
         c = base.REGISTRY.get('target', 'agent_homeassistant')
         self.assertEqual(c.title, 'Home Assistant with acme-agent')
         p = [f for f in c.deploy_fields if f['key'] == 'preset'][0]
-        self.assertEqual(p['default'], 'homeassistant')
-        self.assertEqual([o[0] for o in p['options']], ['homeassistant', 'ha-nginx', 'custom'])
+        self.assertEqual(p['default'], 'ha-ssl')
+        self.assertEqual([o[0] for o in p['options']], ['ha-ssl', 'homeassistant', 'ha-nginx',
+                                                        'custom'])
         self.assertIn('agent_homeassistant', G.AGENT_KINDS)
         self.assertEqual(G.enroll_kind_of('homeassistant'), 'agent_homeassistant')
         self.assertEqual(G.enroll_kind_of('linux'), 'agent')
@@ -816,6 +850,39 @@ class Kind(unittest.TestCase):
         self.assertEqual(len(got), len(set(got)), got)
         self.assertEqual(len([g for g in got if 'allow file /ssl ' in g]), 1, got)
         self.assertIn('acme-agent allow unit core restart', got)
+
+
+    def test_one_card_for_ssl(self):
+        # 1.0.225: Home Assistant and its proxy app on the same /ssl files - one card, one
+        # deployment that restarts what serves them now
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        import acme  # noqa: F401
+        from acmelib.certs import agent_discover as AD
+        files = [{'path': '/ssl/fullchain.pem', 'format': 'fullchain-pem', 'role': 'cert'},
+                 {'path': '/ssl/privkey.pem', 'format': 'key-pem', 'role': 'key'}]
+        h = {'kind': 'homeassistant', 'preset': 'homeassistant', 'reload': 'ha core restart',
+             'files': [dict(x) for x in files], 'listen': ['8123 http'], 'title': 'Home Assistant'}
+        p = {'kind': 'nginxproxy', 'preset': 'ha-nginx', 'reload': 'ha apps restart core_nginx_proxy',
+             'files': [dict(x) for x in files], 'listen': ['443 https'], 'state': 'stopped',
+             'unit': 'addon:core_nginx_proxy'}
+        for f in (h, p):
+            f['prefill'] = AD.prefill(f, 'linux')
+            f['items'] = AD.items(f, 'linux')
+        got = AD._ha_one([h, p], 'linux')
+        self.assertEqual(len(got), 1)
+        c = got[0]
+        self.assertTrue(c['one_place'])
+        self.assertEqual(c['prefill']['preset'], 'ha-ssl')
+        self.assertEqual(c['prefill']['reload_cmd'], ['ha ssl restart'])
+        allow = [i['allow'] for i in c['items']]
+        self.assertIn('acme-agent allow unit ssl restart', allow)
+        self.assertEqual(len([a for a in allow if 'allow file /ssl ' in a]), 1, allow)
+        self.assertEqual([s['now'] for s in c['together']], ['idle', 'idle'])
+        # Home Assistant's own https from other files: two cards as before
+        h2 = dict(h, files=[{'path': '/ssl/ha.pem', 'format': 'fullchain-pem', 'role': 'cert'}])
+        self.assertEqual(len(AD._ha_one([h2, p], 'linux')), 2)
 
 
 class Terminal(unittest.TestCase):

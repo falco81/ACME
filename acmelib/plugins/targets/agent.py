@@ -613,7 +613,8 @@ def _allow_of(o):
     if 'any' in o:
         return '\n'.join(_allow_of(a) for a in o['any'][:1])
     if 'unit' in o:
-        u = o['unit'] if '.' in o['unit'] or ha_unit(o['unit']) else o['unit'] + '.service'
+        u = o['unit'] if '.' in o['unit'] or ha_unit(o['unit']) or o.get('ha') else \
+            o['unit'] + '.service'
         return 'acme-agent allow unit %s %s' % (quote(u), o['verb'])
     if 'argv' in o:
         return 'acme-agent allow test -- %s' % ' '.join(quote(a) for a in o['argv'])

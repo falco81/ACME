@@ -110,6 +110,8 @@ function normUnit(name) {
   if (!UNIT_RE.test(name) || name[0] === '-') throw new Bad(JSON.stringify(name.slice(0, 80)) + ' is not a unit name');
   /* 1.0.223: Home Assistant's own units (core, addon:SLUG) are no systemd units */
   if (name === 'core' || /^addon:[a-z0-9_]{1,64}$/.test(name)) return name;
+  /* 1.0.225: Home Assistant's "whatever serves /ssl" */
+  if (name === 'ssl' && typeof HA === 'function' && HA()) return name;
   var tail = name.split('@').pop();
   if (tail.indexOf('.') < 0) name += '.service';
   return name;

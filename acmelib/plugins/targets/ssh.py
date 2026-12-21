@@ -156,6 +156,13 @@ PRESETS = {
         'reload_cmd': ['systemctl restart pihole-FTL'], 'port': 443},
     # 1.0.222: Home Assistant (its app acme agent): the files in /ssl, Home Assistant restarted
     # (its configuration checked first) - or the NGINX SSL proxy app in front of it
+    # 1.0.225: one deployment of /ssl however Home Assistant serves https - only what reads the
+    # files now is restarted (Home Assistant itself, or the NGINX proxy app; nothing on http)
+    'ha-ssl': {
+        'title': 'Home Assistant - whatever serves /ssl',
+        'outputs': ['fullchain-pem /ssl/fullchain.pem 0600 root:root',
+                    'key-pem /ssl/privkey.pem 0600 root:root'],
+        'reload_cmd': ['ha ssl restart'], 'port': 443},
     'homeassistant': {
         'title': 'Home Assistant',
         'outputs': ['fullchain-pem /ssl/fullchain.pem 0600 root:root',

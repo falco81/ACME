@@ -24,6 +24,7 @@ Assistant** puts in what the certificates of Home Assistant need:
 
 ```
 allow file /ssl owner=root:root mode=0600
+allow unit ssl restart
 allow unit core restart
 allow unit addon:core_nginx_proxy restart
 allow discover

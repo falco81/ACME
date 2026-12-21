@@ -85023,6 +85023,34 @@
   "z_4953": {
    "source": "Home Assistant",
    "text": "Home Assistant"
+  },
+  "z_4954": {
+   "source": "serves /ssl now",
+   "text": "teď používá /ssl"
+  },
+  "z_4955": {
+   "source": "does not read /ssl now",
+   "text": "teď /ssl nečte"
+  },
+  "z_4956": {
+   "source": "Home Assistant - whatever serves /ssl",
+   "text": "Home Assistant - to, co používá /ssl"
+  },
+  "z_4957": {
+   "source": "Whatever serves /ssl",
+   "text": "To, co používá /ssl"
+  },
+  "z_4958": {
+   "source": "Only what reads /ssl now is restarted - Home Assistant or its NGINX proxy app.",
+   "text": "Restartuje se jen to, co /ssl právě čte - Home Assistant, nebo jeho aplikace NGINX proxy."
+  },
+  "z_4959": {
+   "source": "Whatever serves /ssl: /ssl/fullchain.pem and /ssl/privkey.pem, then only what reads them now restarted - Home Assistant (its configuration checked first) or the NGINX SSL proxy app; on http nothing. Home Assistant and the NGINX SSL proxy app: the same files, always that one restarted.",
+   "text": "To, co používá /ssl: /ssl/fullchain.pem a /ssl/privkey.pem, pak se restartuje jen to, co je právě čte - Home Assistant (nejdřív se zkontroluje jeho konfigurace), nebo aplikace NGINX SSL proxy; na http nic. Home Assistant a NGINX SSL proxy: tytéž soubory, restartuje se vždy ten jeden."
+  },
+  "z_4960": {
+   "source": "Home Assistant + NGINX Home Assistant SSL proxy",
+   "text": "Home Assistant + NGINX Home Assistant SSL proxy"
   }
  },
  "patterns": {

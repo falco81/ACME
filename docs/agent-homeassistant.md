@@ -40,6 +40,7 @@ Assistant** puts in what the certificates of Home Assistant need:
 
 ```
 allow file /ssl owner=root:root mode=0600
+allow unit ssl restart
 allow unit core restart
 allow unit addon:core_nginx_proxy restart
 allow discover
@@ -104,6 +105,7 @@ Two presets of a deployment are for Home Assistant:
 
 | Preset | Files | After the files |
 |---|---|---|
+| **Home Assistant - whatever serves /ssl** (the default) | `/ssl/fullchain.pem`, `/ssl/privkey.pem` (0600) | `ha ssl restart`: only what reads the files now - Home Assistant (checked first) when it serves https itself, the NGINX proxy app when it runs, nothing while Home Assistant is on http |
 | **Home Assistant** | `/ssl/fullchain.pem`, `/ssl/privkey.pem` (0600) | `ha core restart` - checked first |
 | **Home Assistant - NGINX SSL proxy app** | the same | `ha apps restart core_nginx_proxy` |
 
@@ -112,6 +114,15 @@ The agent reads `ha core restart|reload` and `ha apps restart|reload SLUG` as it
 app's until it is *started*. Discovery finds Home Assistant (its `http:` settings, its port, its
 files) and the NGINX proxy app (its domain, its files, whether it runs) and offers the matching
 deployment and an https test on 443.
+
+Home Assistant and its NGINX proxy app read the same two files in `/ssl`, and only one of them
+serves https at a time - so discovery shows them as **one card** with one deployment (*whatever
+serves /ssl*), each service marked *serves /ssl now* or *does not read /ssl now*. There is no
+*Own deployment* for either: two deployments of the same files would overwrite each other. A
+switch in the panel (http → the proxy → Home Assistant itself and back) needs no change in acme:
+the next renewal restarts whatever serves then, and a stopped proxy app is never started by it.
+If Home Assistant's own https reads other files than the proxy (`ssl_certificate` elsewhere),
+they are two cards as before. The policy line is `allow unit ssl restart`.
 
 ## How the app is built
 

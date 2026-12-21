@@ -9,7 +9,7 @@ from acmelib.plugins.targets import ssh as SSH
 import re
 import shlex
 
-HA_PRESETS = ('homeassistant', 'ha-nginx', 'custom')
+HA_PRESETS = ('ha-ssl', 'homeassistant', 'ha-nginx', 'custom')
 SLUG_RE = re.compile(r'[a-z0-9_]{1,64}\Z')
 
 
@@ -26,6 +26,8 @@ def ha_cmd_ops(line):
         if len(rest) == 2 and rest[0] in ('core', 'homeassistant') and \
                 rest[1] in ('restart', 'reload'):
             return [{'unit': 'core', 'verb': rest[1]}]
+        if len(rest) == 2 and rest[0] == 'ssl' and rest[1] in ('restart', 'reload'):
+            return [{'unit': 'ssl', 'verb': rest[1], 'ha': True}]   # 1.0.225: what serves /ssl now
         if len(rest) == 3 and rest[0] in ('apps', 'addons', 'app', 'addon') and \
                 rest[1] in ('restart', 'reload') and SLUG_RE.match(rest[2].lower()):
             return [{'unit': 'addon:' + rest[2].lower(), 'verb': rest[1]}]
@@ -42,12 +44,14 @@ def _deploy_fields():
             opts.sort(key=lambda o: HA_PRESETS.index(o[0] if isinstance(o, (list, tuple))
                                                      else o))
             f['options'] = opts
-            f['default'] = 'homeassistant'
+            f['default'] = 'ha-ssl'
             if isinstance(f.get('fills'), dict):
                 f['fills'] = {k: v for k, v in f['fills'].items() if k in HA_PRESETS}
-            f['help'] = ('Home Assistant: /ssl/fullchain.pem and /ssl/privkey.pem, then Home '
-                         'Assistant restarted (its configuration checked first). The NGINX SSL '
-                         'proxy app: the same files, only the app restarted.')
+            f['help'] = ('Whatever serves /ssl: /ssl/fullchain.pem and /ssl/privkey.pem, then '
+                         'only what reads them now restarted - Home Assistant (its configuration '
+                         'checked first) or the NGINX SSL proxy app; on http nothing. Home '
+                         'Assistant and the NGINX SSL proxy app: the same files, always that one '
+                         'restarted.')
         out.append(f)
     return out
 

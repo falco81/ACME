@@ -69,14 +69,14 @@ MANAGED = ('server_port', 'ssl_certificate', 'ssl_key', 'server_host', 'use_x_fo
 MARK = '# acme-agent'
 DISCOVER_HA = ('homeassistant', 'nginxproxy', 'files')
 SPEC_HA = {
-    'homeassistant': ('Home Assistant', 'homeassistant', (), '', 'ha core restart', 8123),
-    'nginxproxy': ('NGINX Home Assistant SSL proxy', 'ha-nginx', (), '',
-                   'ha apps restart ' + NGINX, 443),
+    'homeassistant': ('Home Assistant', 'ha-ssl', (), '', 'ha ssl restart', 8123),
+    'nginxproxy': ('NGINX Home Assistant SSL proxy', 'ha-ssl', (), '', 'ha ssl restart', 443),
 }
 RECOMMENDED = [
     '# Home Assistant: the certificate and its key in /ssl, then Home Assistant (or the NGINX',
     '# proxy app) restarted; a discovery of what serves https here; tests of it from here',
     'allow file /ssl owner=root:root mode=0600',
+    'allow unit ssl restart',
     'allow unit core restart',
     'allow unit addon:%s restart' % NGINX,
     'allow discover',
@@ -200,6 +200,8 @@ def norm_unit(name):
     low = n.lower()
     if low in ('core', 'homeassistant', 'home-assistant', 'home_assistant', 'ha'):
         return 'core'
+    if low == 'ssl':
+        return 'ssl'                   # 1.0.225: whatever serves /ssl now (ssl_restart)
     for p in ('addon:', 'app:', 'addons:', 'apps:'):
         if low.startswith(p):
             slug = low[len(p):]
@@ -209,8 +211,29 @@ def norm_unit(name):
                   'addon:%s)' % (n[:80], NGINX))
 
 
+def ssl_unit():
+    """1.0.225: what serves the files in /ssl now - 'core' (Home Assistant's own https), the
+    NGINX proxy app's unit when it runs, or None (Home Assistant on http: nothing reads them)."""
+    st = https_state()
+    if st['mode'] == 'native':
+        return 'core'
+    ngx = st.get('nginx') or {}
+    if ngx.get('state') == 'started':
+        return 'addon:' + NGINX
+    return None
+
+
 def unit_restart(unit, verb):
     """(exit code, words) - Home Assistant (checked first) or an app restarted, then its state."""
+    if unit == 'ssl':
+        # one deployment of /ssl whichever way Home Assistant serves https: only that one is
+        # restarted - a stopped proxy app is never started by it
+        real = ssl_unit()
+        if real is None:
+            return 0, ('nothing serves /ssl yet (Home Assistant on http) - nothing restarted; '
+                       'the files are in place for the switch to https')
+        rc, words = unit_restart(real, verb)
+        return rc, '%s %s' % ('Home Assistant' if real == 'core' else 'the NGINX proxy app', words)
     if unit == 'core':
         ok, words = core_check()
         if not ok:
@@ -247,6 +270,8 @@ def deploy_unit_verb(self, op):
 def op_words(op):
     if 'unit' in op and 'any' not in op:
         u = op['unit']
+        if u == 'ssl':
+            return 'ha ssl %s' % op['verb']
         return 'ha core %s' % op['verb'] if u == 'core' else \
             'ha apps %s %s' % (op['verb'], u.split(':', 1)[-1])
     return ORIG['op_words'](op)
@@ -261,6 +286,8 @@ def ha_op(op):
     rest = [str(x) for x in argv[1:]]
     if len(rest) == 2 and rest[0] in ('core', 'homeassistant') and rest[1] in HA_VERBS:
         return {'unit': 'core', 'verb': rest[1]}
+    if len(rest) == 2 and rest[0] == 'ssl' and rest[1] in HA_VERBS:
+        return {'unit': 'ssl', 'verb': rest[1]}
     if len(rest) == 3 and rest[0] in ('apps', 'addons', 'app', 'addon') and \
             rest[1] in HA_VERBS and SLUG_RE.match(rest[2].lower()):
         return {'unit': 'addon:' + rest[2].lower(), 'verb': rest[1]}

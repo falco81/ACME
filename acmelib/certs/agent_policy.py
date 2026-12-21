@@ -144,6 +144,9 @@ TEMPLATES = [
     ('folder', 'A folder for certificates', 'Any other', None, None,
      [('/etc/ssl/acme', 'root', 'root', 0o644)], {'probe_local': False}),
     # 1.0.223: Home Assistant's agent (the app acme agent) - its units core and addon:SLUG
+    ('ha-ssl', 'Whatever serves /ssl', 'Home Assistant', 'ha-ssl', None, None,
+     {'units': {'ssl': ['restart']}, 'ha': True,
+      'note': 'Only what reads /ssl now is restarted - Home Assistant or its NGINX proxy app.'}),
     ('homeassistant', 'Home Assistant', 'Home Assistant', 'homeassistant', None, None,
      {'units': {'core': ['restart']}, 'ha': True,
       'note': 'Home Assistant restarted after the files - its configuration checked first.'}),
@@ -234,9 +237,9 @@ def templates_windows():
     return out
 
 
-def _unit(name):
+def _unit(name, ha=False):
     name = str(name)
-    if name == 'core' or name.startswith('addon:'):
+    if name == 'core' or name.startswith('addon:') or (ha and name == 'ssl'):
         return name                                 # Home Assistant's own (1.0.223)
     return name if '.' in name.rsplit('@', 1)[-1] else name + '.service'
 
@@ -378,7 +381,7 @@ def deploy_needs(store, row):
 
         def op_item(o, step):
             if 'unit' in o:
-                return {'kind': 'unit', 'unit': _unit(o['unit']), 'verb': o['verb'],
+                return {'kind': 'unit', 'unit': _unit(o['unit'], o.get('ha')), 'verb': o['verb'],
                         'step': step, 'allow': AT._allow_of(o)}
             if 'argv' in o:
                 return {'kind': 'test', 'argv': o['argv'], 'step': step,
