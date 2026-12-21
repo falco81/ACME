@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.218 - not released
+
 ## 1.0.217 - 2026-12-21
 
 - Fleet: the *commands* window of an agent shows what is missing on the server first - a fourth
