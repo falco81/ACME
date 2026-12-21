@@ -437,6 +437,35 @@ class Policy(unittest.TestCase):
             with self.assertRaises(AG.Refused):
                 AG.plan_check(pol, {'files': [{'path': bad, 'mode': 0o600}]})
 
+    def test_one_folder_two_owners(self):
+        # 1.0.212: Apache's certificate apache:apache and its key root:root in one folder - each
+        # allow file of the folder replaced the other, so "Check again" always found one missing
+        text = ''
+        for line in ('allow file /etc/httpd/cert owner=apache:apache mode=0600',
+                     'allow file /etc/httpd/cert owner=root:root mode=0600'):
+            pol = AG.parse_policy(text + line + '\n')
+            text += line + '\n'
+        self.assertEqual(sorted((f['owner'], f['mode']) for f in pol['files']),
+                         [('apache', 0o600), ('root', 0o600)])
+        want = {'files': [{'path': '/etc/httpd/cert/a.crt', 'mode': 0o400, 'owner': 'apache:apache'},
+                          {'path': '/etc/httpd/cert/a.key', 'mode': 0o600, 'owner': 'root:root'}]}
+        plan = AG.plan_check(pol, want)
+        self.assertEqual([(f['owner'], f['rule']) for f in plan['files']],
+                         [('apache', '/etc/httpd/cert'), ('root', '/etc/httpd/cert')])
+        # the same folder and owner again: replaced (its mode), the other owner kept
+        pol = AG.parse_policy(text + 'allow file /etc/httpd/cert owner=root:root mode=0640\n')
+        self.assertEqual(sorted((f['owner'], f['mode']) for f in pol['files']),
+                         [('apache', 0o600), ('root', 0o640)])
+        rep = AG.policy_check(text + 'allow file /etc/httpd/cert owner=root:root mode=0640\n')
+        self.assertEqual([w['code'] for w in rep['warnings'] if w['code'] == 'twice'], ['twice'])
+        self.assertFalse([w for w in AG.policy_check(text)['warnings'] if w['code'] == 'twice'])
+        # an owner the folder has no entry for: asked for, the folder's others untouched
+        with self.assertRaises(AG.Refused) as e:
+            AG.plan_check(pol, {'files': [{'path': '/etc/httpd/cert/b.key', 'mode': 0o600,
+                                           'owner': 'nobody:nobody'}]})
+        self.assertEqual([n['allow'] for n in e.exception.needs],
+                         ['acme-agent allow file /etc/httpd/cert --owner nobody:nobody --mode 0600'])
+
     def test_commands_as_operations(self):
         self.assertEqual(AT.cmd_ops('systemctl reload nginx'), [{'unit': 'nginx', 'verb': 'reload'}])
         self.assertEqual(AT.cmd_ops('nginx -t'), [{'argv': ['nginx', '-t']}])

@@ -493,13 +493,13 @@ function check(s) {
       d = null;
     }
     R.files.push({msgs: m, dir: d});
-    if (d !== null) lastDir[d] = i;
+    if (d !== null) lastDir[d + ' ' + f.owner + ':' + f.group] = i;      /* 1.0.212: a folder and owner */
   });
   s.files.forEach(function (f, i) {
     var r = R.files[i];
     if (r.dir === null) { R.files[i] = verdict(r.msgs); return; }
     var d = r.dir;
-    if (lastDir[d] !== i) r.msgs.push(msg('warn', 'twice', 'files in ' + d + ' are said twice: only the last one counts'));
+    if (lastDir[d + ' ' + f.owner + ':' + f.group] !== i) r.msgs.push(msg('warn', 'twice', 'files in ' + d + ' of ' + f.owner + ':' + f.group + ' are said twice: only the last one counts'));
     else pol.files.push({dir: d, owner: String(f.owner), group: String(f.group), mode: Number(f.mode)});
     var und = tops.filter(function (t) { return under(t, d) && t !== d; });
     if (und.length) {
@@ -999,9 +999,14 @@ function diff(a, b) {
 }
 
 /* ---- what a deployment needs, against the state ------------------------------------------------ */
-function deepest(R, path) {
+function deepest(R, path, owner, group) {
   var best = null;
   R.pol.files.forEach(function (f) { if (path.indexOf(f.dir.replace(/\/+$/, '') + '/') === 0 && (!best || f.dir.length > best.dir.length)) best = f; });
+  /* 1.0.212: a folder may have an entry an owner - the one of the owner asked for */
+  if (best && owner) {
+    var mine = R.pol.files.filter(function (f) { return f.dir === best.dir && f.owner === owner && f.group === (group || owner); })[0];
+    if (mine) return mine;
+  }
   return best;
 }
 /** 'yes' (the state allows it), 'no' (add it), or the words why no policy ever allows it. */
@@ -1054,7 +1059,7 @@ function covers(s, R, it) {
     }
     if (why) return why;
     if (Number(it.mode) & 73) return it.path + ': ' + oct4(it.mode) + ' - a file acme-agent writes is never executable';
-    var rule = deepest(R, it.path);
+    var rule = deepest(R, it.path, it.owner, it.group || it.owner);
     if (!rule) return 'no';
     var u = it.owner || rule.owner, g = it.group || (it.owner ? u : rule.group);
     if (u !== rule.owner || g !== rule.group) return 'no';
@@ -1130,8 +1135,9 @@ function addNeed(s, it) {
   }
   if (it.kind === 'file') {
     var d = it.path.replace(/\/[^\/]*$/, '') || '/', u = it.owner || 'root', g = it.group || it.owner || 'root';
-    var have = s.files.filter(function (f) { return normPath(f.dir) === d; })[0];
-    if (have) { have.owner = u; have.group = g; have.mode = (Number(have.mode) | Number(it.mode)) & 438; }
+    /* 1.0.212: one entry a folder and owner - another owner of the folder is an entry of its own */
+    var have = s.files.filter(function (f) { return normPath(f.dir) === d && f.owner === u && f.group === g; })[0];
+    if (have) have.mode = (Number(have.mode) | Number(it.mode)) & 438;
     else s.files.push({dir: d, owner: u, group: g, mode: Number(it.mode) & 438});
     return;
   }
@@ -1170,8 +1176,8 @@ function addTemplate(s, t) {
     return;
   }
   arr(t.files).forEach(function (f) {
-    var have = s.files.filter(function (x) { return normPath(x.dir) === f.dir; })[0];
-    if (have) { have.mode = Number(have.mode) | Number(f.mode); have.owner = f.owner; have.group = f.group; }
+    var have = s.files.filter(function (x) { return normPath(x.dir) === f.dir && x.owner === f.owner && x.group === f.group; })[0];
+    if (have) have.mode = Number(have.mode) | Number(f.mode);
     else s.files.push({dir: f.dir, owner: f.owner, group: f.group, mode: Number(f.mode)});
   });
   Object.keys(t.units || {}).forEach(function (u) { t.units[u].forEach(function (v) { addNeed(s, {kind: 'unit', unit: u, verb: v}); }); });

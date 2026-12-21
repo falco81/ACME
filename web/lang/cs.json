@@ -117289,6 +117289,14 @@
   "pz_1703": {
    "source": "A test of what {0} serves for {1}.",
    "text": "Test toho, co {0} poskytuje pro {1}."
+  },
+  "pz_1704": {
+   "source": "files in {0} of {1} are said twice: only the last one counts",
+   "text": "soubory v {0} pro {1} jsou uvedeny dvakrát: platí jen poslední"
+  },
+  "pz_1705": {
+   "source": "files in {0} of {1} are said twice (line {2} too): only this line counts",
+   "text": "soubory v {0} pro {1} jsou uvedeny dvakrát (i na řádku {2}): platí jen tento řádek"
   }
  },
  "rich": {

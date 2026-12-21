@@ -1213,7 +1213,10 @@ def _policy_line(pol, words):
                  'mode': parse_mode(kv.get('mode') or '0644')}
         if entry['dir'] == '/':
             raise Refused('the whole file system is no folder to allow')
-        pol['files'] = [x for x in pol['files'] if x['dir'] != entry['dir']] + [entry]
+        # 1.0.212: one folder may hold files of several owners (Apache's certificate apache:apache,
+        # its key root:root) - an entry for each owner; the same folder and owner again replaces it
+        pol['files'] = [x for x in pol['files'] if (x['dir'], x['owner'], x['group']) !=
+                        (entry['dir'], entry['owner'], entry['group'])] + [entry]
     elif what == 'unit':
         if len(rest) != 2:
             raise Refused('allow unit NAME reload,restart')
@@ -2010,10 +2013,11 @@ def policy_check(text, machine=False):
                 errors.append({'line': n, 'code': 'protected', 'words': why.replace(
                     ' - never written by a job', ' - no job ever writes there')})
                 continue
-            if d in seen_dirs:
-                warn(n, 'twice', 'files in %s are said twice (line %d too): only this line '
-                                 'counts' % (d, seen_dirs[d]))
-            seen_dirs[d] = n
+            dk = (d, f['owner'], f['group'])
+            if dk in seen_dirs:
+                warn(n, 'twice', 'files in %s of %s:%s are said twice (line %d too): only this '
+                                 'line counts' % (d, f['owner'], f['group'], seen_dirs[dk]))
+            seen_dirs[dk] = n
             under = [t for t in tops if _under(t, d) and t != d]
             if under:
                 warn(n, 'above-protected', '%s holds places no job ever writes (%s%s): the rest '
@@ -2176,13 +2180,19 @@ def allow_file_words(d, owner, group, mode):
                                                                     mode)
 
 
-def file_rule(pol, path):
-    """The entry of the policy a file falls under: the deepest folder that holds it."""
+def file_rule(pol, path, owner=None, group=None):
+    """The entry of the policy a file falls under: the deepest folder that holds it - of that
+    folder's entries (one an owner, 1.0.212) the one of the owner asked for, else the first."""
     best = None
     for f in pol['files']:
         d = f['dir'].rstrip('/')
-        if path.startswith(d + '/') and (best is None or len(d) > len(best['dir'])):
+        if path.startswith(d + '/') and (best is None or len(d) > len(best['dir'].rstrip('/'))):
             best = f
+    if best is None or owner is None:
+        return best
+    for f in pol['files']:
+        if f['dir'] == best['dir'] and f['owner'] == owner and f['group'] == (group or owner):
+            return f
     return best
 
 
@@ -2344,8 +2354,8 @@ def plan_check(pol, args):
         if why:
             raise Refused(why)
         owner = str(f.get('owner') or '')
-        rule = file_rule(pol, path)
         u, g = (owner.split(':', 1) + [''])[:2] if owner else (None, None)
+        rule = file_rule(pol, path, u, g or u)
         if rule is None:
             d = split_path(path)[0]
             needs.append({'kind': 'file', 'what': path, 'allow': allow_file_words(
@@ -6712,8 +6722,13 @@ def policy_edit(add, words):
     out, said = [], ''
     if line.startswith('allow file '):
         d = probe['files'][0]['dir']
+        who = (probe['files'][0]['owner'], probe['files'][0]['group'])
+        # 1.0.212: allowing replaces the entry of the same folder and owner (another owner's
+        # entry of the folder stays); taking away takes every entry of the folder
         out = [x for x in lines if not ((entry(x) or {}).get('files') and
-                                         entry(x)['files'][0]['dir'] == d)]
+                                         entry(x)['files'][0]['dir'] == d and
+                                         (not add or (entry(x)['files'][0]['owner'],
+                                                      entry(x)['files'][0]['group']) == who))]
         if add:
             out.append(policy_lines(probe)[0])
             said = 'allowed: %s' % policy_lines(probe)[0]

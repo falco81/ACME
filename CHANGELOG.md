@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.212 - not released
 
+- acme-agent: a folder whose files belong to different owners (Apache's certificate
+  apache:apache and its key root:root in /etc/httpd/cert) could not be allowed - each
+  `acme-agent allow file` of the folder replaced the one before, so the deployment's "Check
+  again" always found the other line missing. A folder now has an entry for each owner; allowing
+  the same folder and owner again still replaces it, `deny file DIR` takes the folder's every
+  entry. The policy designer reads it the same way. Agents need 1.0.212 (Update on the agents'
+  page, or `allow self-update`).
+
 ## 1.0.211 - 2026-12-21
 
 - Found on a server: sites that take the same certificate files (Apache's or nginx's virtual

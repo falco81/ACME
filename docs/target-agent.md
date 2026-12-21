@@ -143,7 +143,7 @@ Change it with the command line (as root) or by hand, one entry a line:
 
 | Entry | Command | What it allows |
 |---|---|---|
-| `allow file DIR owner=U:G mode=0640` | `acme-agent allow file DIR --owner U:G --mode 0640` | files in DIR and its sub-folders (made when missing), owned by U:G, at most that mode (never executable, no setuid, setgid or sticky bit ever; never the places above). DIR is kept as its real path |
+| `allow file DIR owner=U:G mode=0640` | `acme-agent allow file DIR --owner U:G --mode 0640` | files in DIR and its sub-folders (made when missing), owned by U:G, at most that mode (never executable, no setuid, setgid or sticky bit ever; never the places above). DIR is kept as its real path. From 1.0.212 one folder may have an entry for each owner (Apache's certificate `apache:apache`, its key `root:root`): allowing the same folder and owner again replaces that entry only, `deny file DIR` takes every entry of the folder |
 | `allow unit NAME reload,restart` | `acme-agent allow unit nginx reload,restart` | `systemctl VERB NAME` for those verbs (reload, restart, try-reload-or-restart, reload-or-restart, try-restart); after it, `systemctl is-active` is said |
 | `allow test -- ARGV...` | `acme-agent allow test -- nginx -t` | that command line, exactly, as a test, a reload or a command before / after - never through a shell |
 | `allow script PATH sha256=HEX` | `acme-agent allow script /usr/local/bin/x.sh` (pins its SHA-256 now) | that script; its hash is checked when it runs, and it runs from a copy root keeps (changed meanwhile: refused) |

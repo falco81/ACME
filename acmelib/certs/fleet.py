@@ -1600,7 +1600,10 @@ def _item_allowed(m, pol, it, platform):
         return None
     k = it.get('kind')
     if k == 'file':
-        rule = m.file_rule(pol, it['path'])
+        try:
+            rule = m.file_rule(pol, it['path'], it.get('owner'), it.get('group'))
+        except TypeError:                                   # the Windows module: no owners
+            rule = m.file_rule(pol, it['path'])
         if not rule:
             return False
         if (it.get('owner'), it.get('group')) != (rule['owner'], rule['group']):
