@@ -330,8 +330,9 @@ def build_runtime(dest, cache=None, agent_dir=None, compile_pyc=None, download=T
     src = unpacked(cache, download=download)
     py, ossl = src['python'], src['openssl']
     lib, dlls = os.path.join(py, 'Lib'), os.path.join(py, 'DLLs')
+    # the program's Python files (1.0.222: AGENT_FILES has Home Assistant's panel, HTML, too)
     scripts = [os.path.join(agent_dir, n) for n in agent_files(agent_dir)
-               if os.path.isfile(os.path.join(agent_dir, n))]
+               if n.endswith('.py') and os.path.isfile(os.path.join(agent_dir, n))]
     files, names = stdlib_needed(lib, scripts, WINDOWS_MODULES)
     rt = os.path.join(dest, 'runtime')
     os.makedirs(rt)
