@@ -74,6 +74,22 @@ if [[ -f "$HERE/MANIFEST" ]]; then
             if openssl pkeyutl -verify -pubin -inkey "$k" -rawin -in "$HERE/MANIFEST" -sigfile "$HERE/MANIFEST.sig" >/dev/null 2>&1; then
                 ok="$(basename "$k" .pub)"; break
             fi
+            # OpenSSL 1.1.1 (RHEL 8, Ubuntu 20.04) has no -rawin and cannot check an Ed25519
+            # signature from the command line (1.0.201): checked by the agent's own RFC 8032 code,
+            # the same that checks an update from acme - files the MANIFEST above vouched for
+            if "$PY" -I - "$HERE" "$k" <<'PYV' >/dev/null 2>&1; then
+import base64, sys
+sys.path.insert(0, sys.argv[1])
+import acme_agent as A
+pem = open(sys.argv[2]).read()
+der = base64.b64decode(''.join(l for l in pem.splitlines() if l and not l.startswith('-----')))
+man = open(sys.argv[1] + '/MANIFEST', 'rb').read()
+sig = open(sys.argv[1] + '/MANIFEST.sig', 'rb').read()
+sys.exit(0 if len(der) == 44 and der[:12] == bytes.fromhex('302a300506032b6570032100')
+         and A.ed25519_verify(der[12:], man, sig) else 1)
+PYV
+                ok="$(basename "$k" .pub)"; break
+            fi
         done
         [[ -n "$ok" ]] || fail "the package's signature is not acme's release key"
         say "the package is signed by $ok"

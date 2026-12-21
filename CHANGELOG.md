@@ -4,7 +4,13 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.201 - not released
+## 1.0.201 - 2026-12-21
+
+- Agent install on RHEL 8 and Ubuntu 20.04: `install.sh` said "the package's signature is not
+  acme's release key" for every signed package. OpenSSL 1.1.1 there has no `pkeyutl -rawin`, so
+  it could not check an Ed25519 signature. The signature is now checked with the agent's own
+  RFC 8032 code when openssl cannot; a wrong or tampered signature is still refused
+  (`test/test_agent_install_sig.py`, also run against OpenSSL 1.1.1f).
 
 ## 1.0.200 - 2026-12-21
 

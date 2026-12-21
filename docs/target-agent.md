@@ -449,6 +449,11 @@ Red Hat Enterprise Linux 8-10 and its rebuilds, Debian 11+, Ubuntu 20.04+; Pytho
 takes it away (the policy stays - its keys and the record of having joined go, so it joins
 again; `--purge` takes the policy and the account too).
 
+The signature is checked with `openssl pkeyutl -rawin`. OpenSSL 1.1.1 (RHEL 8, Ubuntu 20.04) has
+no `-rawin`, so up to 1.0.200 install.sh refused every signed package there ("the package's
+signature is not acme's release key"). Since 1.0.201 it then checks it with the agent's own
+Ed25519 code (RFC 8032, the same that checks an update sent by acme): nothing else to install.
+
 | Where | What |
 |---|---|
 | `/usr/local/lib/acme-agent/acme_agent.py`, `/usr/local/sbin/acme-agent` | the program |
