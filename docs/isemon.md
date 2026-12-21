@@ -127,6 +127,28 @@ acme --isemon-test
 - `isemon_max_bytes` — a longer line is cut with `...TRUNCATED`.
 - `acme --isemon-sync [DAYS]` — the first full sync (above) from the command line.
 
+## Switching it off and cleaning up (1.0.205)
+
+Settings → isemon → **Switch off and clean up…** (full administrator) stops
+the sending on every node at once and takes away what acme kept for it:
+
+- where to send and how (targets, isemon's authority, the certificate check,
+  mutual TLS) - back to how they are at first;
+- what is sent (`isemon_events`, `isemon_detail`, `isemon_max_bytes`) - back
+  to how it is at first;
+- the nodes' client certificates for isemon (made from acme's authority) and
+  their files, and the record of isemon's server certificate;
+- the lines waiting to be sent.
+
+acme's own log files stay, and so does each node's hostname. Nothing changes
+on isemon - remove acme's rsyslog configuration there if it is not to listen
+any more. Under high security the button is refused until isemon is allowed
+off there.
+
+The other node now says at once that it stopped (its state used to be
+written once a minute, so its card showed *sending* for up to a minute); the
+page follows for 30 seconds until both nodes agree.
+
 ## On the isemon server
 
 1. A rule in `/etc/rsyslog.d/` that files the programs `acme-certs` (and

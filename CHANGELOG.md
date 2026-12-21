@@ -4,7 +4,14 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.205 - not released
+## 1.0.205 - 2026-12-21
+
+- isemon: switching sending off now shows on both nodes within seconds (the
+  other node used to look *sending* for up to a minute).
+- isemon: new **Switch off and clean up…** in Settings → isemon - stops it on
+  every node and removes its settings, the nodes' client certificates and
+  files, isemon's certificate record and the waiting lines. acme's own logs
+  and isemon itself stay as they are.
 
 ## 1.0.204 - 2026-12-21
 

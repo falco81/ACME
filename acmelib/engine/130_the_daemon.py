@@ -179,6 +179,13 @@ class Daemon(object):
             self.shipper.configure()
         if self.siem:
             self.siem.configure()
+        # 1.0.205: what this node sends said at once (the other node's page showed "sending"
+        # for up to a minute after it was switched off), its isemon files tidied
+        try:
+            sending_said_now(self)
+            isemon_client_tidy(self.store)
+        except Exception as e:                          # noqa: BLE001
+            log_sparing('sending-said', 'what this node sends: %s' % e, 'warn', every=3600)
         self.conf_serial = serial
         self.conf_loaded_at = time.time()
         if why:

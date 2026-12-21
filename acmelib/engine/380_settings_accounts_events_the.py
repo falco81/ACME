@@ -138,6 +138,13 @@ def _isemon_do(h):
     act = str(b.get('action') or '')
     if act == 'result':
         return {'nodes': node_ask_results(h.store, 'isemon', str(b.get('id') or ''))}
+    if act == 'off_clean':
+        if hisec_enforced('isemon', h.store):
+            raise ApiError(400, 'high security keeps sending to isemon on - switch it off there '
+                                'first (Settings → High security)')
+        gone = isemon_off_clean(h.d, s['name'])
+        return {'message': 'sending to isemon is off on every node and cleaned up',
+                'gone': gone, 'tls': isemon_tls_view(h.store)}
     if act.startswith('tls_'):
         try:
             return _isemon_tls_do(h, s, b, act)

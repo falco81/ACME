@@ -3157,6 +3157,12 @@ body.app-shell #pane-mailq > .card.held{flex:1 1 auto;min-height:320px;max-heigh
 
 /* Syslog and SIEM, Disks and logs (1.0.166) */
 .si-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.is-off-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between;
+  padding:12px 16px;margin-bottom:16px;border-radius:12px;border:1px solid var(--line);background:var(--bg-soft, transparent)}
+.is-off-w{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.is-off-w b{font-size:13px}
+.is-off-list{margin:8px 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.is-off-list li{overflow-wrap:anywhere}
 .si-row .mono{flex:1;min-width:0;overflow-wrap:anywhere}
 .si-said{color:var(--crit);margin:2px 0 6px 18px;overflow-wrap:anywhere}
 .lg-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0 4px}

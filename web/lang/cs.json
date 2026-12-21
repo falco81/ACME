@@ -83903,6 +83903,74 @@
   "z_4673": {
    "source": "Make another test",
    "text": "Vytvořit další test"
+  },
+  "z_4674": {
+   "source": "Stop sending to isemon",
+   "text": "Zastavit odesílání do isemonu"
+  },
+  "z_4675": {
+   "source": "isemon is off - its settings are still kept",
+   "text": "isemon je vypnutý - jeho nastavení je ale stále uložené"
+  },
+  "z_4676": {
+   "source": "Switches it off on every node and takes away what acme kept for it.",
+   "text": "Vypne ho na všech uzlech a odstraní vše, co pro něj acme uchovává."
+  },
+  "z_4677": {
+   "source": "Switch off and clean up…",
+   "text": "Vypnout a uklidit…"
+  },
+  "z_4678": {
+   "source": "Switch off and clean up",
+   "text": "Vypnout a uklidit"
+  },
+  "z_4679": {
+   "source": "Switch off and clean up isemon",
+   "text": "Vypnout a uklidit isemon"
+  },
+  "z_4680": {
+   "source": "High security keeps sending to isemon on - switch it off there first.",
+   "text": "Vysoké zabezpečení drží odesílání do isemonu zapnuté - nejdřív ho vypněte tam."
+  },
+  "z_4681": {
+   "source": "Sending to isemon stops on every node at once, and acme forgets what it kept for it:",
+   "text": "Odesílání do isemonu se hned zastaví na všech uzlech a acme zapomene, co pro něj uchovával:"
+  },
+  "z_4682": {
+   "source": "Where to send and how",
+   "text": "Kam a jak odesílat"
+  },
+  "z_4683": {
+   "source": "isemon’s authority, the check of its certificate and mutual TLS - back to how they are at first",
+   "text": "autorita isemonu, kontrola jeho certifikátu a vzájemné TLS - zpět na výchozí stav"
+  },
+  "z_4684": {
+   "source": "What is sent (this daemon’s events, the work in detail, the longest message) - back to how it is at first",
+   "text": "co se odesílá (události tohoto démona, podrobná práce, nejdelší zpráva) - zpět na výchozí stav"
+  },
+  "z_4685": {
+   "source": "The certificates of the nodes for isemon (made from acme’s authority) and their files",
+   "text": "certifikáty uzlů pro isemon (vydané autoritou acme) a jejich soubory"
+  },
+  "z_4686": {
+   "source": "The record of isemon’s certificate made by acme’s authority",
+   "text": "záznam o certifikátu isemonu vydaném autoritou acme"
+  },
+  "z_4687": {
+   "source": "The lines waiting to be sent",
+   "text": "řádky čekající na odeslání"
+  },
+  "z_4688": {
+   "source": "acme’s own log files here stay, and so does the name each node is written under. On isemon nothing changes - take acme’s rsyslog configuration away there if it is not to listen any more.",
+   "text": "Vlastní logy acme tady zůstanou, stejně jako jméno, pod kterým se každý uzel zapisuje. Na isemonu se nic nemění - pokud už nemá naslouchat, odstraňte tam konfiguraci rsyslogu pro acme."
+  },
+  "z_4689": {
+   "source": "sending to isemon is off on every node and cleaned up",
+   "text": "odesílání do isemonu je vypnuté na všech uzlech a uklizené"
+  },
+  "z_4690": {
+   "source": "high security keeps sending to isemon on - switch it off there first (Settings → High security)",
+   "text": "vysoké zabezpečení drží odesílání do isemonu zapnuté - nejdřív ho vypněte tam (Nastavení → Vysoké zabezpečení)"
   }
  },
  "patterns": {

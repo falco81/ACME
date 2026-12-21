@@ -85,6 +85,55 @@ def isemon_client_cert(store, force=False):
     return end
 
 
+def isemon_client_tidy(store):
+    """This node's certificate files for isemon taken away once its record is gone (1.0.205:
+    "Switch off and clean up" on any node - each node takes its own files away when it reads
+    the settings again). Nothing while mutual TLS is on or the record is there."""
+    if CONFIG.get('isemon') and CONFIG.get('isemon_mtls'):
+        return False
+    if _meta_obj(store, 'isemon:client:' + node_name()):
+        return False
+    gone = False
+    for p in (ISEMON_CLIENT_KEY, ISEMON_CLIENT_CRT):
+        try:
+            p.unlink()
+            gone = True
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            log('%s could not be taken away: %s' % (p, e), 'warn')
+    return gone
+
+
+def isemon_off_clean(daemon, by):
+    """Sending to isemon switched off on every node and what acme kept for it taken away
+    (1.0.205): where to send and how (TLS, isemon's authority, mutual TLS), what is sent
+    (back to the defaults), each node's certificate for isemon, the record of isemon's
+    certificate made by acme's authority. The lines waiting go with it; acme's own log files
+    stay. -> what was taken away, in words."""
+    store = daemon.store
+    keys = {'isemon': 0, 'isemon_targets': '', 'isemon_ca': '', 'isemon_mtls': 0,
+            'isemon_verify': DEFAULTS['isemon_verify'], 'isemon_events': DEFAULTS['isemon_events'],
+            'isemon_detail': DEFAULTS['isemon_detail'],
+            'isemon_max_bytes': DEFAULTS['isemon_max_bytes']}
+    daemon.save_settings(keys, by=by)
+    gone = []
+    rows = store.db.rows('SELECT k FROM meta WHERE k LIKE ? OR k = ?',
+                         ('isemon:client:%', 'isemon:server'))
+    for r in rows:
+        store.db.run('DELETE FROM meta WHERE k = ?', (r['k'],))
+    if any(r['k'] == 'isemon:server' for r in rows):
+        gone.append('the record of isemon\'s certificate')
+    n = sum(1 for r in rows if r['k'].startswith('isemon:client:'))
+    if n:
+        gone.append('%d node certificate(s) for isemon' % n)
+    isemon_client_tidy(store)
+    daemon.changed('isemon off and cleaned up')
+    store.add_event('settings', '%s: sending to isemon switched off on every node and cleaned up%s'
+                    % (by, (' (' + ', '.join(gone) + ')') if gone else ''), 'warn', who=by)
+    return gone
+
+
 def isemon_tls_tick(daemon):
     """Every few minutes: this node's own certificate for isemon where mutual
     TLS is on, renewed in time; isemon's certificate made here said before it

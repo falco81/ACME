@@ -3257,6 +3257,8 @@ $('set-save').onclick = function () {
       markDirtyCount();
       loadSettings(Object.keys(left).length ? false : undefined);
       if (paneLive('upgrade')) loadUpgrade();      /* the card to go back shown or not (1.0.144) */
+      /* 1.0.205: isemon's node cards followed until every node does what was saved */
+      if (Object.keys(want).some(function (k) { return k.indexOf('isemon') === 0; })) isemonSettle();
       signinSettle();                              /* the sign-in cards: what the nodes do next (1.0.108) */
       /* Settings → Target agents drawn again with what was saved, then until the nodes' nginx
          has taken it (1.0.117: it stayed as it was until F5) */
@@ -3813,17 +3815,74 @@ function askNodes(what, body, onEach, onDone) {
 }
 
 /* ---- isemon --------------------------------------------------------------- */
-var IS = {d: null, said: {}};
+var IS = {d: null, said: {}, settle: 0};
+/* 1.0.205: a node whose card does not yet say what was saved (on, off) asked again every few
+   seconds, for half a minute - the other node read it within seconds, the page said it a
+   minute later */
+function isemonSettle() {
+  IS.settle = Date.now() + 30000;
+  setTimeout(function () { if (paneLive('isemon')) loadIsemon(); }, 2500);
+}
+function isemonBehind(d) {
+  return arr(d && d.nodes).some(function (n) { return nodeFresh(n) && !!n.on !== !!d.on; });
+}
 function loadIsemon() {
-  api('isemon').then(function (d) { IS.d = d; drawIsemon(); drawIsemonTls(); }).catch(oops);
+  api('isemon').then(function (d) {
+    IS.d = d; drawIsemon(); drawIsemonTls();
+    if (IS.settle > Date.now() && isemonBehind(d)) setTimeout(function () { if (paneLive('isemon')) loadIsemon(); }, 3000);
+  }).catch(oops);
   if (ADMIN) api('isemon-sync').then(function (st) { IS.sync = st; drawIsemon(); if (st.running) isemonSyncWatch(); }).catch(function () { });
   drawIsemonGuide();
+}
+function isemonOffClean() {
+  var t = IS.d.tls || {};
+  modal('Switch off and clean up isemon', function (body) {
+    body.appendChild(el('p', 'note', 'Sending to isemon stops on every node at once, and acme forgets what it kept for it:'));
+    var ul = el('ul', 'is-off-list');
+    var li = function (words, what) {
+      var x = el('li', '');
+      x.appendChild(el('span', '', words));
+      if (what) { x.appendChild(document.createTextNode(' ')); x.appendChild(noI18n(el('span', 'mono muted', what))); }
+      ul.appendChild(x);
+    };
+    li('Where to send and how', arr(t.targets).map(function (x) { return x.host + ':' + x.port + '/' + x.proto; }).join(', '));
+    li('isemon’s authority, the check of its certificate and mutual TLS - back to how they are at first');
+    li('What is sent (this daemon’s events, the work in detail, the longest message) - back to how it is at first');
+    var nc = Object.keys(t.nodes || {}).filter(function (k) { return (t.nodes[k] || {}).client_end; });
+    if (nc.length) li('The certificates of the nodes for isemon (made from acme’s authority) and their files', nc.join(', '));
+    if (t.server) li('The record of isemon’s certificate made by acme’s authority', arr(t.server.names).join(', '));
+    li('The lines waiting to be sent');
+    body.appendChild(ul);
+    body.appendChild(el('p', 'note small', 'acme’s own log files here stay, and so does the name each node is written under. On isemon nothing changes - take acme’s rsyslog configuration away there if it is not to listen any more.'));
+  }, [{words: 'Close', close: true}, {words: 'Switch off and clean up', cls: 'danger', icon: 'power', go: function (b) {
+    busy(b, true);
+    api('isemon', {action: 'off_clean'}).then(function (x) {
+      closeModal(); toast(x.message, 'good');
+      isemonSettle(); loadIsemon(); loadSettings();
+    }).catch(function (e) { busy(b, false); oops(e); });
+  }}], 'medium');
 }
 function drawIsemon() {
   var real = $('isemon-state');
   if (!real || !IS.d) return;
   liveLetGo(real);
   liveFill(real, function (host) {
+    /* 1.0.205: switched off on every node, and what acme kept for isemon taken away */
+    var kept = IS.d.on || (IS.d.tls && (arr(IS.d.tls.targets).length || IS.d.tls.server ||
+      Object.keys(IS.d.tls.nodes || {}).some(function (k) { return (IS.d.tls.nodes[k] || {}).client_end; })));
+    if (ADMIN && IS.d.tls && kept) {
+      var ob = el('div', 'is-off-bar');
+      var ow = el('div', 'is-off-w');
+      ow.appendChild(el('b', '', IS.d.on ? 'Stop sending to isemon' : 'isemon is off - its settings are still kept'));
+      ow.appendChild(el('span', 'muted small', 'Switches it off on every node and takes away what acme kept for it.'));
+      ob.appendChild(ow);
+      var off = cmdButton('Switch off and clean up…', 'power', 'danger small');
+      off.disabled = !!IS.d.tls.hisec;
+      if (IS.d.tls.hisec) explain(off, 'High security keeps sending to isemon on - switch it off there first.');
+      off.onclick = isemonOffClean;
+      ob.appendChild(off);
+      host.appendChild(ob);
+    }
     var grid = nodeGrid();
     (IS.d.nodes || []).forEach(function (n) {
       var fresh = nodeFresh(n), trouble = Object.keys(n.trouble || {});

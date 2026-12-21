@@ -80,6 +80,18 @@ def keepalived_alive():
     return False
 
 
+def sending_said_now(daemon):
+    """What this node sends to isemon and the SIEM written into its row at once (1.0.205),
+    the rest of it as it was - read by the other node's pages."""
+    k = 'host:health:' + node_name()
+    row = _meta_obj(daemon.store, k)
+    if not row:
+        return
+    row['isemon'] = daemon.shipper.state() if getattr(daemon, 'shipper', None) else {}
+    row['siem'] = daemon.siem.state() if getattr(daemon, 'siem', None) else {}
+    daemon.store.set_meta(k, json.dumps(row))
+
+
 def health_publish(daemon):
     """This node's own row: what the node that sends the alerts cannot see."""
     now = time.time()
