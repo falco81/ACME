@@ -5,5 +5,5 @@ build_from:
   armv7: ghcr.io/home-assistant/armv7-base:3.22
   i386: ghcr.io/home-assistant/i386-base:3.22
 args:
-  AGENT_VERSION: "1.0.226"
-  AGENT_SHA256: "24d12f7677c66c523e8adc2990963076bcf082b801f4c0576b85bc1527d14071"
+  AGENT_VERSION: "1.0.227"
+  AGENT_SHA256: "16947297a24642cc55252350c89cf07844a80cfa8fb461889535aaddc45e412f"
