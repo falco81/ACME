@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.224 - not released
+## 1.0.224 - 2026-12-21
 
 - **Home Assistant, the same everywhere**: wherever acme shows the lines for a Home Assistant
   agent (a deployment's needs, a blocked deployment, discovery, Watching this agent, the Fleet's
