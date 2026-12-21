@@ -4,7 +4,18 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.210 - not released
+## 1.0.210 - 2026-12-21
+
+- Agent fleet: **Make a group template…** on a group's card makes a template of what every member
+  of the group allows alike (shown first: the lines, from whom, who is left out) and gives it to
+  the group. **Check** on the group or the template says what its members now allow alike and it
+  lacks, and what not every member allows any more; **Check and update** adds the new lines (and
+  takes out the ticked ones) - the window stays open and says what it did.
+- Agent fleet: each agent can have an **add-on** - the lines only that server needs, on top of
+  its template (the *add-on* chip on the Agents view). Its window shows what the server allows
+  besides the template and the add-on (Check and update adds it), what is in the add-on and not
+  on the server any more, and lets it be written by hand. The drift counts the template and the
+  add-on together. Nothing changes for a fleet without them.
 
 ## 1.0.209 - 2026-12-21
 

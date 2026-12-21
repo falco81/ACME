@@ -95,6 +95,69 @@ const { chromium } = require('playwright');
         out.checks.member_shown = await page.evaluate((was) => { const g = Array.from(document.querySelectorAll('.fl-group')).filter(g => /Made here/.test(g.textContent))[0];
           return !!g && g.innerText !== was; }, card);
       }
+      // ---- 1.0.210: the group's template made from its members, its Check; an agent's add-on ----
+      {
+        const first = !('gt_saved' in out.checks);
+        const opened = await page.evaluate(() => { const g = Array.from(document.querySelectorAll('.fl-group')).filter(g => /Web servers/.test(g.textContent))[0];
+          const b = g && Array.from(g.querySelectorAll('.fl-group-a .btn')).filter(b => /group template|šablon/i.test(b.textContent))[0]; if (b) b.click(); return !!b; });
+        out.checks[tag + 'gt_button'] = opened;
+        if (opened) {
+          await page.waitForFunction(() => document.querySelector('#modal-body .fl-gt-hero') || document.querySelector('#modal-body .ct-bad'), null, {timeout: 20000});
+          await page.waitForTimeout(400);
+          out.checks[tag + 'gt_lines'] = await page.evaluate(() => document.querySelectorAll('#modal-body .fl-ll-r').length);
+          out.checks[tag + 'gt_members'] = await page.evaluate(() => document.querySelectorAll('#modal-body .fl-gt-m').length);
+          f = await fits(page);
+          if (f !== true && out.checks[tag + 'fits'] === true) out.checks[tag + 'fits'] = 'group template: ' + f;
+          await shot(page, tag + 'group_template', '#modal-box');
+          if (first) {
+            await page.evaluate(() => Array.from(document.querySelectorAll('#modal .btn.primary')).slice(-1)[0].click());
+            await page.waitForTimeout(2500);
+            out.checks.gt_saved = await page.evaluate(() => { const g = Array.from(document.querySelectorAll('.fl-group')).filter(g => /Web servers/.test(g.textContent))[0];
+              return !!g && /Group Web servers/.test(g.innerText) && Array.from(g.querySelectorAll('.btn')).some(b => /^\s*Check\s*$/.test(b.textContent)); });
+          } else await close(page);
+          // Check: stays open, says what it found
+          await page.evaluate(() => { const g = Array.from(document.querySelectorAll('.fl-group')).filter(g => /Web servers/.test(g.textContent))[0];
+            const b = Array.from(g.querySelectorAll('.fl-group-a .btn')).filter(b => /^\s*(Check|Zkontrolovat)\s*$/.test(b.textContent))[0]; if (b) b.click(); });
+          await page.waitForFunction(() => document.querySelector('#modal-body .fl-gt-ban') || document.querySelector('#modal-body .ct-bad'), null, {timeout: 20000}).catch(() => {});
+          await page.waitForTimeout(300);
+          out.checks[tag + 'gt_check'] = await page.evaluate(() => { const b = document.querySelector('#modal-body .fl-gt-ban'); return b ? b.className.split(' ').pop() : 'none'; });
+          await page.evaluate(() => Array.from(document.querySelectorAll('#modal-foot .btn')).filter(b => /Check again|Zkontrolovat znovu/.test(b.textContent))[0].click());
+          await page.waitForTimeout(1200);
+          out.checks[tag + 'gt_check_open'] = await page.evaluate(() => !document.getElementById('modal').hidden && !!document.querySelector('#modal-body .fl-gt-ban'));
+          f = await fits(page);
+          if (f !== true && out.checks[tag + 'fits'] === true) out.checks[tag + 'fits'] = 'check: ' + f;
+          await shot(page, tag + 'group_check', '#modal-box');
+          await close(page);
+        }
+        // the add-on of web-brno-01: what only it allows
+        await tab(page, 1);
+        await page.evaluate(() => { const r = Array.from(document.querySelectorAll('.fl-arow')).filter(r => /web-brno-01/.test(r.textContent))[0];
+          r.querySelector('.fl-addon-b').click(); });
+        await page.waitForFunction(() => document.querySelector('#modal-body .fl-ao-stack') || document.querySelector('#modal-body .ct-bad'), null, {timeout: 20000});
+        await page.waitForTimeout(400);
+        out.checks[tag + 'ao_added'] = await page.evaluate(() => document.querySelectorAll('#modal-body .fl-gt-sec.add .fl-ll-r').length);
+        f = await fits(page);
+        if (f !== true && out.checks[tag + 'fits'] === true) out.checks[tag + 'fits'] = 'add-on: ' + f;
+        await shot(page, tag + 'addon', '#modal-box');
+        if (first) {
+          await page.evaluate(() => Array.from(document.querySelectorAll('#modal .btn.primary')).slice(-1)[0].click());
+          await page.waitForFunction(() => /up to date|aktualiz/i.test((document.querySelector('#modal-body .fl-gt-ban') || {}).textContent || ''), null, {timeout: 20000}).catch(() => {});
+          await page.waitForTimeout(500);
+          out.checks.ao_updated = await page.evaluate(() => !document.getElementById('modal').hidden && document.querySelectorAll('#modal-body .fl-gt-sec.keep .fl-ll-r').length);
+          await shot(page, tag + 'addon_updated', '#modal-box');
+          // written by hand: the editor, the save button shown with it
+          await page.evaluate(() => Array.from(document.querySelectorAll('#modal-foot .btn')).filter(b => /Write it by hand/.test(b.textContent))[0].click());
+          await page.waitForTimeout(400);
+          out.checks.ao_editor = await page.evaluate(() => { const t = document.querySelector('#modal-body .fl-ao-edit textarea'); const s = document.querySelector('#modal-foot .fl-ao-save');
+            return !!t && /allow/.test(t.value) && !!s && !s.hidden; });
+          await shot(page, tag + 'addon_edit', '#modal-box');
+        }
+        await close(page);
+        await page.waitForTimeout(1500);
+        out.checks[tag + 'ao_chip'] = await page.evaluate(() => { const r = Array.from(document.querySelectorAll('.fl-arow')).filter(r => /web-brno-01/.test(r.textContent))[0];
+          const b = r && r.querySelector('.fl-addon-b'); return b ? b.textContent.trim() : ''; });
+        await tab(page, 0);
+      }
       // ---- agents: two chosen, the bulk bar, Compare ----
       await tab(page, 1);
       out.checks[tag + 'agents'] = await page.evaluate(() => document.querySelectorAll('.fl-arow:not(.fl-ahead)').length);

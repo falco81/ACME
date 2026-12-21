@@ -1396,6 +1396,19 @@ class Pages(unittest.TestCase):
             self.assertIs(c[tag + 'drift'], True, tag)
         self.assertIs(c.get('made_shown'), True)   # 1.0.208: shown without F5
         self.assertIs(c.get('member_shown'), True)
+        # 1.0.210: the group's template from its members, its Check (open after Check again),
+        # the add-on of the one that allows more, brought up to date, written by hand
+        self.assertIs(c.get('gt_saved'), True, c)
+        for tag in ('en1400_', 'en390_', 'cs1400_', 'cs390_'):
+            self.assertIs(c[tag + 'gt_button'], True, tag)
+            self.assertGreaterEqual(c[tag + 'gt_lines'], 2, tag)
+            self.assertEqual(c[tag + 'gt_members'], 3, tag)
+            self.assertEqual(c[tag + 'gt_check'], 'ok', tag)
+            self.assertIs(c[tag + 'gt_check_open'], True, tag)
+            self.assertEqual(c[tag + 'ao_chip'], '+2', tag)
+        self.assertEqual(c['en1400_ao_added'], 2)
+        self.assertEqual(c.get('ao_updated'), 2)
+        self.assertIs(c.get('ao_editor'), True)
         self.assertEqual(c['en1400_tab'], 'Groups')
         self.assertEqual(c['cs1400_tab'], 'Skupiny')
         self.assertNotIn('Groups', c['cs1400_words'])

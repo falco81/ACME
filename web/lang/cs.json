@@ -83983,6 +83983,290 @@
   "z_4693": {
    "source": "Tests that check it:",
    "text": "Testy, které to kontrolují:"
+  },
+  "z_4694": {
+   "source": "Group template…",
+   "text": "Šablona skupiny…"
+  },
+  "z_4695": {
+   "source": "Make a group template…",
+   "text": "Vytvořit šablonu skupiny…"
+  },
+  "z_4696": {
+   "source": "A template made of what every member of the group allows alike - looked at first, then saved and given to the group.",
+   "text": "Šablona z toho, co všichni členové skupiny povolují stejně - nejdřív se ukáže, pak se uloží a přiřadí skupině."
+  },
+  "z_4697": {
+   "source": "Is the group’s template still what its members allow alike? What they allow alike now and it lacks, and what not every member allows any more.",
+   "text": "Odpovídá šablona skupiny pořád tomu, co členové povolují stejně? Co teď povolují všichni a v šabloně chybí, a co už nepovoluje každý člen."
+  },
+  "z_4698": {
+   "source": "made from the group",
+   "text": "vytvořeno ze skupiny"
+  },
+  "z_4699": {
+   "source": "The add-on of",
+   "text": "Doplněk serveru"
+  },
+  "z_4700": {
+   "source": "Its add-on: lines only this server needs, on top of its template",
+   "text": "Jeho doplněk: řádky, které potřebuje jen tento server, navíc k šabloně"
+  },
+  "z_4701": {
+   "source": "No add-on: the lines only this server needs, on top of its template, can be kept here.",
+   "text": "Bez doplňku: zde lze uložit řádky, které potřebuje jen tento server, navíc k šabloně."
+  },
+  "z_4702": {
+   "source": "add-on",
+   "text": "doplněk"
+  },
+  "z_4703": {
+   "source": "lacking on",
+   "text": "chybí na"
+  },
+  "z_4704": {
+   "source": "acme has not heard its policy yet - Ask now - so it is left out.",
+   "text": "acme ještě nezná jeho politiku (Zeptat se teď), proto je vynechán."
+  },
+  "z_4705": {
+   "source": "Another platform than most of the group - left out.",
+   "text": "Jiná platforma než většina skupiny - vynechán."
+  },
+  "z_4706": {
+   "source": "Group template",
+   "text": "Šablona skupiny"
+  },
+  "z_4707": {
+   "source": "Reading what the members allow…",
+   "text": "Načítám, co členové povolují…"
+  },
+  "z_4708": {
+   "source": "lines every member allows alike",
+   "text": "řádků povolují všichni členové"
+  },
+  "z_4709": {
+   "source": "No member has said its policy yet",
+   "text": "Žádný člen zatím nesdělil svou politiku"
+  },
+  "z_4710": {
+   "source": "Ask the group now, then come back.",
+   "text": "Zeptejte se skupiny teď a pak se vraťte."
+  },
+  "z_4711": {
+   "source": "The members allow nothing alike",
+   "text": "Členové nepovolují nic společného"
+  },
+  "z_4712": {
+   "source": "Their policies have no line in common - a template of the group would be empty.",
+   "text": "Jejich politiky nemají žádný společný řádek - šablona skupiny by byla prázdná."
+  },
+  "z_4713": {
+   "source": "The group has its template already",
+   "text": "Skupina už svou šablonu má"
+  },
+  "z_4714": {
+   "source": "Saving makes a new version of",
+   "text": "Uložení vytvoří novou verzi šablony"
+  },
+  "z_4715": {
+   "source": "to only bring it up to date, use Check.",
+   "text": "pro pouhou aktualizaci použijte Zkontrolovat."
+  },
+  "z_4716": {
+   "source": "The lines of the template",
+   "text": "Řádky šablony"
+  },
+  "z_4717": {
+   "source": "every member allows each of them",
+   "text": "každý z nich povolují všichni členové"
+  },
+  "z_4718": {
+   "source": "What only some members allow stays theirs: each agent’s add-on keeps it, on top of the template.",
+   "text": "Co povolují jen někteří členové, zůstává jim: uchová to doplněk každého agenta, navíc k šabloně."
+  },
+  "z_4719": {
+   "source": "the group template is saved",
+   "text": "šablona skupiny je uložena"
+  },
+  "z_4720": {
+   "source": "against the group",
+   "text": "oproti skupině"
+  },
+  "z_4721": {
+   "source": "The template is brought up to date",
+   "text": "Šablona je aktualizovaná"
+  },
+  "z_4722": {
+   "source": "Nothing to change",
+   "text": "Není co měnit"
+  },
+  "z_4723": {
+   "source": "The template is what the members allow alike.",
+   "text": "Šablona odpovídá tomu, co členové povolují stejně."
+  },
+  "z_4724": {
+   "source": "Ask the group now, then check again.",
+   "text": "Zeptejte se skupiny teď a pak zkontrolujte znovu."
+  },
+  "z_4725": {
+   "source": "Up to date",
+   "text": "Aktuální"
+  },
+  "z_4726": {
+   "source": "Every member allows each line of the template, and they allow nothing else alike.",
+   "text": "Každý člen povoluje všechny řádky šablony a nic dalšího společně nepovolují."
+  },
+  "z_4727": {
+   "source": "New on every member",
+   "text": "Nově na všech členech"
+  },
+  "z_4728": {
+   "source": "Check and update adds them to the template",
+   "text": "Zkontrolovat a aktualizovat je přidá do šablony"
+  },
+  "z_4729": {
+   "source": "Not on every member any more",
+   "text": "Už ne na všech členech"
+  },
+  "z_4730": {
+   "source": "kept in the template unless you take them out below",
+   "text": "v šabloně zůstanou, pokud je níže neodeberete"
+  },
+  "z_4731": {
+   "source": "Take these out of the template when updating",
+   "text": "Při aktualizaci je ze šablony odebrat"
+  },
+  "z_4732": {
+   "source": "lines of the template are on every member.",
+   "text": "řádků šablony je na všech členech."
+  },
+  "z_4733": {
+   "source": "Comparing with the members…",
+   "text": "Porovnávám se členy…"
+  },
+  "z_4734": {
+   "source": "Check the group template",
+   "text": "Kontrola šablony skupiny"
+  },
+  "z_4735": {
+   "source": "Check and update",
+   "text": "Zkontrolovat a aktualizovat"
+  },
+  "z_4736": {
+   "source": "the group template is brought up to date",
+   "text": "šablona skupiny je aktualizovaná"
+  },
+  "z_4737": {
+   "source": "nothing to change",
+   "text": "není co měnit"
+  },
+  "z_4738": {
+   "source": "template of its group",
+   "text": "šablona jeho skupiny"
+  },
+  "z_4739": {
+   "source": "its template",
+   "text": "jeho šablona"
+  },
+  "z_4740": {
+   "source": "no template - the add-on is its whole policy",
+   "text": "bez šablony - doplněk je celá jeho politika"
+  },
+  "z_4741": {
+   "source": "its add-on",
+   "text": "jeho doplněk"
+  },
+  "z_4742": {
+   "source": "The add-on is brought up to date",
+   "text": "Doplněk je aktualizovaný"
+  },
+  "z_4743": {
+   "source": "The add-on holds what only this server allows.",
+   "text": "Doplněk obsahuje, co povoluje jen tento server."
+  },
+  "z_4744": {
+   "source": "The lines of the add-on, as in a policy file",
+   "text": "Řádky doplňku, jako v souboru politiky"
+  },
+  "z_4745": {
+   "source": "Nothing in it: no add-on. acme never sends a policy - root writes it on the server.",
+   "text": "Prázdné: žádný doplněk. acme politiku nikdy neposílá - zapisuje ji root na serveru."
+  },
+  "z_4746": {
+   "source": "The agent has not said its policy yet",
+   "text": "Agent zatím nesdělil svou politiku"
+  },
+  "z_4747": {
+   "source": "Ask it now, then check again.",
+   "text": "Zeptejte se ho teď a pak zkontrolujte znovu."
+  },
+  "z_4748": {
+   "source": "Everything the server allows besides its template is in its add-on.",
+   "text": "Vše, co server povoluje navíc k šabloně, je v jeho doplňku."
+  },
+  "z_4749": {
+   "source": "Only on this server, not kept yet",
+   "text": "Jen na tomto serveru, zatím neuloženo"
+  },
+  "z_4750": {
+   "source": "Check and update adds them to its add-on",
+   "text": "Zkontrolovat a aktualizovat je přidá do doplňku"
+  },
+  "z_4751": {
+   "source": "In the add-on, not on the server any more",
+   "text": "V doplňku, ale už ne na serveru"
+  },
+  "z_4752": {
+   "source": "kept unless you take them out below",
+   "text": "zůstanou, pokud je níže neodeberete"
+  },
+  "z_4753": {
+   "source": "Take these out of the add-on when updating",
+   "text": "Při aktualizaci je z doplňku odebrat"
+  },
+  "z_4754": {
+   "source": "Its add-on",
+   "text": "Jeho doplněk"
+  },
+  "z_4755": {
+   "source": "saved by",
+   "text": "uložil"
+  },
+  "z_4756": {
+   "source": "Of the template, missing on the server",
+   "text": "Ze šablony, chybí na serveru"
+  },
+  "z_4757": {
+   "source": "its drift - the add-on does not change it",
+   "text": "jeho odchylka - doplněk ji nemění"
+  },
+  "z_4758": {
+   "source": "Comparing with its policy…",
+   "text": "Porovnávám s jeho politikou…"
+  },
+  "z_4759": {
+   "source": "Add-on of",
+   "text": "Doplněk serveru"
+  },
+  "z_4760": {
+   "source": "Write it by hand",
+   "text": "Napsat ručně"
+  },
+  "z_4761": {
+   "source": "Back to the check",
+   "text": "Zpět ke kontrole"
+  },
+  "z_4762": {
+   "source": "Save the add-on",
+   "text": "Uložit doplněk"
+  },
+  "z_4763": {
+   "source": "the add-on is saved",
+   "text": "doplněk je uložen"
+  },
+  "z_4764": {
+   "source": "the add-on is brought up to date",
+   "text": "doplněk je aktualizovaný"
   }
  },
  "patterns": {

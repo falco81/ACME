@@ -438,6 +438,18 @@ function groupCard(g) {
     a3.onclick = function () { driftView(ids, g.loose ? '' : g.name); };
     acts.appendChild(a3);
   }
+  if (FULL && !g.loose && ids.length) {
+    var a6 = cmdButton(g.template_own ? 'Group template…' : 'Make a group template…', 'shield', 'small');
+    explain(a6, 'A template made of what every member of the group allows alike - looked at first, then saved and given to the group.');
+    a6.onclick = function () { groupTplDialog(g); };
+    acts.appendChild(a6);
+  }
+  if (g.template_own && g.template) {
+    var a7 = cmdButton('Check', 'check', 'small');
+    explain(a7, 'Is the group’s template still what its members allow alike? What they allow alike now and it lacks, and what not every member allows any more.');
+    a7.onclick = function () { tplCheckDialog(g.template); };
+    acts.appendChild(a7);
+  }
   if (FULL && g.loose && ids.length) {
     var a5 = cmdButton('Template…', 'shield', 'small');
     a5.onclick = function () { assignDialog(ids); };
@@ -841,6 +853,17 @@ function agentRow(a, gname, repaint) {
     if (ds === 'differs') explain(pill, tr('missing on the server') + ': ' + a.drift.missing + ' · ' + tr('besides it') + ': ' + a.drift.extra);
     t.appendChild(pill);
   } else t.appendChild(el('span', 'muted small', 'none'));
+  if (a.template || a.addon) {
+    var ab = el('button', 'fl-addon-b' + (a.addon ? ' has' : ''), '');
+    ab.type = 'button';
+    ab.appendChild(icon(a.addon ? 'list' : 'add', 12));
+    ab.appendChild(a.addon ? data('span', '', '+' + a.addon) : el('span', '', 'add-on'));
+    ab.setAttribute('aria-label', tr('The add-on of') + ' ' + a.name);
+    explain(ab, a.addon ? tr('Its add-on: lines only this server needs, on top of its template') + ' (' + a.addon + ')'
+      : 'No add-on: the lines only this server needs, on top of its template, can be kept here.');
+    ab.onclick = function () { addonDialog(a); };
+    t.appendChild(ab);
+  }
   r.appendChild(t);
   return r;
 }
@@ -975,8 +998,13 @@ function driftCard(r) {
   var tb = el('div', 'fl-dcard-a');
   var cp = cmdButton('Copy the lines to make it match', 'copy', 'small');
   cp.onclick = function () {
-    ask('fleet/template?ref=' + encodeURIComponent(d.template.ref)).then(function (x) {
+    Promise.all([ask('fleet/template?ref=' + encodeURIComponent(d.template.ref)),
+      ask('fleet/addon?id=' + encodeURIComponent(r.id)).catch(function () { return {}; })]).then(function (both) {
+      var x = both[0];
       var text = String((x && x.template && x.template.text) || '');
+      /* its add-on with it (1.0.210): the lines only this server needs */
+      var ad = ((both[1] || {}).check || {}).addon;
+      if (ad && arr(ad.lines).length) text += (text && text.slice(-1) !== '\n' ? '\n' : '') + '# only on ' + r.name + ' (acme fleet add-on ' + ad.n + ')\n' + ad.lines.join('\n') + '\n';
       var win = a.platform === 'windows';
       copyText(win ? text : 'sudo acme-agent policy apply - <<\'EOF\'\n' + text + (text.slice(-1) === '\n' ? '' : '\n') + 'EOF\n', cp, 'on the clipboard');
     }).catch(oops);
@@ -986,6 +1014,366 @@ function driftCard(r) {
   tb.appendChild(cp);
   c.appendChild(tb);
   return c;
+}
+
+/* ---- a group's own template, its check; each agent's add-on (1.0.210) ------------------------ */
+/** Policy lines as the agent reads them, painted, each with a mark: + to add, − to take out, ·
+    kept - and, for a line some members lack, who. */
+function lineList(lines, mark, cls) {
+  var box = el('div', 'fl-ll ' + (cls || ''));
+  var C = window.ACME_POLICY_CORE;
+  arr(lines).forEach(function (x) {
+    var l = typeof x === 'string' ? x : x.line;
+    var row = el('div', 'fl-ll-r ' + (cls || ''));
+    row.appendChild(data('span', 'fl-ll-mk', mark || '·'));
+    var code = noI18n(el('code', ''));
+    if (C && C.paintWords) C.paintWords(code, l); else code.textContent = l;
+    row.appendChild(code);
+    if (x && x.lacking && x.lacking.length) {
+      var lk = el('span', 'fl-ll-who');
+      lk.appendChild(el('span', '', 'lacking on'));
+      x.lacking.forEach(function (n) { lk.appendChild(data('span', 'fl-chip', n)); });
+      row.appendChild(lk);
+    }
+    box.appendChild(row);
+  });
+  return box;
+}
+function gtSection(title, n, tone, ic, sub) {
+  var s = el('section', 'fl-gt-sec ' + tone);
+  var h = el('div', 'fl-gt-sec-h');
+  var b = el('span', 'fl-gt-ic');
+  b.appendChild(icon(ic, 15));
+  h.appendChild(b);
+  var w = el('div', 'fl-gt-sec-w');
+  w.appendChild(el('b', '', title));
+  if (sub) w.appendChild(el('span', 'muted small', sub));
+  h.appendChild(w);
+  h.appendChild(data('span', 'fl-gt-n', String(n)));
+  s.appendChild(h);
+  return s;
+}
+function gtMembers(c) {
+  var m = el('div', 'fl-gt-mem');
+  arr(c.used).forEach(function (n) {
+    var x = el('span', 'fl-gt-m ok');
+    x.appendChild(avatar(n, 'tiny h-ok'));
+    x.appendChild(data('span', '', n));
+    m.appendChild(x);
+  });
+  arr(c.unknown).forEach(function (n) {
+    var x = el('span', 'fl-gt-m idle');
+    x.appendChild(avatar(n, 'tiny h-idle'));
+    x.appendChild(data('span', '', n));
+    explain(x, 'acme has not heard its policy yet - Ask now - so it is left out.');
+    m.appendChild(x);
+  });
+  arr(c.other).forEach(function (n) {
+    var x = el('span', 'fl-gt-m warn');
+    x.appendChild(avatar(n, 'tiny h-warn'));
+    x.appendChild(data('span', '', n));
+    explain(x, 'Another platform than most of the group - left out.');
+    m.appendChild(x);
+  });
+  return m;
+}
+function gtBanner(tone, ic, title, words) {
+  var b = el('div', 'fl-gt-ban ' + tone);
+  var i = el('span', 'fl-gt-ban-ic');
+  i.appendChild(icon(ic, 20));
+  b.appendChild(i);
+  var w = el('div', '');
+  w.appendChild(el('b', '', title));
+  if (words) w.appendChild(typeof words === 'string' ? el('p', '', words) : words);
+  b.appendChild(w);
+  return b;
+}
+/** The group's template made from its members: first shown, then saved and given to the group. */
+function groupTplDialog(g) {
+  var F = {title: ''};
+  modal(tr('Group template') + ' - ' + g.name, function (body) {
+    var w = el('div', 'fl-gt');
+    w.appendChild(el('div', 'fl-asking', 'Reading what the members allow…'));
+    body.appendChild(w);
+    var t0 = modalTicket();
+    ask('fleet/group_common?id=' + encodeURIComponent(g.id)).then(function (x) {
+      if (!modalStill(t0)) return;
+      var c = x.common || {};
+      clear(w);
+      var hero = el('div', 'fl-gt-hero');
+      var big = el('div', 'fl-gt-big');
+      big.appendChild(data('b', '', String(arr(c.lines).length)));
+      big.appendChild(el('span', '', 'lines every member allows alike'));
+      hero.appendChild(big);
+      var hw = el('div', 'fl-gt-hw');
+      hw.appendChild(el('span', 'fl-k', 'Read from'));
+      hw.appendChild(gtMembers(c));
+      var pl = el('span', 'fl-gt-plat');
+      pl.appendChild(icon(kindIcon(c.platform), 13));
+      pl.appendChild(el('span', '', kindWords(c.platform)));
+      hw.appendChild(pl);
+      hero.appendChild(hw);
+      w.appendChild(hero);
+      if (!arr(c.used).length) {
+        w.appendChild(gtBanner('warn', 'flag', 'No member has said its policy yet', 'Ask the group now, then come back.'));
+        return;
+      }
+      if (!arr(c.lines).length) {
+        w.appendChild(gtBanner('warn', 'flag', 'The members allow nothing alike', 'Their policies have no line in common - a template of the group would be empty.'));
+        return;
+      }
+      var own = arr(V.d && V.d.templates).filter(function (t) { return t.group === g.id; })[0];
+      if (own) w.appendChild(gtBanner('info', 'info', 'The group has its template already',
+        tr('Saving makes a new version of') + ' ' + own.title + ' - ' + tr('to only bring it up to date, use Check.')));
+      var tl = el('label', 'fl-field');
+      tl.appendChild(el('span', 'fl-k', 'Name of the template'));
+      var ti = el('input', '');
+      ti.type = 'text';
+      ti.maxLength = 80;
+      ti.value = own ? own.title : tr('Group') + ' ' + g.name;
+      F.title = ti.value;
+      ti.oninput = function () { F.title = ti.value; };
+      tl.appendChild(ti);
+      w.appendChild(tl);
+      var sec = gtSection('The lines of the template', arr(c.lines).length, 'keep', 'shield', 'every member allows each of them');
+      sec.appendChild(lineList(c.lines, '·', 'keep'));
+      w.appendChild(sec);
+      var foot = el('p', 'muted small fl-gt-foot', 'What only some members allow stays theirs: each agent’s add-on keeps it, on top of the template.');
+      w.appendChild(foot);
+      explainWhatWasDrawn(w);
+    }).catch(function (e) { clear(w); w.appendChild(el('p', 'ct-bad', String((e && e.message) || e))); });
+  }, [
+    {words: 'Cancel', close: true},
+    {words: 'Save the template', cls: 'primary', icon: 'save', noConfirm: true, go: function (b) {
+      busy(b, true);
+      ask('fleet/group_template', {id: g.id, title: F.title}).then(function (x) {
+        toast(tr('the group template is saved') + ' (v' + ((x.template || {}).n || 1) + ')', 'good');
+        closeModal();
+        again();
+      }).catch(oops).then(function () { busy(b, false); });
+    }}
+  ], 'fl-box');
+}
+/** Check, and Check and update: the group's template against what its members allow alike now -
+    the dialog stays open and is drawn again with what it found. */
+function tplCheckDialog(ref) {
+  var S = {drop: false, last: null};
+  var draw2 = function (w, x, done) {
+    clear(w);
+    S.last = x;
+    var t = x.template || {}, grp = x.group || {};
+    var top = el('div', 'fl-gt-hero slim');
+    var tw = el('div', 'fl-gt-hw');
+    var nm = el('div', 'fl-gt-t');
+    nm.appendChild(icon('shield', 15));
+    nm.appendChild(data('b', '', t.title || ''));
+    if (t.n) nm.appendChild(data('span', 'fl-chip mono', 'v' + t.n));
+    nm.appendChild(el('span', 'muted', 'against the group'));
+    nm.appendChild(data('b', '', grp.name || ''));
+    tw.appendChild(nm);
+    tw.appendChild(gtMembers(x));
+    top.appendChild(tw);
+    w.appendChild(top);
+    if (done) {
+      w.appendChild(done.changed ? gtBanner('ok', 'check', 'The template is brought up to date',
+        tr('added') + ': ' + arr(done.added).length + (arr(done.taken).length ? ' · ' + tr('taken out') + ': ' + done.taken.length : '') + ' · v' + ((done.template || {}).n || ''))
+        : gtBanner('ok', 'check', 'Nothing to change', 'The template is what the members allow alike.'));
+    }
+    if (x.state === 'unknown') {
+      w.appendChild(gtBanner('warn', 'flag', 'No member has said its policy yet', 'Ask the group now, then check again.'));
+      return;
+    }
+    if (x.state === 'matches' && !done) w.appendChild(gtBanner('ok', 'check', 'Up to date', 'Every member allows each line of the template, and they allow nothing else alike.'));
+    if (arr(x.added).length) {
+      var a = gtSection('New on every member', x.added.length, 'add', 'add', 'Check and update adds them to the template');
+      a.appendChild(lineList(x.added, '+', 'add'));
+      w.appendChild(a);
+    }
+    if (arr(x.gone).length) {
+      var g2 = gtSection('Not on every member any more', x.gone.length, 'del', 'flag', 'kept in the template unless you take them out below');
+      g2.appendChild(lineList(x.gone, '−', 'del'));
+      var dl = el('label', 'fl-gt-drop');
+      var dc = el('input', '');
+      dc.type = 'checkbox';
+      dc.checked = S.drop;
+      dc.onchange = function () { S.drop = dc.checked; };
+      dl.appendChild(dc);
+      dl.appendChild(el('span', '', 'Take these out of the template when updating'));
+      g2.appendChild(dl);
+      w.appendChild(g2);
+    }
+    if (x.kept) {
+      var k = el('p', 'muted small fl-gt-foot');
+      k.appendChild(data('b', '', String(x.kept)));
+      k.appendChild(el('span', '', ' lines of the template are on every member.'));
+      w.appendChild(k);
+    }
+    explainWhatWasDrawn(w);
+  };
+  var W = null;
+  var load = function (b, done) {
+    if (b) busy(b, true);
+    var t0 = modalTicket();
+    return ask('fleet/template_check?ref=' + encodeURIComponent(ref)).then(function (x) {
+      if (modalStill(t0)) draw2(W, x.check || {}, done);
+    }).catch(function (e) { if (modalStill(t0)) { clear(W); W.appendChild(el('p', 'ct-bad', String((e && e.message) || e))); } })
+      .then(function () { if (b) busy(b, false); });
+  };
+  modal(tr('Check the group template'), function (body) {
+    W = el('div', 'fl-gt');
+    W.appendChild(el('div', 'fl-asking', 'Comparing with the members…'));
+    body.appendChild(W);
+    load();
+  }, [
+    {words: 'Close', close: true},
+    {words: 'Check again', icon: 'refresh', noConfirm: true, go: function (b) { load(b); }},
+    FULL ? {words: 'Check and update', cls: 'primary', icon: 'save', noConfirm: true, go: function (b) {
+      busy(b, true);
+      ask('fleet/template_update', {ref: ref, drop: S.drop}).then(function (x) {
+        var c = x.check || {};
+        toast(c.changed ? tr('the group template is brought up to date') : tr('nothing to change'), 'good');
+        S.drop = false;
+        return load(null, c).then(function () { if (c.changed) pane(true); });
+      }).catch(oops).then(function () { busy(b, false); });
+    }} : null
+  ], 'fl-box');
+}
+/** An agent's add-on: what only this server needs, on top of its template (its own or its
+    group's) - checked against its policy, brought up to date, or written by hand. */
+function addonDialog(a) {
+  var S = {drop: false, edit: false, text: ''};
+  var W = null;
+  var draw2 = function (x, done) {
+    clear(W);
+    var t = x.template;
+    var top = el('div', 'fl-gt-hero slim');
+    var tw = el('div', 'fl-gt-hw');
+    var nm = el('div', 'fl-gt-t');
+    nm.appendChild(avatar(a.name, 'tiny h-' + (a.health || 'idle')));
+    nm.appendChild(data('b', '', a.name));
+    tw.appendChild(nm);
+    var stack = el('div', 'fl-ao-stack');
+    var l1 = el('div', 'fl-ao-layer base');
+    l1.appendChild(icon('shield', 14));
+    if (t) {
+      l1.appendChild(el('span', '', t.via === 'group' ? 'template of its group' : 'its template'));
+      l1.appendChild(data('b', '', t.title));
+      if (t.group) l1.appendChild(data('span', 'muted', '· ' + t.group));
+    } else l1.appendChild(el('span', 'muted', 'no template - the add-on is its whole policy'));
+    stack.appendChild(l1);
+    var l2 = el('div', 'fl-ao-layer own' + (x.addon ? '' : ' none'));
+    l2.appendChild(icon('list', 14));
+    l2.appendChild(el('span', '', 'its add-on'));
+    if (x.addon) {
+      l2.appendChild(el('b', '', cnt(x.addon.lines.length, 'line', 'lines')));
+      l2.appendChild(data('span', 'fl-chip mono', 'v' + x.addon.n));
+    } else l2.appendChild(el('span', 'muted', 'none yet'));
+    stack.appendChild(l2);
+    tw.appendChild(stack);
+    top.appendChild(tw);
+    W.appendChild(top);
+    if (done) W.appendChild(done.changed ? gtBanner('ok', 'check', 'The add-on is brought up to date',
+      tr('added') + ': ' + arr(done.took).length + (arr(done.taken).length ? ' · ' + tr('taken out') + ': ' + done.taken.length : ''))
+      : gtBanner('ok', 'check', 'Nothing to change', 'The add-on holds what only this server allows.'));
+    if (S.edit) {
+      var ed = el('div', 'fl-ao-edit');
+      ed.appendChild(el('span', 'fl-k', 'The lines of the add-on, as in a policy file'));
+      var ta = el('textarea', 'mono');
+      ta.rows = 9;
+      ta.spellcheck = false;
+      ta.value = S.text;
+      ta.oninput = function () { S.text = ta.value; };
+      ed.appendChild(ta);
+      ed.appendChild(el('p', 'muted small', 'Nothing in it: no add-on. acme never sends a policy - root writes it on the server.'));
+      W.appendChild(ed);
+      setTimeout(function () { try { ta.focus(); } catch (e) { /* no focus */ } }, 30);
+      return;
+    }
+    if (x.state === 'unknown') {
+      W.appendChild(gtBanner('warn', 'flag', 'The agent has not said its policy yet', 'Ask it now, then check again.'));
+    } else if (x.state === 'matches' && !done) {
+      W.appendChild(gtBanner('ok', 'check', 'Up to date', 'Everything the server allows besides its template is in its add-on.'));
+    }
+    if (arr(x.added).length) {
+      var s1 = gtSection('Only on this server, not kept yet', x.added.length, 'add', 'add', 'Check and update adds them to its add-on');
+      s1.appendChild(lineList(x.added, '+', 'add'));
+      W.appendChild(s1);
+    }
+    if (arr(x.gone).length) {
+      var s2 = gtSection('In the add-on, not on the server any more', x.gone.length, 'del', 'flag', 'kept unless you take them out below');
+      s2.appendChild(lineList(x.gone, '−', 'del'));
+      var dl = el('label', 'fl-gt-drop');
+      var dc = el('input', '');
+      dc.type = 'checkbox';
+      dc.checked = S.drop;
+      dc.onchange = function () { S.drop = dc.checked; };
+      dl.appendChild(dc);
+      dl.appendChild(el('span', '', 'Take these out of the add-on when updating'));
+      s2.appendChild(dl);
+      W.appendChild(s2);
+    }
+    if (x.addon && arr(x.addon.lines).length) {
+      var s3 = gtSection('Its add-on', x.addon.lines.length, 'keep', 'list', x.addon.by ? tr('saved by') + ' ' + x.addon.by : '');
+      s3.appendChild(lineList(x.addon.lines, '·', 'keep'));
+      W.appendChild(s3);
+    }
+    if (arr(x.missing).length) {
+      var s4 = gtSection('Of the template, missing on the server', x.missing.length, 'info', 'info', 'its drift - the add-on does not change it');
+      s4.appendChild(lineList(x.missing, '!', 'info'));
+      W.appendChild(s4);
+    }
+    explainWhatWasDrawn(W);
+  };
+  var load = function (b, done) {
+    if (b) busy(b, true);
+    var t0 = modalTicket();
+    return ask('fleet/addon?id=' + encodeURIComponent(a.id)).then(function (x) {
+      if (!modalStill(t0)) return;
+      S.last = x.check || {};
+      S.text = arr((S.last.addon || {}).lines).join('\n') + (S.last.addon ? '\n' : '');
+      draw2(S.last, done);
+    }).catch(function (e) { if (modalStill(t0)) { clear(W); W.appendChild(el('p', 'ct-bad', String((e && e.message) || e))); } })
+      .then(function () { if (b) busy(b, false); });
+  };
+  modal(tr('Add-on of') + ' ' + a.name, function (body) {
+    W = el('div', 'fl-gt');
+    W.appendChild(el('div', 'fl-asking', 'Comparing with its policy…'));
+    body.appendChild(W);
+    load();
+  }, [
+    FULL ? {words: 'Write it by hand', icon: 'edit', noConfirm: true, go: function (b) {
+      S.edit = !S.edit;
+      setButtonIcon(b, S.edit ? 'undo' : 'edit', S.edit ? tr('Back to the check') : tr('Write it by hand'));
+      draw2(S.last || {});
+      var sv = document.querySelector('#modal-foot .fl-ao-save');
+      if (sv) sv.hidden = !S.edit;
+    }} : null,
+    {spacer: true},
+    {words: 'Close', close: true},
+    {words: 'Check again', icon: 'refresh', noConfirm: true, go: function (b) { S.edit = false; load(b); }},
+    FULL ? {words: 'Save the add-on', icon: 'save', cls: 'fl-ao-save', noConfirm: true, go: function (b) {
+      busy(b, true);
+      ask('fleet/addon_save', {id: a.id, text: S.text}).then(function () {
+        toast(tr('the add-on is saved'), 'good');
+        S.edit = false;
+        var sv = document.querySelector('#modal-foot .fl-ao-save');
+        if (sv) sv.hidden = true;
+        return load().then(function () { pane(true); });
+      }).catch(oops).then(function () { busy(b, false); });
+    }} : null,
+    FULL ? {words: 'Check and update', cls: 'primary', icon: 'save', noConfirm: true, go: function (b) {
+      busy(b, true);
+      ask('fleet/addon_update', {id: a.id, drop: S.drop}).then(function (x) {
+        var c = x.check || {};
+        toast(c.changed ? tr('the add-on is brought up to date') : tr('nothing to change'), 'good');
+        S.drop = false;
+        S.edit = false;
+        return load(null, c).then(function () { if (c.changed) pane(true); });
+      }).catch(oops).then(function () { busy(b, false); });
+    }} : null
+  ], 'fl-box');
+  var sv0 = document.querySelector('#modal-foot .fl-ao-save');
+  if (sv0) sv0.hidden = true;
 }
 
 /* ---- templates ------------------------------------------------------------------------------- */
@@ -1051,6 +1439,14 @@ function tplCard(t) {
   h.appendChild(w);
   if (t.used) h.appendChild(el('span', 'tag info', cnt(t.used, 'agent', 'agents')));
   c.appendChild(h);
+  var tg = t.group ? groupById(t.group) : null;
+  if (tg) {
+    var gl = el('div', 'fl-tpl-grp c-' + (tg.color || 'blue'));
+    gl.appendChild(icon('people', 13));
+    gl.appendChild(el('span', '', 'made from the group'));
+    gl.appendChild(data('b', '', tg.name));
+    c.appendChild(gl);
+  }
   if (t.note) c.appendChild(t.builtin ? el('p', 'fl-tpl-note', t.note) : data('p', 'fl-tpl-note', t.note));
   var cmds = V.tplAs === 'commands';
   var shown = cmds ? asCmds(t.lines, t.platform) : arr(t.lines);
@@ -1077,6 +1473,11 @@ function tplCard(t) {
   var ob = cmdButton('Open in the builder…', 'shield', 'small');
   ob.onclick = function () { openInBuilder(t); };
   a.appendChild(ob);
+  if (tg) {
+    var ck = cmdButton('Check', 'check', 'small');
+    ck.onclick = function () { tplCheckDialog(t.ref); };
+    a.appendChild(ck);
+  }
   if (FULL && !t.builtin) {
     var eb = cmdButton('Edit…', 'edit', 'small');
     eb.onclick = function () { tplBuild(t); };

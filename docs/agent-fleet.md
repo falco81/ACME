@@ -119,6 +119,40 @@ For other code (the agents' drift alerts): `acmelib/certs/fleet.py`
 
 `agent_id` is the target's id, its name or the agent's id (`ag-…`).
 
+## A group's own template and each agent's add-on (1.0.210)
+
+**Make a group template…** (on a group's card, full administrator) reads the policies its
+members last said and shows what **every** member allows alike: the lines, from whom they were
+read, and the members left out - those whose policy acme has not heard yet (Ask now) and those
+on another platform than most of the group. *Save the template* keeps it as a template of your
+own named *Group <name>*, linked to the group (`group` in the template), and gives it to the
+group. Made again, it is a new version of the same template.
+
+**Check** (on the group's card, and on the template's card under Templates) compares the group's
+template with what its members allow alike **now**, and the window stays open:
+
+- *New on every member* (green +): every member allows it now and the template lacks it;
+- *Not on every member any more* (−): in the template, with the members that lack it - kept
+  unless *Take these out of the template when updating* is ticked;
+- *Up to date* when neither.
+
+*Check again* asks once more in the same window; **Check and update** adds the new lines (and
+takes out the ticked ones) as a new version of the template and says what it did. Nothing is
+sent to the servers: acme never sends a policy - root writes it there.
+
+**An agent's add-on** (the *add-on* / *+N* chip next to its template on the Agents view) keeps
+the lines only that server needs, on top of its template (its own or its group's) - in
+`fleet:addon:<target id>`. Its window shows the two layers and:
+
+- *Only on this server, not kept yet* (+): the server allows it, neither its template nor its
+  add-on has it - **Check and update** adds it;
+- *In the add-on, not on the server any more* (−): taken out only when ticked;
+- *Of the template, missing on the server*: its drift - the add-on does not change it.
+
+*Write it by hand* edits the add-on as policy lines (checked as the agent reads them; nothing in
+it: no add-on). The drift, *Compare* and *Copy the lines to make it match* use the template **and**
+the add-on, so a server with its own extra lines kept in its add-on *matches*.
+
 ## What a group sets for its agents (1.0.193)
 
 A group can set "Watching this agent" for all its members at once: *Audit chain*,
@@ -210,6 +244,8 @@ without *Take over* (Import… or a deployment by hand, from the agent's card).
 | see the fleet, the drift, the templates, what is not managed | yes | yes | yes |
 | Ask now, Take over | - | yes | yes |
 | templates, groups, *Template…*, Update, rollouts | - | - | yes |
+| a group's template, Check and update, an add-on (made, updated, written) | - | - | yes |
+| Check, an add-on's window | yes | yes | yes |
 
 Every route needs a session that sees every certificate: one limited to its teams' certificates
 (*Certificate administrators manage every certificate* off) is refused.
@@ -238,6 +274,10 @@ name, color, note, members, template, canary}`, `POST /api/fleet/group_delete {i
 `POST /api/fleet/assign {ids, template}`, `GET /api/fleet/drift?ids=`, `POST /api/fleet/act
 {action: ask | update, ids}`, `GET /api/fleet/rollout_plan[?canary=]`, `POST /api/fleet/rollout
 {canary, wait, healthy}`, `POST /api/fleet/rollout_step {do: continue | stop | forget}`,
+`GET /api/fleet/group_common?id=`, `POST /api/fleet/group_template {id, title?}`,
+`GET /api/fleet/template_check?ref=`, `POST /api/fleet/template_update {ref, drop}`,
+`GET /api/fleet/addon?id=`, `POST /api/fleet/addon_save {id, text}`,
+`POST /api/fleet/addon_update {id, drop}`,
 `GET /api/fleet/unmanaged`, `POST /api/fleet/takeover_preview {target, service, names?, name?,
 issuer?}`, `POST /api/fleet/takeover {…, confirm: true, issue_now, auto_renew}`.
 
