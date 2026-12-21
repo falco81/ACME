@@ -881,3 +881,16 @@
 .ag-ha-where-ic{flex:0 0 auto;display:inline-flex;color:var(--accent);margin-top:1px}
 .ag-ha-where-w{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.45}
 .ag-ha-where-w .small{color:var(--muted)}
+/* 1.0.226: a card's deployment that tests or reloads other than the server needs now */
+.ag-dc-diff{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--warn) 7%,transparent)}
+.ag-dc-diff.done{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 7%,transparent)}
+.ag-dc-diff-h{display:flex;align-items:center;gap:8px;color:var(--warn)}
+.ag-dc-diff-h.ok{color:var(--ok)}
+.ag-dc-diff-h b{color:var(--tx)}
+.ag-dc-diff-l{display:flex;flex-direction:column;gap:4px}
+.ag-dc-diff-r{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;min-width:0}
+.ag-dc-diff-r .mono{overflow-wrap:anywhere}
+.ag-dc-diff-mk{font-weight:700;width:12px;flex:0 0 auto}
+.ag-dc-diff-r.del .ag-dc-diff-mk{color:var(--crit)}
+.ag-dc-diff-r.add .ag-dc-diff-mk{color:var(--ok)}
+.ag-dc-diff-r.file .ag-dc-diff-mk{color:var(--warn)}

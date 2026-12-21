@@ -85051,6 +85051,46 @@
   "z_4960": {
    "source": "Home Assistant + NGINX Home Assistant SSL proxy",
    "text": "Home Assistant + NGINX Home Assistant SSL proxy"
+  },
+  "z_4961": {
+   "source": "Its deployment differs from what the server needs now",
+   "text": "Jeho nasazení se liší od toho, co server teď potřebuje"
+  },
+  "z_4962": {
+   "source": "nothing here needs it now",
+   "text": "teď to tu nic nepotřebuje"
+  },
+  "z_4963": {
+   "source": "the deployment does not do it",
+   "text": "nasazení to nedělá"
+  },
+  "z_4964": {
+   "source": "on the server now:",
+   "text": "teď na serveru:"
+  },
+  "z_4965": {
+   "source": "Make the deployment match",
+   "text": "Srovnat nasazení"
+  },
+  "z_4966": {
+   "source": "Its tests and reloads become those of the services found here, and its files keep the mode and owner they have on the server; the rest stays as it is.",
+   "text": "Jeho testy a načtení budou ty ze zdejších nalezených služeb a soubory si ponechají práva a vlastníka, které mají na serveru; zbytek zůstane, jak je."
+  },
+  "z_4967": {
+   "source": "The deployment now tests and reloads what the server needs.",
+   "text": "Nasazení teď testuje a načítá to, co server potřebuje."
+  },
+  "z_4968": {
+   "source": "A full administrator can make it match (its commands run on the server).",
+   "text": "Srovnat ho může úplný administrátor (jeho příkazy běží na serveru)."
+  },
+  "z_4969": {
+   "source": "that deployment does what the server needs - nothing to change",
+   "text": "to nasazení dělá, co server potřebuje - není co měnit"
+  },
+  "z_4970": {
+   "source": "look on the server first",
+   "text": "nejdřív se na serveru podívejte (zjišťování)"
   }
  },
  "patterns": {

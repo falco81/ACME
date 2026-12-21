@@ -243,6 +243,21 @@ def _discover(h, s):
         h.store, row, h.arg('kind') or None, A.who(s))), 'target': row['name']}
 
 
+@A.api('POST', '/api/agents/discover_fix', 'fulladmin')
+def _discover_fix(h, s):
+    """1.0.226: a card's deployment made to test and reload what the server needs now (its
+    commands: a full administrator's)."""
+    from acmelib.certs import agent_discover
+    b = h.body()
+    ref = b.get('target')
+    try:
+        ref = int(ref)
+    except (TypeError, ValueError):
+        pass
+    row = G.target_row(h.store, ref)
+    return agent_discover.deploy_fix(h.store, row, int(b.get('deploy') or 0), A.who(s), True)
+
+
 def _seen_disc(store, s, got):
     me = _Seer(store, s)
     if me.all or not isinstance(got, dict):

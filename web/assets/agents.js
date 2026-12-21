@@ -2628,6 +2628,56 @@ function ownCert(row, f, st, opts) {
     body.appendChild(w);
   }, [{words: 'Close', close: true}], 'ag-own-box');
 }
+function discDiff(row, f, opts) {
+  var dd = f.deploy_diff, box = el('div', 'ag-dc-diff');
+  var h = el('div', 'ag-dc-diff-h');
+  h.appendChild(icon('refresh', 14));
+  h.appendChild(el('b', '', 'Its deployment differs from what the server needs now'));
+  box.appendChild(h);
+  var list = el('div', 'ag-dc-diff-l');
+  arr(dd.extra).forEach(function (c) {
+    var r = el('div', 'ag-dc-diff-r del');
+    r.appendChild(noI18n(el('span', 'ag-dc-diff-mk', '−')));
+    r.appendChild(mono(c));
+    r.appendChild(el('span', 'muted small', 'nothing here needs it now'));
+    list.appendChild(r);
+  });
+  arr(dd.missing).forEach(function (c) {
+    var r = el('div', 'ag-dc-diff-r add');
+    r.appendChild(noI18n(el('span', 'ag-dc-diff-mk', '+')));
+    r.appendChild(mono(c));
+    r.appendChild(el('span', 'muted small', 'the deployment does not do it'));
+    list.appendChild(r);
+  });
+  arr(dd.files).forEach(function (x) {
+    var r = el('div', 'ag-dc-diff-r file');
+    r.appendChild(noI18n(el('span', 'ag-dc-diff-mk', '≠')));
+    r.appendChild(mono(x.was));
+    r.appendChild(el('span', 'muted small', 'on the server now:'));
+    r.appendChild(mono(x.now));
+    list.appendChild(r);
+  });
+  box.appendChild(list);
+  if (FULL && discMay(opts)) {
+    var b = cmdButton('Make the deployment match', 'check', 'small primary');
+    explain(b, 'Its tests and reloads become those of the services found here, and its files keep the mode and owner they have on the server; the rest stays as it is.');
+    b.onclick = function () {
+      b.disabled = true;
+      ask('agents/discover_fix', {target: row.id || row.name, deploy: dd.id}).then(function () {
+        clear(box);
+        var ok = el('div', 'ag-dc-diff-h ok');
+        ok.appendChild(icon('check', 14));
+        ok.appendChild(el('b', '', 'The deployment now tests and reloads what the server needs.'));
+        box.appendChild(ok);
+        box.classList.add('done');
+      }).catch(function (e) { b.disabled = false; oops(e); });
+    };
+    var br = el('div', 'btnrow');
+    br.appendChild(b);
+    box.appendChild(br);
+  } else box.appendChild(el('p', 'muted small', 'A full administrator can make it match (its commands run on the server).'));
+  return box;
+}
 /** The services of a card that serve one certificate (1.0.214): each with its files, what
     restarts it, its test and a way to give it its own deployment. */
 function discTogether(row, f, opts) {
@@ -2830,6 +2880,9 @@ function discCard(row, a, f, v, opts) {
   }
   c.appendChild(certLine(f.cert));
   if (f.note) c.appendChild(data('p', 'note small ag-dc-note', f.note));
+  /* 1.0.226: its deployment tests or reloads what the server no longer needs (iRedMail 1.3's
+     MariaDB, gone in 1.8) or lacks one - said, and made right in one click */
+  if (f.deploy_diff) c.appendChild(discDiff(row, f, opts));
   var acts = el('div', 'ag-dc-acts');
   if (discMay(opts)) {
     var has = f.prefill && Object.keys(f.prefill).length;

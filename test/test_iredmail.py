@@ -206,6 +206,166 @@ class Discovery(unittest.TestCase):
         self.assertNotIn('suite', card)
 
 
+# 1.0.226: iRedMail 1.8.11 (AlmaLinux 9): the same two files, read by Postfix, Dovecot and nginx -
+# MariaDB without TLS (its ssl-cert commented out), the key 0600, Postfix's CAfile the system's
+# bundle, smtps (465) on, nginx's sites linked from sites-available
+TREE18 = os.path.join(TMP, 'tree18')
+
+
+def put18(rel, text, mode=0o644):
+    p = os.path.join(TREE18, rel.lstrip('/'))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w') as f:
+        f.write(text)
+    os.chmod(p, mode)
+
+
+put18('/etc/iredmail-release', '1.8.11 MARIADB edition.\n# Get professional support from iRedMail Team\n')
+put18('/etc/pki/tls/certs/iRedMail.crt', LEAF + INT)
+put18('/etc/pki/tls/private/iRedMail.key', KEY, 0o600)
+put18('/etc/pki/tls/certs/ca-bundle.crt', ROOTC)
+put18('/etc/postfix/main.cf', 'myhostname = mail.example.test\n'
+      'smtpd_tls_key_file = /etc/pki/tls/private/iRedMail.key\n'
+      'smtpd_tls_cert_file = /etc/pki/tls/certs/iRedMail.crt\n'
+      'smtpd_tls_CAfile = /etc/pki/tls/certs/ca-bundle.crt\n'
+      'smtpd_tls_CApath = /etc/pki/tls/certs\n'
+      'smtp_tls_CAfile = /etc/pki/tls/certs/ca-bundle.crt\n')
+put18('/etc/postfix/master.cf',
+      'smtp      inet  n       -       n       -       1       postscreen\n'
+      'smtpd     pass  -       -       n       -       -       smtpd\n'
+      'submission inet n       -       n       -       -       smtpd\n'
+      '  -o syslog_name=postfix/submission\n'
+      'smtps     inet  n       -       n       -       -       smtpd\n'
+      '  -o syslog_name=postfix/smtps\n  -o smtpd_tls_wrappermode=yes\n')
+put18('/etc/dovecot/dovecot.conf', 'listen = * [::]\nprotocols = pop3 imap sieve lmtp\n'
+      'ssl = required\nssl_min_protocol = TLSv1.2\n'
+      'ssl_cert = </etc/pki/tls/certs/iRedMail.crt\n'
+      'ssl_key = </etc/pki/tls/private/iRedMail.key\n')
+put18('/etc/nginx/nginx.conf', 'events {}\nhttp {\n    include /etc/nginx/conf-enabled/*.conf;\n'
+      '    include /etc/nginx/sites-enabled/*.conf;\n}\n')
+put18('/etc/nginx/sites-available/00-default-ssl.conf',
+      'server {\n    listen 443 ssl http2;\n    listen [::]:443 ssl http2;\n'
+      '    server_name _;\n    include /etc/nginx/templates/misc.tmpl;\n'
+      '    include /etc/nginx/templates/ssl.tmpl;\n}\n')
+put18('/etc/nginx/sites-available/00-default.conf',
+      'server {\n    listen 80;\n    listen [::]:80;\n    server_name _;\n    return 301 https://$host$request_uri;\n}\n')
+os.makedirs(os.path.join(TREE18, 'etc/nginx/sites-enabled'), exist_ok=True)
+for n in ('00-default-ssl.conf', '00-default.conf'):
+    os.symlink('../sites-available/' + n, os.path.join(TREE18, 'etc/nginx/sites-enabled', n))
+put18('/etc/nginx/templates/misc.tmpl', 'location = /favicon.ico { log_not_found off; }\n')
+put18('/etc/nginx/templates/ssl.tmpl', 'ssl_protocols TLSv1.2 TLSv1.3;\n'
+      'ssl_certificate /etc/pki/tls/certs/iRedMail.crt;\n'
+      'ssl_certificate_key /etc/pki/tls/private/iRedMail.key;\n')
+put18('/etc/my.cnf', '[mysqld]\nbind-address = 127.0.0.1\n#ssl-ca =\n#ssl-cert =\n#ssl-key =\n')
+for unit in ('postfix', 'dovecot', 'nginx', 'mariadb'):
+    put18('/usr/lib/systemd/system/%s.service' % unit, '[Service]\nExecStart=/bin/true\n')
+
+
+class Version18(unittest.TestCase):
+    """iRedMail 1.8.11 found as it is - no MariaDB, no other change of the deployment."""
+
+    @classmethod
+    def setUpClass(cls):
+        was = AGENT.DISCOVER_ROOT
+        AGENT.DISCOVER_ROOT = TREE18
+        try:
+            cls.got = discover()
+        finally:
+            AGENT.DISCOVER_ROOT = was
+        cls.cards = view(cls.got)
+
+    def test_three_services(self):
+        self.assertEqual(sorted(f['kind'] for f in self.got['found']), ['dovecot', 'nginx', 'postfix'])
+        self.assertEqual(self.got['suite']['version'], '1.8.11')
+        pf = next(f for f in self.got['found'] if f['kind'] == 'postfix')
+        self.assertEqual(pf['listen'], ['25 smtp (STARTTLS)', '465 smtps (TLS)',
+                                        '587 submission (STARTTLS)'])
+        for f in self.got['found']:      # the system's CA bundle is no file of the deployment
+            self.assertEqual([x['path'] for x in f['files']], ['/etc/pki/tls/certs/iRedMail.crt',
+                                                               '/etc/pki/tls/private/iRedMail.key'])
+        self.assertNotIn('PRIVATE KEY', json.dumps(self.got))
+
+    def test_one_card_without_mariadb(self):
+        self.assertEqual(len(self.cards), 1, [c['title'] for c in self.cards])
+        card = self.cards[0]
+        self.assertTrue(card['title'].startswith('iRedMail 1.8.11 - '), card['title'])
+        self.assertNotIn('MariaDB', card['title'])
+        p = card['prefill']
+        self.assertEqual(p['chain_root'], 'drop')
+        self.assertEqual(p['outputs'], ['fullchain-pem /etc/pki/tls/certs/iRedMail.crt 0644 root:root',
+                                        'key-pem /etc/pki/tls/private/iRedMail.key 0600 root:root'])
+        self.assertEqual(sorted(p['test_cmd']), ['doveconf -n >/dev/null', 'nginx -t', 'postfix check'])
+        self.assertEqual(sorted(p['reload_cmd']), ['postfix reload', 'systemctl reload dovecot',
+                                                   'systemctl reload nginx'])
+
+    def test_old_deployment_said_and_made_right(self):
+        # the deployment made for 1.3.2 (MariaDB restarted) on a server that is 1.8.11 now
+        card = dict(self.cards[0], cert={'managed': {'id': 7, 'current': True}})
+        old = {'outputs': 'fullchain-pem /etc/pki/tls/certs/iRedMail.crt 0644 root:root\n'
+                          'key-pem /etc/pki/tls/private/iRedMail.key 0644 root:root',
+               'test_cmd': 'postfix check\ndoveconf -n >/dev/null\nnginx -t',
+               'reload_cmd': 'postfix reload\nsystemctl reload dovecot\nsystemctl reload nginx\n'
+                             'systemctl restart mariadb'}
+
+        class Db(object):
+            def rows(self, q, a=()):
+                return [{'id': 3, 'options': json.dumps(old)}] if a == (7, 'mail') else []
+
+        class St(object):
+            db = Db()
+        AD.deploy_diff(St(), {'name': 'mail'}, [card])
+        self.assertEqual(card['deploy_diff'], {
+            'id': 3, 'extra': ['systemctl restart mariadb'], 'missing': [],
+            'files': [{'was': 'key-pem /etc/pki/tls/private/iRedMail.key 0644 root:root',
+                       'now': 'key-pem /etc/pki/tls/private/iRedMail.key 0600 root:root'}]})
+        # the same deployment on a server still 1.3.2: nothing said
+        c13 = dict(view(discover())[0], cert={'managed': {'id': 7, 'current': True}})
+        AD.deploy_diff(St(), {'name': 'mail'}, [c13])
+        self.assertNotIn('deploy_diff', c13)
+
+
+    def test_fix_saves_the_deployment(self):
+        # the old deployment made right by the card: MariaDB out, the key 0600 - the rest kept
+        import time
+        import acmelib.engine as E
+        from acmelib.certs import store as S
+        st = E.Storage(E.open_db())
+        t = time.time()
+        cid = st.db.insert('certs', {'name': 'mail18', 'cn': 'mail.example.test', 'created': t,
+                                     'names': '["mail.example.test"]', 'state': 'ok', 'version': 0})
+        st.db.insert('cert_targets', {'name': 'mail18', 'kind': 'agent', 'config': '{}',
+                                      'enabled': 1, 'created': t})
+        old = {'outputs': 'fullchain-pem /etc/pki/tls/certs/iRedMail.crt 0644 root:root\n'
+                          'key-pem /etc/pki/tls/private/iRedMail.key 0644 root:root',
+               'test_cmd': 'postfix check\ndoveconf -n >/dev/null\nnginx -t',
+               'reload_cmd': 'postfix reload\nsystemctl reload dovecot\nsystemctl reload nginx\n'
+                             'systemctl restart mariadb', 'chain_root': 'drop'}
+        dep = st.db.insert('cert_deploys', {'cert_id': cid, 'target': 'mail18', 'enabled': 1,
+                                            'options': json.dumps(old), 'state': 'ok',
+                                            'created': t, 'position': 0})
+        card = dict(self.cards[0], cert={'managed': {'id': cid, 'current': True}})
+        row = S.plugin_row(st, 'target', 'mail18')
+        AD.deploy_diff(st, row, [card])
+        self.assertEqual(card['deploy_diff']['id'], dep)
+        saved = (AD.cached, AD.view)
+        AD.cached = lambda store, r: {'found': []}
+        AD.view = lambda store, r, got, by='': {'found': [card]}
+        try:
+            AD.deploy_fix(st, row, dep, 'test', True)
+        finally:
+            AD.cached, AD.view = saved
+        o = S.jload(st.db.row('SELECT options FROM cert_deploys WHERE id = ?', (dep,))['options'], {})
+        self.assertNotIn('mariadb', o['reload_cmd'])
+        self.assertEqual(sorted(o['reload_cmd'].split('\n')), ['postfix reload', 'systemctl reload dovecot',
+                                                               'systemctl reload nginx'])
+        self.assertIn('iRedMail.key 0600 root:root', o['outputs'])
+        self.assertIn('iRedMail.crt 0644 root:root', o['outputs'])
+        self.assertEqual(o['chain_root'], 'drop')
+        card2 = dict(self.cards[0], cert={'managed': {'id': cid, 'current': True}})
+        AD.deploy_diff(st, row, [card2])
+        self.assertNotIn('deploy_diff', card2)          # it matches now
+
+
 class PostfixListeners(unittest.TestCase):
 
     def listen(self, master):

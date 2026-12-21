@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.226 - not released
 
+- **iRedMail 1.8** (AlmaLinux 9): found as it is - Postfix (25, 465, 587), Dovecot and nginx on
+  `iRedMail.crt` / `iRedMail.key`, MariaDB without TLS left out, the key `0600`. The card is
+  *iRedMail 1.8.11 - nginx + Postfix + Dovecot* and its deployment reloads those three only.
+  iRedMail 1.3 (with MariaDB) as before.
+- **A discovery card says when its deployment differs** from what the server needs now - a
+  reload or test nothing needs any more (a server upgraded from iRedMail 1.3 still restarting
+  MariaDB), one missing, or a file's mode or owner other on the server - and **Make the
+  deployment match** (a full administrator) saves it so; its files, certificate and the rest are
+  kept.
+
 ## 1.0.225 - 2026-12-21
 
 - **Home Assistant: one deployment of /ssl.** Home Assistant and its NGINX SSL proxy app read

@@ -672,6 +672,84 @@ def _ha_one(found, platform):
     return out
 
 
+def _cmds(v):
+    if isinstance(v, (list, tuple)):
+        v = '\n'.join(str(x) for x in v)
+    return [x.strip() for x in str(v or '').splitlines() if x.strip()]
+
+
+def deploy_diff(store, row, found):
+    """1.0.226: a card whose certificate acme deploys here: what its deployment tests and reloads
+    that the server does not need now (iRedMail 1.3 restarted MariaDB, 1.8 has no TLS there) and
+    what it lacks -> card['deploy_diff'] = {id, extra, missing} (commands), only when they differ."""
+    for f in found:
+        m = (f.get('cert') or {}).get('managed') or {}
+        p = f.get('prefill') or {}
+        if not m.get('current') or not (p.get('reload_cmd') or p.get('test_cmd')):
+            continue
+        try:
+            rows = store.db.rows('SELECT id, options FROM cert_deploys WHERE cert_id = ? AND '
+                                 'target = ?', (m['id'], row['name']))
+        except Exception:                               # noqa: BLE001
+            continue
+        if len(rows) != 1:
+            continue                                    # none, or several: not guessed
+        o = S_jload(rows[0].get('options'))
+        want = _cmds(p.get('test_cmd')) + _cmds(p.get('reload_cmd'))
+        have = _cmds(o.get('test_cmd')) + _cmds(o.get('reload_cmd'))
+        extra = [c for c in have if c not in want]
+        missing = [c for c in want if c not in have]
+        # a file both write, its mode or owner other on the server now (the key 0644 of
+        # iRedMail 1.3, 0600 in 1.8): the server's
+        mine = {_out_path(x): x for x in _cmds(o.get('outputs'))}
+        files = []
+        for x in _cmds(p.get('outputs')):
+            was = mine.get(_out_path(x))
+            if was and was.split() != x.split():
+                files.append({'was': was, 'now': x})
+        if extra or missing or files:
+            f['deploy_diff'] = {'id': rows[0]['id'], 'extra': extra, 'missing': missing,
+                                'files': files}
+    return found
+
+
+def _out_path(line):
+    w = str(line).split()
+    return w[1] if len(w) > 1 else ''
+
+
+def S_jload(v):
+    from acmelib.certs import store as S
+    return S.jload(v, {}) or {}
+
+
+def deploy_fix(store, row, deploy_id, by, full):
+    """The deployment of a card made to test and reload what the card says (deploy_diff) -
+    saved as the page saves it (its history, its checks); its files and the rest as they are."""
+    from acmelib.certs import api as API
+    from acmelib.certs import store as S
+    got = cached(store, row)
+    if not got:
+        raise ValueError('look on the server first')
+    v = view(store, row, got)
+    card = next((f for f in v['found'] if (f.get('deploy_diff') or {}).get('id') ==
+                 int(deploy_id)), None)
+    if not card:
+        raise ValueError('that deployment does what the server needs - nothing to change')
+    d = store.db.row('SELECT * FROM cert_deploys WHERE id = ?', (int(deploy_id),))
+    opts = dict(S.deploy_public(store, d, full=True)['options'])
+    opts['test_cmd'] = '\n'.join(_cmds(card['prefill'].get('test_cmd')))
+    opts['reload_cmd'] = '\n'.join(_cmds(card['prefill'].get('reload_cmd')))
+    now = {_out_path(x['now']): x['now'] for x in card['deploy_diff'].get('files') or []}
+    if now:
+        opts['outputs'] = '\n'.join(now.get(_out_path(x), x) for x in _cmds(opts.get('outputs')))
+    API.deploy_save(store, {'id': d['id'], 'options': opts}, by, full=full)
+    store.add_event('certificates', 'the deployment to %s made to reload what the server needs '
+                    '(by %s)' % (d['target'], by), who=by)
+    return {'id': d['id'], 'test_cmd': _cmds(opts['test_cmd']),
+            'reload_cmd': _cmds(opts['reload_cmd'])}
+
+
 def view(store, row, got, by=''):
     """A discovery (as kept) for the pages: each service with what acme makes of it."""
     G = _G()
@@ -709,6 +787,10 @@ def view(store, row, got, by=''):
         out['found'].append(f)
     out['found'] = _together(_shared(_ha_one(out['found'], platform), platform), platform,
                              out.get('suite'))
+    try:
+        deploy_diff(store, row, out['found'])
+    except Exception:                                   # noqa: BLE001
+        pass
     served = set((f.get('cert') or {}).get('thumbprint') for f in out['found'])
     for c in got.get('certs') or []:
         c = mark(c)

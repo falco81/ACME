@@ -1434,6 +1434,24 @@ acme-agent allow unit mariadb.service restart
 
 (the card gives the exact lines of the server - its files' owner and mode as found).
 
+#### iRedMail 1.8 (AlmaLinux 9) and an upgrade from 1.3
+
+The agent reads what the server has, not the version: in **iRedMail 1.8** MariaDB has no TLS
+(`ssl-cert` commented out in `/etc/my.cnf`), the key is `0600 root:root`, Postfix's
+`smtpd_tls_CAfile` is the system's `ca-bundle.crt` (never a file of the deployment) and nginx's
+sites are linked from `sites-available`. The card is then *iRedMail 1.8.11 - nginx + Postfix +
+Dovecot*: the same two files (the key `0600`), the same three tests, the reloads of Postfix,
+Dovecot and nginx - no MariaDB restart. An iRedMail 1.3 server is found and deployed as before.
+
+A server upgraded from 1.3 keeps the deployment made for it. Once acme has looked on the server
+again, the card says how that deployment differs from what the server needs now - *Its deployment
+differs from what the server needs now*: `systemctl restart mariadb` nothing needs any more, the key
+written `0644` where the server has it `0600` - and **Make the deployment match** (a full
+administrator: its commands run on the server) saves it with the card's tests, reloads and the
+files' mode and owner as on the server; its certificate, files, chain and schedule stay as they
+are. The policy's `allow unit mariadb.service restart` can then be taken away (`acme-agent deny
+unit mariadb.service restart`).
+
 **The root in the chain** (any deployment of files, *advanced*): *As the authority gives it* (the
 default, as before) or *Leave the root out* - the files with a chain (fullchain-pem, combined-pem,
 pfx) hold the certificate and the intermediates only.
