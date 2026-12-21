@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.228 - not released
+## 1.0.228 - 2026-12-21
 
 - Found on a server: a card of several services or sites (iRedMail, Home Assistant with its
   proxy, sites sharing a certificate) spans the whole row; each service's buttons sit under it,
