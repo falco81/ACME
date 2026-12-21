@@ -488,6 +488,19 @@ class Switch(unittest.TestCase):
             self.assertNotIn('trusted_proxies', stb)
             self.assertEqual(stb['server_port'], 8123)
             self.assertEqual(read_cfg(), yaml_before)
+            # 1.0.236: a switch to the proxy keeps server_port, never writes server_host
+            os.remove(os.path.join(TMP, 'data', 'ha-https.json'))
+            ans, HA._answers = HA._answers, lambda mode, domain: True
+            try:
+                job = HA.https_switch('nginx', 'ha.example.test', close=True, sync=True)
+            finally:
+                HA._answers = ans
+            self.assertEqual(job['state'], 'done', job['steps'])
+            stb = json.load(open(path))['data']['stable']
+            self.assertNotIn('server_host', stb)
+            self.assertEqual(stb['server_port'], 8123)
+            self.assertIs(stb['use_x_forwarded_for'], True)
+            self.assertTrue(any('8123 stays open' in x['words'] for x in job['steps']))
         finally:
             os.remove(path)
 

@@ -103,6 +103,9 @@ Assistant the agent writes it there: Home Assistant is stopped, the file changed
 kept), started again - and put back when it does not come back or does not answer on https.
 `configuration.yaml` is not touched then; an `http:` block written there before (1.0.231) does
 nothing and may be deleted.
+Only the proxy's own settings are changed there, the rest is kept; *close port 8123* is not
+done on such a Home Assistant (it does not start its http with a listening address written
+there), port 8123 stays open.
 
 The address in the Companion app and in Settings → System → Network then is `https://NAME`.
 

@@ -804,6 +804,20 @@ def _switch(job, mode, domain, facts, close, wait):
     if mode == 'nginx':
         _nginx_up(job, domain, facts)
     if store:
+        # 1.0.236: on .storage/http the user's own settings kept (server_port, ...) - only what
+        # the mode needs changed; server_host is refused there (Home Assistant's http does not
+        # start), so port 8123 stays open on such a Home Assistant
+        values = dict(before_vals or {}, **{k: v for k, v in values.items()
+                                            if k != 'server_host'})
+        if mode != 'native':
+            values.pop('ssl_certificate', None)
+            values.pop('ssl_key', None)
+        if mode == 'nginx':
+            values.pop('server_host', None)
+            if close:
+                _step(job, 'port 8123 stays open: Home Assistant 2026.8 and later do not take a '
+                           'listening address from acme-agent', 'warn')
+            close = False
         return _switch_store(job, mode, domain, close, wait, store, values, before_vals, was,
                              nginx_was)
     edit = http_edit(cfg, values)

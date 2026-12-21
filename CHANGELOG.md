@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.236 - not released
 
+- Home Assistant 2026.8+: the switch to the NGINX proxy app wrote `server_host` into
+  `.storage/http` ("close port 8123") - Home Assistant's http then did not start at all - and
+  dropped the user's `server_port`. It now changes only what the proxy needs, keeps the rest,
+  never writes `server_host` there; port 8123 stays open on such a Home Assistant (said so).
+
 ## 1.0.235 - 2026-12-21
 
 - Home Assistant panel: a switch to https cut short by an update or restart of the app showed
