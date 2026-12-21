@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.222 - not released
+
 ## 1.0.221 - 2026-12-21
 
 - Chains: the root above a chain that ends without it is found among this system's trusted
