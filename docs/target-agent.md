@@ -1312,7 +1312,13 @@ files), `proxmox` (pveproxy-ssl.pem), `pbs` (proxy.pem), `openldap`, `grafana`, 
 `[webserver] port` (a port with `s` among its letters, `443os`) and the file `[webserver.tls]
 cert` names, the certificate and its key in one PEM, `/etc/pihole/tls.pem` when not set; FTL is
 restarted. Pi-hole renews only a certificate it made itself, so its `validity` does not touch
-acme's), `files` (certificate files in the folders the policy's `allow
+acme's), `freeradius` (1.0.214: FreeRADIUS 3 - `/etc/raddb` or Debian's `/etc/freeradius/3.0`;
+each `tls-config` block of `mods-enabled/eap` with its `certificate_file` and
+`private_key_file`, a card *EAP (name)*; each `listen` of `sites-enabled` with `proto = tcp` and
+a `tls` block, a card *RadSec (file)* with its port; `${certdir}`, `${cadir}`, `${confdir}` and
+`${raddbdir}` put in. `ca_file` - the authority clients are checked with - is left as it is, and
+`private_key_password` is never read out. radiusd is restarted, `radiusd -C` checks the
+configuration first; a RadSec card is watched with the `radsec` test), `files` (certificate files in the folders the policy's `allow
 file` lines name; from 1.0.213 not an authority's own certificate - a root or an intermediate
 that names no server (CA:TRUE, or its own issuer) lying there gets no card, and is not counted
 among the certificates acme does not manage unless a service serves it). **Windows kinds:** `iis` (sites and their https bindings, the bound
@@ -1321,6 +1327,18 @@ imported it; a certificate a binding or the listener takes from another store of
 IIS' Web Hosting, the listener's own Remote Desktop store - is read there, not said missing) and the roles of acme_agent_winroles (`sql` with each instance's certificate, `winrm`
 HTTPS listeners, `ldaps`, `ftp`, `adfs`, `rdgw` with theirs; `exchange`, `wap`, `sstp`, `ccs`,
 `rds`, `sharepoint`, `wac`, `lync` found by the roles' own detection).
+
+**One certificate, several services (1.0.214).** When services on a Linux server serve the same
+certificate (the same thumbprint) from files of their own - a RADIUS server whose web interface
+(Apache) and FreeRADIUS both have it, a mail server's Postfix and Dovecot - they are one card:
+*A + B*, a badge *N services, one certificate*, and a row for each service with its files, what
+restarts it and its test. *Make a deployment* makes one deployment that writes the files of each
+of them and runs each one's restart (`systemctl reload httpd`, then `systemctl restart radiusd`)
+and each one's configuration test first. *Own deployment…* at a service splits it off later - its
+own certificate or the same on its own schedule: (1) its deployment made with its files and its
+restart, (2) its lines taken out of the shared deployment (the window lists them and opens it),
+(3) its test. In that order the service is never without a deployment writing its files. Windows
+and a service alone are as before.
 
 **Read-only, bounded, no secrets.** Nothing is changed. Configuration files are read by the root
 side (1 MiB each, 400 at most, includes 8 deep, 40 s in all); of each certificate only its subject,

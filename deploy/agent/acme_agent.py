@@ -3846,7 +3846,7 @@ def system_info(fresh=False):
 # (HAProxy) is read for its certificate alone. Windows: acme_agent_wincert.discover.
 DISCOVER_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
                   'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb',
-                  'pihole', 'files')
+                  'pihole', 'freeradius', 'files')
 DISCOVER_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
                     'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp',
                     'ndes')
@@ -3889,6 +3889,8 @@ DISCOVER_SPEC = {
     'mariadb': ('MySQL / MariaDB', 'mariadb', ('mariadb', 'mysql', 'mysqld'), '',
                 'systemctl restart {unit}', 3306),
     'pihole': ('Pi-hole (FTL)', 'pihole', ('pihole-FTL',), '', 'systemctl restart {unit}', 443),
+    'freeradius': ('FreeRADIUS', 'freeradius', ('radiusd', 'freeradius'), '',
+                   'systemctl restart {unit}', 0),
     'files': ('Certificate files', 'custom', (), '', '', 0),
 }
 UNIT_DIRS = ('/etc/systemd/system', '/run/systemd/system', '/lib/systemd/system',
@@ -4812,6 +4814,97 @@ def _d_pihole(D):
           {'port': int(tls[0])})
 
 
+def _rad_blocks(text):
+    """FreeRADIUS's configuration as blocks: [(names of the blocks it is in, its own name,
+    {key: value} of its plain assignments)] - for each block that has any."""
+    out, stack = [], []
+    for raw in (text or '').splitlines():
+        line = raw.split('#', 1)[0].strip()
+        if not line:
+            continue
+        while line:
+            if line.startswith('}'):
+                if stack:
+                    nm, kv = stack.pop()
+                    out.append(([s[0] for s in stack], nm, kv))
+                line = line[1:].strip()
+                continue
+            m = re.match(r'([A-Za-z0-9_.-]+(?:\s+[A-Za-z0-9_.-]+)?)\s*\{', line)
+            if m:
+                stack.append((m.group(1), {}))
+                line = line[m.end():].strip()
+                continue
+            m = re.match(r'([A-Za-z0-9_-]+)\s*=\s*("(?:[^"\\]|\\.)*"|\S+)', line)
+            if m and stack:
+                v = m.group(2)
+                stack[-1][1][m.group(1)] = v[1:-1] if v[:1] == '"' else v
+            break
+    return out
+
+
+def _d_freeradius(D):
+    """1.0.214: FreeRADIUS 3 - its EAP's certificate (mods-enabled/eap: tls-config's
+    certificate_file and private_key_file; ca_file is the authority it checks clients with and
+    is left as it is) and a RadSec listener (sites-enabled: a listen with proto tcp and a tls
+    block - RADIUS over TLS, port 2083), each a card. ${confdir}, ${raddbdir}, ${certdir} and
+    ${cadir} are put in."""
+    for base, test in (('/etc/raddb', 'radiusd -C'), ('/etc/freeradius/3.0', 'freeradius -C'),
+                       ('/etc/freeradius', 'freeradius -C')):
+        if D.isdir(base) and D.isfile(base + '/radiusd.conf'):
+            break
+    else:
+        return
+    var = {'confdir': base, 'raddbdir': base, 'certdir': base + '/certs',
+           'cadir': base + '/certs'}
+    for line in (D.text(base + '/radiusd.conf') or '').splitlines():
+        m = re.match(r'\s*(certdir|cadir)\s*=\s*(\S+)', line)
+        if m:
+            var[m.group(1)] = m.group(2)
+
+    def path(v):
+        v = str(v or '').strip()
+        for _ in range(4):
+            v = re.sub(r'\$\{(confdir|raddbdir|certdir|cadir)\}', lambda m: var[m.group(1)], v)
+        return v if v.startswith('/') and '$' not in v else ''
+
+    def files_of(kv):
+        c, k = path(kv.get('certificate_file')), path(kv.get('private_key_file'))
+        if not c:
+            return []
+        if not k or k == c:
+            return [('combined', c, 'combined-pem')]
+        return [('cert', c, 'fullchain-pem'), ('key', k, 'key-pem')]
+    seen = set()
+    eap = base + '/mods-enabled/eap'
+    if D.isfile(eap):
+        for parents, name, kv in _rad_blocks(D.text(eap) or ''):
+            if not name.startswith('tls') or 'certificate_file' not in kv:
+                continue
+            fs = files_of(kv)
+            key = tuple(x[1] for x in fs)
+            if not fs or key in seen:
+                continue
+            seen.add(key)
+            more = {'test': test, 'use': 'eap', 'site': 'EAP (%s)' % name.split()[-1]}
+            if path(kv.get('ca_file')):
+                more['ca_file'] = path(kv.get('ca_file'))
+            D.add('freeradius', eap, [], fs, [], more)
+    for site in D.glob(base + '/sites-enabled/*', 50):
+        blocks = _rad_blocks(D.text(site) or '')
+        lis = [b for b in blocks if b[1] == 'listen']
+        for parents, name, kv in blocks:
+            if name != 'tls' or 'certificate_file' not in kv or 'listen' not in parents:
+                continue
+            port = next((b[2].get('port') for b in lis if b[2].get('proto') == 'tcp'), None) \
+                or '2083'
+            fs = files_of(kv)
+            if not fs:
+                continue
+            D.add('freeradius', site, [], fs, ['%s tls' % port],
+                  {'test': test, 'use': 'radsec', 'port': int(port) if str(port).isdigit()
+                   else 2083, 'site': 'RadSec (%s)' % site.rsplit('/', 1)[-1]})
+
+
 def _d_mariadb(D):
     confs = []
     for main in ('/etc/mysql/my.cnf', '/etc/my.cnf'):
@@ -4870,7 +4963,7 @@ DISCOVER_LINUX_FN = {'nginx': _d_nginx, 'apache': _d_apache, 'haproxy': _d_hapro
                      'tomcat': _d_tomcat, 'proxmox': _d_proxmox, 'pbs': _d_pbs,
                      'openldap': _d_openldap, 'grafana': _d_grafana, 'cockpit': _d_cockpit,
                      'webmin': _d_webmin, 'vsftpd': _d_vsftpd, 'pureftpd': _d_pureftpd, 'mariadb': _d_mariadb,
-                     'pihole': _d_pihole,
+                     'pihole': _d_pihole, 'freeradius': _d_freeradius,
                      'files': _d_files}
 
 

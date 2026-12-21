@@ -689,6 +689,32 @@ def agent_template(store, agent_id, gs=None, addon=True):
     return out
 
 
+def policy_of(store, agent_id):
+    """1.0.214: every line the agent's policy should hold - its template (its own or its
+    group's) and its add-on merged - each told where it comes from, for the commands that put it
+    on a server: {id, name, platform, template, via, group, addon, lines [{line, from: template |
+    addon}]}; no template: lines of the add-on alone (if any)."""
+    row = _row_of(store, agent_id)
+    if not row:
+        raise ValueError('there is no such agent')
+    full = agent_template(store, row['id'])
+    base = agent_template(store, row['id'], addon=False)
+    out = {'id': row['id'], 'name': row['name'], 'platform': '', 'template': '', 'via': '',
+           'group': '', 'addon': 0, 'lines': []}
+    if full:
+        own = set(base['lines'] if base else [])
+        out.update(platform=full['platform'], template=full['title'], via=full['via'],
+                   group=full['group'], addon=full['addon'])
+        out['lines'] = [{'line': l, 'from': 'template' if l in own else 'addon'}
+                        for l in full['lines']]
+        return out
+    ad = addon_get(store, row['id'])
+    if ad and ad['lines']:
+        out.update(platform=ad['platform'], addon=len(ad['lines']))
+        out['lines'] = [{'line': l, 'from': 'addon'} for l in ad['lines']]
+    return out
+
+
 def assign(store, ids, ref, by):
     """The template each of these agents follows (its own - before its groups'); '' none."""
     ref = str(ref or '')

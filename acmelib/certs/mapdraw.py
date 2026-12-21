@@ -54,7 +54,7 @@ PRESET_WORDS = {'nginx': ('nginx', 'NGX'), 'apache': ('Apache httpd', 'APA'),
                 'proxmox': ('Proxmox VE', 'PVE'), 'pbs': ('Proxmox Backup Server', 'PBS'),
                 'tomcat': ('Tomcat', 'TOM'), 'docker': ('Docker', 'DCK'),
                 'kubernetes': ('Kubernetes', 'K8S'), 'webmin': ('Webmin', 'WMN'),
-                'cockpit': ('Cockpit', 'CPT'), 'vsftpd': ('vsftpd', 'FTP'), 'pureftpd': ('Pure-FTPd', 'FTP'), 'pihole': ('Pi-hole', 'DNS'),
+                'cockpit': ('Cockpit', 'CPT'), 'vsftpd': ('vsftpd', 'FTP'), 'pureftpd': ('Pure-FTPd', 'FTP'), 'pihole': ('Pi-hole', 'DNS'), 'freeradius': ('FreeRADIUS', 'RAD'),
                 'openldap': ('OpenLDAP', 'LDAP'), 'grafana': ('Grafana', 'GRF'),
                 'plex': ('Plex', 'PLEX'), 'mariadb': ('MySQL / MariaDB', 'SQL'),
                 'unifi': ('UniFi Network', 'UNI')}

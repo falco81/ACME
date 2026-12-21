@@ -846,7 +846,9 @@ function agentRow(a, gname, repaint) {
   n.appendChild(nw);
   r.appendChild(n);
   var st = el('div', 'fl-a-st');
-  st.appendChild(statePill(a));
+  var st1 = el('div', 'fl-a-st1');
+  st1.appendChild(statePill(a));
+  st.appendChild(st1);
   if (arr(a.why).length && a.health === 'warn') {
     var w = el('span', 'fl-why ' + a.health, a.why[0]);
     if (a.why.length > 1) explain(w, a.why.map(tr).join('\n'));
@@ -861,6 +863,16 @@ function agentRow(a, gname, repaint) {
     explain(wb, cnt(a.watch.n, 'anomaly', 'anomalies') + (a.watch.kept + a.watch.problems ? ' · ' + cnt(a.watch.kept + a.watch.problems, 'to approve', 'to approve') : ''));
     wb.onclick = function () { watchDialog([a.id], a.name); };
     st.appendChild(wb);
+  }
+  /* 1.0.214: this one agent asked now - its state, policy and drift checked again */
+  if (MANAGE && a.joined !== false) {
+    var re = iconButton('refresh', tr('Ask now and check') + ' - ' + a.name);
+    re.classList.add('fl-a-re');
+    explain(re, 'Ask this agent now: its state, its policy and how far it drifted from its template are checked again.');
+    re.onclick = function () {
+      recheck([a.id], re).then(function () { toast(tr('asked and checked again') + ': ' + a.name, 'good'); }).catch(oops);
+    };
+    st1.appendChild(re);
   }
   r.appendChild(st);
   var v = el('div', 'fl-a-ver');
@@ -900,6 +912,15 @@ function agentRow(a, gname, repaint) {
       : 'No add-on: the lines only this server needs, on top of its template, can be kept here.');
     ab.onclick = function () { addonDialog(a); };
     t.appendChild(ab);
+    /* 1.0.214: all of its policy - the template and the add-on merged - as commands */
+    var pb = el('button', 'fl-pcmd-b', '');
+    pb.type = 'button';
+    pb.appendChild(icon('copy', 12));
+    pb.appendChild(el('span', '', 'commands'));
+    pb.setAttribute('aria-label', tr('All the policy commands of') + ' ' + a.name);
+    explain(pb, 'Every allow line this server should have - its template and its add-on together - copied as commands for its command line, and shown.');
+    pb.onclick = function () { policyCmds(a, pb); };
+    t.appendChild(pb);
   }
   r.appendChild(t);
   return r;
@@ -912,6 +933,27 @@ function act(action, ids, button) {
     toast(action === 'ask' ? tr('the agents are asked now') : tr('the agents are being updated'), 'good');
     if (x && x.job_id) follow(x.job_id);
   }).catch(oops).then(function () { if (button) busy(button, false); });
+}
+/** 1.0.214: the agents asked now and the answer waited for (the job's end, two minutes at most);
+    the pane redrawn behind - an open window stays. */
+function recheck(ids, button) {
+  if (button) busy(button, true);
+  return ask('fleet/act', {action: 'ask', ids: ids}, 60).then(function (x) {
+    if (!x || !x.job_id) return null;
+    return new Promise(function (done) {
+      var n = 0;
+      var look = function () {
+        ask('certs/job?id=' + encodeURIComponent(x.job_id)).then(function (j) {
+          if (j && j.job && j.job.live && n++ < 60) setTimeout(look, 2000); else done(j);
+        }).catch(function () { done(null); });
+      };
+      setTimeout(look, 1200);
+    });
+  }).then(function (j) {
+    if (button) busy(button, false);
+    pane(true);
+    return j;
+  }, function (e) { if (button) busy(button, false); throw e; });
 }
 /** A job of the fleet followed: its steps shown (jobPeek), the pane asked again when it ends. */
 function follow(jid) {
@@ -1192,6 +1234,23 @@ function driftCard(r) {
   h.appendChild(w);
   h.appendChild(el('span', 'tag ' + (d.state === 'matches' ? 'ok' : d.state === 'differs' ? 'warn' : 'dim'),
     d.state === 'matches' ? 'matches' : d.state === 'differs' ? 'drifted' : d.state === 'other' ? 'other platform' : 'not asked yet'));
+  /* 1.0.214: asked again and compared in place - the window stays open */
+  if (MANAGE) {
+    var rb = cmdButton('Ask and compare', 'refresh', 'small fl-dcard-re');
+    explain(rb, 'Ask this agent for its policy now and compare it again - after you pasted the commands on the server.');
+    rb.onclick = function () {
+      recheck([r.id], rb).then(function () { return ask('fleet/drift?ids=' + encodeURIComponent(r.id)); }).then(function (x) {
+        var nr = arr(x && x.rows)[0];
+        if (nr && nr.drift && c.parentNode) {
+          var nc = driftCard(nr);
+          c.parentNode.replaceChild(nc, c);
+          explainWhatWasDrawn(nc);
+          toast(nr.drift.state === 'matches' ? tr('it matches its template now') : tr('compared again'), nr.drift.state === 'matches' ? 'good' : '');
+        }
+      }).catch(oops);
+    };
+    h.appendChild(rb);
+  }
   c.appendChild(h);
   if (d.state === 'unknown') c.appendChild(el('p', 'muted small', 'The agent has not said its policy yet - Ask now.'));
   if (d.state === 'other') c.appendChild(el('p', 'muted small', 'The template is for another platform than the agent runs on.'));
@@ -1226,6 +1285,46 @@ function driftCard(r) {
   tb.appendChild(cp);
   c.appendChild(tb);
   return c;
+}
+
+/* ---- all of an agent's policy as commands (1.0.214) ------------------------------------------ */
+/** Every line the agent's policy should hold - its template's and its add-on's, merged - copied
+    at once as commands and shown in a window, each line told where it comes from. */
+function policyCmds(a, btn) {
+  ask('fleet/policy_of?id=' + encodeURIComponent(a.id)).then(function (x) {
+    var p = x.policy || {};
+    var lines = arr(p.lines);
+    var win = p.platform === 'windows' || a.platform === 'windows';
+    if (lines.length) copyText(linesCommands(lines, win).join('\n') + '\n', btn, 'on the clipboard');
+    var nt = lines.filter(function (l) { return l.from !== 'addon'; }).length;
+    modal(tr('The policy of') + ' ' + a.name, function (body) {
+      var w = el('div', 'fl-pc');
+      var hero = el('div', 'fl-pc-hero');
+      var tile = function (n, words, sub, tone, ic) {
+        var t = el('div', 'fl-pc-tile ' + tone);
+        var i = el('span', 'fl-pc-ic');
+        i.appendChild(icon(ic, 16));
+        t.appendChild(i);
+        var tw = el('div', '');
+        tw.appendChild(data('b', '', String(n)));
+        tw.appendChild(el('span', '', words));
+        if (sub) tw.appendChild(data('span', 'muted small', sub));
+        t.appendChild(tw);
+        hero.appendChild(t);
+      };
+      tile(nt, 'from its template', p.template ? p.template + (p.group ? ' · ' + p.group : '') : '', 'tpl', 'shield');
+      tile(lines.length - nt, 'from its add-on', '', 'own', 'list');
+      tile(lines.length, 'in all', '', 'all', 'copy');
+      w.appendChild(hero);
+      if (!lines.length) {
+        w.appendChild(el('p', 'fl-pc-none', 'Neither a template nor an add-on gives this server any line yet.'));
+      } else {
+        w.appendChild(el('p', 'fl-pc-lead', 'Already on the clipboard. Pasted on the server they give its policy every line it should have - a line it has already stays as it is.'));
+        w.appendChild(cmdBlock(lines, win, 'its template and its add-on'));
+      }
+      body.appendChild(w);
+    }, [{words: 'Close', close: true}], 'fl-pc-box');
+  }).catch(function (e) { toast(e.message || String(e), 'bad'); });
 }
 
 /* ---- policy lines as commands for the server's command line (1.0.213) ------------------------ */
@@ -1271,11 +1370,17 @@ function cmdBlock(lines, win, title) {
   var paintCmds = function () {
   clear(list);
   cmds = linesCommands(lines, win);
-  cmds.forEach(function (c) {
+  cmds.forEach(function (c, i) {
     var row = el('div', 'fl-cmds-r');
     var code = noI18n(el('code', ''));
     code.textContent = c;
     row.appendChild(code);
+    var src = arr(lines)[i];
+    if (src && src.from === 'addon') {
+      var ac = el('span', 'fl-cmds-from', 'add-on');
+      explain(ac, 'Only on this server: from its add-on');
+      row.appendChild(ac);
+    }
     var b = iconButton('copy', tr('Copy the command'));
     b.classList.add('fl-cmds-one');
     b.onclick = function () { copyText(c + '\n', b, 'on the clipboard'); };

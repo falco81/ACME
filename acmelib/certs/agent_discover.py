@@ -45,7 +45,7 @@ import time
 from acmelib.plugins.base import PluginError
 
 KINDS_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomcat', 'proxmox',
-               'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb', 'pihole',
+               'pbs', 'openldap', 'grafana', 'cockpit', 'webmin', 'vsftpd', 'pureftpd', 'mariadb', 'pihole', 'freeradius',
                'files')
 KINDS_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
                  'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp', 'ndes')
@@ -53,7 +53,7 @@ KIND_TITLES = {
     'nginx': 'nginx', 'apache': 'Apache httpd', 'haproxy': 'HAProxy', 'postfix': 'Postfix',
     'dovecot': 'Dovecot', 'exim': 'Exim', 'tomcat': 'Tomcat', 'proxmox': 'Proxmox VE',
     'pbs': 'Proxmox Backup Server', 'openldap': 'OpenLDAP', 'grafana': 'Grafana',
-    'cockpit': 'Cockpit', 'webmin': 'Webmin', 'vsftpd': 'vsftpd', 'pureftpd': 'Pure-FTPd', 'pihole': 'Pi-hole (FTL)',
+    'cockpit': 'Cockpit', 'webmin': 'Webmin', 'vsftpd': 'vsftpd', 'pureftpd': 'Pure-FTPd', 'pihole': 'Pi-hole (FTL)', 'freeradius': 'FreeRADIUS',
     'mariadb': 'MySQL / MariaDB',
     'files': 'Certificate files', 'store': 'Machine store', 'iis': 'IIS sites',
     'rdp': 'Remote Desktop', 'sql': 'SQL Server', 'exchange': 'Exchange', 'adfs': 'AD FS',
@@ -399,6 +399,13 @@ def watch_of(f, host):
         return None
     if k in ('ccs',):
         return None                         # files in a folder: nothing listens for them
+    if k == 'freeradius':
+        # 1.0.214: EAP is inside RADIUS over UDP (no test reads it); a RadSec listener: radsec
+        if not str(f.get('port') or '').isdigit() or not int(f['port']):
+            return None
+        names = list((f.get('cert') or {}).get('sans') or [])
+        return {'kind': 'radsec', 'host': host or '', 'port': int(f['port']),
+                'sni': next((n for n in names if '*' not in n), '')}
     check, port = WATCH.get(k, ('tls', int(f.get('port') or 0) or 443))
     if k in WATCH_PORT_FOUND and str(f.get('port') or '').isdigit() and int(f['port']):
         port = int(f['port'])
@@ -509,6 +516,76 @@ def _shared(found, platform):
     return out
 
 
+# 1.0.214: several services that serve the same certificate from files of their own (a RADIUS
+# server's EAP and its web interface's Apache): one card with one deployment that writes the files
+# of each and reloads each, and each split off to a deployment of its own later
+def _together(found, platform):
+    if platform == 'windows':
+        return found
+    by_tp = {}
+    for f in found:
+        c = f.get('cert') or {}
+        tp = c.get('thumbprint')
+        if f.get('kind') == 'files' or not tp or _is_ca(c) or \
+                not (f.get('prefill') or {}).get('outputs'):
+            continue
+        by_tp.setdefault(tp, []).append(f)
+    groups = {tp: g for tp, g in by_tp.items() if len(g) > 1}
+    if not groups:
+        return found
+    out, done = [], set()
+    for f in found:
+        tp = (f.get('cert') or {}).get('thumbprint')
+        if tp not in groups or f not in groups[tp]:
+            out.append(f)
+            continue
+        if tp in done:
+            continue
+        done.add(tp)
+        g = groups[tp]
+        svcs, outs, tests, reloads, items, names, listen, files, paths = [], [], [], [], [], [], [], [], set()
+        for x in g:
+            p = x['prefill']
+            svcs.append({'kind': x['kind'], 'kind_title': x.get('kind_title') or x['kind'],
+                         'title': x.get('site') or x.get('title') or '', 'config': x.get('config') or '',
+                         'unit': x.get('unit') or '', 'files': list(x.get('files') or []),
+                         'names': list(x.get('names') or []), 'listen': list(x.get('listen') or []),
+                         'watch': x.get('watch'), 'prefill': p, 'items': list(x.get('items') or []),
+                         'sites': len(x.get('sites') or [])})
+            for line in p.get('outputs') or []:
+                path = line.split(' ', 2)[1] if len(line.split(' ')) > 1 else line
+                if path not in paths:
+                    paths.add(path)
+                    outs.append(line)
+            for c in p.get('test_cmd') or []:
+                if c not in tests:
+                    tests.append(c)
+            for c in p.get('reload_cmd') or []:
+                if c not in reloads:
+                    reloads.append(c)
+            for it in x.get('items') or []:
+                if it not in items:
+                    items.append(it)
+            names += [n for n in (x.get('names') or []) if n not in names]
+            listen += [n for n in (x.get('listen') or []) if n not in listen]
+            files += [y for y in (x.get('files') or []) if y.get('path') not in [z.get('path') for z in files]]
+        titles = []
+        for s in svcs:
+            # one service twice (FreeRADIUS's EAP and RadSec): told apart by what each serves
+            same = sum(1 for o in svcs if o['kind_title'] == s['kind_title'])
+            lab = s['kind_title'] if same == 1 else (s['title'] or s['kind_title'])
+            if lab not in titles:
+                titles.append(lab)
+        head = dict(g[0], id='together-%s' % tp[:12], title=' + '.join(titles), site='',
+                    unit='', config='', together=svcs, names=names, listen=listen, files=files,
+                    items=items, watch=next((s['watch'] for s in svcs if s['watch']), None),
+                    prefill={'preset': 'custom', 'outputs': outs, 'test_cmd': tests,
+                             'reload_cmd': reloads})
+        head.pop('sites', None)
+        out.append(head)
+    return out
+
+
 def view(store, row, got, by=''):
     """A discovery (as kept) for the pages: each service with what acme makes of it."""
     G = _G()
@@ -542,7 +619,7 @@ def view(store, row, got, by=''):
         f['watch'] = watch_of(f, host)
         f['kind_title'] = KIND_TITLES.get(f['kind'], f['kind'])
         out['found'].append(f)
-    out['found'] = _shared(out['found'], platform)
+    out['found'] = _together(_shared(out['found'], platform), platform)
     served = set((f.get('cert') or {}).get('thumbprint') for f in out['found'])
     for c in got.get('certs') or []:
         c = mark(c)

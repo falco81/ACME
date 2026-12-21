@@ -84515,6 +84515,154 @@
   "z_4826": {
    "source": "to put back on",
    "text": "vrátit na"
+  },
+  "z_4827": {
+   "source": "RADIUS over TLS (RadSec)",
+   "text": "RADIUS přes TLS (RadSec)"
+  },
+  "z_4828": {
+   "source": "A RADIUS server over TLS (RadSec, RFC 6614) on port 2083 - FreeRADIUS, radsecproxy, a Wi-Fi roaming proxy (eduroam): the certificate a peer would get. Read even when the server refuses a client without its own certificate.",
+   "text": "Server RADIUS přes TLS (RadSec, RFC 6614) na portu 2083 - FreeRADIUS, radsecproxy, proxy pro roaming Wi-Fi (eduroam): certifikát, který by dostal protějšek. Přečte se, i když server klienta bez vlastního certifikátu odmítne."
+  },
+  "z_4829": {
+   "source": "the server closed the connection in the handshake",
+   "text": "server během handshaku ukončil spojení"
+  },
+  "z_4830": {
+   "source": "the server sent too much in the handshake",
+   "text": "server v handshaku poslal příliš mnoho dat"
+  },
+  "z_4831": {
+   "source": "the server asks for a client certificate and refused the handshake without one - its own certificate was read before that",
+   "text": "server vyžaduje klientský certifikát a handshake bez něj odmítl - jeho vlastní certifikát se přečetl ještě předtím"
+  },
+  "z_4832": {
+   "source": "FreeRADIUS (EAP, RadSec)",
+   "text": "FreeRADIUS (EAP, RadSec)"
+  },
+  "z_4833": {
+   "source": "Network access",
+   "text": "Síťový přístup"
+  },
+  "z_4834": {
+   "source": "These services serve the same certificate, each from files of its own: one deployment writes the files of every one of them and restarts each. Any of them can get a deployment of its own later.",
+   "text": "Tyto služby poskytují stejný certifikát, každá z vlastních souborů: jedno nasazení zapíše soubory všech a každou restartuje. Kterákoli z nich může později dostat vlastní nasazení."
+  },
+  "z_4835": {
+   "source": "Own deployment…",
+   "text": "Vlastní nasazení…"
+  },
+  "z_4836": {
+   "source": "Give this service a deployment of its own - its own certificate or the same one on its own schedule - and take its files out of the shared one.",
+   "text": "Dát této službě vlastní nasazení - vlastní certifikát, nebo stejný s vlastním plánem - a vyjmout její soubory ze společného."
+  },
+  "z_4837": {
+   "source": "Own deployment for",
+   "text": "Vlastní nasazení pro"
+  },
+  "z_4838": {
+   "source": "The service gets a deployment of its own that writes its files and restarts it alone; the shared deployment then leaves them. The other services keep theirs as they are.",
+   "text": "Služba dostane vlastní nasazení, které zapíše její soubory a restartuje jen ji; společné nasazení je pak vynechá. Ostatní služby zůstanou, jak jsou."
+  },
+  "z_4839": {
+   "source": "its files, its test, its restart",
+   "text": "její soubory, test a restart"
+  },
+  "z_4840": {
+   "source": "Out of the shared deployment",
+   "text": "Ze společného nasazení"
+  },
+  "z_4841": {
+   "source": "these lines taken out of its files, and its restart",
+   "text": "z jeho souborů vyjmout tyto řádky a její restart"
+  },
+  "z_4842": {
+   "source": "Edit the shared deployment",
+   "text": "Upravit společné nasazení"
+  },
+  "z_4843": {
+   "source": "No shared deployment yet - nothing to take out.",
+   "text": "Společné nasazení zatím není - není co vyjímat."
+  },
+  "z_4844": {
+   "source": "that the service serves the certificate meant for it",
+   "text": "že služba poskytuje certifikát, který jí patří"
+  },
+  "z_4845": {
+   "source": "Nothing listens for it on its own port (EAP is inside RADIUS) - the deployment’s own test, its configuration checked, stands for it.",
+   "text": "Na vlastním portu pro ni nic nenaslouchá (EAP je uvnitř RADIUS) - nahrazuje ho test nasazení, kontrola konfigurace."
+  },
+  "z_4846": {
+   "source": "Every allow line this server should have - its template and its add-on together - copied as commands for its command line, and shown.",
+   "text": "Všechny řádky allow, které má tento server mít - jeho šablona a add-on dohromady - zkopírované jako příkazy pro jeho příkazovou řádku a zobrazené."
+  },
+  "z_4847": {
+   "source": "All the policy commands of",
+   "text": "Všechny příkazy politiky pro"
+  },
+  "z_4848": {
+   "source": "The policy of",
+   "text": "Politika"
+  },
+  "z_4849": {
+   "source": "from its template",
+   "text": "ze šablony"
+  },
+  "z_4850": {
+   "source": "from its add-on",
+   "text": "z add-onu"
+  },
+  "z_4851": {
+   "source": "in all",
+   "text": "celkem"
+  },
+  "z_4852": {
+   "source": "Neither a template nor an add-on gives this server any line yet.",
+   "text": "Šablona ani add-on zatím tomuto serveru nedávají žádný řádek."
+  },
+  "z_4853": {
+   "source": "Already on the clipboard. Pasted on the server they give its policy every line it should have - a line it has already stays as it is.",
+   "text": "Už jsou ve schránce. Vložené na serveru doplní do jeho politiky všechny řádky, které má mít - řádek, který už má, zůstane, jak je."
+  },
+  "z_4854": {
+   "source": "its template and its add-on",
+   "text": "jeho šablona a add-on"
+  },
+  "z_4855": {
+   "source": "Only on this server: from its add-on",
+   "text": "Jen na tomto serveru: z jeho add-onu"
+  },
+  "z_4856": {
+   "source": "Ask and compare",
+   "text": "Zeptat se a porovnat"
+  },
+  "z_4857": {
+   "source": "Ask this agent for its policy now and compare it again - after you pasted the commands on the server.",
+   "text": "Zeptat se agenta hned na jeho politiku a porovnat ji znovu - po vložení příkazů na serveru."
+  },
+  "z_4858": {
+   "source": "it matches its template now",
+   "text": "teď odpovídá své šabloně"
+  },
+  "z_4859": {
+   "source": "compared again",
+   "text": "porovnáno znovu"
+  },
+  "z_4860": {
+   "source": "Ask now and check",
+   "text": "Zeptat se a zkontrolovat"
+  },
+  "z_4861": {
+   "source": "Ask this agent now: its state, its policy and how far it drifted from its template are checked again.",
+   "text": "Zeptat se agenta hned: znovu se zkontroluje jeho stav, politika a odchylka od šablony."
+  },
+  "z_4862": {
+   "source": "asked and checked again",
+   "text": "dotázáno a znovu zkontrolováno"
+  },
+  "z_4863": {
+   "source": "commands",
+   "text": "příkazy"
   }
  },
  "patterns": {
@@ -117521,6 +117669,10 @@
   "pz_1715": {
    "source": "the anomalies of the agent of target {0} were not weighed again: {1}",
    "text": "anomálie agenta targetu {0} nebyly znovu vyhodnoceny: {1}"
+  },
+  "pz_1716": {
+   "source": "{0} services, one certificate",
+   "text": "{0} služby, jeden certifikát"
   }
  },
  "rich": {

@@ -129,7 +129,7 @@ def make_cert(rel_crt, rel_key, cn, sans, combined=False, chain_rel=None, days=4
 
 def build_tree():
     for u in ('nginx', 'apache2', 'haproxy', 'postfix', 'dovecot', 'exim4', 'tomcat10',
-              'pveproxy', 'proxmox-backup-proxy', 'pure-ftpd', 'pihole-FTL'):
+              'pveproxy', 'proxmox-backup-proxy', 'pure-ftpd', 'pihole-FTL', 'radiusd'):
         put('/lib/systemd/system/%s.service' % u, '[Unit]\n')
     # 1.0.212: Pure-FTPd as RHEL has it - pure-ftpd.conf with TLS on and CertFile: the certificate
     # and its key in one file
@@ -147,6 +147,26 @@ def build_tree():
         '    validity = 47\n')
     make_cert('/etc/pihole/server.pem', None, 'pihole.example.test',
               ['pihole.example.test', 'pihole'], combined=True)
+    # 1.0.214: FreeRADIUS 3 as RHEL has it - EAP's certificate in mods-enabled/eap through
+    # ${certdir}, a RadSec listener (proto tcp, tls) on 2083 with a certificate of its own
+    put('/etc/raddb/radiusd.conf', 'prefix = /usr\nconfdir = ${raddbdir}\n'
+        'raddbdir = /etc/raddb\ncertdir = ${confdir}/certs\ncadir = ${confdir}/certs\n'
+        'security {\n  user = radiusd\n}\n')
+    put('/etc/raddb/mods-enabled/eap', 'eap {\n\tdefault_eap_type = peap\n'
+        '\ttls-config tls-common {\n\t\tprivate_key_password = not-shown-0815\n'
+        '\t\tprivate_key_file = ${certdir}/server.key\n'
+        '\t\tcertificate_file = ${certdir}/server.pem\n\t\tca_file = ${cadir}/ca.pem\n'
+        '\t\t# certificate_file = /etc/raddb/certs/old.pem\n\t}\n\tpeap {\n'
+        '\t\ttls = tls-common\n\t}\n}\n')
+    make_cert('/etc/raddb/certs/server.pem', '/etc/raddb/certs/server.key', 'radius.example.test',
+              ['radius.example.test'])
+    put('/etc/raddb/sites-enabled/tls', 'listen {\n\tipaddr = *\n\tport = 2083\n'
+        '\ttype = auth+acct\n\tproto = tcp\n\ttls {\n'
+        '\t\tprivate_key_file = ${certdir}/radsec.key\n'
+        '\t\tcertificate_file = ${certdir}/radsec.pem\n\t\tca_file = ${cadir}/ca.pem\n'
+        '\t}\n}\nlisten {\n\tipaddr = *\n\tport = 1812\n\ttype = auth\n}\n')
+    make_cert('/etc/raddb/certs/radsec.pem', '/etc/raddb/certs/radsec.key', 'radsec.example.test',
+              ['radsec.example.test'])
     # nginx: conf.d, sites-enabled (a link), an include inside a server
     put('/etc/nginx/nginx.conf', 'user www-data;\nevents { }\nhttp {\n  # a comment; with {\n'
         '  include /etc/nginx/conf.d/*.conf;\n  include sites-enabled/*;\n}\n')
@@ -403,6 +423,30 @@ class LinuxDiscover(unittest.TestCase):
         # no TLS port: nothing to show
         t = AG._toml_flat('[webserver]\nport = "80o,[::]:80o"\n')
         self.assertEqual(t['webserver.port'], '80o,[::]:80o')
+
+    def test_freeradius(self):
+        rad = sorted(by_kind(self.d['found'], 'freeradius'), key=lambda f: f.get('site') or '')
+        self.assertEqual([f.get('site') for f in rad], ['EAP (tls-common)', 'RadSec (tls)'])
+        eap, sec = rad
+        self.assertEqual([(x['role'], x['path'], x['format']) for x in eap['files']],
+                         [('cert', '/etc/raddb/certs/server.pem', 'fullchain-pem'),
+                          ('key', '/etc/raddb/certs/server.key', 'key-pem')])
+        self.assertEqual(eap['cert']['cn'], 'radius.example.test')
+        self.assertEqual(eap['test'], 'radiusd -C')
+        self.assertEqual(eap['reload'], 'systemctl restart radiusd')
+        self.assertEqual(eap['unit'], 'radiusd.service')
+        self.assertNotIn('ca.pem', json.dumps(eap['files']))         # the clients' CA stays
+        self.assertNotIn('not-shown-0815', json.dumps(self.got))     # the key's password neither
+        self.assertEqual(sec['listen'], ['2083 tls'])
+        self.assertEqual(sec['cert']['cn'], 'radsec.example.test')
+        o = AD.prefill(eap, 'linux')
+        self.assertEqual(o['outputs'], ['fullchain-pem /etc/raddb/certs/server.pem 0644 root:root',
+                                        'key-pem /etc/raddb/certs/server.key 0600 root:root'])
+        self.assertEqual(o['test_cmd'], ['radiusd -C'])
+        self.assertEqual(o['reload_cmd'], ['systemctl restart radiusd'])
+        self.assertIsNone(AD.watch_of(eap, 'radius.example.test'))      # EAP is inside RADIUS
+        w = AD.watch_of(sec, 'radius.example.test')
+        self.assertEqual((w['kind'], w['port'], w['sni']), ('radsec', 2083, 'radsec.example.test'))
 
     def test_nginx(self):
         ng = by_kind(self.d['found'], 'nginx')
@@ -700,6 +744,41 @@ class SharedSites(unittest.TestCase):
         self.assertEqual(own['config'], '/etc/httpd/conf.d/nd104.conf')
         self.assertEqual(head['prefill'], self.found('key')['prefill'])     # the deployment as before
         self.assertNotIn('sites', got[1])                                    # alone: as before
+
+    def test_one_certificate_several_services(self):
+        # 1.0.214: Apache and FreeRADIUS serving one certificate from files of their own
+        web = dict(self.found('key'), kind_title='Apache', cert={'thumbprint': 'AB' * 20, 'cn': 'radius.example.test',
+                                            'sans': ['radius.example.test']})
+        rad = {'kind': 'freeradius', 'kind_title': 'FreeRADIUS', 'site': 'EAP (tls-common)',
+               'config': '/etc/raddb/mods-enabled/eap', 'unit': 'radiusd.service',
+               'names': ['radius.example.test'], 'listen': [], 'test': 'radiusd -C',
+               'reload': 'systemctl restart radiusd', 'cert': dict(web['cert']),
+               'files': [{'role': 'cert', 'format': 'fullchain-pem', 'path': '/etc/raddb/certs/server.pem',
+                          'there': True, 'mode': '0640', 'owner': 'root', 'group': 'radiusd'},
+                         {'role': 'key', 'format': 'key-pem', 'path': '/etc/raddb/certs/server.key',
+                          'there': True, 'mode': '0640', 'owner': 'root', 'group': 'radiusd'}]}
+        rad['prefill'] = AD.prefill(rad, 'linux')
+        other = self.found('own', ('/etc/httpd/certs/own.pem', '/etc/httpd/certs/own.key'))
+        got = AD._together([web, rad, other], 'linux')
+        self.assertEqual(len(got), 2)
+        head = next(f for f in got if f.get('together'))
+        self.assertEqual(head['title'], 'Apache + FreeRADIUS')
+        self.assertEqual([x['kind'] for x in head['together']], ['apache', 'freeradius'])
+        p = head['prefill']
+        self.assertEqual(p['preset'], 'custom')
+        self.assertEqual(p['outputs'], web['prefill']['outputs'] + rad['prefill']['outputs'])
+        self.assertEqual(p['reload_cmd'], web['prefill']['reload_cmd'] + ['systemctl restart radiusd'])
+        self.assertIn('radiusd -C', p['test_cmd'])
+        self.assertEqual(head['together'][1]['prefill'], rad['prefill'])  # each one's own, to split
+        self.assertNotIn('together', got[1] if got[0] is head else got[0])
+        # alone, an authority or Windows: as before
+        self.assertEqual(AD._together([dict(web)], 'linux'), [web])
+        self.assertEqual(AD._together([web, rad], 'windows'), [web, rad])
+        two = AD._together([dict(rad, site='EAP (tls-common)'), dict(rad, site='RadSec (tls)',
+                            files=[{'role': 'cert', 'format': 'fullchain-pem', 'path': '/etc/raddb/certs/r.pem'}],
+                            prefill=dict(rad['prefill'], outputs=['fullchain-pem /etc/raddb/certs/r.pem 0640 root:radiusd']))],
+                           'linux')
+        self.assertEqual(two[0]['title'], 'EAP (tls-common) + RadSec (tls)')
 
     def test_alone_and_windows_as_before(self):
         one = [self.found('key')]
@@ -1152,7 +1231,7 @@ class Pages(unittest.TestCase):
         for lang in ('en', 'cs'):
             for w in (1400, 768, 390):
                 t = '%s%d_' % (lang, w)
-                self.assertEqual(c[t + 'cards'], 15, t)    # 1.0.212: Pure-FTPd, 1.0.213: Pi-hole too
+                self.assertEqual(c[t + 'cards'], 17, t)    # 1.0.212: Pure-FTPd, 1.0.213: Pi-hole, 1.0.214: FreeRADIUS (EAP, RadSec)
                 self.assertIs(c[t + 'fits'], True, (t, c[t + 'fits']))
                 self.assertGreaterEqual(c[t + 'unmanaged'], 10, t)
                 if lang == 'en':

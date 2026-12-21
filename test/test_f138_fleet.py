@@ -356,6 +356,13 @@ class GroupTemplates(unittest.TestCase):
         self.assertTrue(au['changed'])
         self.assertEqual(au['addon']['lines'], ['allow file /srv/a owner=root:root mode=0644', 'allow test -- nginx -t'])
         self.assertEqual(FL.drift(STORE, self.a)['state'], 'matches')   # template + add-on
+        # 1.0.214: all its policy merged, each line told where it comes from
+        po = route('GET', '/api/fleet/policy_of', args={'id': self.a['id']})['policy']
+        self.assertEqual((po['name'], po['via'], po['addon']), ('gt-web1', 'group', 2))
+        self.assertEqual([x['line'] for x in po['lines']], FL.agent_template(STORE, self.a['id'])['lines'])
+        self.assertEqual([x['line'] for x in po['lines'] if x['from'] == 'addon'],
+                         ['allow file /srv/a owner=root:root mode=0644', 'allow test -- nginx -t'])
+        self.assertIn('allow self-update', [x['line'] for x in po['lines'] if x['from'] == 'template'])
         self.assertEqual(FL.drift(STORE, self.b)['extra'], ['allow discover'])   # its own: none
         v = {x['name']: x for x in FL.view(STORE)['agents']}
         self.assertEqual((v['gt-web1']['addon'], v['gt-web1']['health']), (2, 'ok'))
@@ -1482,6 +1489,11 @@ class Pages(unittest.TestCase):
             self.assertIsInstance(c[tag + 'drift_cmds'], int, (tag, c[tag + 'drift_cmds']))
             self.assertGreaterEqual(c[tag + 'drift_cmds'], 1, tag)
             self.assertIs(c[tag + 'drift_copied'], True, tag)
+            self.assertGreaterEqual(c[tag + 'drift_re'], 1, tag)          # 1.0.214
+            self.assertGreaterEqual(c[tag + 'row_re'], 2, tag)
+            self.assertIsInstance(c[tag + 'pc_lines'], int, (tag, c[tag + 'pc_lines']))
+            self.assertGreaterEqual(c[tag + 'pc_lines'], 1, tag)
+            self.assertIs(c[tag + 'pc_copied'], True, tag)
         self.assertIs(c.get('made_shown'), True)   # 1.0.208: shown without F5
         self.assertIs(c.get('member_shown'), True)
         # 1.0.210: the group's template from its members, its Check (open after Check again),

@@ -151,6 +151,15 @@ def _addon(h, s):
     return {'check': FL.addon_check(h.store, h.arg('id'))}
 
 
+@A.api('GET', '/api/fleet/policy_of')
+def _policy_of(h, s):
+    _whole(s)
+    try:
+        return {'policy': FL.policy_of(h.store, h.arg('id'))}
+    except ValueError as e:
+        raise E.ApiError(404, str(e))
+
+
 @A.api('POST', '/api/fleet/addon_save', 'fulladmin')
 def _addon_save(h, s):
     b = h.body()

@@ -168,6 +168,7 @@
     ['vsftpd', 'vsftpd', 'File transfer', 'vsftpd', 'vsftpd', '', ''],
     ['pureftpd', 'Pure-FTPd', 'File transfer', 'pure-ftpd', 'pure-ftpd', '', ''],
     ['pihole', 'Pi-hole (FTL)', 'Web', 'pihole-FTL', 'pihole-FTL', '', ''],
+    ['freeradius', 'FreeRADIUS', 'Network access', 'radiusd', 'radiusd', 'radiusd -C', ''],
     ['proftpd', 'ProFTPD', 'File transfer', 'proftpd', 'proftpd', 'proftpd -t', 'systemctl reload proftpd'],
     ['tomcat', 'Tomcat', 'Application servers', 'tomcat', '', '', '', 'The unit is tomcat, tomcat9 or tomcat10 - change it if it is not.'],
     ['mosquitto', 'Mosquitto (MQTT)', 'Application servers', 'mosquitto', 'mosquitto', '', ''],

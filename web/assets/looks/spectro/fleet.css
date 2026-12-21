@@ -547,3 +547,27 @@
 @media (max-width:760px){.fl-cmds-h{flex-wrap:wrap}.fl-cmds-h .btn{width:100%;justify-content:center}}
 .fl-cmds-sudo{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);
   font-size:12px;cursor:pointer;flex:none}
+/* 1.0.214: all of an agent's policy as commands */
+.fl-pcmd-b{appearance:none;display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;font:inherit;font-size:12px;
+  cursor:pointer;color:var(--tx-dim);background:transparent;border:1px solid var(--line)}
+.fl-pcmd-b:hover,.fl-pcmd-b:focus-visible{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 60%,var(--line));outline:0}
+.fl-pc{display:flex;flex-direction:column;gap:14px;min-width:0}
+.fl-pc-hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fl-pc-tile{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);min-width:0}
+.fl-pc-tile > div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.fl-pc-tile b{font-size:19px;line-height:1.1}
+.fl-pc-tile .muted{overflow-wrap:anywhere}
+.fl-pc-ic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:6px;flex:none}
+.fl-pc-tile.tpl .fl-pc-ic{background:var(--info-bg);color:var(--info)}
+.fl-pc-tile.own .fl-pc-ic{background:color-mix(in srgb,var(--violet) 14%,transparent);color:var(--violet)}
+.fl-pc-tile.all .fl-pc-ic{background:var(--ok-bg);color:var(--ok)}
+.fl-pc-lead,.fl-pc-none{margin:0;color:var(--tx-dim);line-height:1.5}
+.fl-cmds-from{flex:none;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:650;
+  color:var(--violet);background:color-mix(in srgb,var(--violet) 14%,transparent)}
+@media (max-width:640px){.fl-pc-hero{grid-template-columns:1fr}}
+/* 1.0.214: one agent asked again - on its row and in the comparison */
+.fl-a-st1{display:flex;align-items:center;gap:6px}
+.fl-a-re{width:26px;height:26px;opacity:.75}
+.fl-arow:hover .fl-a-re,.fl-a-re:focus-visible{opacity:1}
+.fl-dcard-h .fl-dcard-re{margin-left:auto}
+.fl-dcard-h .fl-dcard-re + .tag{margin-left:0}

@@ -205,8 +205,23 @@ const { chromium } = require('playwright');
       out.checks[tag + 'drift_copied'] = await page.evaluate(() => /^(sudo )?acme-agent allow \S/.test(window.COPIED || '') && !/owner=/.test(window.COPIED || ''));
       f = await fits(page);
       if (f !== true && out.checks[tag + 'fits'] === true) out.checks[tag + 'fits'] = 'drift: ' + f;
+      out.checks[tag + 'drift_re'] = await page.evaluate(() => document.querySelectorAll('.fl-dcard .fl-dcard-re').length);
       await shot(page, tag + 'drift', '#modal-box');
       await close(page);
+      // 1.0.214: each row asked again on its own; all of an agent's policy as commands
+      out.checks[tag + 'row_re'] = await page.evaluate(() => document.querySelectorAll('.fl-arow:not(.fl-ahead) .fl-a-re').length);
+      const pcb = await page.evaluate(() => { const b = document.querySelector('.fl-arow .fl-pcmd-b'); if (!b) return false;
+        window.COPIED = ''; window.copyText = function (t) { window.COPIED = t; }; b.click(); return true; });
+      if (pcb) {
+        await page.waitForSelector('.fl-pc', {timeout: 20000});
+        await page.waitForTimeout(300);
+        out.checks[tag + 'pc_lines'] = await page.evaluate(() => document.querySelectorAll('.fl-pc .fl-cmds-r').length);
+        out.checks[tag + 'pc_copied'] = await page.evaluate(() => (window.COPIED || '').split('\n').filter(x => x).every(x => /^(sudo )?acme-agent \S/.test(x)) && !!window.COPIED);
+        f = await fits(page);
+        if (f !== true && out.checks[tag + 'fits'] === true) out.checks[tag + 'fits'] = 'policy: ' + f;
+        await shot(page, tag + 'policy', '#modal-box');
+        await close(page);
+      } else out.checks[tag + 'pc_lines'] = 'no button';
       // ---- templates ----
       await tab(page, 2);
       out.checks[tag + 'templates'] = await page.evaluate(() => document.querySelectorAll('.fl-tpl').length);

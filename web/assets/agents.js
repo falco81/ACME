@@ -2377,11 +2377,11 @@ function serverRow(a) {
    needs, a test of what it serves; the certificates there that acme does not manage. ---- */
 var DISC_IC = '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.2 11h5.6M11 8.2v5.6"/>';
 var DISC_TONE = {nginx: 'g', apache: 'r', haproxy: 'b', postfix: 'v', dovecot: 'v', exim: 'v', tomcat: 'o', proxmox: 'o', pbs: 'o',
-  openldap: 'b', grafana: 'o', cockpit: 'b', webmin: 'b', vsftpd: 'g', pureftpd: 'g', mariadb: 'b', pihole: 'r', files: 'm', iis: 'b', rdp: 'v', store: 'm',
+  openldap: 'b', grafana: 'o', cockpit: 'b', webmin: 'b', vsftpd: 'g', pureftpd: 'g', mariadb: 'b', pihole: 'r', freeradius: 'v', files: 'm', iis: 'b', rdp: 'v', store: 'm',
   sql: 'r', exchange: 'b', adfs: 'v', wap: 'v', winrm: 'g', ldaps: 'o', sstp: 'g', ftp: 'g', ocsp: 'o', ndes: 'b', ccs: 'b', rdgw: 'v', rds: 'v',
   sharepoint: 'g', wac: 'b', lync: 'b'};
 var DISC_ABBR = {nginx: 'NG', apache: 'AP', haproxy: 'HA', postfix: 'PF', dovecot: 'DC', exim: 'EX', tomcat: 'TC', proxmox: 'PV',
-  pbs: 'PB', openldap: 'LD', grafana: 'GF', cockpit: 'CP', webmin: 'WM', vsftpd: 'FT', pureftpd: 'FT', mariadb: 'DB', pihole: 'PH', files: '/', iis: 'IIS',
+  pbs: 'PB', openldap: 'LD', grafana: 'GF', cockpit: 'CP', webmin: 'WM', vsftpd: 'FT', pureftpd: 'FT', mariadb: 'DB', pihole: 'PH', freeradius: 'RA', files: '/', iis: 'IIS',
   rdp: 'RDP', store: 'MY', sql: 'SQL', exchange: 'EXC', adfs: 'ADFS', wap: 'WAP', winrm: 'WRM', ldaps: 'LDS', sstp: 'VPN',
   ftp: 'FTP', ocsp: 'OCSP', ndes: 'NDES', ccs: 'CCS', rdgw: 'GW', rds: 'RDS', sharepoint: 'SP', wac: 'WAC', lync: 'SfB'};
 var DISC_ROLE = {cert: 'certificate', key: 'key', chain: 'chain', combined: 'key + chain', keystore: 'keystore'};
@@ -2561,6 +2561,128 @@ function ownCert(row, f, st, opts) {
     body.appendChild(w);
   }, [{words: 'Close', close: true}], 'ag-own-box');
 }
+/** The services of a card that serve one certificate (1.0.214): each with its files, what
+    restarts it, its test and a way to give it its own deployment. */
+function discTogether(row, f, opts) {
+  var box = el('div', 'ag-dc-sites ag-dc-tog');
+  arr(f.together).forEach(function (sv) {
+    var r = el('div', 'ag-dc-site ag-dc-svc');
+    r.appendChild(discBadge(sv.kind));
+    var w = el('div', 'ag-dc-site-w');
+    var t = el('div', 'ag-dc-ht');
+    t.appendChild(noI18n(el('b', '', sv.kind_title)));
+    if (sv.title && sv.title !== sv.kind_title) t.appendChild(noI18n(el('span', 'muted small', sv.title)));
+    if (sv.unit) t.appendChild(mono(sv.unit, 'ag-dc-unit'));
+    w.appendChild(t);
+    if (sv.config) w.appendChild(mono(sv.config, 'ag-dc-where'));
+    var fl = el('div', 'ag-dc-files');
+    arr(sv.files).forEach(function (x) {
+      var fr = el('div', 'ag-dc-file' + (x.there ? '' : ' gone'));
+      fr.appendChild(el('span', 'ag-dc-role', DISC_ROLE[x.role] || x.role));
+      fr.appendChild(mono(x.path, 'ag-dc-path'));
+      if (x.there) fr.appendChild(mono((x.mode || '') + ' ' + (x.owner ? x.owner + ':' + (x.group || x.owner) : ''), 'ag-dc-meta'));
+      fl.appendChild(fr);
+    });
+    w.appendChild(fl);
+    var rl = arr((sv.prefill || {}).reload_cmd)[0];
+    if (rl) {
+      var rr = el('div', 'ag-dc-chips');
+      var rx = el('span', 'ag-dc-bind');
+      rx.appendChild(icon('refresh', 12));
+      rx.appendChild(mono(rl));
+      rr.appendChild(rx);
+      w.appendChild(rr);
+    }
+    r.appendChild(w);
+    var acts = el('div', 'ag-dc-site-a');
+    if (discMay(opts) && sv.watch && H.newTest) {
+      var wb = el('button', 'ag-dc-mini', '');
+      wb.type = 'button';
+      wb.appendChild(icon('eye', 12));
+      wb.appendChild(el('span', '', 'Test'));
+      wb.onclick = function () { watch(row, sv.watch, opts); };
+      acts.appendChild(wb);
+    }
+    if (discMay(opts) && sv.prefill && H.newDeploy) {
+      var ob = el('button', 'ag-dc-mini own', '');
+      ob.type = 'button';
+      ob.appendChild(icon('key', 12));
+      ob.appendChild(el('span', '', 'Own deployment…'));
+      explain(ob, 'Give this service a deployment of its own - its own certificate or the same one on its own schedule - and take its files out of the shared one.');
+      ob.onclick = function () { ownDeploy(row, f, sv, opts); };
+      acts.appendChild(ob);
+    }
+    r.appendChild(acts);
+    box.appendChild(r);
+  });
+  return box;
+}
+/** One service of a shared deployment given its own (1.0.214): its deployment, then its files
+    and its restart taken out of the shared one - in that order, so the service is never left
+    without a deployment that writes its files. */
+function ownDeploy(row, f, sv, opts) {
+  modal(tr('Own deployment for') + ' ' + sv.kind_title, function (body) {
+    var w = el('div', 'ag-own');
+    w.appendChild(el('p', 'ag-own-lead', 'The service gets a deployment of its own that writes its files and restarts it alone; the shared deployment then leaves them. The other services keep theirs as they are.'));
+    var step = function (n, title, sub) {
+      var s = el('section', 'ag-own-step');
+      var h = el('div', 'ag-own-h');
+      h.appendChild(noI18n(el('span', 'ag-own-n', String(n))));
+      var hw = el('div', '');
+      hw.appendChild(el('b', '', title));
+      if (sub) hw.appendChild(el('span', 'muted small', sub));
+      h.appendChild(hw);
+      s.appendChild(h);
+      w.appendChild(s);
+      return s;
+    };
+    var outs = arr((sv.prefill || {}).outputs);
+    var s1 = step(1, 'A deployment of its own', 'its files, its test, its restart');
+    var fl = el('div', 'ag-own-files');
+    outs.forEach(function (l) {
+      var p = String(l).split(/\s+/);
+      var x = el('div', 'ag-own-file');
+      x.appendChild(mono(p[0], 'ag-dc-role'));
+      x.appendChild(mono(p[1] || '', 'ag-own-new'));
+      fl.appendChild(x);
+    });
+    s1.appendChild(fl);
+    var mk = cmdButton('Make its deployment', 'add', 'small primary');
+    mk.onclick = function () {
+      var cert = f.cert && f.cert.managed && f.cert.managed.current ? f.cert.managed.id : null;
+      closeModal();
+      H.newDeploy(row, {options: sv.prefill, cert_id: cert, names: sv.names, back: opts.reopen});
+    };
+    s1.appendChild(mk);
+    var s2 = step(2, 'Out of the shared deployment', 'these lines taken out of its files, and its restart');
+    var pre = el('div', 'ag-own-code');
+    outs.concat(arr((sv.prefill || {}).reload_cmd)).forEach(function (l) {
+      var a = el('div', 'ag-own-l del');
+      a.appendChild(noI18n(el('span', 'ag-own-mk', '−')));
+      a.appendChild(mono(l));
+      pre.appendChild(a);
+    });
+    s2.appendChild(pre);
+    if (H.deploys && H.openDeploy) {
+      var eb = cmdButton('Edit the shared deployment', 'edit', 'small');
+      eb.disabled = true;
+      s2.appendChild(eb);
+      discDeploys(row, opts).then(function (deps) {
+        var dep = sameDeploy(deps, f);
+        if (!dep) { eb.parentNode.replaceChild(el('p', 'muted small', 'No shared deployment yet - nothing to take out.'), eb); return; }
+        eb.disabled = false;
+        eb.onclick = function () { closeModal(); H.openDeploy(dep, row, opts.reopen); };
+      });
+    }
+    var s3 = step(3, 'Its test', 'that the service serves the certificate meant for it');
+    if (sv.watch && H.newTest) {
+      var tb = cmdButton('Watch it', 'eye', 'small');
+      tb.onclick = function () { closeModal(); watch(row, sv.watch, opts); };
+      s3.appendChild(tb);
+    } else s3.appendChild(el('p', 'muted small', 'Nothing listens for it on its own port (EAP is inside RADIUS) - the deployment’s own test, its configuration checked, stands for it.'));
+    body.appendChild(w);
+  }, [{words: 'Close', close: true}], 'ag-own-box');
+}
 function discCard(row, a, f, v, opts) {
   var c = el('div', 'ag-dc');
   var h = el('div', 'ag-dc-h');
@@ -2586,14 +2708,25 @@ function discCard(row, a, f, v, opts) {
     c.appendChild(discSites(row, f, opts));
     names = [];
   }
-  if (names.length || (arr(f.listen).length && !arr(f.sites).length)) {
+  if (arr(f.together).length) {
+    /* 1.0.214: services that serve the same certificate from their own files - one deployment
+       writes each one's files and reloads each; each split off later */
+    var tb0 = el('span', 'ag-dc-shared');
+    tb0.appendChild(icon('link', 12));
+    tb0.appendChild(el('span', '', tr('{0} services, one certificate').replace('{0}', f.together.length)));
+    explain(tb0, 'These services serve the same certificate, each from files of its own: one deployment writes the files of every one of them and restarts each. Any of them can get a deployment of its own later.');
+    ht.appendChild(tb0);
+    c.appendChild(discTogether(row, f, opts));
+    names = [];
+  }
+  if (names.length || (arr(f.listen).length && !arr(f.sites).length && !arr(f.together).length)) {
     var ch = el('div', 'ag-dc-chips');
     names.slice(0, 8).forEach(function (n) { ch.appendChild(mono(n, 'ag-dc-name')); });
     if (names.length > 8) ch.appendChild(data('span', 'ag-dc-name more', '+' + (names.length - 8)));
     arr(f.listen).slice(0, 3).forEach(function (l) { ch.appendChild(mono(l, 'ag-dc-port')); });
     c.appendChild(ch);
   }
-  if (arr(f.files).length) {
+  if (arr(f.files).length && !arr(f.together).length) {
     var fl = el('div', 'ag-dc-files');
     arr(f.files).forEach(function (x) {
       var r = el('div', 'ag-dc-file' + (x.there ? '' : ' gone'));

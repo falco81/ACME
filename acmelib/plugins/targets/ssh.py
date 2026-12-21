@@ -144,6 +144,12 @@ PRESETS = {
         'title': 'Pure-FTPd',
         'outputs': ['combined-pem /etc/ssl/private/pure-ftpd.pem 0600 root:root'],
         'reload_cmd': ['systemctl restart pure-ftpd'], 'port': 21},
+    'freeradius': {
+        'title': 'FreeRADIUS (EAP, RadSec)',
+        'outputs': ['fullchain-pem /etc/raddb/certs/server.pem 0640 root:radiusd',
+                    'key-pem /etc/raddb/certs/server.key 0640 root:radiusd'],
+        'test_cmd': ['radiusd -C'],
+        'reload_cmd': ['systemctl restart radiusd']},
     'pihole': {
         'title': 'Pi-hole (FTL)',
         'outputs': ['combined-pem /etc/pihole/tls.pem 0600 pihole:pihole'],

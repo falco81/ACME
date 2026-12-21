@@ -91,6 +91,7 @@ once, not at every run.
 | `mssql` | Microsoft SQL Server: PRELOGIN, TLS inside TDS | 1433 |
 | `xmpp` | XMPP STARTTLS | 5222 |
 | `mqtts`, `sips`, `dot` | MQTT, SIP, DNS over TLS | 8883, 5061, 853 |
+| `radsec` | RADIUS over TLS (RadSec, 1.0.214): the server's certificate read even when it asks for a client certificate and refuses the handshake without one | 2083 |
 | `ocsp` | an OCSP responder (the Online Responder of Windows): asked about the certificate tested, the answer's signing certificate compared | 80 |
 | `scep` | a SCEP service (NDES of Windows): GetCACert, its RA certificate compared | 80 |
 | `ssh_relay` | a connector: tests of the above, run from a Linux server over SSH | 22 |
@@ -103,6 +104,17 @@ with what the deployment does beneath. A test ticked on one of them runs after t
 only, and failing fails that deployment only (stored as `target#deployment id`). A target with
 one deployment is offered by its name, as before; a test tied to the whole target runs after
 any deployment there. A deployment taken away is taken out of its tests.
+
+### RadSec (1.0.214)
+
+A RadSec server (FreeRADIUS' `listen` with `proto = tcp` and a `tls` block, radsecproxy, a
+RADIUS proxy of a roaming service) usually wants a client certificate, and refuses the handshake
+without one. The test reads the certificate the server sent before that: with TLS 1.2 from the
+handshake's Certificate message; with TLS 1.3 the server's certificate comes encrypted, so the
+handshake has to get that far, which it does - the refusal comes after it. The result says when
+the server refused, and that the certificate was read before that. EAP (802.1X: PEAP, EAP-TLS,
+EAP-TTLS) is inside RADIUS and is not tested this way - its deployment checks the configuration
+(`radiusd -C`).
 
 ### OCSP and SCEP (1.0.175)
 

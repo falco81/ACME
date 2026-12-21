@@ -6,6 +6,19 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.214 - not released
 
+- Agent: FreeRADIUS found (`allow discover freeradius`) - its EAP certificate (`mods-enabled/eap`,
+  `tls-config` blocks) and its RadSec listeners (`sites-enabled`: `proto = tcp` with `tls`), each
+  a card; a FreeRADIUS preset (`radiusd -C`, restart radiusd). `ca_file` and the key's password
+  are left alone.
+- Discovery: services that serve the same certificate from files of their own are one card (one
+  deployment writes all their files and restarts each), and each can be split off later to a
+  deployment of its own (*Own deployment…*).
+- A `radsec` test (RADIUS over TLS, 2083): the server's certificate read even when it requires
+  a client certificate and refuses the handshake without one.
+- Fleet: *commands* in an agent's row copies and shows all of its policy (template and add-on
+  merged) as commands; a refresh at each agent's row and *Ask and compare* in the comparison
+  window ask that one agent again without closing anything.
+
 ## 1.0.213 - 2026-12-21
 
 - Discovery: an authority's certificate in an allowed folder (a root such as `ca.pem`, an

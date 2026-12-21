@@ -842,3 +842,22 @@
 .ag-own-l.del{background:var(--crit-bg, color-mix(in srgb,var(--crit) 10%,transparent));color:var(--crit);text-decoration:line-through;text-decoration-thickness:1px}
 .ag-own-mk{font-weight:800;text-align:center}
 .ag-own-step p{margin:0}
+/* 1.0.214: several services serving one certificate - one card, one deployment, split later */
+.ag-dc-tog .ag-dc-svc{align-items:start;padding:10px 12px}
+.ag-dc-tog .ag-dc-svc .ag-dc-files{margin-top:2px}
+.ag-dc-tog .ag-dc-svc .ag-dc-site-a{align-self:center;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ag-own{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ag-own-lead{margin:0;color:var(--tx-dim);line-height:1.5}
+.ag-own-step{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.ag-own-step > button{align-self:flex-start}
+.ag-own-h{display:flex;align-items:center;gap:10px}
+.ag-own-h > div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ag-own-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:999px;flex:none;font-size:12px;font-weight:700;
+  background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--violet)}
+.ag-own-files,.ag-own-code{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0}
+.ag-own-file,.ag-own-l{display:flex;align-items:center;gap:10px;padding:6px 10px;min-width:0}
+.ag-own-file + .ag-own-file,.ag-own-l + .ag-own-l{border-top:1px solid var(--line)}
+.ag-own-new{overflow-wrap:anywhere;min-width:0}
+.ag-own-l.del{background:color-mix(in srgb,var(--crit) 6%,transparent)}
+.ag-own-l code,.ag-own-l .mono{overflow-wrap:anywhere;min-width:0}
+.ag-own-mk{font-family:var(--mono);font-weight:700;color:var(--crit);flex:none}

@@ -247,6 +247,19 @@ the clipboard at once, the icon at each line one of them; pasted on the server a
 adds its line (nothing else of the policy changes). Ask now afterwards and the drift is gone.
 *Copy the lines to make it match* still writes the whole template in place of the policy.
 
+## All of an agent's policy as commands (1.0.214)
+
+*commands* in an agent's row (on the *Agents* tab, by its template) copies every line its policy
+should have - its template's (its own or its group's) and its add-on's, merged - as commands for
+its command line, and shows them: tiles with how many come from the template and how many from
+the add-on, each line with its own copy icon and an *add-on* chip where it is from the add-on.
+Pasted on the server they give its policy every line; a line it already has stays as it is.
+
+**Asked again on the spot.** The refresh icon at an agent's state asks that one agent now (its
+state, policy and drift checked again) and redraws the pane; *Ask and compare* in the comparison
+window does the same for its agent and redraws its card there - after the commands were pasted on
+the server it shows *matches* without the window being closed.
+
 ## Anomalies of a group or of chosen agents (1.0.213)
 
 What *Watching this agent* finds on each agent's card (anomaly alerts, the audit chain) is seen
@@ -310,7 +323,8 @@ name, color, note, members, template, canary}`, `POST /api/fleet/group_delete {i
 {canary, wait, healthy}`, `POST /api/fleet/rollout_step {do: continue | stop | forget}`,
 `GET /api/fleet/group_common?id=`, `POST /api/fleet/group_template {id, title?}`,
 `GET /api/fleet/template_check?ref=`, `POST /api/fleet/template_update {ref, drop}`,
-`GET /api/fleet/addon?id=`, `POST /api/fleet/addon_save {id, text}`,
+`GET /api/fleet/addon?id=`, `GET /api/fleet/policy_of?id=` (1.0.214: every line its policy
+should have, each `{line, from: template | addon}`), `POST /api/fleet/addon_save {id, text}`,
 `POST /api/fleet/addon_update {id, drop}`, `GET /api/fleet/watch?ids=` (each agent's
 anomalies and audit chain), `POST /api/fleet/watch_check {ids}` (weighed again first, a
 certificate administrator), `POST /api/fleet/watch_ack {ids, what: anomaly | audit | both}`
