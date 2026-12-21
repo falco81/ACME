@@ -799,6 +799,16 @@ def _issue_one(store, job, cert, irow, issuer, names, profile, challenges, key_t
         ordered = pki.order_chain(issued.cert_pem, chain)
         if isinstance(ordered, (list, tuple)) and ordered:
             chain = [p for p in ordered if p.strip() != issued.cert_pem.strip()]
+        elif hasattr(pki, 'complete_chain') and not pki.cert_info(issued.cert_pem).get(
+                'self_signed'):
+            # none of the chain the CA gave issued the certificate (1.0.199): its issuer
+            # fetched from the address the certificate names, the rest built on it
+            got, notes = pki.complete_chain(issued.cert_pem, chain)
+            for n in notes:
+                job.step('%sthe chain %s gave does not fit the certificate - %s'
+                         % (what, irow['name'], n), 'warn' if not got else 'info')
+            if got:
+                chain = [p for p in got if p.strip() != issued.cert_pem.strip()]
     except Exception as e:                              # noqa: BLE001
         job.step('the chain could not be put in order: %s' % e, 'warn')
     _issued_checked(pki, job, irow, issued.cert_pem, list(issued.chain_pems or []), chain, sans,

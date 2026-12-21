@@ -59,6 +59,36 @@ def target_context(store, job, target_row):
                               on_hostkey=hostkey_keeper(store, target_row))
 
 
+def chain_repaired(store, cert, step):
+    """The certificate's chain, when it does not fit the certificate (its first one is not the
+    issuer), completed from the issuer's address before it goes out - and kept so (1.0.199).
+    A chain that fits, or one that cannot be completed, is left as it is (the latter said)."""
+    try:
+        pki = S.pki()
+        chain = S.chain_list(cert.get('chain_pem'))
+        if not cert.get('cert_pem') or pki.chain_fits(cert['cert_pem'], chain):
+            return cert
+        got, notes = pki.complete_chain(cert['cert_pem'], chain)
+        if not got:
+            step('the chain of %s does not fit the certificate (%s is not its issuer) - it goes '
+                 'out as it is: %s' % (cert['name'], pki.cert_info(chain[0])['subject_dn'],
+                                       '; '.join(notes) or 'its issuer could not be found'),
+                 'warn')
+            return cert
+        text = ''.join(p if p.endswith('\n') else p + '\n' for p in got)
+        store.db.run('UPDATE cert_versions SET chain_pem = ? WHERE cert_id = ? AND version = ?'
+                         " AND variant = ''", (text, cert['id'], cert.get('version') or 0))
+        store.db.update('certs', cert['id'], {'chain_pem': text})
+        step('the chain of %s did not fit the certificate - %s; the chain is mended for good'
+             % (cert['name'], '; '.join(notes)), 'warn')
+        store.add_event('certificates', 'certificate %s: its chain did not fit the certificate '
+                        '- %s' % (cert['name'], '; '.join(notes)))
+        return dict(cert, chain_pem=text)
+    except Exception as e:                              # noqa: BLE001
+        step('whether the chain of %s fits could not be checked: %s' % (cert['name'], e), 'warn')
+        return cert
+
+
 def pick_variant(bundle, options, target_cls):
     """What a target is handed of a (maybe dual) certificate: the bundle whole for
     a target that serves both, else the one its option `variant` says."""
@@ -120,6 +150,7 @@ def deploy_one(store, job, cert, dep, force=False):
         target = S.plugin_instance(store, 'target', trow, ctx)
         opts = S.deploy_options(store, dep)
         generated_password(store, dep, opts, step)
+        cert = chain_repaired(store, cert, step)
         whole = S.bundle_of(cert)
         bundle = pick_variant(whole, opts, type(target))
         if whole.alt is not None:

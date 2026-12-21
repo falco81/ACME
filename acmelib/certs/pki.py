@@ -1321,6 +1321,155 @@ def order_chain(leaf_pem, pems):
     return out
 
 
+# The issuer fetched from the leaf's Authority Information Access (1.0.199): SSLmarket's
+# "intermediate" file held an older CA of the same brand (AlpiroSSL RSA DV CA) while the
+# certificate was signed by Alpiro RSA DV SSL CA 2 - the chain that went out did not fit, and
+# mail clients and acme's own mail check refused the server ("unable to get local issuer
+# certificate"). Browsers hide that by fetching the issuer themselves; acme now does too.
+AIA_MOST = 64 * 1024
+AIA_URLS = 3
+
+
+def aia_fetch(url, timeout=10):
+    """GET of one caIssuers URL (http/https only): its bytes. Overridden by the tests."""
+    import urllib.request
+    if not re.match(r'^https?://[^\s/]+', str(url or ''), re.I):
+        raise PkiError('not an http(s) address: %s' % url)
+    req = urllib.request.Request(url, headers={'User-Agent': 'acme-aia/1'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:     # noqa: S310
+        data = r.read(AIA_MOST + 1)
+    if len(data) > AIA_MOST:
+        raise PkiError('%s sent more than %d bytes' % (url, AIA_MOST))
+    return data
+
+
+def certs_from_bytes(data):
+    """The certificates of a file as a CA publishes its own: PEM, DER, or PKCS#7 (DER or PEM)."""
+    if isinstance(data, str):
+        data = data.encode('utf-8', 'replace')
+    text = data.decode('ascii', 'replace') if data[:64].lstrip().startswith(b'-----') else ''
+    if text:
+        got = certs_in(text)
+        if got:
+            return got
+        if 'PKCS7' in text:
+            try:
+                return certs_in(openssl(['pkcs7', '-print_certs'], data).decode('ascii',
+                                                                                 'replace'))
+            except PkiError:
+                return []
+        return []
+    for args in (['x509', '-inform', 'DER'], ['pkcs7', '-inform', 'DER', '-print_certs']):
+        try:
+            got = certs_in(openssl(args, data).decode('ascii', 'replace'))
+        except PkiError:
+            continue
+        if got:
+            return got
+    return []
+
+
+def chain_fits(leaf_pem, chain_pems):
+    """Whether the first certificate of the chain is the leaf's issuer (by names and key ids);
+    True for a self-signed leaf or an empty chain (nothing to fit)."""
+    try:
+        leaf = cert_info(leaf_pem)
+        if leaf['self_signed'] or not chain_pems:
+            return True
+        return _issued_by(leaf, cert_info(chain_pems[0]))
+    except PkiError:
+        return True
+
+
+def complete_chain(leaf_pem, pems, fetch=None, timeout=10):
+    """(chain, notes): the chain above the leaf out of `pems`, as order_chain gives it; when
+    none of them issued the leaf, its issuer is fetched from the leaf's caIssuers address(es)
+    and the rest is built on top of it from `pems`. `notes` say what was fetched or why not.
+    Only the leaf's own issuer is fetched - a chain that fits is never changed."""
+    chain = order_chain(leaf_pem, pems)
+    leaf = cert_info(leaf_pem)
+    if chain or leaf['self_signed']:
+        return chain, []
+    urls = [u for u in (leaf.get('ca_issuers') or []) if re.match(r'^https?://', u, re.I)]
+    if not urls:
+        return [], ['the certificate names no address of its issuer (Authority Information '
+                    'Access) - its issuer could not be fetched']
+    notes = []
+    for url in urls[:AIA_URLS]:
+        try:
+            got = certs_from_bytes((fetch or aia_fetch)(url, timeout))
+        except Exception as e:                          # noqa: BLE001
+            notes.append('its issuer could not be fetched from %s: %s' % (url, _said(str(e))))
+            continue
+        mine = []
+        for pem in got:
+            try:
+                if _issued_by(leaf, cert_info(pem)) and signed_by(leaf_pem, pem)[0]:
+                    mine.append(pem)
+            except PkiError:
+                continue
+        if not mine:
+            notes.append('%s did not give the certificate\'s issuer' % url)
+            continue
+        chain = order_chain(leaf_pem, mine + [p for p in (pems or []) if p not in mine])
+        if chain:
+            notes.append('its issuer %s was fetched from %s' % (
+                cert_info(chain[0])['subject_dn'], url))
+            return _chain_upward(chain, pems, fetch, timeout, notes), notes
+    return [], notes
+
+
+def _chain_upward(chain, pems, fetch, timeout, notes):
+    """A fetched issuer whose own issuer is not among `pems` (Alpiro RSA DV SSL CA 2 under
+    Sectigo Public Server Authentication Root R46, which older trust stores lack): the next one
+    fetched from its own address, at most AIA_URLS steps up. A self-signed answer (a root) is
+    not added - a client trusts it or not, sending it changes nothing."""
+    for _ in range(AIA_URLS):
+        top = cert_info(chain[-1])
+        if top['self_signed']:
+            break
+        urls = [u for u in (top.get('ca_issuers') or []) if re.match(r'^https?://', u, re.I)]
+        nxt = None
+        for url in urls[:AIA_URLS]:
+            try:
+                got = certs_from_bytes((fetch or aia_fetch)(url, timeout))
+            except Exception as e:                      # noqa: BLE001
+                notes.append('the issuer of %s could not be fetched from %s: %s'
+                             % (top['subject_dn'], url, _said(str(e))))
+                continue
+            for pem in got:
+                try:
+                    inf = cert_info(pem)
+                    if _issued_by(top, inf) and signed_by(chain[-1], pem)[0]:
+                        nxt = (pem, inf, url)
+                        break
+                except PkiError:
+                    continue
+            if nxt:
+                break
+        if not nxt or nxt[1]['self_signed']:
+            break
+        chain = chain + [nxt[0]]
+        notes.append('%s was fetched from %s' % (nxt[1]['subject_dn'], nxt[2]))
+        more = order_chain(nxt[0], [p for p in (pems or []) if p not in chain])
+        if more:
+            return chain + more
+    return chain
+
+
+def fitting_chain(leaf_pem, chain_pems, fetch=None):
+    """(chain, notes): the chain put in order; when none of it issued the leaf, completed from
+    the issuer's address (complete_chain); when that fails too, the chain as it was."""
+    chain = [p for p in (chain_pems or []) if p.strip() != leaf_pem.strip()]
+    ordered = order_chain(leaf_pem, chain)
+    if ordered:
+        return [p for p in ordered if p.strip() != leaf_pem.strip()], []
+    if cert_info(leaf_pem)['self_signed']:
+        return chain, []
+    got, notes = complete_chain(leaf_pem, chain, fetch)
+    return (got or chain), notes
+
+
 def verify_chain(leaf_pem, chain_pems, roots_pems=None, purpose='sslserver', at=None):
     """(ok, words): whether openssl verify takes the leaf through the chain
     to one of `roots_pems` (None: the system's authorities). A root among

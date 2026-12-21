@@ -783,6 +783,24 @@ set with the same doubling wait. The renewer tries it again then. The
 renewer also runs a deployment that has never been given the current
 version (one added after the renewal, or one whose options changed).
 
+
+### A chain that does not fit the certificate (1.0.199)
+
+A source can send a chain whose first certificate is not the one that signed the certificate -
+SSLmarket's intermediate file held an older CA of the same brand ("AlpiroSSL RSA DV CA" for a
+certificate of "Alpiro RSA DV SSL CA 2"). Browsers fetch the missing issuer themselves; mail
+clients, other servers and acme's own mail check do not, and refuse the server ("unable to get
+local issuer certificate").
+
+When none of the chain issued the certificate, acme fetches the issuer from the address the
+certificate names (Authority Information Access, caIssuers: DER, PEM or PKCS#7, at most 64 KB,
+http/https only), checks that its key signed the certificate and builds the rest of the chain on
+it from what the source gave. That is done on issue, on import from a source or a file, and on a
+CSR's answer. Before every deployment the stored chain is checked too: one that does not fit is
+mended the same way, kept so, and the job and the events say it; one that cannot be mended (the
+address unreachable through the proxy, for one) goes out as it is, with a warning in the job.
+A chain that fits is never changed and nothing is fetched for it.
+
 ### SSH (for target modules)
 
 `ctx.ssh(conn)` runs the `ssh` and `scp` programs of OpenSSH. The server's

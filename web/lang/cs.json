@@ -83783,6 +83783,14 @@
   "z_4643": {
    "source": "the data checksums are being switched on already",
    "text": "kontrolní součty dat se už zapínají"
+  },
+  "z_4644": {
+   "source": "the certificate names no address of its issuer (Authority Information Access) - its issuer could not be fetched",
+   "text": "certifikát neuvádí adresu svého vydavatele (Authority Information Access) – vydavatele nešlo stáhnout"
+  },
+  "z_4645": {
+   "source": "its issuer could not be found",
+   "text": "jeho vydavatele se nepodařilo najít"
   }
  },
  "patterns": {
@@ -116669,6 +116677,46 @@
   "pz_1685": {
    "source": "asked by {0} (pages, on {1})",
    "text": "spustil {0} (ze stránek na {1})"
+  },
+  "pz_1686": {
+   "source": "{0}the chain {1} gave does not fit the certificate - {2}",
+   "text": "{0}řetězec, který dal {1}, k certifikátu nepatří – {2}"
+  },
+  "pz_1687": {
+   "source": "the chain of {0} does not fit the certificate ({1} is not its issuer) - it goes out as it is: {2}",
+   "text": "řetězec certifikátu {0} k němu nepatří ({1} není jeho vydavatel) – nasazuje se tak, jak je: {2}"
+  },
+  "pz_1688": {
+   "source": "the chain of {0} did not fit the certificate - {1}; the chain is mended for good",
+   "text": "řetězec certifikátu {0} k němu nepatřil – {1}; řetězec je trvale opravený"
+  },
+  "pz_1689": {
+   "source": "certificate {0}: its chain did not fit the certificate - {1}",
+   "text": "certifikát {0}: jeho řetězec k němu nepatřil – {1}"
+  },
+  "pz_1690": {
+   "source": "whether the chain of {0} fits could not be checked: {1}",
+   "text": "nešlo ověřit, jestli řetězec certifikátu {0} k němu patří: {1}"
+  },
+  "pz_1691": {
+   "source": "its issuer {0} was fetched from {1}",
+   "text": "jeho vydavatel {0} byl stažen z {1}"
+  },
+  "pz_1692": {
+   "source": "its issuer could not be fetched from {0}: {1}",
+   "text": "jeho vydavatele nešlo stáhnout z {0}: {1}"
+  },
+  "pz_1693": {
+   "source": "{0} did not give the certificate's issuer",
+   "text": "{0} nevrátil vydavatele certifikátu"
+  },
+  "pz_1694": {
+   "source": "the issuer of {0} could not be fetched from {1}: {2}",
+   "text": "vydavatele certifikátu {0} nešlo stáhnout z {1}: {2}"
+  },
+  "pz_1695": {
+   "source": "{0} was fetched from {1}",
+   "text": "{0} byl stažen z {1}"
   }
  },
  "rich": {

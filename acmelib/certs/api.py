@@ -1633,9 +1633,8 @@ def cert_import(store, b, by, s=None):
             pass
     chain = [p for p in (got.get('chain') or []) if p.strip() != leaf.strip()]
     try:
-        ordered = S.pki().order_chain(leaf, chain)
-        if isinstance(ordered, (list, tuple)) and ordered:
-            chain = [p for p in ordered if p.strip() != leaf.strip()]
+        # completed from the issuer's address when it does not fit (1.0.199)
+        chain = S.pki().fitting_chain(leaf, chain)[0]
     except Exception:                                   # noqa: BLE001
         pass
     info = S.info_of(leaf)
@@ -1731,9 +1730,7 @@ def cert_import(store, b, by, s=None):
         s_chain = [p for p in (got.get('certs') or []) if p.strip() not in (leaf.strip(), s_leaf.strip())
                    and S.info_of(p).get('is_ca')]
         try:
-            ordered = S.pki().order_chain(s_leaf, s_chain)
-            if isinstance(ordered, (list, tuple)) and ordered:
-                s_chain = [p for p in ordered if p.strip() != s_leaf.strip()]
+            s_chain = S.pki().fitting_chain(s_leaf, s_chain)[0]
         except Exception:                               # noqa: BLE001
             pass
         v2 = S.save_alt(store, cid, s_leaf, s_chain, s_key, 'import', by, info=s_info,
@@ -1998,9 +1995,7 @@ def _cert_csr_answer(h, s):
     chain = [p for p in (got.get('chain') or []) if p.strip() != leaf.strip()]
     try:
         # nearest first, as an import puts it (1.0.48): kept in the file's order before
-        ordered = S.pki().order_chain(leaf, chain)
-        if ordered:
-            chain = ordered
+        chain = S.pki().fitting_chain(leaf, chain)[0]
     except Exception:                                   # noqa: BLE001
         pass
     version = S.save_version(store, row['id'], leaf, chain, key, 'csr', who(s),

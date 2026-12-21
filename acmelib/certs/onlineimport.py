@@ -380,9 +380,9 @@ def _keep(store, irow, p, got, kn, by, s=None):
     chain = [c if c.endswith('\n') else c + '\n' for c in (got.get('chain_pems') or [])
              if str(c).strip() and str(c).strip() != leaf.strip()]
     try:
-        ordered = pki.order_chain(leaf, chain)
-        if isinstance(ordered, (list, tuple)) and ordered:
-            chain = [c for c in ordered if c.strip() != leaf.strip()]
+        # a chain that does not fit the certificate completed from its issuer's address
+        # (1.0.199) - SSLmarket's stale intermediate went out with the certificate
+        chain = pki.fitting_chain(leaf, chain)[0]
     except Exception:                                   # noqa: BLE001
         pass
     names = list(info.get('names') or ([info['cn']] if info.get('cn') else []))

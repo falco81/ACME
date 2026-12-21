@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.199 - not released
 
+- A chain that does not fit the certificate is mended: SSLmarket's "intermediate" file can hold
+  an older CA of the same brand (AlpiroSSL RSA DV CA) while the certificate was signed by
+  another (Alpiro RSA DV SSL CA 2); the server then sent a chain clients refuse ("unable to get
+  local issuer certificate"). When none of the chain a source gives issued the certificate,
+  acme fetches the issuer from the address the certificate names (Authority Information Access,
+  DER, PEM or PKCS#7), checks its signature and builds the rest on it - on issue, on import and
+  on a CSR's answer. Before a deployment, a stored chain that does not fit is mended the same
+  way and kept so (the job and the events say it); when it cannot be, it goes out as before,
+  with a warning. A chain that fits is never touched and nothing is fetched for it.
+
 ## 1.0.198 - 2026-12-20
 
 - **Data checksums: the card shows, and they are switched on from the pages.** The card of 1.0.197
