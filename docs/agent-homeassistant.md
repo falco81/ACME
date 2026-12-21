@@ -99,8 +99,9 @@ back by itself. **Back to http on 8123** undoes it.
 
 Home Assistant 2026.8 and later keep this setup in `.storage/http` (the `http:` block of
 `configuration.yaml` is read once and then left unread - `yaml_migration_done`). On such a Home
-Assistant the agent writes it there: Home Assistant is stopped, the file changed (the one before
-kept), started again - and put back when it does not come back or does not answer on https.
+Assistant the agent writes it there: the file changed (the one before kept) and Home Assistant
+restarted once - never while the Supervisor runs another job on it; its restart is watched for
+up to 10 minutes and the file put back when it does not come back or does not answer on https.
 `configuration.yaml` is not touched then; an `http:` block written there before (1.0.231) does
 nothing and may be deleted.
 Only the proxy's own settings are changed there, the rest is kept; *close port 8123* is not

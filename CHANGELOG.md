@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.240 - not released
 
+- Home Assistant 2026.8+: the https switch no longer stops and starts Home Assistant by two
+  calls the Supervisor blocks on - on a Home Assistant that stops and starts slowly they
+  held a job of the Supervisor for minutes, refused the next one ("Another job is running")
+  and the switch hung. Now: nothing is done while a job of the Supervisor on Home Assistant
+  runs; the file is written, one restart asked and not waited on; its end is watched (up to
+  10 minutes), then the file read back - and put back when the restart is refused.
+
 ## 1.0.239 - 2026-12-21
 
 - Home Assistant 2026.8+: when the Supervisor will not stop Home Assistant (another job of

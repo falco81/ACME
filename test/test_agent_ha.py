@@ -45,6 +45,7 @@ class Sup(object):
         self.api_up = True
         self.on_restart = None
         self.busy = False
+        self.refuse_restart = False
 
     def answer(self, method, path, body):
         self.calls.append((method, path, body))
@@ -59,6 +60,12 @@ class Sup(object):
             if not self.check_ok:
                 return 400, {'result': 'error', 'message': 'Invalid config for http'}
             return {}
+        if path == '/jobs/info':
+            return {'jobs': [{'name': 'home_assistant_core_stop', 'done': False,
+                              'child_jobs': []}] if self.busy else []}
+        if path == '/core/restart' and (self.busy or self.refuse_restart):
+            return 400, {'result': 'error',
+                         'message': 'Another job is running for job group home_assistant_core'}
         if path == '/core/stop' and self.busy:
             return 400, {'result': 'error',
                          'message': 'Another job is running for job group home_assistant_core'}
@@ -148,7 +155,7 @@ ENV = {'ACME_AGENT_HA': '1', 'ACME_HA_SUPERVISOR': 'http://127.0.0.1:%d' % SUP_P
        'ACME_AGENT_ETC': os.path.join(TMP, 'etc'), 'ACME_AGENT_STATE': os.path.join(TMP, 'net'),
        'ACME_AGENT_ROOT_STATE': os.path.join(TMP, 'root'), 'ACME_AGENT_RUN': os.path.join(TMP, 'run'),
        'ACME_HA_HOST': '127.0.0.1', 'ACME_HA_HTTPS_PORT': str(HTTPS_PORT),
-       'ACME_HA_REDIRECT_PORT': str(REDIR_PORT), 'ACME_HA_CORE_WAIT': '4', 'ACME_HA_ANSWER_WAIT': '3',
+       'ACME_HA_REDIRECT_PORT': str(REDIR_PORT), 'ACME_HA_CORE_WAIT': '4', 'ACME_HA_ANSWER_WAIT': '3', 'ACME_HA_SETTLE_S': '0',
        'ACME_AGENT_NO_SYSTEMD': '1'}
 os.environ.update(ENV)
 for d in ('config', 'ssl', 'data', 'etc', 'net', 'root', 'run'):
@@ -473,7 +480,9 @@ class Switch(unittest.TestCase):
             got = HA.proxy_repair()
             self.assertIn('set up for the NGINX proxy', got)
             posts = [c[1] for c in SUP.calls if c[0] == 'POST']
-            self.assertEqual(posts[:2], ['/core/stop', '/core/start'])
+            # 1.0.240: one restart, never a stop and a start the Supervisor blocks on
+            self.assertEqual(posts[:1], ['/core/restart'])
+            self.assertNotIn('/core/stop', posts)
             self.assertNotIn('/core/check', posts)
             stb = json.load(open(path))['data']['stable']
             self.assertIs(stb['use_x_forwarded_for'], True)
@@ -581,6 +590,26 @@ class Switch(unittest.TestCase):
             self.assertEqual(open(path).read(), before)
         finally:
             SUP.busy = False
+            os.remove(path)
+
+    def test_store_restart_refused_put_back(self):
+        # 1.0.240: the restart refused after the file was written - the file put back
+        stdir = os.path.join(TMP, 'config', '.storage')
+        os.makedirs(stdir, exist_ok=True)
+        path = os.path.join(stdir, 'http')
+        with open(path, 'w') as f:
+            json.dump({'version': 3, 'key': 'http', 'data': {
+                'stable': {'server_port': 8123}, 'pending': None,
+                'yaml_migration_done': True}}, f)
+        try:
+            before = open(path).read()
+            SUP.refuse_restart = True
+            with self.assertRaises(HA.Busy):
+                HA.store_write(path, HA.store_text(json.loads(before),
+                                                   {'use_x_forwarded_for': True}))
+            self.assertEqual(open(path).read(), before)
+        finally:
+            SUP.refuse_restart = False
             os.remove(path)
 
     def test_check_refused_put_back(self):

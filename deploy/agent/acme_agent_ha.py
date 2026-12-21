@@ -67,7 +67,7 @@ TRUSTED_PROXIES = ['172.30.32.0/23', '127.0.0.1', '::1']
 HA_INSIDE = '172.30.32.1'
 SLUG_RE = re.compile(r'[a-z0-9_]{1,64}\Z')
 HA_VERBS = ('restart', 'reload')
-CORE_WAIT_S = int(os.environ.get('ACME_HA_CORE_WAIT') or 300)
+CORE_WAIT_S = int(os.environ.get('ACME_HA_CORE_WAIT') or 600)
 MANAGED = ('server_port', 'ssl_certificate', 'ssl_key', 'server_host', 'use_x_forwarded_for',
            'trusted_proxies')
 MARK = '# acme-agent'
@@ -523,20 +523,68 @@ class Busy(Exception):
     """The Supervisor would not stop Home Assistant (another job of it runs) - nothing written."""
 
 
+def core_job():
+    """1.0.240: the name of a job of the Supervisor on Home Assistant that has not ended (a
+    start, stop, restart, update) - '' when none. Another one is refused while it runs."""
+    got = sv_try('GET', '/jobs/info', timeout=15) or {}
+
+    def walk(js):
+        for j in js if isinstance(js, list) else []:
+            if not isinstance(j, dict):
+                continue
+            if not j.get('done') and str(j.get('name') or '').startswith('home_assistant_core'):
+                return str(j.get('name'))
+            r = walk(j.get('child_jobs'))
+            if r:
+                return r
+        return ''
+    return walk(got.get('jobs') if isinstance(got, dict) else [])
+
+
+def _settle(wait):
+    """The Supervisor's job on Home Assistant ended and Home Assistant answers - within `wait`
+    seconds, asked every few seconds (a slow start is waited for, never blocked on)."""
+    end = time.time() + wait
+    time.sleep(float(os.environ.get('ACME_HA_SETTLE_S') or 5))
+    while core_job():
+        if time.time() >= end:
+            return False
+        time.sleep(5)
+    return core_up(max(5, int(end - time.time())))
+
+
 def store_write(path, text, wait=CORE_WAIT_S):
-    """Home Assistant stopped, .storage/http written, started again -> it answers (bool).
-    Written while it runs, it would write its own back when it stops. 1.0.239: Busy when it
-    cannot be stopped (another job of the Supervisor runs) - then nothing is written."""
+    """.storage/http written and Home Assistant restarted once so it reads it -> it came back
+    with it (bool). 1.0.240: never stopped and started by two calls the Supervisor blocks on
+    (a slow Home Assistant held them for minutes and refused the next): when a job of the
+    Supervisor on it runs, Busy and nothing written; the restart asked and not waited on; then
+    its end waited for (long), and the file read back - Home Assistant kept what was written."""
+    busy = core_job()
+    if busy:
+        raise Busy('the Supervisor runs %s' % busy)
     try:
-        sv('POST', '/core/stop', timeout=wait)
-    except SupervisorError as e:
-        raise Busy(str(e))
+        with open(path, encoding='utf-8') as f:
+            old = f.read()
+    except OSError:
+        old = None
     write_text(path, text)
     try:
-        sv('POST', '/core/start', timeout=wait)
-    except SupervisorError:
-        pass
-    return core_up(wait)
+        sv('POST', '/core/restart', timeout=20)
+    except SupervisorError as e:
+        if 'could not be reached' not in str(e):        # refused: nothing restarts
+            if old is not None:
+                write_text(path, old)
+            raise Busy(str(e))
+        # no answer within 20 s: the restart goes on, its end is waited for below
+    if not _settle(wait):
+        return False
+    try:
+        with open(path, encoding='utf-8') as f:
+            now = json.load(f)
+        want = json.loads(text)
+        return now['data']['stable'] == want['data']['stable']
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def http_edit(cfg, values):
