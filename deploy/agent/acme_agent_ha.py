@@ -959,8 +959,8 @@ def _switch_store(job, mode, domain, close, wait, store, values, before_vals, wa
         {'port': 8123, 'ssl': False}
     sv_try('POST', '/core/options', core_opts)
     _redirect(mode == 'native')
-    _step(job, 'Home Assistant stops, its http setup (%s) is changed - the one before kept as '
-               '%s - and it starts again (a minute or two)' % (path, kept))
+    _step(job, 'its http setup (%s) is changed - the one before kept as %s - and Home Assistant '
+               'restarted once to read it (a few minutes on a big one)' % (path, kept))
     try:
         came = store_write(path, store_text(d, values), wait)
     except Busy as e:

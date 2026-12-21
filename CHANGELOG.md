@@ -6,6 +6,9 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.241 - not released
 
+- Home Assistant panel: the step of the switch says Home Assistant is restarted once (it is
+  no longer stopped and started).
+
 ## 1.0.240 - 2026-12-21
 
 - Home Assistant 2026.8+: the https switch no longer stops and starts Home Assistant by two
