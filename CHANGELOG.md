@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.233 - not released
 
+- Home Assistant: after it sets HA up for the NGINX proxy, acme-agent restarts Home Assistant
+  and waits for it to come back - its log now says whether the restart happened (HA reads its
+  http setup only when it starts); a failed restart was let pass in silence before.
+
 ## 1.0.232 - 2026-12-21
 
 - Agent fleet: the agent in Home Assistant names its units ssl, core and addon:SLUG. Its

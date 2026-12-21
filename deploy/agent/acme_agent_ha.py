@@ -1278,6 +1278,19 @@ def panel_api(method, path, body):
     return 404, {'error': 'not here'}
 
 
+def _core_restart():
+    """1.0.233: Home Assistant restarted so it reads its http setup - said when it was not
+    (the setup is read only when it starts)."""
+    try:
+        sv('POST', '/core/restart', timeout=CORE_WAIT_S)
+    except SupervisorError as e:
+        if not core_up(CORE_WAIT_S):
+            return ' - Home Assistant did not come back after its restart (%s)' % e
+    if not core_up(CORE_WAIT_S):
+        return ' - Home Assistant did not come back after its restart'
+    return ' - Home Assistant restarted'
+
+
 def proxy_repair(restart=True):
     """1.0.229: a switch to the NGINX proxy app made before 1.0.229 trusted only 172.30.33.0/24 -
     Home Assistant then answered 400 Bad Request through the proxy. Its trusted proxies made what
@@ -1310,9 +1323,8 @@ def proxy_repair(restart=True):
         st['switched'] = {'mode': 'nginx', 'domain': '', 'at': time.time(), 'port': 8123,
                           'before': before_vals, 'closed': False}
         _jsave(state_file(), st)
-        if restart:
-            sv_try('POST', '/core/restart', timeout=CORE_WAIT_S)
-        return 'Home Assistant set up for the NGINX proxy app that runs in front of it'
+        return 'Home Assistant set up for the NGINX proxy app that runs in front of it' + (
+            _core_restart() if restart else '')
     if not have or any(x in have for x in TRUSTED_PROXIES[:1]):
         return 'nothing to repair'
     vals['trusted_proxies'] = have + [x for x in TRUSTED_PROXIES if x not in have]
@@ -1326,9 +1338,8 @@ def proxy_repair(restart=True):
     if not ok:
         write_text(edit['file'], edit['before'])
         return 'Home Assistant\'s check refused it - put back: %s' % words
-    if restart:
-        sv_try('POST', '/core/restart', timeout=CORE_WAIT_S)
-    return 'trusted proxies repaired (%s)' % ', '.join(vals['trusted_proxies'])
+    return 'trusted proxies repaired (%s)' % ', '.join(vals['trusted_proxies']) + (
+        _core_restart() if restart else '')
 
 
 def panel_main():
