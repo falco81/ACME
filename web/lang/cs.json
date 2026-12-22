@@ -85099,6 +85099,66 @@
   "z_4972": {
    "source": "Network interfaces",
    "text": "Síťová rozhraní"
+  },
+  "z_4973": {
+   "source": "JetKVM",
+   "text": "JetKVM"
+  },
+  "z_4974": {
+   "source": "Sets the HTTPS certificate of a JetKVM over its JSON-RPC API (setTLSState, the custom mode) with an API token of the Admin role; the device takes it at once, without a restart.",
+   "text": "Nastaví HTTPS certifikát JetKVM přes jeho JSON-RPC API (setTLSState, režim custom) s API tokenem role Admin; zařízení ho použije hned, bez restartu."
+  },
+  "z_4975": {
+   "source": "Settings > Agents and API: Allow agents and API access on, a token of the Admin role (jk_...); it is shown once. A token with an expiry stops the renewals when it expires",
+   "text": "Settings > Agents and API: zapnout Allow agents and API access, token role Admin (jk_...); zobrazí se jen jednou. Token s expirací po ní zastaví obnovy"
+  },
+  "z_4976": {
+   "source": "the API token's role is not enough - setTLSState needs the Admin role",
+   "text": "role API tokenu nestačí - setTLSState potřebuje roli Admin"
+  },
+  "z_4977": {
+   "source": "the API token is not valid, revoked or expired - make a new one in Settings > Agents and API",
+   "text": "API token je neplatný, zrušený nebo prošlý - vytvořte nový v Settings > Agents and API"
+  },
+  "z_4978": {
+   "source": "API access is switched off - Settings > Agents and API > Allow agents and API access",
+   "text": "přístup k API je vypnutý - Settings > Agents and API > Allow agents and API access"
+  },
+  "z_4979": {
+   "source": "a person controls the KVM now - try again later",
+   "text": "KVM teď ovládá člověk - zkuste to později"
+  },
+  "z_4980": {
+   "source": "this firmware has no such method (JetKVM 0.5.12 or later is needed)",
+   "text": "tento firmware takovou metodu nemá (je potřeba JetKVM 0.5.12 nebo novější)"
+  },
+  "z_4981": {
+   "source": "the request was not one JSON-RPC call",
+   "text": "požadavek nebyl jedno volání JSON-RPC"
+  },
+  "z_4982": {
+   "source": "the API token is needed (Settings > Agents and API on the JetKVM)",
+   "text": "je potřeba API token (Settings > Agents and API na JetKVM)"
+  },
+  "z_4983": {
+   "source": "reading the HTTPS state (getTLSState)",
+   "text": "čtení stavu HTTPS (getTLSState)"
+  },
+  "z_4984": {
+   "source": "setting the certificate (setTLSState)",
+   "text": "nastavení certifikátu (setTLSState)"
+  },
+  "z_4985": {
+   "source": "set the HTTPS certificate (custom)",
+   "text": "HTTPS certifikát nastaven (custom)"
+  },
+  "z_4986": {
+   "source": "set on the JetKVM",
+   "text": "nastavený na JetKVM"
+  },
+  "z_4987": {
+   "source": "the JetKVM answered without an error, but getTLSState shows another certificate - it did not keep it",
+   "text": "JetKVM odpověděl bez chyby, ale getTLSState ukazuje jiný certifikát - neuložil ho"
   }
  },
  "patterns": {
@@ -118157,6 +118217,34 @@
   "pz_1728": {
    "source": "{0} agents run an older version - Update, or a rollout in rings.",
    "text": "{0} agentů běží na starší verzi - Aktualizovat, nebo postupně po kruzích."
+  },
+  "pz_1729": {
+   "source": "{0}: the device has no /api/rpc (404) - JetKVM firmware 0.5.12 or later is needed",
+   "text": "{0}: zařízení nemá /api/rpc (404) - je potřeba firmware JetKVM 0.5.12 nebo novější"
+  },
+  "pz_1730": {
+   "source": "{0}: the device does not know the name {1} (421 Unknown host) - set a password on the JetKVM, or add the name in Other names for this JetKVM",
+   "text": "{0}: zařízení nezná jméno {1} (421 Unknown host) - nastavte na JetKVM heslo, nebo přidejte jméno v Other names for this JetKVM"
+  },
+  "pz_1731": {
+   "source": "{0}: the device did not answer as JetKVM does",
+   "text": "{0}: zařízení neodpovídá jako JetKVM"
+  },
+  "pz_1732": {
+   "source": "the JetKVM took the certificate (HTTPS {0} -> custom); it serves it to new connections at once",
+   "text": "JetKVM certifikát přijal (HTTPS {0} -> custom); novým spojením ho posílá hned"
+  },
+  "pz_1733": {
+   "source": "could not read the HTTPS state back: {0}",
+   "text": "stav HTTPS se nepodařilo znovu přečíst: {0}"
+  },
+  "pz_1734": {
+   "source": "JetKVM takes an RSA or ECDSA key, not {0}",
+   "text": "JetKVM bere klíč RSA nebo ECDSA, ne {0}"
+  },
+  "pz_1735": {
+   "source": "JetKVM {0} at {1}: HTTPS {2}{3}",
+   "text": "JetKVM {0} na {1}: HTTPS {2}{3}"
   }
  },
  "rich": {

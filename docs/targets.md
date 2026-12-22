@@ -122,6 +122,7 @@ Every module here works the same way:
 | `supermicro_bmc` | Supermicro BMC (SSL certificate upload) | Supermicro |
 | `cisco_imc` | Cisco IMC (UCS C-Series, standalone) | Cisco |
 | `huawei_ibmc` | Huawei / xFusion iBMC | Huawei / xFusion |
+| `jetkvm` | JetKVM | JetKVM |
 | `fujitsu_ism` | Fujitsu Infrastructure Manager (ISM-VA) | Fujitsu / Fsas Technologies |
 | `eternus_dx` | Fujitsu ETERNUS DX / AF (Web GUI certificate) | Fujitsu / Fsas Technologies |
 | `nsx_manager` | VMware NSX Manager (its own certificate) | VMware |
@@ -3119,6 +3120,85 @@ a restart to use the new certificate.
 
 
 <!-- 2) the sections (after the `redfish` section): -->
+
+## `jetkvm` - JetKVM
+
+Sets the certificate of the JetKVM's web interface (HTTPS) over its JSON-RPC API:
+one `POST https://<kvm>/api/rpc` with `Authorization: Bearer jk_...` and
+`setTLSState` `{"state": {"mode": "custom", "certificate": <the certificate and
+the intermediates, PEM>, "privateKey": <PEM>}}`. The device takes it **at once
+for new connections, without a restart**. acme reads `getTLSState` before (the
+same certificate already set: nothing is sent) and after (the device must show
+the new one). **Try** reads the version (`getLocalVersion`) and the HTTPS mode.
+The root is left out of the chain. RSA or ECDSA keys. JetKVM firmware **0.5.12
+or later** (older ones have no `/api/rpc`).
+
+### What to set on the JetKVM, step by step
+
+1. **Firmware**: Settings > General > Update - 0.5.12 or later.
+2. **A name**: give the KVM a DNS name (e.g. `kvm.example.com`) pointing at its
+   address. The certificate must be for that name. acme gets it with **DNS-01**
+   (or from your own CA) - the JetKVM cannot answer HTTP-01 itself.
+3. **A password**: Settings > Access (newer firmware: *Password and HTTPS*) -
+   set a password. Without one a newer firmware answers an unknown name with
+   `421 Unknown host`; if you keep it without a password, add the name under
+   *Other names for this JetKVM*.
+4. **HTTPS first in Self-signed**: Settings > Access > **HTTPS Mode:
+   Self-signed**. Then even the first connection of acme (with the token and the
+   key) goes over HTTPS. Never send them over `http://`.
+5. **API access and a token**: Settings > **Agents and API** (on some firmware
+   under Access) - switch on **Allow agents and API access**, make a token with
+   the role **Admin** (lower roles cannot set the certificate) and copy it: it is
+   shown only once. A token with an expiry stops the renewals when it expires -
+   leave it without one, or put a new one in acme in time.
+6. **Time**: the KVM must have its time right (NTP) - without it its own
+   self-signed HTTPS does not answer.
+
+### The target in acme
+
+- **Address**: the KVM's name (the one in the certificate), **HTTPS port** 443.
+- **API token**: the `jk_...` token (a pasted `Bearer jk_...` is fine too).
+- **Check the device's certificate**: **off for the first deployment** - the
+  KVM still serves its self-signed certificate, which acme cannot check. After
+  the first deployment it serves acme's certificate: switch it **on** (for a
+  certificate from your own CA put that CA into *CA certificate*). Only in a
+  network you trust leave it off.
+- **Try** must say `JetKVM 0.5.x ...: HTTPS self-signed` (or `custom`).
+- A deployment of the certificate to the target; the test after it checks
+  `<address>:443` (by default) serves the new certificate.
+
+### Troubleshooting
+
+| acme says | What to do |
+|---|---|
+| *not valid, revoked or expired* (401, -32001) | make a new token in *Agents and API* and put it in the target |
+| *needs the Admin role* (403, -32002) | the token has the View or Control role - make one with Admin |
+| *API access is switched off* (403, -32004) | *Agents and API* > *Allow agents and API access* on |
+| *a person controls the KVM now* (409, -32005) | acme tries again later by itself |
+| *no /api/rpc (404)* | update the firmware to 0.5.12 or later |
+| *421 Unknown host* | set a password, or add the name in *Other names for this JetKVM* |
+| *failed to parse certificate* | the key does not belong to the certificate, or has a password |
+| the TLS check fails (certificate not trusted) | first deployment: switch *Check the device's certificate* off once; own CA: put it in *CA certificate* |
+| the device answered without an error but shows another certificate | its storage did not keep it - look at its log (Settings > Advanced > Troubleshooting) |
+
+Back to its own certificate: in the KVM's web interface (`http://<IP>`) set HTTPS
+back to **Self-signed**. A factory reset deletes the certificate. Port 80 keeps
+running and is not sent on to https in the custom mode. The Admin token gives full
+control of the KVM (a root shell too): one token for each KVM, kept only in acme.
+Short certificates (24 h) need renewals several times a day; when one expires the
+next deployment needs *Check the device's certificate* off once again - give the
+KVM a certificate of 30-90 days.
+
+Checked against `api-docs/jetkvm/` (the user's collection: `01-ACME-vymena-certifikatu.md`,
+`02-HTTP-endpointy.md`, `03-RPC-metody.md`, `04-RPC-datove-typy.md`,
+`official/JetKVM-API.md`), made from the device's source code
+<https://github.com/jetkvm/kvm> (commit `1c9cb7d4`, firmware 0.5.12 / 0.5.13).
+**Less certain**: JetKVM does not promise its API stays as it is (a newer
+firmware may change these methods); the device checks only that the certificate
+and the key belong together - acme checks names and dates before; a failed write
+of the files on the device is only in its log (after a restart it would serve its
+own certificate again); `getTLSState` answers `""` for a switched-off HTTPS on
+0.5.12, `"disabled"` later. Tested against a fake of the API, not a real JetKVM.
 
 ## `irmc` - Fujitsu iRMC (PRIMERGY, PRIMEQUEST 4000)
 

@@ -2510,6 +2510,21 @@ ANSWERS['irmc'] = [
     {'method': 'POST', 'url': r'/rest/v1/Oem/iRMC/Reset$', 'status': 204, 'body': ''},
     {'method': 'POST', 'url': r'/Managers/iRMC/Actions/Manager\.Reset$', 'status': 204,
      'body': ''}]
+# JetKVM (JSON-RPC over /api/rpc): firmware 0.5.12; an earlier certificate set in the custom
+# mode before the deployment, the one sent after it
+ANSWERS['jetkvm'] = [
+    {'method': 'POST', 'url': r'/api/rpc$', 'sent': r'"method": "getLocalVersion"',
+     'body': {'jsonrpc': '2.0', 'id': 1, 'result': {'appVersion': '0.5.12',
+                                                    'systemVersion': '0.2.7'}}},
+    {'method': 'POST', 'url': r'/api/rpc$', 'sent': r'"method": "setTLSState"',
+     'body': {'jsonrpc': '2.0', 'id': 1, 'result': None}},
+    {'method': 'POST', 'url': r'/api/rpc$', 'sent': r'"method": "getTLSState"', 'times': 1,
+     'body': {'jsonrpc': '2.0', 'id': 1, 'result': {
+         'mode': 'custom', 'certificate': '{EARLIER_PEM}', 'privateKey': ''}}},
+    {'method': 'POST', 'url': r'/api/rpc$', 'sent': r'"method": "getTLSState"',
+     'body': {'jsonrpc': '2.0', 'id': 1, 'result': {
+         'mode': 'custom', 'certificate': '{SENT:params.state.certificate}',
+         'privateKey': ''}}}]
 # ONTAP: the cluster's version; the SVM named; this certificate not there before the install,
 # then listed by the name the install sent; the web services bound (a job, running, then
 # done); the SVM's certificates - acme's two earlier ones and this one

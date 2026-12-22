@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.252 - not released
 
+- New target **JetKVM** (`jetkvm`): the HTTPS certificate of a JetKVM set over its JSON-RPC
+  API (`POST /api/rpc`, `setTLSState`, the custom mode) with an API token of the Admin role -
+  the KVM takes it at once, without a restart. The HTTPS state is read before (the same
+  certificate: nothing sent) and after (the KVM must show the new one); the root is left out
+  of the chain; the API's errors in words (token not valid, role below Admin, API switched
+  off, a person in a session, firmware older than 0.5.12, 421 Unknown host). A setup guide
+  in the app (English and Czech) and in docs/targets.md: firmware, password, HTTPS
+  Self-signed first, Agents and API with an Admin token, the first deployment with the
+  device's certificate not checked. Tested against a fake of the API, not a real JetKVM.
+
 ## 1.0.251 - 2026-12-22
 
 - Home Assistant https switch (1.0.250 verified on a real Home Assistant by its owner: all 14
