@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.249 - not released
+## 1.0.249 - 2026-12-22
 
 - Home Assistant panel: the HTTPS card made plain - what is in place now; three choices (http on
   8123, https through NGINX, https by Home Assistant itself), each with what it puts on ports
