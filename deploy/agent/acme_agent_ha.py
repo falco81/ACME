@@ -996,17 +996,18 @@ def _switch(job, mode, domain, facts, close, wait):
         # start), so port 8123 stays open on such a Home Assistant
         values = dict(before_vals or {}, **{k: v for k, v in values.items()
                                             if k != 'server_host'})
-        if mode == 'http':
-            # 1.0.247: proxies the user trusts besides the NGINX app's kept on the way back
-            # (the state before the first switch may not have them - added later by hand)
-            cur = store_values(cfg) or {}
-            have = cur.get('trusted_proxies')
-            have = have if isinstance(have, list) else ([have] if have else [])
-            keep = list(values.get('trusted_proxies') or [])
-            own = [x for x in have if x not in TRUSTED_PROXIES and x not in keep]
-            if own:
-                values['trusted_proxies'] = keep + own
-                values['use_x_forwarded_for'] = True
+        # 1.0.247: proxies the user trusts besides the NGINX app's kept on the way back
+        # (the state before the first switch may not have them - added later by hand)
+        # 1.0.248: on every switch - to the proxy too (1.0.247 dropped them there: the NGINX
+        # app's list was written in place of the one Home Assistant had)
+        cur = store_values(cfg) or {}
+        have = cur.get('trusted_proxies')
+        have = have if isinstance(have, list) else ([have] if have else [])
+        keep = list(values.get('trusted_proxies') or [])
+        own = [x for x in have if x not in TRUSTED_PROXIES and x not in keep]
+        if own:
+            values['trusted_proxies'] = keep + own
+            values['use_x_forwarded_for'] = True
         if mode != 'native':
             values.pop('ssl_certificate', None)
             values.pop('ssl_key', None)

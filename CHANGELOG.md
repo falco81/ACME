@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.248 - not released
 
+- Home Assistant: a switch to https (NGINX or Home Assistant itself) kept only the NGINX app's
+  trusted proxies - ones the user added by hand were dropped. They are kept on every switch
+  now. Found on a real Home Assistant by its owner; 1.0.247 verified there otherwise (four
+  switches done in 21-25 s, NGINX boot manual/auto, a restart of the machine on http).
+
 ## 1.0.247 - 2026-12-22
 
 - Home Assistant: the https switch hung for 20 minutes and then put a working switch back.

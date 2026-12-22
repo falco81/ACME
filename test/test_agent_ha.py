@@ -695,6 +695,16 @@ class Switch(unittest.TestCase):
             self.assertEqual(stb['trusted_proxies'], ['10.0.0.5'])
             self.assertIs(stb['use_x_forwarded_for'], True)
             self.assertEqual(stb['server_port'], 8123)
+            # 1.0.248: and to the proxy again - the NGINX app's and the user's own
+            ans, HA._answers = HA._answers, lambda mode, domain: True
+            try:
+                job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+            finally:
+                HA._answers = ans
+            self.assertEqual(job['state'], 'done', job['steps'])
+            stb = json.load(open(path))['data']['stable']
+            self.assertEqual(stb['trusted_proxies'], list(HA.TRUSTED_PROXIES) + ['10.0.0.5'])
+            self.assertIs(stb['use_x_forwarded_for'], True)
         finally:
             os.remove(path)
             os.remove(stf)
