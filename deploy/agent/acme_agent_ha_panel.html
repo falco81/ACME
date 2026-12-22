@@ -60,6 +60,30 @@ button:disabled{opacity:.55;cursor:default}
 .flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:4px 0 14px}
 .flow span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
 .flow em{font-style:normal;color:var(--dim)}
+.flow span.w{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.hnow{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.hnow .flow{margin:6px 0 0}
+.hnow .k,.k.hk,.hlast .k{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.k.hk{margin:0 0 8px}
+.modes.m3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mode.cur{box-shadow:inset 0 0 0 1px var(--ok)}
+.mode .mtx{display:flex;flex-direction:column;gap:6px;min-width:0;width:100%}
+.mode .mhd{display:flex;gap:8px;align-items:flex-start}
+.mode .mhd input{margin-top:3px;flex:none}
+.mode .mtags{display:flex;gap:6px;flex-wrap:wrap}
+.ports{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.port{display:flex;gap:8px;align-items:baseline;font-size:12.5px}
+.port code{font:600 12px var(--mono);min-width:40px;text-align:center;border-radius:6px;padding:1px 6px;background:var(--ok-bg);color:var(--ok);flex:none}
+.port.off code{background:var(--bg);color:var(--dim);border:1px solid var(--line)}
+.port.off span{color:var(--dim)}
+.port.w code{background:var(--warn-bg);color:var(--warn)}
+.renew{border-top:1px dashed var(--line);padding-top:6px;margin-top:2px}
+.hopt{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+.hgo{margin-top:14px}
+.hlast{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.hlast .row{display:flex;gap:10px;align-items:center}
+.steps li .ts{flex:none;min-width:48px;color:var(--dim);font:12px var(--mono)}
+@media (max-width:820px){.modes.m3{grid-template-columns:1fr}}
 label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:12px}
 .spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
@@ -186,6 +210,24 @@ textarea.cmds{min-height:120px;resize:vertical}
     'Leave acme': 'Odpojit od acme', 'Leave acme? Its keys and pins are taken away here; the policy stays.': 'Odpojit od acme? Klíče a připnutí se tu smažou, politika zůstane.',
     'Home Assistant answers on': 'Home Assistant odpovídá na',
     'Through the NGINX proxy app': 'Přes aplikaci NGINX proxy', 'recommended': 'doporučeno',
+    'Now': 'Teď', 'How Home Assistant is reached': 'Jak je Home Assistant dostupný', 'in place now': 'platí teď',
+    'http on port 8123': 'http na portu 8123', 'No https. Home Assistant answers on port 8123 as it came.': 'Bez https. Home Assistant odpovídá na portu 8123 jako po instalaci.',
+    'https through the NGINX proxy app': 'https přes aplikaci NGINX proxy', 'The NGINX proxy app answers https and passes on to Home Assistant.': 'Aplikace NGINX proxy odpovídá na https a předává dál do Home Assistantu.',
+    'https by Home Assistant itself': 'https přímo v Home Assistantu', 'Home Assistant answers https on port 443 with the certificate from /ssl.': 'Home Assistant sám odpovídá na https na portu 443 s certifikátem z /ssl.',
+    'Home Assistant (http)': 'Home Assistant (http)', 'Home Assistant (https)': 'Home Assistant (https)', 'nothing': 'nic', 'nothing - closed': 'nic - zavřeno',
+    'NGINX → Home Assistant (https)': 'NGINX → Home Assistant (https)', 'NGINX: sends on to https': 'NGINX: přesměruje na https', 'this app: sends on to https': 'tato aplikace: přesměruje na https',
+    'stays open (Home Assistant 2026.8+)': 'zůstává otevřený (Home Assistant 2026.8+)', 'open or closed, as chosen below': 'otevřený nebo zavřený, podle volby níže',
+    'A certificate is not used.': 'Certifikát se nepoužívá.', 'A renewal restarts only the NGINX app - Home Assistant keeps running.': 'Obnova certifikátu restartuje jen aplikaci NGINX - Home Assistant běží dál.',
+    'A renewal restarts Home Assistant (a short outage).': 'Obnova certifikátu restartuje Home Assistant (krátký výpadek).',
+    'Its name (domain) - the certificate must hold it': 'Jméno (doména) - certifikát ho musí obsahovat',
+    'Close port 8123 to the network (Home Assistant then only answers the NGINX app)': 'Zavřít port 8123 do sítě (Home Assistant pak odpovídá jen aplikaci NGINX)',
+    'This is how it runs now': 'Takhle to běží teď', 'Back to http on port 8123': 'Zpět na http na portu 8123',
+    'Switch to https through NGINX': 'Přepnout na https přes NGINX', 'Switch to https by Home Assistant itself': 'Přepnout na https přímo v Home Assistantu',
+    'Put Home Assistant back on http, port 8123? It restarts (about half a minute).': 'Vrátit Home Assistant na http, port 8123? Restartuje se (asi půl minuty).',
+    'Switch Home Assistant to https now? It restarts (about half a minute).': 'Přepnout Home Assistant teď na https? Restartuje se (asi půl minuty).',
+    'Home Assistant restarts once; when it does not come back as chosen, everything is put back by itself.': 'Home Assistant se jednou restartuje; když nenaběhne podle volby, vše se samo vrátí zpět.',
+    'The last switch': 'Poslední přepnutí', 'port 80 sends on to https': 'port 80 přesměruje na https',
+    'port 8123 closed': 'port 8123 zavřený', 'port 8123 open': 'port 8123 otevřený',
     'Port 443 and port 80 sent on to https; a renewal restarts only the proxy, not Home Assistant.': 'Port 443 a přesměrování z portu 80; obnova certifikátu restartuje jen proxy, ne Home Assistant.',
     'Home Assistant itself': 'Přímo Home Assistant',
     'Home Assistant on port 443, port 80 sent on by this app; a renewal restarts Home Assistant.': 'Home Assistant na portu 443, port 80 přesměrovává tato aplikace; obnova certifikátu restartuje Home Assistant.',
@@ -210,7 +252,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     var o = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Requested-With': 'acme-agent'}, body: JSON.stringify(body)};
     return fetch(path, o).then(function (r) { return r.json().then(function (j) { if (!r.ok && !j.said) throw new Error(j.error || r.status); return j; }); });
   }
-  var S = null, mode = 'nginx', poll = null, polDirty = false;
+  var S = null, S0 = null, mode = 'nginx', poll = null, polDirty = false;
   function days(ts) { return ts ? Math.floor((ts * 1000 - Date.now()) / 86400000) : null; }
   function tile(k, v, s, tone) {
     var d = el('div', 'tile'); d.appendChild(el('div', 'k', k));
@@ -265,51 +307,112 @@ textarea.cmds{min-height:120px;resize:vertical}
       }).catch(function (e) { go.disabled = false; out.appendChild(el('div', 'msg bad', String(e.message || e))); });
     };
   }
+  // 1.0.249: one choice of how Home Assistant is reached (three cards with what each means on
+  // which port), the one in place marked, one button that says what it does - the domain and
+  // port 8123 only where they apply
+  var HMODES = {
+    http: {title: 'http on port 8123', sub: 'No https. Home Assistant answers on port 8123 as it came.',
+           ports: [['8123', 'Home Assistant (http)', 'on'], ['443', 'nothing', 'off'], ['80', 'nothing', 'off']],
+           renew: 'A certificate is not used.'},
+    nginx: {title: 'https through the NGINX proxy app', sub: 'The NGINX proxy app answers https and passes on to Home Assistant.', tag: 'recommended',
+            ports: [['443', 'NGINX → Home Assistant (https)', 'on'], ['80', 'NGINX: sends on to https', 'on'], ['8123', 'Home Assistant (http)', 'open']],
+            renew: 'A renewal restarts only the NGINX app - Home Assistant keeps running.'},
+    native: {title: 'https by Home Assistant itself', sub: 'Home Assistant answers https on port 443 with the certificate from /ssl.',
+             ports: [['443', 'Home Assistant (https)', 'on'], ['80', 'this app: sends on to https', 'on'], ['8123', 'nothing - closed', 'off']],
+             renew: 'A renewal restarts Home Assistant (a short outage).'}
+  };
+  function hLabel(m) { return m === 'nginx' ? 'https through NGINX' : m === 'native' ? 'https, port 443' : 'http, port 8123'; }
   function drawHttps(h, c) {
     var b = $('https'); clear(b);
     var job = h.job, running = job && job.state === 'running';
+    var store = /\.storage\/http$/.test(h.config || '');
     $('hpill').className = 'pill ml ' + (h.mode === 'http' ? 'warn' : 'ok');
-    $('hpill').textContent = h.mode === 'nginx' ? t('https through NGINX') : h.mode === 'native' ? t('https, port 443') : t('http, port 8123');
+    $('hpill').textContent = t(hLabel(h.mode));
+    if (!HMODES[mode]) mode = h.mode;
+    // now
+    var now = el('div', 'hnow');
+    now.appendChild(el('div', 'k', t('Now')));
     var flow = el('div', 'flow');
-    if (h.mode === 'http') { flow.appendChild(el('span', '', 'http://…:8123')); }
+    if (h.mode === 'http') flow.appendChild(el('span', '', 'http://…:8123'));
     else {
-      flow.appendChild(el('span', '', 'http://…:80')); flow.appendChild(el('em', '', '→'));
       flow.appendChild(el('span', '', 'https://' + ((h.switched || {}).domain || '…')));
-      if (h.mode === 'nginx') { flow.appendChild(el('em', '', '→')); flow.appendChild(el('span', '', 'NGINX → Home Assistant')); }
-      flow.appendChild(el('em', '', '·')); flow.appendChild(el('span', '', t(h.closed_8123 ? 'port 8123 closed' : 'port 8123 open')));
+      flow.appendChild(el('em', '', '→'));
+      flow.appendChild(el('span', '', h.mode === 'nginx' ? 'NGINX :443 → Home Assistant' : 'Home Assistant :443'));
+      flow.appendChild(el('em', '', '·')); flow.appendChild(el('span', '', t('port 80 sends on to https')));
+      flow.appendChild(el('em', '', '·')); flow.appendChild(el('span', h.closed_8123 ? '' : 'w', t(h.closed_8123 ? 'port 8123 closed' : 'port 8123 open')));
     }
-    b.appendChild(flow);
+    now.appendChild(flow); b.appendChild(now);
     if (c.problem) b.appendChild(el('div', 'msg warn', t('The certificate first: let acme deploy it to /ssl (fullchain.pem and privkey.pem), then switch.') + ' (' + c.problem + ')'));
-    var modes = el('div', 'modes');
-    [['nginx', 'Through the NGINX proxy app', 'Port 443 and port 80 sent on to https; a renewal restarts only the proxy, not Home Assistant.', true],
-     ['native', 'Home Assistant itself', 'Home Assistant on port 443, port 80 sent on by this app; a renewal restarts Home Assistant.', false]].forEach(function (m) {
-      var d = el('label', 'mode' + (mode === m[0] ? ' on' : ''));
-      var r = el('input'); r.type = 'radio'; r.name = 'mode'; r.checked = mode === m[0];
-      r.onchange = function () { mode = m[0]; drawHttps(h, c); };
-      d.appendChild(r);
-      var tx = el('div', ''); var bb = el('b', '', t(m[1])); if (m[3]) bb.appendChild(el('span', 'tag', t('recommended')));
-      tx.appendChild(bb); tx.appendChild(el('div', 'muted small', t(m[2]))); d.appendChild(tx); modes.appendChild(d);
+    // choice
+    b.appendChild(el('div', 'k hk', t('How Home Assistant is reached')));
+    var modes = el('div', 'modes m3');
+    ['http', 'nginx', 'native'].forEach(function (k) {
+      var m = HMODES[k];
+      var d = el('label', 'mode' + (mode === k ? ' on' : '') + (h.mode === k ? ' cur' : ''));
+      var r = el('input'); r.type = 'radio'; r.name = 'mode'; r.checked = mode === k; r.disabled = running;
+      r.onchange = function () { mode = k; drawHttps(h, c); };
+      var tx = el('div', 'mtx');
+      var hd = el('div', 'mhd'); hd.appendChild(r);
+      var bb = el('b', '', t(m.title)); hd.appendChild(bb); tx.appendChild(hd);
+      var tags = el('div', 'mtags');
+      if (h.mode === k) tags.appendChild(el('span', 'pill ok', t('in place now')));
+      if (m.tag) tags.appendChild(el('span', 'pill', t(m.tag)));
+      if (tags.childNodes.length) tx.appendChild(tags);
+      tx.appendChild(el('div', 'muted small', t(m.sub)));
+      var pt = el('div', 'ports');
+      m.ports.forEach(function (p) {
+        var st = p[2];
+        if (k === 'nginx' && p[0] === '8123' && !store) st = 'open-or-closed';
+        var row = el('div', 'port ' + (st === 'on' ? 'on' : st === 'off' ? 'off' : 'w'));
+        row.appendChild(el('code', '', p[0]));
+        row.appendChild(el('span', '', t(p[1]) + (k === 'nginx' && p[0] === '8123' ? ' - ' + t(store ? 'stays open (Home Assistant 2026.8+)' : 'open or closed, as chosen below') : '')));
+        pt.appendChild(row);
+      });
+      tx.appendChild(pt);
+      tx.appendChild(el('div', 'muted small renew', t(m.renew)));
+      d.appendChild(tx); modes.appendChild(d);
     });
     b.appendChild(modes);
-    b.appendChild(el('div', 'small muted', t('Its name (domain)'))).style.marginTop = '12px';
-    var dom = el('input'); dom.type = 'text'; dom.id = 'dom'; dom.value = (h.switched || {}).domain || (c.sans || [])[0] || ''; dom.style.marginTop = '4px'; b.appendChild(dom);
-    var lc = el('label', 'chk'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.disabled = mode === 'native';
-    lc.appendChild(cb); lc.appendChild(document.createTextNode(t('Close port 8123 to the network'))); b.appendChild(lc);
-    b.appendChild(el('p', 'muted small', t('Home Assistant is checked before it restarts; if it does not answer on https afterwards, everything is put back by itself.')));
-    var r = el('div', 'row');
-    var on = el('button', 'primary', t('Switch to https')); on.disabled = !!c.problem || running;
-    var off = el('button', '', t('Back to http on 8123')); off.disabled = h.mode === 'http' || running;
-    on.onclick = function () { if (confirm(t('Switch Home Assistant to https now? It restarts.'))) go({mode: mode, domain: dom.value.trim(), close: cb.checked || mode === 'native'}); };
-    off.onclick = function () { if (confirm(t('Put Home Assistant back on http, port 8123? It restarts.'))) go({mode: 'http'}); };
-    r.appendChild(on); r.appendChild(off);
+    // what the choice needs
+    var dom = null, cb = null;
+    if (mode !== 'http') {
+      var opt = el('div', 'hopt');
+      opt.appendChild(el('div', 'small muted', t('Its name (domain) - the certificate must hold it')));
+      dom = el('input'); dom.type = 'text'; dom.id = 'dom'; dom.disabled = running;
+      dom.value = (h.switched || {}).domain || (c.sans || [])[0] || ''; opt.appendChild(dom);
+      if (mode === 'nginx' && !store) {
+        var lc = el('label', 'chk'); cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.disabled = running;
+        lc.appendChild(cb); lc.appendChild(document.createTextNode(t('Close port 8123 to the network (Home Assistant then only answers the NGINX app)'))); opt.appendChild(lc);
+      }
+      b.appendChild(opt);
+    }
+    // the one button
+    var same = mode === h.mode && (mode === 'http' || !dom || dom.value.trim() === ((h.switched || {}).domain || ''));
+    var r = el('div', 'row hgo');
+    var go1 = el('button', 'primary', t(same ? 'This is how it runs now' :
+      mode === 'http' ? 'Back to http on port 8123' : mode === 'nginx' ? 'Switch to https through NGINX' : 'Switch to https by Home Assistant itself'));
+    go1.disabled = running || same || (mode !== 'http' && !!c.problem);
+    if (dom) dom.oninput = function () { var s2 = mode === h.mode && dom.value.trim() === ((h.switched || {}).domain || ''); go1.disabled = running || s2 || !!c.problem; go1.textContent = t(s2 ? 'This is how it runs now' : mode === 'nginx' ? 'Switch to https through NGINX' : 'Switch to https by Home Assistant itself'); };
+    go1.onclick = function () {
+      var q = mode === 'http' ? 'Put Home Assistant back on http, port 8123? It restarts (about half a minute).' : 'Switch Home Assistant to https now? It restarts (about half a minute).';
+      if (!confirm(t(q))) return;
+      go(mode === 'http' ? {mode: 'http'} : {mode: mode, domain: dom.value.trim(), close: mode === 'native' || (cb ? cb.checked : false)});
+    };
+    r.appendChild(go1);
     if (running) { var sp = el('span', 'pill'); sp.appendChild(el('span', 'spin')); sp.appendChild(document.createTextNode(t('switching…'))); r.appendChild(sp); }
-    else if (job) r.appendChild(el('span', 'pill ' + (job.state === 'done' ? 'ok' : 'bad'), t(job.state === 'done' ? 'done' : job.state === 'rolled-back' ? 'put back' : job.state === 'interrupted' ? 'cut short' : 'failed')));
     b.appendChild(r);
+    b.appendChild(el('p', 'muted small', t('Home Assistant restarts once; when it does not come back as chosen, everything is put back by itself.')));
     var msg = el('div', 'msgs'); msg.id = 'h-msg'; b.appendChild(msg);
+    // the last switch
     if (job && job.steps) {
-      var ul = el('ul', 'steps');
-      job.steps.forEach(function (s) { var li = el('li', s.level); li.appendChild(el('i')); li.appendChild(el('span', '', s.words)); ul.appendChild(li); });
-      b.appendChild(ul);
+      var lj = el('div', 'hlast');
+      var lh = el('div', 'row');
+      lh.appendChild(el('div', 'k', t('The last switch') + ': ' + t(hLabel(job.mode))));
+      if (!running) lh.appendChild(el('span', 'pill ' + (job.state === 'done' ? 'ok' : 'bad'), t(job.state === 'done' ? 'done' : job.state === 'rolled-back' ? 'put back' : job.state === 'interrupted' ? 'cut short' : 'failed')));
+      lj.appendChild(lh);
+      var ul = el('ul', 'steps'), t0 = job.at || (job.steps[0] || {}).at || 0;
+      job.steps.forEach(function (s) { var li = el('li', s.level); li.appendChild(el('i')); li.appendChild(el('span', 'ts', '+' + Math.max(0, Math.round((s.at || t0) - t0)) + ' s')); li.appendChild(el('span', '', s.words)); ul.appendChild(li); });
+      lj.appendChild(ul); b.appendChild(lj);
     }
     if (running && !poll) poll = setInterval(load, 3000);
     if (!running && poll) { clearInterval(poll); poll = null; }
@@ -437,7 +540,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     run(add.join('\n'), $('p-rec2'));
   };
   drawKinds();
-  function load() { return api('api/state').then(function (j) { S = j; if (j.https && j.https.switched && j.https.switched.mode && j.https.switched.mode !== 'http') mode = j.https.switched.mode; draw(); }); }
+  function load() { return api('api/state').then(function (j) { S = j; if (j.https && (!S0 || S0 !== j.https.mode)) { mode = j.https.mode; S0 = j.https.mode; } draw(); }); }
   load(); setInterval(function () { if (!poll) load(); }, 20000);
 })();
 </script>
