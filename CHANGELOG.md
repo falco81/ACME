@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.246 - not released
+
 ## 1.0.245 - 2026-12-22
 
 - Home Assistant panel: a switch shows where its long waits are (Home Assistant stopping,
