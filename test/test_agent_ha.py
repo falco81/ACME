@@ -505,6 +505,8 @@ class Switch(unittest.TestCase):
             self.assertEqual(HA.proxy_repair(), 'nothing to repair')
             # back to http: the setting as it was before
             job = HA.https_switch('http', sync=True)
+            self.assertTrue(any('waiting until Home Assistant has stopped' in x['words']
+                                for x in job['steps']), job['steps'])
             self.assertEqual(job['state'], 'done', job['steps'])
             stb = json.load(open(path))['data']['stable']
             self.assertNotIn('use_x_forwarded_for', stb)

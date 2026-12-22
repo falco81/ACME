@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.245 - not released
 
+- Home Assistant panel: a switch shows where its long waits are (Home Assistant stopping,
+  starting, answering), and one running longer than 30 minutes is shown cut short - never
+  "switching..." for ever.
+
 ## 1.0.244 - 2026-12-22
 - Home Assistant panel: a switch put back that Home Assistant has all the same (https through
   NGINX in place) is shown done.

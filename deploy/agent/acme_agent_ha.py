@@ -553,6 +553,19 @@ def _settle(wait):
     return core_up(max(5, int(end - time.time())))
 
 
+_SAY = {'fn': None}
+
+
+def _say(words, level='info'):
+    """1.0.245: a step of the switch running now (where a long wait is) - the panel shows it."""
+    fn = _SAY.get('fn')
+    if fn:
+        try:
+            fn(words, level)
+        except Exception:                               # never stops the switch
+            pass
+
+
 def _down(wait):
     """Home Assistant stopped: the Supervisor's job on it ended and its API answers no more."""
     end = time.time() + wait
@@ -605,10 +618,13 @@ def store_write(path, text, wait=CORE_WAIT_S):
     except SupervisorError as e:
         if 'could not be reached' not in str(e):        # refused: nothing stops
             raise Busy(str(e))
+    _say('waiting until Home Assistant has stopped (up to %d s)' % wait)
     if not _down(wait):
         sv_try('POST', '/core/start', timeout=20)
         raise Busy('Home Assistant did not stop within %d s' % wait)
     write_text(path, text)
+    _say('Home Assistant stopped, its http setup written; it starts again - waiting until it '
+         'answers (up to %d s)' % wait, 'ok')
     try:
         sv('POST', '/core/start', timeout=20)
     except SupervisorError as e:
@@ -618,8 +634,12 @@ def store_write(path, text, wait=CORE_WAIT_S):
             sv_try('POST', '/core/start', timeout=20)
             raise Busy(str(e))
     if not _settle(wait):
+        _say('Home Assistant did not answer within %d s of its start' % wait, 'bad')
         return False
-    return store_kept(path, text)
+    ok = store_kept(path, text)
+    _say('Home Assistant answers and kept the setup' if ok else
+         'Home Assistant answers but its http setup is not the one written', 'ok' if ok else 'bad')
+    return ok
 
 
 def http_edit(cfg, values):
@@ -804,7 +824,10 @@ def _job_alive(st):
     """1.0.235: a switch shown running only while it runs in this process - one cut short (the
     app updated or restarted in the middle) is told so, never "switching..." for ever."""
     job = st.get('job') or None
-    if isinstance(job, dict) and job.get('state') == 'running' and not _JOB['lock'].locked():
+    # 1.0.245: and one running longer than any of its waits can take (30 min) - never a
+    # "switching..." the panel cannot get out of
+    if isinstance(job, dict) and job.get('state') == 'running' and (
+            not _JOB['lock'].locked() or time.time() - float(job.get('at') or 0) > 1800):
         job = dict(job, state='interrupted')
         job['steps'] = list(job.get('steps') or []) + [{
             'at': round(time.time(), 1), 'level': 'warn',
@@ -1003,7 +1026,16 @@ def _redirect(on):
     _kick_redirect()
 
 
-def _switch_store(job, mode, domain, close, wait, store, values, before_vals, was, nginx_was):
+def _switch_store(job, *a):
+    """1.0.245: the steps of the long waits inside it written to the job as they happen."""
+    _SAY['fn'] = lambda words, level: _step(job, words, level)
+    try:
+        return _switch_store_run(job, *a)
+    finally:
+        _SAY['fn'] = None
+
+
+def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals, was, nginx_was):
     """1.0.234: the switch on a Home Assistant that keeps its http setup in .storage/http."""
     path, d = store
     before = json.dumps(d, indent=2, ensure_ascii=False)
