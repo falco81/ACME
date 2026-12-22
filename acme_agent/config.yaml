@@ -1,7 +1,7 @@
 # acme agent - Home Assistant's app (docs/agent-homeassistant.md); version and package made by
 # tools/ha_addon.py at each release of acme
 name: acme agent
-version: "1.0.250"
+version: "1.0.251"
 slug: acme_agent
 description: Certificates from acme deployed, checked and renewed - and HTTPS for Home Assistant on port 443
 url: https://github.com/falco81/ACME/blob/main/docs/agent-homeassistant.md
