@@ -5,6 +5,11 @@ upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.244 - not released
+- Home Assistant panel: a switch put back that Home Assistant has all the same (https through
+  NGINX in place) is shown done.
+
+- Home Assistant: the check after an https switch asks the proxy app on this machine and,
+  when it does not answer there, by the name it was given (the way people reach it).
 
 ## 1.0.243 - 2026-12-22
 

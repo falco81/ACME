@@ -819,12 +819,15 @@ def _job_settled(st, mode):
     """1.0.242: a switch cut short whose mode is the one now in place is done - its setup was
     written before the app restarted, nothing is to be switched again."""
     job = _job_alive(st)
-    if isinstance(job, dict) and job.get('state') == 'interrupted' and job.get('mode') == mode:
+    # 1.0.244: also one put back that Home Assistant has all the same (it wrote the new setup
+    # back over the one put back) - what was asked for is in place
+    if isinstance(job, dict) and job.get('state') in ('interrupted', 'rolled-back') and \
+            job.get('mode') == mode and mode != 'http':
         job = dict(job, state='done')
         job['steps'] = list(job.get('steps') or []) + [{
             'at': round(time.time(), 1), 'level': 'ok',
-            'words': 'it is in place all the same - the setup was written before the app '
-                     'restarted, nothing to switch again'}]
+            'words': 'it is in place all the same - Home Assistant runs as asked, nothing to '
+                     'switch again'}]
         st['job'] = job
         _jsave(state_file(), st)
     return job
@@ -1103,23 +1106,28 @@ def _answers(mode, domain):
     # 1.0.239: a Home Assistant with many integrations answers through the proxy minutes
     # after it started - 90 s put a working switch back
     end = time.time() + int(os.environ.get('ACME_HA_ANSWER_WAIT') or 300)
+    # 1.0.244: asked on this machine and, when it does not answer there, by its name - the
+    # way people reach it (127.0.0.1 is not where the proxy app listens on every machine)
+    hosts = [os.environ.get('ACME_HA_HOST') or '127.0.0.1']
+    if domain and not os.environ.get('ACME_HA_HOST'):
+        hosts.append(domain)
     while time.time() < end:
-        try:
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-            with socket.create_connection((os.environ.get('ACME_HA_HOST') or '127.0.0.1',
-                                           HTTPS_PORT), timeout=10) as s:
-                with ctx.wrap_socket(s, server_hostname=domain) as t:
-                    t.sendall(('GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n'
-                               % domain).encode())
-                    first = t.recv(64).decode('latin-1', 'replace')
-                    # 1.0.229: an answer, and not an error (400: the proxy not trusted)
-                    m = re.match(r'HTTP/1\.\d (\d{3})', first)
-                    if m and int(m.group(1)) < 400:
-                        return True
-        except OSError:
-            pass
+        for host in hosts:
+            try:
+                ctx = ssl.create_default_context()
+                ctx.check_hostname = False
+                ctx.verify_mode = ssl.CERT_NONE
+                with socket.create_connection((host, HTTPS_PORT), timeout=10) as s:
+                    with ctx.wrap_socket(s, server_hostname=domain) as t:
+                        t.sendall(('GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n'
+                                   % domain).encode())
+                        first = t.recv(64).decode('latin-1', 'replace')
+                        # 1.0.229: an answer, and not an error (400: the proxy not trusted)
+                        m = re.match(r'HTTP/1\.\d (\d{3})', first)
+                        if m and int(m.group(1)) < 400:
+                            return True
+            except OSError:
+                pass
         time.sleep(3)
     return False
 

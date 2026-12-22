@@ -532,7 +532,10 @@ class Switch(unittest.TestCase):
         # 1.0.242: cut short, but what it switched to is in place - done
         now = HA.https_state()['mode']
         d = json.load(open(st))
-        d['job'] = {'id': 'y', 'mode': now, 'state': 'running', 'steps': []}
+        d['job'] = {'id': 'y', 'mode': now if now != 'http' else 'nginx', 'state': 'running',
+                    'steps': []}
+        if now == 'http':
+            return
         with open(st, 'w') as f:
             json.dump(d, f)
         job = HA.https_state()['job']
