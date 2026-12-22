@@ -1473,6 +1473,101 @@ def cli_from_ok(ip):
         return False
 
 
+def debug_dump():
+    """1.0.246: `acme-agent debug` in Home Assistant's terminal - what the https switch does now
+    and what the Supervisor says, to find where it waits. Read only; no secrets (the token,
+    keys and the certificate are never shown)."""
+    import traceback
+    out = []
+    now = time.time()
+    add = out.append
+    add('acme-agent %s debug - %s' % (getattr(A, 'VERSION', '?'),
+                                      time.strftime('%Y-%m-%d %H:%M:%S')))
+    st = _jload(state_file(), {})
+    job = st.get('job') or {}
+    add('\n== the switch (state file) ==')
+    add('lock held: %s' % _JOB['lock'].locked())
+    if job:
+        add('mode %s, state %s, started %d s ago' % (job.get('mode'), job.get('state'),
+                                                    now - float(job.get('at') or now)))
+        for x in job.get('steps') or []:
+            add('  -%5d s [%s] %s' % (now - float(x.get('at') or now), x.get('level'),
+                                      x.get('words')))
+    else:
+        add('no switch')
+    add('\n== where the switch thread is now ==')
+    found = False
+    for th in threading.enumerate():
+        if th is threading.current_thread() or th.name == 'MainThread':
+            continue
+        fr = sys._current_frames().get(th.ident)
+        if fr is None:
+            continue
+        stack = traceback.format_stack(fr)
+        if not any('acme_agent_ha' in x for x in stack):
+            continue
+        found = True
+        add('thread %s:' % th.name)
+        for x in stack[-12:]:
+            add('  ' + x.rstrip().replace('\n', '\n  '))
+    if not found:
+        add('no thread of a switch runs')
+    add('\n== the Supervisor ==')
+    t0 = time.time()
+    add('jobs of it on Home Assistant not ended: %r (%.1f s)' % (core_job(), time.time() - t0))
+    got = sv_try('GET', '/jobs/info', timeout=15) or {}
+
+    def walk(js, depth=0):
+        for j in js if isinstance(js, list) else []:
+            if isinstance(j, dict) and (not j.get('done') or
+                                        'core' in str(j.get('name') or '')):
+                add('  %s%s done=%s progress=%s stage=%s errors=%s' % (
+                    '  ' * depth, j.get('name'), j.get('done'), j.get('progress'),
+                    j.get('stage'), (j.get('errors') or '')))
+            if isinstance(j, dict):
+                walk(j.get('child_jobs'), depth + 1)
+    walk(got.get('jobs') if isinstance(got, dict) else [])
+    info = sv_try('GET', '/core/info', timeout=15) or {}
+    add('core: version %s, port %s, ssl %s, boot %s, watchdog %s' % (
+        info.get('version'), info.get('port'), info.get('ssl'), info.get('boot'),
+        info.get('watchdog')))
+    t0 = time.time()
+    try:
+        sv('GET', '/core/api/', timeout=10)
+        add('its API (through the Supervisor): answers (%.1f s)' % (time.time() - t0))
+    except SupervisorError as e:
+        add('its API (through the Supervisor): %s (%.1f s)' % (e, time.time() - t0))
+    ngx = addon_info(NGINX)
+    add('NGINX proxy app: %s' % (ngx.get('state') or 'not installed'))
+    add('\n== its http setup ==')
+    cfg = config_dir()
+    hs = http_store(cfg)
+    if hs:
+        stb = hs[1]['data']['stable']
+        add('%s: %s' % (hs[0], json.dumps({k: stb.get(k) for k in MANAGED if k in stb})))
+        try:
+            add('changed %d s ago' % (now - os.path.getmtime(hs[0])))
+        except OSError:
+            pass
+    else:
+        add('configuration.yaml: %s' % json.dumps(http_values(cfg)))
+    add('\n== https answers ==')
+    for host in ['127.0.0.1'] + ([job.get('domain')] if job.get('domain') else []):
+        try:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            with socket.create_connection((host, HTTPS_PORT), timeout=5) as so:
+                with ctx.wrap_socket(so, server_hostname=job.get('domain') or host) as t:
+                    t.sendall(('GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n'
+                               % (job.get('domain') or host)).encode())
+                    add('%s:443 -> %s' % (host, t.recv(40).decode('latin-1', 'replace')
+                                          .split('\r\n')[0]))
+        except OSError as e:
+            add('%s:443 -> %s' % (host, e))
+    return 0, '\n'.join(str(x) for x in out)
+
+
 def run_cli(argv, stdin=None):
     """(exit code, words) of one acme-agent command from the terminal: the panel's commands, and
     status, version, fingerprint, policy show|check, audit show|verify."""
@@ -1484,12 +1579,15 @@ def run_cli(argv, stdin=None):
         argv[:2] in (['policy', 'show'], ['policy', 'check']) or \
         argv[:3] == ['policy', 'apply', '-'] or \
         (argv[:1] == ['audit'] and (argv[1:2] in ([], ['show'], ['verify'], ['on'], ['off'])))
+    if argv[:1] == ['debug']:
+        return debug_dump()
     if not argv:
         return 0, ('acme-agent in Home Assistant\'s terminal - the app acme agent runs:\n'
                    '  acme-agent allow ... | deny ... | limit ... | require key local|any\n'
                    '  acme-agent audit on | off | show | verify\n'
                    '  acme-agent policy show | check | apply - (the policy on stdin)\n'
                    '  acme-agent status | version | fingerprint\n'
+                   '  acme-agent debug (what the https switch does now)\n'
                    'join, forget and the https switch: the app\'s panel (side bar).')
     if not ok:
         return 2, ('acme-agent %s: not run from Home Assistant\'s terminal - join, forget and the '

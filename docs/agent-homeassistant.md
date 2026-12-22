@@ -166,3 +166,10 @@ configuration.yaml edits (a block, an `!include`), the https switch both ways wi
 NGINX installed and set up, discovery, the panel, the redirect and the whole app process (root
 side, network side under its own account, restarts). It has not run on a real Home Assistant
 OS, and the app's image was not built here.
+
+## When a switch hangs
+
+`acme-agent debug` in Home Assistant's terminal shows what the https switch does now: its
+steps with their times, the line of the agent its thread waits on, the Supervisor's jobs on
+Home Assistant, whether Home Assistant's API answers, the NGINX app, the http setup
+(`.storage/http`) and how port 443 answers. It changes nothing and shows no secrets.

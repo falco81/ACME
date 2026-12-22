@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.246 - not released
 
+- Home Assistant: `acme-agent debug` in Home Assistant's terminal - the https switch now (its
+  steps with their times, the line its thread waits on), the Supervisor's jobs on Home
+  Assistant, its API, the NGINX app, the http setup and how https answers. Read only.
+
 ## 1.0.245 - 2026-12-22
 
 - Home Assistant panel: a switch shows where its long waits are (Home Assistant stopping,

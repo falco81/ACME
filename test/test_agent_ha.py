@@ -636,6 +636,15 @@ class Switch(unittest.TestCase):
             SUP.refuse_restart = False
             os.remove(path)
 
+    def test_debug_dump(self):
+        # 1.0.246: acme-agent debug in the terminal - read only, no token
+        rc, words = HA.run_cli(['acme-agent', 'debug'])
+        self.assertEqual(rc, 0, words)
+        for part in ('== the switch', '== where the switch thread is now ==', '== the Supervisor ==',
+                     'core: version', '== https answers =='):
+            self.assertIn(part, words)
+        self.assertNotIn(os.environ.get('SUPERVISOR_TOKEN') or 'x' * 40, words)
+
     def test_check_refused_put_back(self):
         before = read_cfg()
         SUP.check_ok = False
