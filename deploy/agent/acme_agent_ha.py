@@ -553,12 +553,45 @@ def _settle(wait):
     return core_up(max(5, int(end - time.time())))
 
 
+def _down(wait):
+    """Home Assistant stopped: the Supervisor's job on it ended and its API answers no more."""
+    end = time.time() + wait
+    while time.time() < end:
+        if not core_job():
+            try:
+                sv('GET', '/core/api/', timeout=5)
+            except SupervisorError:
+                return True
+        time.sleep(3)
+    return False
+
+
+def _norm(v):
+    if isinstance(v, (list, tuple)):
+        return sorted(str(x).strip().lower() for x in v)
+    if v is None:
+        return None
+    return str(v).strip().lower()
+
+
+def store_kept(path, text):
+    """Home Assistant kept what was written: the keys acme-agent manages read back the same
+    (it may write the file again in its own order, with keys of its own - that is no change)."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            now = json.load(f)['data']['stable']
+        want = json.loads(text)['data']['stable']
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return all(_norm(now.get(k)) == _norm(want.get(k)) for k in MANAGED)
+
+
 def store_write(path, text, wait=CORE_WAIT_S):
-    """.storage/http written and Home Assistant restarted once so it reads it -> it came back
-    with it (bool). 1.0.240: never stopped and started by two calls the Supervisor blocks on
-    (a slow Home Assistant held them for minutes and refused the next): when a job of the
-    Supervisor on it runs, Busy and nothing written; the restart asked and not waited on; then
-    its end waited for (long), and the file read back - Home Assistant kept what was written."""
+    """.storage/http written while Home Assistant is stopped -> it came back and kept it (bool).
+    Written while it runs, Home Assistant writes its own copy over it when it stops (1.0.240's
+    restart was undone so). 1.0.243: stop and start asked and never blocked on (a slow Home
+    Assistant held such calls for minutes) - their end watched; Busy, nothing written, when a
+    job of the Supervisor on it runs, the stop is refused or it does not stop."""
     busy = core_job()
     if busy:
         raise Busy('the Supervisor runs %s' % busy)
@@ -567,24 +600,26 @@ def store_write(path, text, wait=CORE_WAIT_S):
             old = f.read()
     except OSError:
         old = None
+    try:
+        sv('POST', '/core/stop', timeout=20)
+    except SupervisorError as e:
+        if 'could not be reached' not in str(e):        # refused: nothing stops
+            raise Busy(str(e))
+    if not _down(wait):
+        sv_try('POST', '/core/start', timeout=20)
+        raise Busy('Home Assistant did not stop within %d s' % wait)
     write_text(path, text)
     try:
-        sv('POST', '/core/restart', timeout=20)
+        sv('POST', '/core/start', timeout=20)
     except SupervisorError as e:
-        if 'could not be reached' not in str(e):        # refused: nothing restarts
+        if 'could not be reached' not in str(e):        # refused: started as it was
             if old is not None:
                 write_text(path, old)
+            sv_try('POST', '/core/start', timeout=20)
             raise Busy(str(e))
-        # no answer within 20 s: the restart goes on, its end is waited for below
     if not _settle(wait):
         return False
-    try:
-        with open(path, encoding='utf-8') as f:
-            now = json.load(f)
-        want = json.loads(text)
-        return now['data']['stable'] == want['data']['stable']
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
+    return store_kept(path, text)
 
 
 def http_edit(cfg, values):
@@ -974,8 +1009,8 @@ def _switch_store(job, mode, domain, close, wait, store, values, before_vals, wa
         {'port': 8123, 'ssl': False}
     sv_try('POST', '/core/options', core_opts)
     _redirect(mode == 'native')
-    _step(job, 'its http setup (%s) is changed - the one before kept as %s - and Home Assistant '
-               'restarted once to read it (a few minutes on a big one)' % (path, kept))
+    _step(job, 'Home Assistant stops, its http setup (%s) is changed - the one before kept as '
+               '%s - and it starts again (a few minutes on a big one)' % (path, kept))
     try:
         came = store_write(path, store_text(d, values), wait)
     except Busy as e:
@@ -987,8 +1022,13 @@ def _switch_store(job, mode, domain, close, wait, store, values, before_vals, wa
         _nginx_back(job, mode, nginx_was)
         job['state'] = 'failed'
         return
-    if not came or not _answers(mode, domain):
-        _step(job, 'Home Assistant does not answer as it should - everything put back', 'bad')
+    why = '' if came else 'Home Assistant did not come back with the new setup in %d s, or ' \
+        'wrote another over it' % wait
+    if not why and not _answers(mode, domain):
+        why = 'https on port 443 did not answer (or answered an error) within %d s' % int(
+            os.environ.get('ACME_HA_ANSWER_WAIT') or 300)
+    if why:
+        _step(job, '%s - everything put back' % why, 'bad')
         sv_try('POST', '/core/options', {'port': int(was.get('port') or 8123),
                                          'ssl': was.get('mode') == 'native'})
         _redirect(was.get('mode') == 'native')

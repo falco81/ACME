@@ -63,6 +63,9 @@ class Sup(object):
         if path == '/jobs/info':
             return {'jobs': [{'name': 'home_assistant_core_stop', 'done': False,
                               'child_jobs': []}] if self.busy else []}
+        if path == '/core/start' and self.refuse_restart:
+            return 400, {'result': 'error',
+                         'message': 'Another job is running for job group home_assistant_core'}
         if path == '/core/restart' and (self.busy or self.refuse_restart):
             return 400, {'result': 'error',
                          'message': 'Another job is running for job group home_assistant_core'}
@@ -80,7 +83,8 @@ class Sup(object):
             self.core.update(body or {})
             return {}
         if path == '/core/api/':
-            return 'API running.' if self.api_up else (502, {'result': 'error', 'message': 'down'})
+            return 'API running.' if self.api_up and self.core.get('running', True) else \
+                (502, {'result': 'error', 'message': 'down'})
         if path.startswith('/store/addons/') and path.endswith('/install'):
             slug = path.split('/')[3]
             self.addons[slug] = {'state': 'stopped', 'options': {}, 'network': {'443/tcp': 443}}
@@ -480,9 +484,8 @@ class Switch(unittest.TestCase):
             got = HA.proxy_repair()
             self.assertIn('set up for the NGINX proxy', got)
             posts = [c[1] for c in SUP.calls if c[0] == 'POST']
-            # 1.0.240: one restart, never a stop and a start the Supervisor blocks on
-            self.assertEqual(posts[:1], ['/core/restart'])
-            self.assertNotIn('/core/stop', posts)
+            # 1.0.243: stopped, written, started - each asked and not blocked on
+            self.assertEqual(posts[:2], ['/core/stop', '/core/start'])
             self.assertNotIn('/core/check', posts)
             stb = json.load(open(path))['data']['stable']
             self.assertIs(stb['use_x_forwarded_for'], True)

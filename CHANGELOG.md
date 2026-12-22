@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.243 - not released
 
+- Home Assistant 2026.8+: the https switch put a working setup back - the file was written
+  while Home Assistant ran, and it wrote its own copy over it on the restart; the read back
+  wanted the file to the letter. Now Home Assistant is stopped, the file written, started -
+  each asked of the Supervisor and never blocked on, their end watched - and only the keys
+  acme-agent manages are compared. A switch put back says why (Home Assistant did not come
+  back with the setup, or https did not answer).
+
 ## 1.0.242 - 2026-12-21
 
 - Home Assistant panel: a switch cut short by an update of the app, whose mode is the one in
