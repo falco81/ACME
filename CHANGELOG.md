@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.251 - not released
+## 1.0.251 - 2026-12-22
 
 - Home Assistant https switch (1.0.250 verified on a real Home Assistant by its owner: all 14
   checks passed): a switch to NGINX whose app stops or fails after its start is put back at
