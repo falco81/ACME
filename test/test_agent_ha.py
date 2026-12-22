@@ -495,6 +495,13 @@ class Switch(unittest.TestCase):
             s2 = HA.https_state()
             self.assertEqual(s2['mode'], 'nginx')
             self.assertTrue(s2['config'].endswith('.storage/http'))
+            # 1.0.244: a switch to nginx put back while nginx is in place - shown done
+            stf = HA.state_file()
+            d0 = json.load(open(stf))
+            d0['job'] = {'id': 'z', 'mode': 'nginx', 'state': 'rolled-back', 'steps': []}
+            with open(stf, 'w') as f:
+                json.dump(d0, f)
+            self.assertEqual(HA.https_state()['job']['state'], 'done')
             self.assertEqual(HA.proxy_repair(), 'nothing to repair')
             # back to http: the setting as it was before
             job = HA.https_switch('http', sync=True)
