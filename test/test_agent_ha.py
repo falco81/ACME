@@ -820,6 +820,43 @@ class Switch(unittest.TestCase):
         self.assertIn('/addons/%s/restart' % HA.NGINX, posts)
         self.assertIn('is not restarted', ' '.join(st['words'] for st in job['steps']))
 
+    def test_store_nginx_to_http_stops_proxy_first(self):
+        # 1.0.251: nginx -> http stops the NGINX app before Home Assistant starts without it
+        self._store()
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        SUP.calls = []
+        job = HA.https_switch('http', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        posts = [c[1] for c in SUP.calls if c[0] == 'POST']
+        self.assertLess(posts.index('/addons/%s/stop' % HA.NGINX), posts.index('/core/start'))
+        self.assertEqual(SUP.addons[HA.NGINX]['boot'], 'manual')
+
+    def test_answers_ends_on_failed_proxy(self):
+        # 1.0.251: an NGINX app that failed after its start ends the wait at once
+        SUP.addons[HA.NGINX] = {'state': 'error', 'boot': 'auto', 'options': {}, 'network': {}}
+        s = socket.socket()
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+        s.close()
+        env = {'ACME_HA_HOST': '127.0.0.1', 'ACME_HA_ANSWER_WAIT': '120',
+               'ACME_HA_NGINX_GRACE': '0'}
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        port_was, HA.HTTPS_PORT = HA.HTTPS_PORT, port
+        try:
+            t0 = time.time()
+            self.assertFalse(HA._answers('nginx', 'ha.example.test'))
+            self.assertLess(time.time() - t0, 30)
+            self.assertIn('state error', HA._ANS['why'])
+        finally:
+            HA.HTTPS_PORT = port_was
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
     def test_store_native_put_back_nginx_again(self):
         # 1.0.250: nginx -> native put back: the NGINX app stopped first runs again as before
         self._store()

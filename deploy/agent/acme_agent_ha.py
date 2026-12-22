@@ -1151,6 +1151,12 @@ def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals
         _nginx_stop()
         _step(job, 'the NGINX proxy app stopped first (it holds 443 and 80, which Home Assistant '
                    'and this app take now)', 'ok')
+    elif mode == 'http' and (addon_info(NGINX) or {}).get('state') == 'started':
+        # 1.0.251: before Home Assistant comes back without the proxy setup - in 1.0.250 the
+        # proxy ran on for some 15 s in front of it (400, "not set-up for reverse proxies")
+        _nginx_stop()
+        _step(job, 'the NGINX proxy app stopped first (Home Assistant answers without it now)',
+              'ok')
     core_opts = {'port': HTTPS_PORT, 'ssl': True} if mode == 'native' else \
         {'port': 8123, 'ssl': False}
     sv_try('POST', '/core/options', core_opts)
@@ -1187,8 +1193,8 @@ def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals
         except SupervisorError as e:
             why = 'the NGINX proxy app did not start (%s)' % e
     if not why and not _answers(mode, domain):
-        why = 'https on port 443 did not answer (or answered an error) within %d s' % int(
-            os.environ.get('ACME_HA_ANSWER_WAIT') or 300)
+        why = _ANS['why'] or 'https on port 443 did not answer (or answered an error) within ' \
+            '%d s' % int(os.environ.get('ACME_HA_ANSWER_WAIT') or 300)
     if why:
         _step(job, '%s - everything put back' % why, 'bad')
         sv_try('POST', '/core/options', {'port': int(was.get('port') or 8123),
@@ -1285,10 +1291,17 @@ def _nginx_up(job, domain, facts):
     _step(job, 'the NGINX proxy app started', 'ok')
 
 
+_ANS = {'why': ''}
+
+
 def _answers(mode, domain):
-    """Home Assistant answers as the mode says: https on 443 (with the certificate's name)."""
+    """Home Assistant answers as the mode says: https on 443 (with the certificate's name).
+    1.0.251: through the proxy, an NGINX app that stopped or failed after its start ends the
+    wait at once (1.0.250 waited the whole 300 s for an app that had failed in 2 s)."""
+    _ANS['why'] = ''
     if mode == 'http':
         return True
+    begun, down = time.time(), 0
     # 1.0.239: a Home Assistant with many integrations answers through the proxy minutes
     # after it started - 90 s put a working switch back
     end = time.time() + int(os.environ.get('ACME_HA_ANSWER_WAIT') or 300)
@@ -1314,6 +1327,13 @@ def _answers(mode, domain):
                             return True
             except OSError:
                 pass
+        if mode == 'nginx' and time.time() - begun > float(os.environ.get('ACME_HA_NGINX_GRACE') or 10):
+            st = (addon_info(NGINX) or {}).get('state')
+            down = down + 1 if st in ('error', 'stopped') else 0
+            if down >= 2:
+                _ANS['why'] = 'the NGINX proxy app stopped after its start (state %s - its log ' \
+                    'says why: Settings > Apps > NGINX Home Assistant SSL proxy > Log)' % st
+                return False
         time.sleep(3)
     return False
 

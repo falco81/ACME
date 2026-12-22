@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.251 - not released
 
+- Home Assistant https switch (1.0.250 verified on a real Home Assistant by its owner: all 14
+  checks passed): a switch to NGINX whose app stops or fails after its start is put back at
+  once, with the reason (it waited 300 s); NGINX to http stops the NGINX app before Home
+  Assistant starts without the proxy setup (some 15 s of 400 through https before).
+
 ## 1.0.250 - 2026-12-22
 
 - Home Assistant https switch, from a full test on a real Home Assistant by its owner (the fixes
