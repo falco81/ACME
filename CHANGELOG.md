@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.244 - not released
+
 ## 1.0.243 - 2026-12-22
 
 - Home Assistant 2026.8+: the https switch put a working setup back - the file was written
