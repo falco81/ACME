@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.249 - not released
+
 ## 1.0.248 - 2026-12-22
 
 - Home Assistant: a switch to https (NGINX or Home Assistant itself) kept only the NGINX app's
