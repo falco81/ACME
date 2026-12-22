@@ -60,6 +60,9 @@ button:disabled{opacity:.55;cursor:default}
 .flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:4px 0 14px}
 .flow span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
 .flow em{font-style:normal;color:var(--dim)}
+.lang{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px;flex:none}
+.lang button{border:0;background:transparent;padding:4px 9px;font-size:12px;border-radius:6px;color:var(--dim)}
+.lang button.on{background:var(--panel);color:var(--accent);box-shadow:var(--shadow)}
 .flow span.w{background:var(--warn-bg);color:var(--warn);border-color:transparent}
 .hnow{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}
 .hnow .flow{margin:6px 0 0}
@@ -121,6 +124,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
     <div><h1>acme agent</h1><div class="sub" id="sub"></div></div>
     <span class="pill ml" id="pill">…</span>
+    <div class="lang" id="lang" role="group" aria-label="Language"><button data-l="en">EN</button><button data-l="cs">CS</button></div>
   </div>
   <div class="tiles" id="tiles"></div>
 
@@ -242,12 +246,25 @@ textarea.cmds{min-height:120px;resize:vertical}
     'http, port 8123': 'http, port 8123', 'https through NGINX': 'https přes NGINX', 'https, port 443': 'https, port 443',
     'port 8123 closed': 'port 8123 zavřený', 'port 8123 open': 'port 8123 otevřený', 'issued by': 'vydal'
   };
+  // 1.0.249: the browser's language as before; EN / CS in the top bar switches on the fly
+  // (kept in this browser)
   var cs = /^cs/i.test(navigator.language || '');
+  try { var kept = localStorage.getItem('acme-agent-lang'); if (kept) cs = kept === 'cs'; } catch (e) { /* none kept */ }
   function t(s) { return cs && CS[s] ? CS[s] : s; }
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
-  [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = t(e.textContent); });
+  [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.setAttribute('data-en', e.textContent); e.textContent = t(e.textContent); });
+  function setLang(v) {
+    cs = v === 'cs';
+    try { localStorage.setItem('acme-agent-lang', v); } catch (e) { /* this browser keeps nothing */ }
+    document.documentElement.lang = cs ? 'cs' : 'en';
+    [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = t(e.getAttribute('data-en')); });
+    [].forEach.call(document.querySelectorAll('#lang button'), function (x) { x.className = x.getAttribute('data-l') === v ? 'on' : ''; });
+    if (S) draw();
+  }
+  [].forEach.call(document.querySelectorAll('#lang button'), function (x) { x.onclick = function () { setLang(x.getAttribute('data-l')); }; });
+  setLang(cs ? 'cs' : 'en');
   function api(path, body) {
     var o = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Requested-With': 'acme-agent'}, body: JSON.stringify(body)};
     return fetch(path, o).then(function (r) { return r.json().then(function (j) { if (!r.ok && !j.said) throw new Error(j.error || r.status); return j; }); });

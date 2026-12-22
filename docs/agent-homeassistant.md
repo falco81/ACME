@@ -85,17 +85,23 @@ that token. Joining, leaving acme and the https switch are in the panel.
 ## HTTPS for Home Assistant
 
 Once acme has deployed the certificate to `/ssl` (`fullchain.pem`, `privkey.pem`), the panel's
-*HTTPS for Home Assistant* switches Home Assistant to `https://NAME`:
+*HTTPS for Home Assistant* sets how Home Assistant is reached. The card shows what is in place
+now, and three choices, each with what it puts on ports 443, 80 and 8123:
 
-- **Through the NGINX proxy app** (recommended): the app is installed and set up (port 443, port 80
-  sent on to https); Home Assistant answers only behind it - port 8123 is closed to the network.
-  A renewal restarts only the proxy.
-- **Home Assistant itself**: Home Assistant on port 443, port 80 sent on to https by this app,
-  port 8123 no longer used. A renewal restarts Home Assistant.
+- **http on port 8123**: no https, Home Assistant as it came; the NGINX app stopped and left off
+  at the next start of the machine.
+- **https through the NGINX proxy app** (recommended): the app is installed and set up (port 443,
+  port 80 sent on to https), Home Assistant trusts it. A renewal restarts only the proxy. Port
+  8123 stays open on Home Assistant 2026.8 and later; on an older one it can be closed (the
+  card offers it only there).
+- **https by Home Assistant itself**: Home Assistant on port 443, port 80 sent on to https by
+  this app, port 8123 closed. A renewal restarts Home Assistant.
 
-`configuration.yaml` is kept before the change (in the app's data), Home Assistant's check runs
-before the restart, and when Home Assistant does not answer on https afterwards everything is put
-back by itself. **Back to http on 8123** undoes it.
+The domain is asked only for https. One button does what is chosen ("Switch to https through
+NGINX", "Back to http on port 8123", ...); it reads "This is how it runs now" when nothing would
+change. Home Assistant restarts once (about half a minute); when it does not come back as
+chosen, everything is put back by itself. The last switch is shown with its steps and their
+times.
 
 Home Assistant 2026.8 and later keep this setup in `.storage/http` (the `http:` block of
 `configuration.yaml` is read once and then left unread - `yaml_migration_done`). On such a Home

@@ -6,6 +6,17 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.249 - not released
 
+- Home Assistant panel: the HTTPS card made plain - what is in place now; three choices (http on
+  8123, https through NGINX, https by Home Assistant itself), each with what it puts on ports
+  443, 80 and 8123 and what a renewal restarts; the domain asked only for https, "close port
+  8123" offered only where it works (NGINX on a Home Assistant before 2026.8); one button that
+  says what it does; the last switch with the times of its steps. What a switch does is the
+  same.
+- Home Assistant panel: EN / CS in the top bar switches the language on the fly (kept in the
+  browser); without a choice the browser's language as before.
+- Home Assistant: off "https by Home Assistant itself" Home Assistant gets server_port 8123 back
+  (443 was left in .storage/http when the state before the first switch did not name it).
+
 ## 1.0.248 - 2026-12-22
 
 - Home Assistant: a switch to https (NGINX or Home Assistant itself) kept only the NGINX app's

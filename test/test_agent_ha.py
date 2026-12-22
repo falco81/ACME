@@ -709,6 +709,46 @@ class Switch(unittest.TestCase):
             os.remove(path)
             os.remove(stf)
 
+    def test_store_native_and_back(self):
+        # 1.0.249: Home Assistant itself on 443 and back - server_port 8123 again (http, nginx)
+        stdir = os.path.join(TMP, 'config', '.storage')
+        os.makedirs(stdir, exist_ok=True)
+        path = os.path.join(stdir, 'http')
+        with open(path, 'w') as f:
+            json.dump({'version': 3, 'key': 'http', 'data': {'stable': {'ip_ban_enabled': True},
+                       'pending': None, 'yaml_migration_done': True}}, f)
+        stf = os.path.join(TMP, 'data', 'ha-https.json')
+        if os.path.exists(stf):
+            os.remove(stf)
+        ans, HA._answers = HA._answers, lambda mode, domain: True
+        try:
+            job = HA.https_switch('native', 'ha.example.test', sync=True)
+            self.assertEqual(job['state'], 'done', job['steps'])
+            stb = json.load(open(path))['data']['stable']
+            self.assertEqual(stb['server_port'], HA.HTTPS_PORT)
+            self.assertTrue(stb['ssl_certificate'].endswith('fullchain.pem'))
+            self.assertIs(SUP.core['ssl'], True)
+            job = HA.https_switch('http', sync=True)
+            self.assertEqual(job['state'], 'done', job['steps'])
+            stb = json.load(open(path))['data']['stable']
+            self.assertEqual(stb['server_port'], 8123)
+            self.assertNotIn('ssl_certificate', stb)
+            self.assertIs(SUP.core['ssl'], False)
+            job = HA.https_switch('native', 'ha.example.test', sync=True)
+            self.assertEqual(job['state'], 'done', job['steps'])
+            SUP.addons[HA.NGINX] = {'state': 'stopped', 'options': {}, 'network': {}}
+            job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+            self.assertEqual(job['state'], 'done', job['steps'])
+            stb = json.load(open(path))['data']['stable']
+            self.assertEqual(stb['server_port'], 8123)
+            self.assertNotIn('ssl_certificate', stb)
+            self.assertIs(stb['use_x_forwarded_for'], True)
+        finally:
+            HA._answers = ans
+            os.remove(path)
+            if os.path.exists(stf):
+                os.remove(stf)
+
     def test_check_refused_put_back(self):
         before = read_cfg()
         SUP.check_ok = False

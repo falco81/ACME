@@ -1011,6 +1011,12 @@ def _switch(job, mode, domain, facts, close, wait):
         if mode != 'native':
             values.pop('ssl_certificate', None)
             values.pop('ssl_key', None)
+            # 1.0.249: off Home Assistant's own https its port goes back to 8123 (or the one it
+            # had before the first switch) - store_text never takes server_port out, so 443
+            # was left there when the state before did not name it
+            port = str((before_vals or {}).get('server_port') or '8123')
+            values['server_port'] = int(port) if port.isdigit() and int(port) != HTTPS_PORT \
+                else 8123
         if mode == 'nginx':
             values.pop('server_host', None)
             if close:
