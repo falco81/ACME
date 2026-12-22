@@ -83,8 +83,9 @@ class Sup(object):
             self.core.update(body or {})
             return {}
         if path == '/core/api/':
-            return 'API running.' if self.api_up and self.core.get('running', True) else \
-                (502, {'result': 'error', 'message': 'down'})
+            # as on a real Supervisor for an app without homeassistant_api (1.0.247): refused
+            # whether Home Assistant runs or not - nothing may depend on it
+            return 401, {'result': 'error', 'message': 'Unauthorized'}
         if path.startswith('/store/addons/') and path.endswith('/install'):
             slug = path.split('/')[3]
             self.addons[slug] = {'state': 'stopped', 'options': {}, 'network': {'443/tcp': 443}}
@@ -105,6 +106,8 @@ class Sup(object):
                 return {}
             if what == 'options':
                 a['options'] = dict((body or {}).get('options') or a['options'])
+                if 'boot' in (body or {}):
+                    a['boot'] = body['boot']
                 if (body or {}).get('network'):
                     a['network'] = dict(body['network'])
                 return {}
@@ -149,16 +152,36 @@ class SupH(http.server.BaseHTTPRequestHandler):
 
 SUP_PORT = free_port()
 HTTPS_PORT = free_port()
+HA_PORT = free_port()                   # Home Assistant's own http (core_answer)
 REDIR_PORT = free_port()
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', SUP_PORT), SupH)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
+class HaHttp(http.server.BaseHTTPRequestHandler):
+    """Home Assistant's own http (core_answer asks it): answers while the fake core runs."""
+    def do_GET(self):
+        if not (SUP.api_up and SUP.core.get('running', True)):
+            self.close_connection = True
+            return                                      # no answer: Home Assistant is down
+        self.send_response(200)
+        self.send_header('Content-Length', '2')
+        self.end_headers()
+        self.wfile.write(b'{}')
+
+    def log_message(self, *a):
+        pass
+
+
+_ha = http.server.ThreadingHTTPServer(('127.0.0.1', HA_PORT), HaHttp)
+threading.Thread(target=_ha.serve_forever, daemon=True).start()
 
 ENV = {'ACME_AGENT_HA': '1', 'ACME_HA_SUPERVISOR': 'http://127.0.0.1:%d' % SUP_PORT,
        'SUPERVISOR_TOKEN': 'tok', 'ACME_HA_CONFIG': os.path.join(TMP, 'config'),
        'ACME_HA_SSL': os.path.join(TMP, 'ssl'), 'ACME_HA_DATA': os.path.join(TMP, 'data'),
        'ACME_AGENT_ETC': os.path.join(TMP, 'etc'), 'ACME_AGENT_STATE': os.path.join(TMP, 'net'),
        'ACME_AGENT_ROOT_STATE': os.path.join(TMP, 'root'), 'ACME_AGENT_RUN': os.path.join(TMP, 'run'),
-       'ACME_HA_HOST': '127.0.0.1', 'ACME_HA_HTTPS_PORT': str(HTTPS_PORT),
+       'ACME_HA_HOST': '127.0.0.1', 'ACME_HA_HTTPS_PORT': str(HTTPS_PORT), 'ACME_HA_PROBE_PORT': str(HA_PORT),
        'ACME_HA_REDIRECT_PORT': str(REDIR_PORT), 'ACME_HA_CORE_WAIT': '4', 'ACME_HA_ANSWER_WAIT': '3', 'ACME_HA_SETTLE_S': '0',
        'ACME_AGENT_NO_SYSTEMD': '1'}
 os.environ.update(ENV)
@@ -513,6 +536,9 @@ class Switch(unittest.TestCase):
             self.assertNotIn('trusted_proxies', stb)
             self.assertEqual(stb['server_port'], 8123)
             self.assertEqual(read_cfg(), yaml_before)
+            # 1.0.247: the NGINX app stopped and left off at the next boot
+            self.assertEqual(SUP.addons[HA.NGINX].get('boot'), 'manual')
+            self.assertEqual(SUP.addons[HA.NGINX]['state'], 'stopped')
             # 1.0.236: a switch to the proxy keeps server_port, never writes server_host
             os.remove(os.path.join(TMP, 'data', 'ha-https.json'))
             ans, HA._answers = HA._answers, lambda mode, domain: True
@@ -644,6 +670,34 @@ class Switch(unittest.TestCase):
                      'core: version', '== https answers =='):
             self.assertIn(part, words)
         self.assertNotIn(os.environ.get('SUPERVISOR_TOKEN') or 'x' * 40, words)
+
+    def test_store_own_proxies_kept(self):
+        # 1.0.247: back to http keeps proxies the user trusts besides the NGINX app's
+        stdir = os.path.join(TMP, 'config', '.storage')
+        os.makedirs(stdir, exist_ok=True)
+        path = os.path.join(stdir, 'http')
+        with open(path, 'w') as f:
+            json.dump({'version': 3, 'key': 'http', 'data': {'stable': {
+                'server_port': 8123, 'use_x_forwarded_for': True,
+                'trusted_proxies': list(HA.TRUSTED_PROXIES) + ['10.0.0.5']},
+                'pending': None, 'yaml_migration_done': True}}, f)
+        stf = os.path.join(TMP, 'data', 'ha-https.json')
+        d = json.load(open(stf)) if os.path.exists(stf) else {}
+        d['switched'] = {'mode': 'nginx', 'before': {}, 'store': True}
+        d.pop('job', None)
+        with open(stf, 'w') as f:
+            json.dump(d, f)
+        try:
+            SUP.addons[HA.NGINX] = {'state': 'started', 'options': {}, 'network': {}}
+            job = HA.https_switch('http', sync=True)
+            self.assertEqual(job['state'], 'done', job['steps'])
+            stb = json.load(open(path))['data']['stable']
+            self.assertEqual(stb['trusted_proxies'], ['10.0.0.5'])
+            self.assertIs(stb['use_x_forwarded_for'], True)
+            self.assertEqual(stb['server_port'], 8123)
+        finally:
+            os.remove(path)
+            os.remove(stf)
 
     def test_check_refused_put_back(self):
         before = read_cfg()

@@ -6,6 +6,17 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.247 - not released
 
+- Home Assistant: the https switch hung for 20 minutes and then put a working switch back.
+  Whether Home Assistant ran was asked through the Supervisor (`/core/api/`), which refuses an
+  app without `homeassistant_api` (401, "Not permitted API access") whether it runs or not -
+  so it never looked started again. Now its own http is asked on this machine
+  (`/manifest.json` on its port; an answer of the NGINX app does not count). A switch takes
+  about 20 s. Found and tested on a real Home Assistant (2026.12.3) by its owner.
+- Home Assistant: the NGINX proxy app stopped by a switch back to http is left off at the
+  next start of the machine (`boot: manual`) - it no longer stands before a Home Assistant
+  not set up for it (400). Back to http keeps proxies the user trusts besides the app's;
+  putting a failed switch back waits at most 5 minutes.
+
 ## 1.0.246 - 2026-12-22
 
 - Home Assistant: `acme-agent debug` in Home Assistant's terminal - the https switch now (its

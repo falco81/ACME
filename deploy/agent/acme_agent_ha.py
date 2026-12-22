@@ -170,16 +170,67 @@ def sv_try(method, path, body=None, timeout=30, default=None):
         return default
 
 
+HA_PROBE_HOST = os.environ.get('ACME_HA_PROBE_HOST') or '127.0.0.1'
+
+
+def core_answer(timeout=5):
+    """1.0.247: Home Assistant's own http answers -> 'port N: HTTP/1.1 200 ...', '' when not.
+    Asked on this machine (the app runs on the host's network as Home Assistant does), never
+    through the Supervisor: its proxy /core/api/ refuses an app without homeassistant_api
+    ("Not permitted API access", 401) whether Home Assistant runs or not - so up to 1.0.246
+    core_up never saw it come back and _down always saw it stopped. Any answer of http counts
+    (its setup read and in place); /manifest.json needs no login (no ban, no warning)."""
+    if os.environ.get('ACME_HA_PROBE_PORT'):           # tests: the one port asked
+        tries = [(int(os.environ['ACME_HA_PROBE_PORT']), False)]
+        return _probe(tries, timeout)
+    info = sv_try('GET', '/core/info', timeout=10) or {}
+    tries = []
+    try:
+        tries.append((int(info.get('port') or 8123), bool(info.get('ssl'))))
+    except (TypeError, ValueError):
+        pass
+    for t in ((8123, False), (8123, True), (HTTPS_PORT, True)):
+        if t not in tries:
+            tries.append(t)
+    return _probe(tries, timeout)
+
+
+def _probe(tries, timeout):
+    for port, tls in tries:
+        try:
+            with socket.create_connection((HA_PROBE_HOST, port), timeout=timeout) as so:
+                so.settimeout(timeout)
+                if tls:
+                    ctx = ssl.create_default_context()
+                    ctx.check_hostname = False
+                    ctx.verify_mode = ssl.CERT_NONE
+                    so = ctx.wrap_socket(so)
+                so.sendall(b'GET /manifest.json HTTP/1.1\r\nHost: localhost\r\n'
+                           b'Connection: close\r\n\r\n')
+                head = b''
+                while b'\r\n\r\n' not in head and len(head) < 8192:
+                    got = so.recv(2048)
+                    if not got:
+                        break
+                    head += got
+                lines = head.decode('latin-1', 'replace').split('\r\n')
+                server = [x for x in lines if x.lower().startswith('server:')]
+                # the NGINX proxy app on 443 answers (502) while Home Assistant is down - not it
+                if lines[0].startswith('HTTP/') and not any('nginx' in x.lower() for x in server):
+                    return 'port %d%s: %s' % (port, ' (tls)' if tls else '', lines[0])
+        except (OSError, ValueError):
+            continue
+    return ''
+
+
 def core_up(wait=CORE_WAIT_S):
-    """Home Assistant answers its API (through the Supervisor) within `wait` seconds."""
+    """Home Assistant's http answers (asked on this machine) within `wait` seconds."""
     end = time.time() + wait
     while True:
-        try:
-            sv('GET', '/core/api/', timeout=10)
+        if core_answer():
             return True
-        except SupervisorError:
-            if time.time() >= end:
-                return False
+        if time.time() >= end:
+            return False
         time.sleep(3)
 
 
@@ -567,14 +618,11 @@ def _say(words, level='info'):
 
 
 def _down(wait):
-    """Home Assistant stopped: the Supervisor's job on it ended and its API answers no more."""
+    """Home Assistant stopped: the Supervisor's job on it ended and its http answers no more."""
     end = time.time() + wait
     while time.time() < end:
-        if not core_job():
-            try:
-                sv('GET', '/core/api/', timeout=5)
-            except SupervisorError:
-                return True
+        if not core_job() and not core_answer(3):
+            return True
         time.sleep(3)
     return False
 
@@ -948,6 +996,17 @@ def _switch(job, mode, domain, facts, close, wait):
         # start), so port 8123 stays open on such a Home Assistant
         values = dict(before_vals or {}, **{k: v for k, v in values.items()
                                             if k != 'server_host'})
+        if mode == 'http':
+            # 1.0.247: proxies the user trusts besides the NGINX app's kept on the way back
+            # (the state before the first switch may not have them - added later by hand)
+            cur = store_values(cfg) or {}
+            have = cur.get('trusted_proxies')
+            have = have if isinstance(have, list) else ([have] if have else [])
+            keep = list(values.get('trusted_proxies') or [])
+            own = [x for x in have if x not in TRUSTED_PROXIES and x not in keep]
+            if own:
+                values['trusted_proxies'] = keep + own
+                values['use_x_forwarded_for'] = True
         if mode != 'native':
             values.pop('ssl_certificate', None)
             values.pop('ssl_key', None)
@@ -1008,7 +1067,7 @@ def _switch(job, mode, domain, facts, close, wait):
     _jsave(state_file(), st)
     if mode != 'nginx' and (addon_info(NGINX) or {}).get('state') == 'started' and \
             (st.get('nginx_ours') or mode == 'http'):
-        sv_try('POST', '/addons/%s/stop' % NGINX, timeout=60)
+        _nginx_stop()
         _step(job, 'the NGINX proxy app stopped (not needed now)', 'ok')
     words = {'nginx': 'https://%s (port 443) through the NGINX proxy app; port 80 sends on to it'
                       % domain + ('; port 8123 is closed to the network' if close else ''),
@@ -1069,7 +1128,7 @@ def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals
         _redirect(was.get('mode') == 'native')
         _nginx_back(job, mode, nginx_was)
         try:
-            store_write(path, before, wait)
+            store_write(path, before, min(wait, 300))   # 1.0.247: shorter when put back
         except Busy as e:
             _step(job, 'Home Assistant could not be stopped to put it back (%s) - its http setup '
                        'before is kept as %s' % (e, kept), 'bad')
@@ -1085,7 +1144,7 @@ def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals
     _jsave(state_file(), st)
     if mode != 'nginx' and (addon_info(NGINX) or {}).get('state') == 'started' and \
             (st.get('nginx_ours') or mode == 'http'):
-        sv_try('POST', '/addons/%s/stop' % NGINX, timeout=60)
+        _nginx_stop()
         _step(job, 'the NGINX proxy app stopped (not needed now)', 'ok')
     _step(job, {'nginx': 'https://%s (port 443) through the NGINX proxy app; port 80 sends on to '
                          'it' % domain + ('; port 8123 is closed to the network' if close else ''),
@@ -1095,10 +1154,18 @@ def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals
     job['state'] = 'done'
 
 
+def _nginx_stop():
+    """1.0.247: the NGINX proxy app stopped and left off at the next start of the machine
+    (boot manual) - started again by itself it stood before a Home Assistant no longer set up
+    for it (400 Bad Request). A switch to the proxy sets boot auto again (_nginx_up)."""
+    sv_try('POST', '/addons/%s/options' % NGINX, {'boot': 'manual'}, timeout=30)
+    sv_try('POST', '/addons/%s/stop' % NGINX, timeout=60)
+
+
 def _nginx_back(job, mode, was):
     """A switch to the proxy that did not go through: the app stopped again unless it ran before."""
     if mode == 'nginx' and was != 'started' and (addon_info(NGINX) or {}).get('state') == 'started':
-        sv_try('POST', '/addons/%s/stop' % NGINX, timeout=60)
+        _nginx_stop()
         _step(job, 'the NGINX proxy app stopped again (it did not run before)', 'ok')
 
 
@@ -1532,11 +1599,9 @@ def debug_dump():
         info.get('version'), info.get('port'), info.get('ssl'), info.get('boot'),
         info.get('watchdog')))
     t0 = time.time()
-    try:
-        sv('GET', '/core/api/', timeout=10)
-        add('its API (through the Supervisor): answers (%.1f s)' % (time.time() - t0))
-    except SupervisorError as e:
-        add('its API (through the Supervisor): %s (%.1f s)' % (e, time.time() - t0))
+    got = core_answer()
+    add('its http (asked on this machine): %s (%.1f s)' % (got or 'does not answer',
+                                                          time.time() - t0))
     ngx = addon_info(NGINX)
     add('NGINX proxy app: %s' % (ngx.get('state') or 'not installed'))
     add('\n== its http setup ==')
@@ -1552,7 +1617,10 @@ def debug_dump():
     else:
         add('configuration.yaml: %s' % json.dumps(http_values(cfg)))
     add('\n== https answers ==')
-    for host in ['127.0.0.1'] + ([job.get('domain')] if job.get('domain') else []):
+    name = job.get('domain') or (st.get('switched') or {}).get('domain') or \
+        (addon_info(NGINX).get('options') or {}).get('domain') or ''
+    job = dict(job, domain=name)
+    for host in ['127.0.0.1'] + ([name] if name else []):
         try:
             ctx = ssl.create_default_context()
             ctx.check_hostname = False

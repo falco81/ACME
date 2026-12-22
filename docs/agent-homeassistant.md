@@ -167,6 +167,18 @@ NGINX installed and set up, discovery, the panel, the redirect and the whole app
 side, network side under its own account, restarts). It has not run on a real Home Assistant
 OS, and the app's image was not built here.
 
+## How the switch knows Home Assistant runs
+
+The agent asks Home Assistant's own http on this machine (the app runs on the host's network,
+as Home Assistant does): `GET /manifest.json` on its port, then 8123 and 443. It never asks
+through the Supervisor (`/core/api/`): the Supervisor refuses that to an app without
+`homeassistant_api` whether Home Assistant runs or not. An answer of the NGINX proxy app
+(`Server: nginx`) does not count. A switch stops Home Assistant, writes `.storage/http`, starts
+it and waits until it answers - about 20 seconds.
+
+A switch back to http stops the NGINX proxy app and sets it not to start with the machine
+(`boot: manual`); a switch to the proxy sets it back (`boot: auto`).
+
 ## When a switch hangs
 
 `acme-agent debug` in Home Assistant's terminal shows what the https switch does now: its
