@@ -1,3 +1,3 @@
 # acme - apps for Home Assistant
 
-acme agent 1.0.247. Add this repository to Home Assistant: `https://github.com/falco81/ACME#ha-addon` (Settings → Apps → Install app → ⋮ → Repositories).
+acme agent 1.0.248. Add this repository to Home Assistant: `https://github.com/falco81/ACME#ha-addon` (Settings → Apps → Install app → ⋮ → Repositories).
