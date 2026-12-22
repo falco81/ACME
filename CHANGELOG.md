@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.247 - not released
+## 1.0.247 - 2026-12-22
 
 - Home Assistant: the https switch hung for 20 minutes and then put a working switch back.
   Whether Home Assistant ran was asked through the Supervisor (`/core/api/`), which refuses an
