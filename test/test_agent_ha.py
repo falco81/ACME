@@ -46,6 +46,10 @@ class Sup(object):
         self.on_restart = None
         self.busy = False
         self.refuse_restart = False
+        self.nginx_fails = False
+
+    def _ngx_on(self):
+        return (self.addons.get('core_nginx_proxy') or {}).get('state') == 'started'
 
     def answer(self, method, path, body):
         self.calls.append((method, path, body))
@@ -74,6 +78,10 @@ class Sup(object):
                          'message': 'Another job is running for job group home_assistant_core'}
         if path in ('/core/stop', '/core/start'):
             self.core['running'] = path == '/core/start'
+            # 1.0.250: as on a real machine - Home Assistant's https on 443 fails while the
+            # NGINX app holds it ("address in use"): it does not answer as set up
+            self.core['http_failed'] = path == '/core/start' and bool(self.core.get('ssl')) \
+                and self._ngx_on()
             return {}
         if path == '/core/restart':
             if self.on_restart:
@@ -99,6 +107,10 @@ class Sup(object):
             if what == 'info':
                 return dict(a)
             if what in ('restart', 'start'):
+                # 1.0.250: 443 and 80 held by Home Assistant's own https and this app's redirect
+                if self.nginx_fails or (self.core.get('ssl') and self.core.get('running', True)):
+                    return 400, {'result': 'error', 'message': 'Cannot start app %s because '
+                                 'port 80 is already in use' % slug}
                 a['state'] = 'started'
                 return {}
             if what == 'stop':
@@ -161,7 +173,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 class HaHttp(http.server.BaseHTTPRequestHandler):
     """Home Assistant's own http (core_answer asks it): answers while the fake core runs."""
     def do_GET(self):
-        if not (SUP.api_up and SUP.core.get('running', True)):
+        if not (SUP.api_up and SUP.core.get('running', True)) or SUP.core.get('http_failed'):
             self.close_connection = True
             return                                      # no answer: Home Assistant is down
         self.send_response(200)
@@ -748,6 +760,113 @@ class Switch(unittest.TestCase):
             os.remove(path)
             if os.path.exists(stf):
                 os.remove(stf)
+
+    def _store(self, extra=None):
+        stdir = os.path.join(TMP, 'config', '.storage')
+        os.makedirs(stdir, exist_ok=True)
+        path = os.path.join(stdir, 'http')
+        stb = {'ip_ban_enabled': True}
+        stb.update(extra or {})
+        with open(path, 'w') as f:
+            json.dump({'version': 3, 'key': 'http', 'data': {'stable': stb, 'pending': None,
+                       'yaml_migration_done': True}}, f)
+        stf = os.path.join(TMP, 'data', 'ha-https.json')
+        if os.path.exists(stf):
+            os.remove(stf)
+        self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+        self.addCleanup(lambda: os.path.exists(stf) and os.remove(stf))
+        ans, HA._answers = HA._answers, lambda mode, domain: True
+        self.addCleanup(setattr, HA, '_answers', ans)
+        return path
+
+    def test_store_nginx_native_order(self):
+        # 1.0.250: nginx -> native stops the NGINX app before Home Assistant starts on 443;
+        # native -> nginx starts it after Home Assistant left 443 (both failed in 1.0.249)
+        path = self._store()
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        self.assertEqual(SUP.addons[HA.NGINX]['state'], 'started')
+        SUP.calls = []
+        job = HA.https_switch('native', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        posts = [c[1] for c in SUP.calls if c[0] == 'POST']
+        stop = posts.index('/addons/%s/stop' % HA.NGINX)
+        self.assertLess(stop, posts.index('/core/start'))
+        self.assertEqual(SUP.addons[HA.NGINX]['state'], 'stopped')
+        self.assertEqual(SUP.addons[HA.NGINX]['boot'], 'manual')
+        self.assertEqual(json.load(open(path))['data']['stable']['server_port'], HA.HTTPS_PORT)
+        SUP.calls = []
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        posts = [c[1] for c in SUP.calls if c[0] == 'POST']
+        self.assertLess(posts.index('/core/start'), posts.index('/addons/%s/start' % HA.NGINX))
+        self.assertEqual(SUP.addons[HA.NGINX]['state'], 'started')
+        self.assertEqual(SUP.addons[HA.NGINX]['boot'], 'auto')
+        stb = json.load(open(path))['data']['stable']
+        self.assertEqual(stb['server_port'], 8123)
+        self.assertNotIn('ssl_certificate', stb)
+
+    def test_store_nginx_again_no_restart(self):
+        # 1.0.250: on the proxy again (another name) - Home Assistant is not restarted
+        self._store()
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        SUP.calls = []
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        posts = [c[1] for c in SUP.calls if c[0] == 'POST']
+        self.assertNotIn('/core/stop', posts)
+        self.assertNotIn('/core/start', posts)
+        self.assertIn('/addons/%s/restart' % HA.NGINX, posts)
+        self.assertIn('is not restarted', ' '.join(st['words'] for st in job['steps']))
+
+    def test_store_native_put_back_nginx_again(self):
+        # 1.0.250: nginx -> native put back: the NGINX app stopped first runs again as before
+        self._store()
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        HA._answers = lambda mode, domain: False
+        os.environ['ACME_HA_ANSWER_WAIT'] = '1'
+        self.addCleanup(os.environ.pop, 'ACME_HA_ANSWER_WAIT', None)
+        job = HA.https_switch('native', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'rolled-back', job['steps'])
+        self.assertEqual(SUP.addons[HA.NGINX]['state'], 'started')
+        self.assertEqual(SUP.addons[HA.NGINX]['boot'], 'auto')
+        self.assertIs(SUP.core['ssl'], False)
+
+    def test_store_nginx_start_failed_boot_manual(self):
+        # 1.0.250: a refused start of the NGINX app is put back - and left off at start
+        path = self._store()
+        SUP.nginx_fails = True
+        job = HA.https_switch('nginx', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'rolled-back', job['steps'])
+        self.assertIn('did not start', ' '.join(s['words'] for s in job['steps']))
+        self.assertEqual(SUP.addons[HA.NGINX].get('boot'), 'manual')
+        self.assertNotIn('use_x_forwarded_for', json.load(open(path))['data']['stable'])
+
+    def test_store_http_turns_boot_auto_off(self):
+        # 1.0.250: an NGINX app left on boot auto (not running) is set to manual on a switch
+        self._store()
+        SUP.addons[HA.NGINX] = {'state': 'stopped', 'boot': 'auto', 'options': {}, 'network': {}}
+        job = HA.https_switch('native', 'ha.example.test', sync=True)
+        self.assertEqual(job['state'], 'done', job['steps'])
+        self.assertEqual(SUP.addons[HA.NGINX]['boot'], 'manual')
+
+    def test_domain_not_in_certificate_refused(self):
+        # 1.0.250: a name the certificate does not hold is refused before anything changes
+        self._store()
+        with self.assertRaises(AG.Refused) as e:
+            HA.https_switch('nginx', 'other.example.net', sync=True)
+        self.assertIn('not for other.example.net', str(e.exception))
+        self.assertEqual([c for c in SUP.calls if c[0] == 'POST'], [])
+        self.assertTrue(HA._cert_holds(['ha.example.test'], 'HA.example.test.'))
+        self.assertTrue(HA._cert_holds(['*.example.test'], 'ha.example.test'))
+        self.assertFalse(HA._cert_holds(['*.example.test'], 'a.b.example.test'))
+        self.assertFalse(HA._cert_holds(['*.example.test'], 'example.test'))
+        self.assertEqual(HA._store_expect(json.dumps({'data': {'stable': {}}})), (8123, False))
+        self.assertEqual(HA._store_expect(json.dumps({'data': {'stable': {
+            'server_port': 443, 'ssl_certificate': '/ssl/fullchain.pem'}}})), (443, True))
+        self.assertIsNone(HA._store_expect('{'))
 
     def test_check_refused_put_back(self):
         before = read_cfg()

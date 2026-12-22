@@ -244,7 +244,9 @@ textarea.cmds{min-height:120px;resize:vertical}
     'line': 'řádek', 'entries': 'položek', 'Switch Home Assistant to https now? It restarts.': 'Přepnout Home Assistant teď na https? Restartuje se.',
     'Put Home Assistant back on http, port 8123? It restarts.': 'Vrátit Home Assistant na http, port 8123? Restartuje se.',
     'http, port 8123': 'http, port 8123', 'https through NGINX': 'https přes NGINX', 'https, port 443': 'https, port 443',
-    'port 8123 closed': 'port 8123 zavřený', 'port 8123 open': 'port 8123 otevřený', 'issued by': 'vydal'
+    'port 8123 closed': 'port 8123 zavřený', 'port 8123 open': 'port 8123 otevřený', 'issued by': 'vydal',
+    'no answer': 'bez odpovědi', 'passive': 'pasivní - acme se připojuje sem', 'active': 'aktivní - agent se připojuje k acme', 'Open': 'Otevřete',
+    'This page gets no answer from Home Assistant now - it restarts, or after the switch it answers on another address.': 'Tahle stránka teď nedostává od Home Assistantu odpověď - restartuje se, nebo po přepnutí odpovídá na jiné adrese.'
   };
   // 1.0.249: the browser's language as before; EN / CS in the top bar switches on the fly
   // (kept in this browser)
@@ -298,7 +300,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     var b = $('join'); clear(b);
     if (a.joined) {
       var kv = el('div', 'kv');
-      [['Agent', a.agent_id], ['acme address', (a.acme || []).join(', ')], ['Mode', a.mode], ['Fingerprint', a.fingerprint]].forEach(function (p) {
+      [['Agent', a.agent_id], ['acme address', (a.acme || []).join(', ')], ['Mode', a.mode ? t(a.mode) : a.mode], ['Fingerprint', a.fingerprint]].forEach(function (p) {
         kv.appendChild(el('b', '', t(p[0]))); kv.appendChild(el('span', '', p[1] || '–'));
       });
       b.appendChild(kv);
@@ -350,7 +352,7 @@ textarea.cmds{min-height:120px;resize:vertical}
     var now = el('div', 'hnow');
     now.appendChild(el('div', 'k', t('Now')));
     var flow = el('div', 'flow');
-    if (h.mode === 'http') flow.appendChild(el('span', '', 'http://…:8123'));
+    if (h.mode === 'http') flow.appendChild(el('span', '', 'http://' + (location.hostname || '…') + ':8123'));
     else {
       flow.appendChild(el('span', '', 'https://' + ((h.switched || {}).domain || '…')));
       flow.appendChild(el('em', '', '→'));
@@ -557,7 +559,19 @@ textarea.cmds{min-height:120px;resize:vertical}
     run(add.join('\n'), $('p-rec2'));
   };
   drawKinds();
-  function load() { return api('api/state').then(function (j) { S = j; if (j.https && (!S0 || S0 !== j.https.mode)) { mode = j.https.mode; S0 = j.https.mode; } draw(); }); }
+  function load() { return api('api/state').then(function (j) { S = j; if (j.https && (!S0 || S0 !== j.https.mode)) { mode = j.https.mode; S0 = j.https.mode; } draw(); }).catch(lost); }
+  // 1.0.250: no answer (Home Assistant restarts, or after a switch it answers on another address)
+  // said so - 1.0.249 kept "switching…" and "connected" for ever on a page that could not ask
+  function lost() {
+    var p = $('pill'); if (p) { p.className = 'pill ml warn'; p.textContent = t('no answer'); }
+    var m = $('h-msg'); if (!m) return;
+    var j = (S && S.https && S.https.job) || {}, d = j.domain || ((S && S.https && S.https.switched) || {}).domain || '';
+    var where = j.state === 'running' && j.mode === 'http' ? 'http://' + location.hostname + ':8123' : (j.state === 'running' && d ? 'https://' + d : '');
+    clear(m);
+    var x = el('div', 'msg warn', t('This page gets no answer from Home Assistant now - it restarts, or after the switch it answers on another address.') + (where ? ' ' + t('Open') + ' ' : ''));
+    if (where) { var a = el('a', '', where); a.href = where; a.target = '_top'; x.appendChild(a); }
+    m.appendChild(x);
+  }
   load(); setInterval(function () { if (!poll) load(); }, 20000);
 })();
 </script>

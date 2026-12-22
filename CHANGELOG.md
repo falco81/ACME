@@ -6,6 +6,22 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.250 - not released
 
+- Home Assistant https switch, from a full test on a real Home Assistant by its owner (the fixes
+  are theirs, verified there):
+  - NGINX to "Home Assistant itself": the NGINX app is stopped before Home Assistant starts on
+    443 (it held 443: Home Assistant's http failed, and the switch was put back after 5 min).
+  - "Home Assistant itself" to NGINX: the NGINX app starts after Home Assistant left 443 and the
+    redirect left 80 (it was refused at once: "port 80 is already in use").
+  - Home Assistant counts as back only when it answers on the port its new setup names - its
+    fallback on 8123 no longer reads as "came back as set up".
+  - An NGINX app left on boot auto by a failed switch is set back to manual (it started before
+    Home Assistant at the next boot: 400 Bad Request); put back, an NGINX app that ran runs again.
+  - A domain the certificate in /ssl does not hold is refused before anything changes.
+  - Only another name on the proxy: the NGINX app gets it, Home Assistant is not restarted.
+- Home Assistant panel: when it gets no answer during a switch it says so and offers the new
+  address (it showed "switching..." for ever); the real address in "Now"; the agent's mode
+  translated.
+
 ## 1.0.249 - 2026-12-22
 
 - Home Assistant panel: the HTTPS card made plain - what is in place now; three choices (http on

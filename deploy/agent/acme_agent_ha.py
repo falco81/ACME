@@ -173,7 +173,7 @@ def sv_try(method, path, body=None, timeout=30, default=None):
 HA_PROBE_HOST = os.environ.get('ACME_HA_PROBE_HOST') or '127.0.0.1'
 
 
-def core_answer(timeout=5):
+def core_answer(timeout=5, expect=None):
     """1.0.247: Home Assistant's own http answers -> 'port N: HTTP/1.1 200 ...', '' when not.
     Asked on this machine (the app runs on the host's network as Home Assistant does), never
     through the Supervisor: its proxy /core/api/ refuses an app without homeassistant_api
@@ -183,6 +183,11 @@ def core_answer(timeout=5):
     if os.environ.get('ACME_HA_PROBE_PORT'):           # tests: the one port asked
         tries = [(int(os.environ['ACME_HA_PROBE_PORT']), False)]
         return _probe(tries, timeout)
+    # 1.0.250: after a write only the port the new setup names counts - a Home Assistant whose
+    # http failed on it (443 held by the NGINX app) still answers on 8123 (its fallback), which
+    # 1.0.249 took for "it came back as set up"
+    if expect:
+        return _probe([expect], timeout)
     info = sv_try('GET', '/core/info', timeout=10) or {}
     tries = []
     try:
@@ -223,11 +228,12 @@ def _probe(tries, timeout):
     return ''
 
 
-def core_up(wait=CORE_WAIT_S):
-    """Home Assistant's http answers (asked on this machine) within `wait` seconds."""
+def core_up(wait=CORE_WAIT_S, expect=None):
+    """Home Assistant's http answers (asked on this machine) within `wait` seconds - on
+    `expect` (port, tls) when given."""
     end = time.time() + wait
     while True:
-        if core_answer():
+        if core_answer(expect=expect):
             return True
         if time.time() >= end:
             return False
@@ -592,7 +598,7 @@ def core_job():
     return walk(got.get('jobs') if isinstance(got, dict) else [])
 
 
-def _settle(wait):
+def _settle(wait, expect=None):
     """The Supervisor's job on Home Assistant ended and Home Assistant answers - within `wait`
     seconds, asked every few seconds (a slow start is waited for, never blocked on)."""
     end = time.time() + wait
@@ -601,7 +607,7 @@ def _settle(wait):
         if time.time() >= end:
             return False
         time.sleep(5)
-    return core_up(max(5, int(end - time.time())))
+    return core_up(max(5, int(end - time.time())), expect)
 
 
 _SAY = {'fn': None}
@@ -647,6 +653,15 @@ def store_kept(path, text):
     return all(_norm(now.get(k)) == _norm(want.get(k)) for k in MANAGED)
 
 
+def _store_expect(text):
+    """1.0.250: (port, tls) Home Assistant answers on with the setup `text` - None when unread."""
+    try:
+        stb = json.loads(text)['data']['stable']
+        return int(stb.get('server_port') or 8123), bool(stb.get('ssl_certificate'))
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def store_write(path, text, wait=CORE_WAIT_S):
     """.storage/http written while Home Assistant is stopped -> it came back and kept it (bool).
     Written while it runs, Home Assistant writes its own copy over it when it stops (1.0.240's
@@ -681,8 +696,10 @@ def store_write(path, text, wait=CORE_WAIT_S):
                 write_text(path, old)
             sv_try('POST', '/core/start', timeout=20)
             raise Busy(str(e))
-    if not _settle(wait):
-        _say('Home Assistant did not answer within %d s of its start' % wait, 'bad')
+    expect = _store_expect(text)
+    if not _settle(wait, expect):
+        _say('Home Assistant did not answer within %d s of its start%s' % (
+            wait, ' on port %d' % expect[0] if expect else ''), 'bad')
         return False
     ok = store_kept(path, text)
     _say('Home Assistant answers and kept the setup' if ok else
@@ -838,6 +855,17 @@ def cert_files(cert, key):
     return facts, ''
 
 
+def _cert_holds(names, domain):
+    """1.0.250: `domain` is one of the certificate's names (*.example.net: one label more)."""
+    d = domain.strip().lower().rstrip('.')
+    for n in names:
+        n = str(n).strip().lower().rstrip('.')
+        if n == d or (n.startswith('*.') and d.count('.') == n.count('.')
+                      and d.split('.', 1)[1] == n[2:]):
+            return True
+    return False
+
+
 def https_state():
     """What HTTPS of Home Assistant is now -> {mode, port, ssl, nginx, ...}."""
     cfg = config_dir()
@@ -929,6 +957,11 @@ def https_switch(mode, domain='', cert='fullchain.pem', key='privkey.pem', close
         domain = (domain or (names[0] if names else '')).strip().lower()
         if not domain or not A.DNS_RE.match(domain) or domain.startswith('*'):
             raise Refused('a name of Home Assistant (its domain) - one of the certificate\'s')
+        # 1.0.250: and one the certificate holds - 1.0.249 took any name (test.example.net on a
+        # certificate for ha.example.net: "done", and https on the real name gone)
+        if names and not _cert_holds(names, domain):
+            raise Refused('the certificate in %s is not for %s - it holds %s' % (
+                HA_SSL, domain, ', '.join(names[:6])))
     if http_store(config_dir()) is None:
         http_where(config_dir())                        # its shape checked before it begins
     if not _JOB['lock'].acquire(False):
@@ -988,7 +1021,10 @@ def _switch(job, mode, domain, facts, close, wait):
     # 1.0.231: the proxy app as it was - a switch that does not go through stops it again, never
     # leaves it running in front of a Home Assistant not set up for it (400 Bad Request)
     nginx_was = (addon_info(NGINX) or {}).get('state')
-    if mode == 'nginx':
+    # 1.0.250: on .storage/http the NGINX app starts after Home Assistant came back off 443 (in
+    # _switch_store_run) - from "https by Home Assistant itself" 443 was Home Assistant's and
+    # 80 this app's redirect: the start was refused ("port 80 is already in use")
+    if mode == 'nginx' and not store:
         _nginx_up(job, domain, facts)
     if store:
         # 1.0.236: on .storage/http the user's own settings kept (server_port, ...) - only what
@@ -1024,7 +1060,7 @@ def _switch(job, mode, domain, facts, close, wait):
                            'listening address from acme-agent', 'warn')
             close = False
         return _switch_store(job, mode, domain, close, wait, store, values, before_vals, was,
-                             nginx_was)
+                             nginx_was, facts)
     edit = http_edit(cfg, values)
     if edit['after'] != edit['before']:
         kept = backup(edit['file'], edit['before'])
@@ -1101,19 +1137,38 @@ def _switch_store(job, *a):
         _SAY['fn'] = None
 
 
-def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals, was, nginx_was):
-    """1.0.234: the switch on a Home Assistant that keeps its http setup in .storage/http."""
+def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals, was, nginx_was,
+                      facts=None):
+    """1.0.234: the switch on a Home Assistant that keeps its http setup in .storage/http.
+    1.0.250: the ports in order - to "native" the NGINX app is stopped before Home Assistant
+    starts on 443 (1.0.249: its http failed, "address in use"); to "nginx" the app starts after
+    Home Assistant came back off 443 and this app's redirect left 80; put back, it runs again
+    as it ran before."""
     path, d = store
     before = json.dumps(d, indent=2, ensure_ascii=False)
     kept = backup(path, before)
+    if mode == 'native' and (addon_info(NGINX) or {}).get('state') == 'started':
+        _nginx_stop()
+        _step(job, 'the NGINX proxy app stopped first (it holds 443 and 80, which Home Assistant '
+                   'and this app take now)', 'ok')
     core_opts = {'port': HTTPS_PORT, 'ssl': True} if mode == 'native' else \
         {'port': 8123, 'ssl': False}
     sv_try('POST', '/core/options', core_opts)
     _redirect(mode == 'native')
-    _step(job, 'Home Assistant stops, its http setup (%s) is changed - the one before kept as '
-               '%s - and it starts again (a few minutes on a big one)' % (path, kept))
+    new_text = store_text(d, values)
+    # 1.0.250: only another name on the proxy (its http setup the same) - the NGINX app gets the
+    # name, Home Assistant is not restarted (1.0.249 stopped and started it for nothing)
+    if mode == 'nginx' and was.get('mode') == 'nginx' and store_kept(path, new_text):
+        _step(job, 'Home Assistant\'s http setup stays as it is - only the NGINX proxy app gets '
+                   'the new name; Home Assistant is not restarted', 'ok')
+        came = True
+    else:
+        came = None
+        _step(job, 'Home Assistant stops, its http setup (%s) is changed - the one before kept as '
+                   '%s - and it starts again (a few minutes on a big one)' % (path, kept))
     try:
-        came = store_write(path, store_text(d, values), wait)
+        if came is None:
+            came = store_write(path, new_text, wait)
     except Busy as e:
         _step(job, 'Home Assistant could not be stopped - the Supervisor runs another job of it '
                    '(%s); nothing changed - switch again when it has ended' % e, 'bad')
@@ -1121,10 +1176,16 @@ def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals
                                          'ssl': was.get('mode') == 'native'})
         _redirect(was.get('mode') == 'native')
         _nginx_back(job, mode, nginx_was)
+        _nginx_again(job, nginx_was)                    # 1.0.250: stopped first for "native"
         job['state'] = 'failed'
         return
     why = '' if came else 'Home Assistant did not come back with the new setup in %d s, or ' \
         'wrote another over it' % wait
+    if not why and mode == 'nginx':
+        try:
+            _nginx_up(job, domain, facts)
+        except SupervisorError as e:
+            why = 'the NGINX proxy app did not start (%s)' % e
     if not why and not _answers(mode, domain):
         why = 'https on port 443 did not answer (or answered an error) within %d s' % int(
             os.environ.get('ACME_HA_ANSWER_WAIT') or 300)
@@ -1132,13 +1193,14 @@ def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals
         _step(job, '%s - everything put back' % why, 'bad')
         sv_try('POST', '/core/options', {'port': int(was.get('port') or 8123),
                                          'ssl': was.get('mode') == 'native'})
-        _redirect(was.get('mode') == 'native')
         _nginx_back(job, mode, nginx_was)
+        _redirect(was.get('mode') == 'native')
         try:
             store_write(path, before, min(wait, 300))   # 1.0.247: shorter when put back
         except Busy as e:
             _step(job, 'Home Assistant could not be stopped to put it back (%s) - its http setup '
                        'before is kept as %s' % (e, kept), 'bad')
+        _nginx_again(job, nginx_was)
         job['state'] = 'rolled-back'
         return
     st = _jload(state_file(), {})
@@ -1149,10 +1211,12 @@ def _switch_store_run(job, mode, domain, close, wait, store, values, before_vals
         st['switched'] = {'mode': 'http', 'at': time.time(), 'before': before_vals,
                           'store': True}
     _jsave(state_file(), st)
-    if mode != 'nginx' and (addon_info(NGINX) or {}).get('state') == 'started' and \
-            (st.get('nginx_ours') or mode == 'http'):
+    ngx = addon_info(NGINX) or {}
+    if mode != 'nginx' and ngx and (ngx.get('state') == 'started' or ngx.get('boot') == 'auto'):
+        # 1.0.250: also when it does not run - a switch to the proxy that failed left it on
+        # boot auto, and it stood before Home Assistant after the next start (400)
         _nginx_stop()
-        _step(job, 'the NGINX proxy app stopped (not needed now)', 'ok')
+        _step(job, 'the NGINX proxy app stopped and left off at start (not needed now)', 'ok')
     _step(job, {'nginx': 'https://%s (port 443) through the NGINX proxy app; port 80 sends on to '
                          'it' % domain + ('; port 8123 is closed to the network' if close else ''),
                 'native': 'https://%s - Home Assistant itself on port 443; port 80 sends on to '
@@ -1170,10 +1234,26 @@ def _nginx_stop():
 
 
 def _nginx_back(job, mode, was):
-    """A switch to the proxy that did not go through: the app stopped again unless it ran before."""
-    if mode == 'nginx' and was != 'started' and (addon_info(NGINX) or {}).get('state') == 'started':
-        _nginx_stop()
-        _step(job, 'the NGINX proxy app stopped again (it did not run before)', 'ok')
+    """A switch to the proxy that did not go through: the app stopped again unless it ran before.
+    1.0.250: also when its start failed - boot manual again (it was set to auto before)."""
+    if mode == 'nginx' and was != 'started':
+        ngx = addon_info(NGINX) or {}
+        if ngx.get('state') == 'started' or ngx.get('boot') == 'auto':
+            _nginx_stop()
+            _step(job, 'the NGINX proxy app stopped again (it did not run before)', 'ok')
+
+
+def _nginx_again(job, was):
+    """1.0.250: put back - the NGINX app runs again when it ran before the switch (a switch to
+    "native" stopped it first)."""
+    if was != 'started' or (addon_info(NGINX) or {}).get('state') == 'started':
+        return
+    sv_try('POST', '/addons/%s/options' % NGINX, {'boot': 'auto'}, timeout=30)
+    try:
+        sv('POST', '/addons/%s/start' % NGINX, timeout=180)
+        _step(job, 'the NGINX proxy app runs again, as before', 'ok')
+    except SupervisorError as e:
+        _step(job, 'the NGINX proxy app could not be started again: %s' % e, 'bad')
 
 
 def _nginx_up(job, domain, facts):

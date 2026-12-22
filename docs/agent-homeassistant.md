@@ -103,6 +103,13 @@ change. Home Assistant restarts once (about half a minute); when it does not com
 chosen, everything is put back by itself. The last switch is shown with its steps and their
 times.
 
+The domain must be one the certificate in `/ssl` holds - another is refused before anything
+changes. Only another name on the proxy restarts just the NGINX app. Between the two https
+choices the ports are handed over in order: to *Home Assistant itself* the NGINX app is stopped
+before Home Assistant starts on 443, to *NGINX* it starts after Home Assistant has left 443. When
+the panel loses Home Assistant during a switch (it restarts, or answers on another address
+afterwards) it says so and offers the new address.
+
 Home Assistant 2026.8 and later keep this setup in `.storage/http` (the `http:` block of
 `configuration.yaml` is read once and then left unread - `yaml_migration_done`). On such a Home
 Assistant the agent writes it there: the file changed (the one before kept) and Home Assistant
