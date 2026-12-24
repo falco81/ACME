@@ -85587,6 +85587,10 @@
   "z_5094": {
    "source": "Try again - issue it now",
    "text": "Zkusit znovu - vystavit hned"
+  },
+  "z_5095": {
+   "source": "RouterOS signs no two certificates of one subject - an earlier copy of acme's (acme keeps every one it issued)",
+   "text": "RouterOS nepodepíše dva certifikáty se stejným subjektem - dřívější kopie od acme (acme má uložený každý vydaný)"
   }
  },
  "patterns": {
@@ -119109,6 +119113,18 @@
   "pz_1844": {
    "source": "{0} - the group of acme's RouterOS user needs the policies sensitive (to export a key) and policy: System → Users → Groups, or /user group set [find name=<its group>] policy=read,write,policy,sensitive,rest-api,api,ssh,ftp",
    "text": "{0} - skupina uživatele RouterOS, kterým se acme přihlašuje, potřebuje oprávnění sensitive (pro export klíče) a policy: System → Users → Groups, nebo /user group set [find name=<její skupina>] policy=read,write,policy,sensitive,rest-api,api,ssh,ftp"
+  },
+  "pz_1845": {
+   "source": "the router signed {0} on an earlier try (serial {1}) - fetched now, not signed again",
+   "text": "router podepsal {0} při dřívějším pokusu (sériové číslo {1}) - nyní stažen, znovu se nepodepisuje"
+  },
+  "pz_1846": {
+   "source": "{0} is signed and stays on the router: the next try fetches it, it is not signed again",
+   "text": "{0} je podepsaný a zůstává na routeru: další pokus ho stáhne, znovu se nepodepisuje"
+  },
+  "pz_1847": {
+   "source": "{0} - a certificate on the router that acme did not make has the same subject ({1}): remove or rename it there",
+   "text": "{0} - certifikát na routeru, který nevytvořilo acme, má stejný subjekt ({1}): odstraňte ho tam nebo přejmenujte"
   }
  },
  "rich": {

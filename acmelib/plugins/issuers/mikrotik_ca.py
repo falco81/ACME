@@ -560,9 +560,14 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
             raise
         parsed = sc.parse_json(data)
         if st not in ok:
+            # the hint for a refused sign-in or a missing policy only (1.0.269): a 400 with
+            # RouterOS's own "failure: ..." said that too, as if the password were wrong
+            said = sc.said_of(parsed, data) or ''
             raise sc.refusal('the router (%s)' % (what or path), st, parsed, data,
+                             '' if st == 400 and 'failure:' in said and
+                             'permission' not in said else
                              'the user or password is wrong, or its group lacks a policy '
-                             '(rest-api, read, write, sensitive)')
+                             '(rest-api, read, write, policy, sensitive)')
         return parsed
 
     def _ssh(self):
@@ -930,7 +935,17 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
 
     def _issue(self, s, req, props):
         name = props['name']
-        ca = self._the_ca(self._certs(s))
+        certs = self._certs(s)
+        ca = self._the_ca(certs)
+        # 1.0.269: one the router signed on an earlier try whose fetch failed is fetched now,
+        # not signed again (its key the router made then)
+        left = self._leftover(certs, req, props, ca)
+        if left is not None:
+            sc.say(self.ctx, 'the router signed %s on an earlier try (serial %s) - fetched '
+                             'now, not signed again' % (left['name'], left['serial'] or '?'), 'ok')
+            cert_pem, key_pem = self._export(s, left, True)
+            chain = self._chain(s, ca)
+            return self._done(s, req, left['name'], cert_pem, key_pem, chain)
         if s is None:
             self._rest('PUT', '/certificate', props, what='adding the template %s' % name)
         else:
@@ -940,28 +955,87 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
             name, props['common-name'], props['key-size'], props['days-valid']))
         done = None
         try:
-            if s is None:
-                t = next((x for x in self._certs() if x['name'] == name), None)
-                try:
-                    self._rest('POST', '/certificate/sign',
-                               {'.id': (t or {}).get('id') or name, 'ca': ca['name']},
-                               what='signing %s' % name)
-                except PluginError as e:
-                    if 'does not answer' not in str(e):
-                        raise
-                    sc.say(self.ctx, 'the signing call ended before the router answered - '
-                                     'waiting for it', 'warn')
-            else:
-                self._ros(s, '/certificate sign %s ca=%s' % (ros_str(name), ros_str(ca['name'])),
-                          timeout=600)
+            try:
+                self._sign(s, name, ca)
+            except PluginError as e:
+                # 1.0.269: RouterOS signs no two certificates of one subject - an earlier
+                # copy of acme's own (the one kept from the last time, or one left by a try
+                # that failed) is taken away, then it is signed again
+                if not re.search(r'same subject', str(e), re.I):
+                    raise
+                if not self._clear_same(s, props, name):
+                    raise PluginError('%s - a certificate on the router that acme did not make '
+                                      'has the same subject (%s): remove or rename it there'
+                                      % (e, props['common-name']), retry=False)
+                self._sign(s, name, ca)
             done = self._wait_signed(s, name)
             sc.say(self.ctx, 'the CA %s signed %s (serial %s)' % (ca['name'], name,
                                                                    done['serial'] or '?'), 'ok')
             cert_pem, key_pem = self._export(s, done, True)
             chain = self._chain(s, ca)
         except Exception:
-            self._drop(s, name, 'it was not finished')
+            if done is None:
+                self._drop(s, name, 'it was not finished')
+            else:
+                # signed: kept - the next try fetches it (1.0.269), as Try again
+                sc.say(self.ctx, '%s is signed and stays on the router: the next try fetches '
+                                 'it, it is not signed again' % name, 'warn')
             raise
+        return self._done(s, req, name, cert_pem, key_pem, chain)
+
+    def _leftover(self, certs, req, props, ca):
+        """A certificate the router signed for this request on a try that failed after it
+        (acme's name, the same subject and names, its key on the router, valid, not the one
+        being renewed) - or None."""
+        from acmelib.certs import pki
+        prev = ''
+        if getattr(req, 'previous', None):
+            try:
+                prev = re.sub(r'[^0-9A-Fa-f]', '', str(pki.cert_info(req.previous).get('serial')
+                                                       or '')).upper().lstrip('0')
+            except Exception:                           # noqa: BLE001
+                prev = ''
+        want_san = sorted(x.strip().lower() for x in str(props.get('subject-alt-name') or '')
+                          .split(',') if x.strip())
+        stem = props['name'].rsplit('-', 2)[0] + '-'
+        now = time.time()
+        known = self._known_serials()
+        found = []
+        for c in certs:
+            if c['ca'] or c['template'] or not c['key'] or c['revoked'] or c['expired']:
+                continue
+            if not c['name'].startswith(stem):
+                continue
+            if c['cn'].lower() != str(props.get('common-name') or '').lower():
+                continue
+            if sorted(x.strip().lower() for x in c['san'].split(',') if x.strip()) != want_san:
+                continue
+            if c['signed_by'] and c['signed_by'] != ca['name']:
+                continue
+            if prev and c['serial'].lstrip('0') == prev:
+                continue                    # the one being renewed, kept from the last time
+            if known is None or c['serial'].lstrip('0') in known:
+                continue                    # one acme has (or cannot tell): never given twice
+            if c['not_after'] and c['not_after'] < now + 86400:
+                continue
+            found.append(c)
+        found.sort(key=lambda c: c['not_before'] or 0, reverse=True)
+        return found[0] if found else None
+
+    def _known_serials(self):
+        """The serials (hex, no leading zeros) of every certificate version acme keeps -
+        None where they cannot be read (then nothing is fetched again)."""
+        store = getattr(self.ctx, 'store', None)
+        if store is None:
+            return None
+        try:
+            rows = store.db.rows('SELECT serial FROM cert_versions WHERE serial IS NOT NULL')
+        except Exception:                               # noqa: BLE001
+            return None
+        return {re.sub(r'[^0-9A-Fa-f]', '', str(r['serial'] or '')).upper().lstrip('0')
+                for r in rows}
+
+    def _done(self, s, req, name, cert_pem, key_pem, chain):
         from acmelib.certs import pki
         if not pki.key_matches(cert_pem, key_pem):
             self._drop(s, name, 'its key did not fit')
@@ -974,6 +1048,38 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
         mine.csr_pem, mine.csr_der = '', b''
         return sc.finish(self.ctx, mine, [cert_pem], chain, info={'router_name': name},
                          key_pem=key_pem, who='the router')
+
+    def _sign(self, s, name, ca):
+        if s is None:
+            t = next((x for x in self._certs() if x['name'] == name), None)
+            try:
+                self._rest('POST', '/certificate/sign',
+                           {'.id': (t or {}).get('id') or name, 'ca': ca['name']},
+                           what='signing %s' % name)
+            except PluginError as e:
+                if 'does not answer' not in str(e):
+                    raise
+                sc.say(self.ctx, 'the signing call ended before the router answered - '
+                                 'waiting for it', 'warn')
+        else:
+            self._ros(s, '/certificate sign %s ca=%s' % (ros_str(name), ros_str(ca['name'])),
+                      timeout=600)
+
+    def _clear_same(self, s, props, name):
+        """Takes away acme's own earlier copies (named acme-..., not a CA, not the template
+        being signed) of the same common name -> their names. acme holds each one it issued;
+        a copy of a try that failed was never given out."""
+        cn = str(props.get('common-name') or '').lower()
+        gone = []
+        for c in self._certs(s):
+            if c['name'] == name or c['ca'] or c['template'] or not c['name'].startswith('acme-'):
+                continue
+            if str(c['cn'] or '').lower() != cn:
+                continue
+            self._drop(s, c['name'], 'RouterOS signs no two certificates of one subject - '
+                                     'an earlier copy of acme\'s (acme keeps every one it issued)')
+            gone.append(c['name'])
+        return gone
 
     def _drop(self, s, name, why):
         try:

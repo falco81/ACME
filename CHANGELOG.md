@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.269 - not released
 
+- MikroTik CA: a certificate the router signed but acme could not fetch (the key export
+  refused, a connection cut) stays on the router, and **Try again fetches it** - it is not
+  signed again (it was taken away, and the next try was refused "certificate with the same
+  subject exists"). One acme already keeps is never fetched again.
+- MikroTik CA: RouterOS signs no two certificates of one subject - a renewal took the copy
+  kept from the last time away first (acme has it), then signs; one acme did not make is
+  said, not removed. A refusal such as "failure: ... same subject" no longer adds "the user
+  or password is wrong".
+
 ## 1.0.268 - 2026-12-24
 
 - A certificate whose issuing failed (or that was never issued) has a **Try again** button -

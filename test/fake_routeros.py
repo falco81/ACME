@@ -100,6 +100,11 @@ class FakeRouterOS(object):
         rec, ca = self.find(name), self.find(ca_name)
         if rec is None or ca is None:
             raise ValueError('no such item')
+        # as RouterOS 7: no two signed certificates of one subject (1.0.269)
+        for o in self.certs:
+            if o is not rec and o.get('common-name') == rec.get('common-name') and \
+                    '_cert' in o and o.get('organization') == rec.get('organization'):
+                raise ValueError('failure: certificate with the same subject exists!')
         key = key or make_key(rec.get('key-size') or '2048')
         now = datetime.datetime.now(datetime.timezone.utc)
         attrs = [x509.NameAttribute(NameOID.COMMON_NAME, rec['common-name'])]
@@ -211,6 +216,9 @@ class FakeRouterOS(object):
         return rec
 
     def export(self, name, fn, pw):
+        if getattr(self, 'export_refuse', 0):
+            self.export_refuse -= 1
+            raise ValueError('failure: not enough permissions (9)')
         rec = self.find(name)
         if rec is None or '_cert' not in rec:
             raise ValueError('no such item')

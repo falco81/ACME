@@ -17,6 +17,8 @@ import sys
 import threading
 import unittest
 
+from cryptography.hazmat.primitives import serialization  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
@@ -108,6 +110,72 @@ class Both(object):
         self.assertEqual(mine[0]['days-valid'], '365')
         # the passphrase is in no step
         self.assertNotIn('export-passphrase', json.dumps(ctx.steps))
+
+    def known(self, ctx, *pems):
+        # acme's own versions, as the store keeps them
+        rows = [{'serial': pki.cert_info(p)['serial']} for p in pems]
+
+        class Db(object):
+            def rows(self, sql, args=()):
+                return rows
+
+        class Store(object):
+            db = Db()
+        ctx.store = Store()
+
+    def signs(self):
+        return len([c for c in self.r.calls if 'sign' in str(c[1])])
+
+    def test_retry_fetches_what_was_signed(self):
+        # 1.0.269: the key export refused (a policy missing): the signed one stays, and the
+        # next try fetches it - not signed again
+        s, ctx = self.src()
+        self.known(ctx)
+        self.r.export_refuse = 1
+        with self.assertRaises(PluginError) as e:
+            s.issue(request())
+        self.assertIn('sensitive', str(e.exception))
+        mine = [c for c in self.r.certs if c['name'].startswith('acme-www.example.test-')]
+        self.assertEqual(len(mine), 1)
+        self.assertTrue(any('stays on the router' in w for _l, w in ctx.steps))
+        n = self.signs()
+        got = s.issue(request())
+        self.assertEqual(self.signs(), n)                       # not signed again
+        self.assertTrue(any('fetched now, not signed again' in w for _l, w in ctx.steps))
+        self.assertEqual(pki.cert_info(got.cert_pem)['serial'],
+                         pki.cert_info(mine[0]['_cert'].public_bytes(
+                             serialization.Encoding.PEM).decode())['serial'])
+        self.assertTrue(pki.key_matches(got.cert_pem, got.key_pem))
+
+    def test_renewal_with_the_copy_kept(self):
+        # RouterOS signs no two certificates of one subject: the copy kept from the last time
+        # (acme has it) is taken away, then a new one is signed
+        s, ctx = self.src()
+        self.known(ctx)
+        first = s.issue(request())
+        self.known(ctx, first.cert_pem)
+        n = self.signs()
+        second = s.issue(request(previous=first.cert_pem))
+        self.assertGreater(self.signs(), n)
+        self.assertNotEqual(pki.cert_info(first.cert_pem)['serial'],
+                            pki.cert_info(second.cert_pem)['serial'])
+        mine = [c for c in self.r.certs if c['name'].startswith('acme-www.example.test-')]
+        self.assertEqual(len(mine), 1)
+        self.assertTrue(any('signs no two certificates of one subject' in w
+                            for _l, w in ctx.steps))
+        # acme's copy of another certificate (known, no "previous"): not handed out again
+        self.known(ctx, first.cert_pem, second.cert_pem)
+        third = s.issue(request())
+        self.assertNotEqual(pki.cert_info(third.cert_pem)['serial'],
+                            pki.cert_info(second.cert_pem)['serial'])
+        # one acme did not make: said, not removed
+        for c in self.r.certs:
+            if c['name'].startswith('acme-www.example.test-'):
+                c['name'] = 'own-' + c['name']
+        with self.assertRaises(PluginError) as e:
+            s.issue(request())
+        self.assertIn('acme did not make has the same subject', str(e.exception))
+        self.assertTrue([c for c in self.r.certs if c['name'].startswith('own-')])
 
     def test_key_types_days_eku_keep_off(self):
         s, ctx = self.src(keep=False, days=90)
@@ -312,7 +380,8 @@ class RestTest(Both, MakeCa, unittest.TestCase):
         with self.assertRaises(PluginError) as e:
             s.issue(request())
         self.assertIn('choose SSH', str(e.exception))
-        self.assertFalse([c for c in self.r.certs if c['name'].startswith('acme-')])
+        # signed, not fetched: kept for the next try (1.0.269) - signed once
+        self.assertEqual(len([c for c in self.r.certs if c['name'].startswith('acme-')]), 1)
         self.assertEqual(self.r.files, {})
 
 
