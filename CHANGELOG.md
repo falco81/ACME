@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.270 - not released
+## 1.0.270 - 2026-12-24
 
 - MikroTik CA renewals: RouterOS removes no issued certificate while its CA has a CRL
   ("crl in use, issued certificate can only be revoked") and signs no second certificate of
