@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.256 - not released
+## 1.0.256 - 2026-12-24
 
 - MikroTik RouterOS CA: a third way to the router - **API: api-ssl / api** (RouterOS 6
   and 7), the router's own API protocol on 8729 (TLS) or 8728 (plain). An api-ssl with no
