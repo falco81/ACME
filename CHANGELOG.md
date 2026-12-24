@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.275 - not released
+## 1.0.275 - 2026-12-24
 
 - Import from a source: "On the portal, asked for by" (a full administrator) - the
   certificates imported are given to the enrolment portal at once, as asked for by that
