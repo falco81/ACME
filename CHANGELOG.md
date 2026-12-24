@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.267 - not released
+
 ## 1.0.266 - 2026-12-24
 
 - Request profile *When asked for: issued at once* and a team's *Approval of requests:
