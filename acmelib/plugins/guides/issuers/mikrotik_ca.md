@@ -19,7 +19,9 @@ where the router holds it.
 
 ## Set up the router
 
-1. **The CA**, if there is none:
+1. **The CA**, if there is none - or leave it to acme: **Make a CA on the router…** beside
+   *The CA on the router* in the source's form makes it there (with its CRL address).
+   By hand:
 
    ```
    /certificate add name=myCA common-name="Example Router CA" key-size=prime256v1 days-valid=3650 key-usage=key-cert-sign,crl-sign
@@ -57,12 +59,28 @@ where the router holds it.
 | User / Password | The `acme` user; the password for REST, and for SSH without a key |
 | HTTPS port | `443` (REST) |
 | SSH port / The SSH key | `22`; the key made here (SSH) - **Try reaching it** signs in |
-| The CA on the router | Its name in `/certificate`, e.g. `myCA` |
+| The CA on the router | **Find on the router** lists the CAs that hold their key (the only one is chosen); **Make a CA on the router…** makes one; **Type it yourself…** for its name by hand, e.g. `myCA` |
 | Validity (days) | `365`; a certificate's own days win |
 | Keep the certificate on the router | On: the router keeps it and can revoke it |
 | Check the device's certificate | REST: off while `www-ssl` has a self-signed certificate |
 
 Key types: ECDSA P-256 / P-384, RSA 2048 / 4096 (RouterOS has no RSA 3072).
+
+## The CRL
+
+A CA made with a **CRL address** (`ca-crl-host`, by default the router's address) puts
+`http://<address>/crl/...` into every certificate it signs, and the router serves that
+CRL itself:
+
+```
+/ip service enable www                 # port 80: the clients fetch the CRL there
+/ip service set www address=<the clients' networks>
+/certificate settings set crl-use=yes  # the router checks CRLs itself too
+```
+
+A revocation from acme (Revoke on the certificate) goes into the CRL. **Test** on the
+source fetches the CRL and says how many are revoked and until when it is valid. A CA
+made by hand gets the address on signing: `/certificate sign myCA ca-crl-host=<address>`.
 
 ## Check it
 
@@ -84,3 +102,5 @@ Key types: ECDSA P-256 / P-384, RSA 2048 / 4096 (RouterOS has no RSA 3072).
 | *failure: ... not enough permissions* | The group lacks `sensitive` (key export) or `write`/`policy`. |
 | *the router did not finish signing in time* | A big RSA key on a slow router - try again, or use ECDSA. |
 | SSH: the host key changed | The router was reinstalled - set *SSH host key* anew. |
+| *no CA on the router can sign* | Make one: **Make a CA on the router…** |
+| *its CRL ... answered HTTP ...* / *could not be fetched* | `/ip service enable www`, and its `address=` lets acme and the clients in. |

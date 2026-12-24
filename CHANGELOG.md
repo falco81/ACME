@@ -6,6 +6,19 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.254 - not released
 
+- MikroTik RouterOS CA source: *The CA on the router* is found on the router - **Find on
+  the router** lists the CAs holding their key (CN, end, CRL address; the only one chosen),
+  **Type it yourself…** keeps the name typed by hand. **Make a CA on the router…** opens a
+  wizard over the source's form (kept as typed): name, CN, key, days, O, C, CRL address;
+  acme makes and signs the CA on the router (REST or SSH) as a job with an event, and back
+  in the form the list is asked again with the new CA chosen.
+- The CRL: a CA made with a CRL address (`ca-crl-host`, the router's address by default)
+  puts its CRL into every certificate it signs; **Test** says where it is, fetches it and
+  says how many are revoked and until when (only said, not a failure). Docs and the setup
+  guides tell the router's side (`www` service, `crl-use`).
+- Catalog fields of any module can now carry a "make one" wizard (`create`), run by the
+  new `POST /api/<sources|validations|targets>/catalog_make` (full administrator).
+
 ## 1.0.253 - 2026-12-24
 
 - New source **MikroTik RouterOS CA** (`mikrotik_ca`): certificates from a CA kept on a MikroTik

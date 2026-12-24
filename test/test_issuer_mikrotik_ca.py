@@ -41,7 +41,8 @@ class Ctx(FakeCtx):
     def http(self, method, url, body=None, headers=None, timeout=30, verify=True, ca_pem=None,
              client_cert=None, proxy=True):
         self.calls.append({'method': method, 'url': url, 'verify': verify})
-        assert url.startswith('https://router.example.test/rest/'), url
+        assert url.startswith('https://router.example.test/rest/') or \
+            url.startswith('http://crl.example.test/crl/'), url
         return self.router.rest(method, url, body, headers)
 
     def ssh(self, conn):
@@ -170,7 +171,89 @@ class Both(object):
         self.assertIn('does not hold the certificate', str(e.exception))
 
 
-class RestTest(Both, unittest.TestCase):
+class MakeCa(object):
+    """The CAs found on the router, one made there by the wizard, its CRL (1.0.254)."""
+
+    def test_list_the_cas(self):
+        keyless = self.r.add({'name': 'oldCA', 'common-name': 'Old', 'key-usage':
+                              'key-cert-sign,crl-sign', 'key-size': 'prime256v1'})
+        self.r.sign_self('oldCA')
+        keyless.pop('_key')
+        keyless['private-key'] = 'false'
+        self.r.outside('vpn1', 'vpn1.example.test', ['vpn1.example.test'])   # not a CA
+        s, ctx = self.src(ca='')
+        got = s.catalog('ca')
+        self.assertEqual([o[0] for o in got['options']], ['myCA'])
+        self.assertIn('Test Router CA', got['options'][0][1])
+        self.assertIn('no CRL', got['options'][0][1])
+        self.assertEqual(got['pick'], 'myCA')
+        self.assertIn('without their key (cannot sign): oldCA', got['said'])
+        self.r.certs = [c for c in self.r.certs if c['name'] != 'myCA']
+        got = s.catalog('ca')
+        self.assertEqual(got['options'], [])
+        self.assertIn('Make a CA on the router', got['said'])
+
+    def test_make_a_ca_with_crl_then_issue_and_revoke(self):
+        s, ctx = self.src(ca='')
+        got = s.catalog_make('ca', {'name': 'acme-CA', 'cn': 'Example Router CA', 'key':
+                                    'secp384r1', 'days': '3650', 'o': 'Example', 'c': 'cz',
+                                    'crl_host': 'crl.example.test'})
+        self.assertEqual(got['value'], 'acme-CA')
+        self.assertIn('its CRL at crl.example.test', got['said'])
+        ca = self.r.find('acme-CA')
+        self.assertEqual(ca['ca-crl-host'], 'crl.example.test')
+        self.assertEqual(ca['key-usage'], 'key-cert-sign,crl-sign')
+        self.assertEqual(ca['country'], 'CZ')
+        self.assertTrue(ca['_cert'].extensions.get_extension_for_class(
+            __import__('cryptography.x509', fromlist=['x']).BasicConstraints).value.ca)
+        opts = dict(s.catalog('ca')['options'])
+        self.assertIn('CRL crl.example.test', opts['acme-CA'])
+        # the source with the new CA: before it signs, Try it says where the CRL will be
+        s, ctx = self.src(ca='acme-CA')
+        self.assertIn('its address shows in the first certificate it signs', s.test())
+        got = s.issue(request(('crl.example.test',)))
+        self.assertEqual(pki.cert_info(got.cert_pem)['crl'],
+                         ['http://crl.example.test/crl/%s.crl' % ca['serial-number']])
+        self.assertIn('Example Router CA', pki.cert_info(got.chain_pems[0])['subject_dn'])
+        said = s.test()
+        self.assertIn('its CRL http://crl.example.test/crl/', said)
+        self.assertIn(': 0 revoked, next by', said)
+        s.revoke(got.cert_pem)
+        self.assertIn(': 1 revoked', s.test())
+        # once more: the name is taken
+        with self.assertRaises(PluginError) as e:
+            s.catalog_make('ca', {'name': 'acme-CA', 'cn': 'X'})
+        self.assertIn('already', str(e.exception))
+        for bad, words in (({'name': 'a b', 'cn': 'X'}, 'letters, digits'),
+                           ({'name': 'x', 'cn': ''}, 'common name'),
+                           ({'name': 'x', 'cn': 'X', 'c': 'CZE'}, 'two letters'),
+                           ({'name': 'x', 'cn': 'X', 'key': '3072'}, 'no such key'),
+                           ({'name': 'x', 'cn': 'X', 'crl_host': 'a b'}, 'name or an IP')):
+            with self.assertRaises(PluginError) as e:
+                s.catalog_make('ca', bad)
+            self.assertIn(words, str(e.exception))
+
+    def test_crl_not_served(self):
+        s, ctx = self.src(ca='')
+        s.catalog_make('ca', {'name': 'c2', 'cn': 'C2', 'crl_host': 'crl.example.test'})
+        s, ctx = self.src(ca='c2')
+        s.issue(request(('a.example.test',)))
+        real = self.r.http_crl
+        self.r.http_crl = lambda url: (404, {}, b'no')
+        try:
+            self.assertIn('answered HTTP 404 (the router\'s www service on?)', s.test())
+        finally:
+            self.r.http_crl = real
+
+    def test_no_crl(self):
+        s, ctx = self.src(ca='')
+        got = s.catalog_make('ca', {'name': 'c3', 'cn': 'C3'})
+        self.assertIn('no CRL', got['said'])
+        s, ctx = self.src(ca='c3')
+        self.assertIn('it publishes no CRL (no ca-crl-host)', s.test())
+
+
+class RestTest(Both, MakeCa, unittest.TestCase):
     mode = 'rest'
 
     def test_wrong_password(self):
@@ -202,7 +285,7 @@ class RestTest(Both, unittest.TestCase):
         self.assertEqual(self.r.files, {})
 
 
-class SshTest(Both, unittest.TestCase):
+class SshTest(Both, MakeCa, unittest.TestCase):
     mode = 'ssh'
 
     def test_over_ssh_only(self):
@@ -233,7 +316,14 @@ class Describe(unittest.TestCase):
         d = reg.get('issuer', 'mikrotik_ca').describe()
         self.assertTrue(d['makes_key'] and d['lists_existing'])
         f = {x['key']: x for x in d['fields']}
+        words = [d['title'], d['description']]
         self.assertEqual(f['ssh_key']['type'], 'sshkey')
+        self.assertEqual(f['ca']['type'], 'catalog')
+        self.assertTrue(d['discover'] and 'host' in d['discover']['keys'])
+        words += [f['ca']['load_label'], f['ca']['create']['label'], f['ca']['create']['title'],
+                  f['ca']['create']['intro'], f['ca']['create']['go']]
+        for x in f['ca']['create']['fields']:
+            words += [x['label'], x.get('help', '')] + [o[1] for o in x.get('options') or []]
         self.assertEqual(f['ssh_key']['howto'], 'mikrotik')
         self.assertEqual(f['password']['type'], 'secret')
         self.assertEqual(f['mode']['options'][0][0], 'rest')
@@ -242,7 +332,6 @@ class Describe(unittest.TestCase):
         self.assertIn('mikrotik_ca', docs)
         cs = json.loads(read(os.path.join(root, 'web', 'lang', 'cs.json')))
         sources = {v['source'] for v in cs['strings'].values() if v.get('text')}
-        words = [d['title'], d['description']]
         for x in d['fields']:
             words += [x['label'], x.get('help', '')] + [o[1] for o in x.get('options') or []]
         self.assertEqual([w for w in words if w and w not in sources], [])

@@ -1173,9 +1173,35 @@ renewal makes one). Renewing one imported issues a new one from the CA.
 **Revoking**: the certificate found on the router by its serial, then
 `/certificate issued-revoke` (RouterOS 6) or `revoke` (7).
 
+### Finding the CA, or making one (1.0.254)
+
+*The CA on the router* is a list: **Find on the router** signs in with what the form has
+(saved or not) and lists the router's CAs that hold their key - with their CN, end and
+CRL address; the only one is chosen. CAs without their key are named apart (they cannot
+sign). **Type it yourself…** keeps the name typed by hand, as before.
+
+**Make a CA on the router…** opens a form over the source's (that one stays as it was):
+name, CN, key (ECDSA P-256/P-384, RSA 2048/4096), days, O, C and the **CRL address**
+(`ca-crl-host`, the router's address by default; empty: no CRL). acme runs
+`/certificate add ... key-usage=key-cert-sign,crl-sign` and
+`/certificate sign <name> ca-crl-host=<address>` (REST: `PUT /certificate`,
+`POST /certificate/sign`) as a job (full administrator), waits for the router to sign,
+and back in the source's form the list is asked again with the new CA chosen. A name
+the router has already is refused.
+
+### The CRL
+
+With a CRL address every certificate the CA signs carries `http://<address>/crl/...`,
+served by the router's `www` service (`/ip service enable www`, limited with
+`address=`); `/certificate settings set crl-use=yes` makes the router use CRLs itself.
+A revocation from acme lands in it. **Test** on the source says where the CRL is, fetches
+it and says how many are revoked and its next update (*OUT OF DATE* when past), or
+*it publishes no CRL*. Not fetched is only said, never a failure of the test.
+
 ### On the router
 
-1. A CA, if there is none (System → Certificates, or):
+1. A CA, if there is none - or **Make a CA on the router…** in the source's form (below).
+   By hand (System → Certificates, or):
 
    ```
    /certificate add name=myCA common-name="Example Router CA" key-size=prime256v1 \

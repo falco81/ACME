@@ -85,6 +85,64 @@ def catalog(store, family, b):
             'steps': [s[2] for s in ctx.steps][-50:]}
 
 
+def catalog_make(store, family, b, by):
+    """Make an item of a list on the device (1.0.254): the wizard over a module's form - a CA
+    on a MikroTik router. The field's `create` says the form; the module's catalog_make(
+    <catalog>, values) makes it and answers {'value', 'said'}. A job of the kind "action"
+    with its steps, and an event - it changes the device."""
+    from acmelib.certs import jobs
+    row = S.plugin_row(store, family, A._id(b['id'])) if b.get('id') not in (None, '', 0) \
+        else None
+    if b.get('id') not in (None, '', 0) and not row:
+        raise LookupError('there is no such %s' % family)
+    kind = str(b.get('kind') or (row or {}).get('kind') or '')
+    cls = S.given_class(family, kind, b.get('config'), row)
+    if cls is None:
+        raise ValueError('there is no %s module "%s"' % (family, kind))
+    key = str(b.get('field') or '').strip()
+    f = next((x for x in cls.fields or [] if x.get('key') == key and
+              x.get('type') == 'catalog' and isinstance(x.get('create'), dict)), None)
+    if f is None or not callable(getattr(cls, 'catalog_make', None)):
+        raise ValueError('%s makes nothing for %s' % (kind, key or '?'))
+    allowed = {x.get('key') for x in f['create'].get('fields') or [] if x.get('key')}
+    values = {}
+    for k, v in (A._dict(b.get('values'), 'values') or {}).items():
+        if k in allowed and v is not None:
+            if isinstance(v, (dict, list)):
+                raise ValueError('%s is a word or a number' % k)
+            values[k] = str(v)[:300]
+    cfg = S.plugin_config(family, row) if row and row.get('kind') == kind else {}
+    for k, v in (A._dict(b.get('config'), 'config') or {}).items():
+        if k in S.secret_fields(cls) and (v in (None, '') or E.is_masked(v)):
+            continue
+        cfg[k] = v
+    name = (row or {}).get('name') or str(b.get('name') or 'unsaved')
+    out = {}
+
+    def fn(job):
+        ctx = runtime.RunContext(store, job, scope='%s:%s' % (family, name))
+        try:
+            job.step('%s %s (%s): %s' % (family, name, kind, f['create'].get('label') or key))
+            got = cls(cfg, ctx).catalog_make(f.get('catalog') or key, values) or {}
+            out['value'] = str(got.get('value') or '')
+            said = str(got.get('said') or 'made')
+            job.step(said, 'ok')
+            return True, said
+        except PluginError as e:
+            job.step(str(e), 'bad')
+            return False, str(e)
+        finally:
+            ctx.tidy()
+    job = jobs.run_now(store, 'action', fn, by=by, said='%s %s: %s' % (
+        family, name, f['create'].get('label') or key))
+    store.add_event('certificates', '%s %s: "%s" by %s - %s' % (
+        family, name, f['create'].get('label') or key, by,
+        job.said if job.ok else 'failed: %s' % job.said), 'info' if job.ok else 'warn', who=by)
+    return {'ok': True, 'made': bool(job.ok), 'value': out.get('value') or '',
+            'said': job.said, 'job_id': job.id,
+            'steps': [x[2] for x in (job.steps or [])][-50:]}
+
+
 def _route(family, path):
     @A.api('POST', '/api/%s/catalog' % path, 'certadmin')
     def _catalog(h, s):
@@ -96,6 +154,11 @@ def _route(family, path):
         except PluginError as e:
             # the CA's refusal in words, as the form shows it beside the list
             raise E.ApiError(400, str(e), detail=e.detail or '')
+    @A.api('POST', '/api/%s/catalog_make' % path, 'fulladmin')
+    def _catalog_make(h, s):
+        b = h.body()
+        A.kept_secrets_guard(h.store, family, b, s)
+        return catalog_make(h.store, family, b, A.who(s))
     return _catalog
 
 

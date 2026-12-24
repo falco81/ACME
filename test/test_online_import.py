@@ -515,6 +515,38 @@ class TestMikrotikCa(unittest.TestCase):
         self.assertNotIn('secret', json.dumps(j.steps))
         self.assertNotIn('export-passphrase', json.dumps(j.steps))
 
+    def test_wizard_over_an_unsaved_form(self):
+        """The form of a new source (not saved): the CAs found, one made by the wizard,
+        found again - a job and an event say it (1.0.254)."""
+        conf = {'host': 'router.example.test', 'mode': 'rest', 'user': 'acme',
+                'password': 'secret', 'ca': '', 'verify_tls': False}
+        got = call('POST', '/api/sources/catalog', {'kind': 'mikrotik_ca', 'name': 'New',
+                                                    'config': conf, 'field': 'ca'})
+        self.assertEqual([o[0] for o in got['options']], ['myCA'])
+        got = call('POST', '/api/sources/catalog_make', {
+            'kind': 'mikrotik_ca', 'name': 'New', 'config': conf, 'field': 'ca',
+            'values': {'name': 'acme-CA', 'cn': 'Example Router CA', 'key': 'prime256v1',
+                       'crl_host': 'router.example.test', 'nonsense': 'x'}})
+        self.assertTrue(got['made'], got)
+        self.assertEqual(got['value'], 'acme-CA')
+        self.assertTrue(any('made on the router' in w for w in got['steps']))
+        got = call('POST', '/api/sources/catalog', {'kind': 'mikrotik_ca', 'name': 'New',
+                                                    'config': conf, 'field': 'ca'})
+        self.assertEqual(sorted(o[0] for o in got['options']), ['acme-CA', 'myCA'])
+        ev = json.dumps(STORE.db.rows("SELECT * FROM events WHERE words LIKE '%Make a CA%'"))
+        self.assertIn('acme-CA', ev)
+        self.assertNotIn('secret', ev)
+        # the same once more: refused, said
+        got = call('POST', '/api/sources/catalog_make', {
+            'kind': 'mikrotik_ca', 'name': 'New', 'config': conf, 'field': 'ca',
+            'values': {'name': 'acme-CA', 'cn': 'X'}})
+        self.assertFalse(got['made'])
+        self.assertIn('already', got['said'])
+        # a field that makes nothing
+        with self.assertRaises(Exception):
+            call('POST', '/api/sources/catalog_make', {'kind': 'mikrotik_ca', 'config': conf,
+                                                       'field': 'host', 'values': {}})
+
     def test_a_wrong_key_is_refused(self):
         self.r.outside('vpn2', 'vpn2.example.test', ['vpn2.example.test'])
         cls = S.plugin_class('issuer', 'mikrotik_ca')

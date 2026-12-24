@@ -44,6 +44,7 @@ import re
 import secrets
 import time
 
+from acmelib.certs import pki
 from acmelib.plugins.base import Issuer, PluginError, field
 from acmelib.plugins.issuers import _source_common as sc
 
@@ -123,6 +124,7 @@ def norm(rec):
         'revoked': 'R' in flags or truthy(rec.get('revoked')),
         'expired': 'E' in flags or truthy(rec.get('expired')),
         'template': not (rec.get('fingerprint') or rec.get('serial-number')),
+        'crl_host': str(rec.get('ca-crl-host') or ''),
     }
 
 
@@ -139,7 +141,7 @@ def san_names(san):
 
 class MikroTikCaIssuer(Issuer):
     kind = 'mikrotik_ca'
-    discovery = False
+    discovery = True                # the CAs of the router (1.0.254)
     title = 'MikroTik RouterOS CA'
     vendor = 'MikroTik'
     description = ('Certificates signed by a CA kept on a MikroTik router, through its REST API '
@@ -173,9 +175,35 @@ class MikroTikCaIssuer(Issuer):
         field('hostkey', 'SSH host key', 'text', advanced=True, show_if={'mode': ['ssh']}),
         field('trust_first', 'Trust the first host key seen', 'bool', default=True,
               advanced=True, show_if={'mode': ['ssh']}),
-        field('ca', 'The CA on the router', 'text', required=True, placeholder='myCA',
+        # 1.0.254: found on the router (Find on the router), typed by hand (Type it
+        # yourself...), or made there by a wizard over the form (Make a CA on the router...)
+        field('ca', 'The CA on the router', 'catalog', required=True, placeholder='myCA',
+              catalog='ca', load_label='Find on the router', depends=['host', 'user'],
               help='the name of the CA certificate in System → Certificates (flags K and A: '
-                   'it holds its key and signs)'),
+                   'it holds its key and signs)',
+              create={'label': 'Make a CA on the router…', 'title': 'A new CA on the router',
+                      'intro': 'The router makes the CA\'s key and signs the CA itself (a '
+                               'root). Its key never leaves the router. With a CRL address, '
+                               'every certificate it signs carries where its CRL is, and the '
+                               'router serves it over HTTP (its www service on).',
+                      'go': 'Make the CA',
+                      'fields': [
+                          field('name', 'Name on the router', 'text', required=True,
+                                default='acme-CA', help='letters, digits, . _ -'),
+                          field('cn', 'Common name (CN)', 'text', required=True,
+                                placeholder='Example Router CA'),
+                          field('key', 'Key', 'select', default='secp384r1',
+                                options=[['prime256v1', 'ECDSA P-256'],
+                                         ['secp384r1', 'ECDSA P-384'],
+                                         ['2048', 'RSA 2048'], ['4096', 'RSA 4096']]),
+                          field('days', 'Validity (days)', 'number', default=3650),
+                          field('o', 'Organisation (O)', 'text'),
+                          field('c', 'Country (C)', 'text', placeholder='CZ'),
+                          field('crl_host', 'CRL address (ca-crl-host)', 'text',
+                                default_from='host',
+                                help='the router\'s name or IP the clients reach over HTTP; '
+                                     'empty: no CRL'),
+                      ]}),
         field('days', 'Validity (days)', 'number', default=365,
               help='never past the end of the CA itself'),
         field('key_usage', 'Key usage', 'list',
@@ -342,22 +370,167 @@ class MikroTikCaIssuer(Issuer):
         crt, _k = self._export(s, ca, False)
         return [crt]
 
+    # -- the CAs of the router: found, made (1.0.254) ---------------------------------------
+    def _all_certs(self):
+        if self.rest_mode():
+            return self._certs()
+        with self._ssh() as s:
+            return self._certs(s)
+
+    def catalog(self, key):
+        if key != 'ca':
+            raise PluginError('there is no list called %s' % key, retry=False)
+        certs = self._all_certs()
+        opts, bad = [], []
+        for c in certs:
+            if not c['ca'] or c['template']:
+                continue
+            if not c['key']:
+                bad.append(c['name'])
+                continue
+            bits = [c['cn'] or '?']
+            if c['not_after']:
+                bits.append('until %s' % time.strftime('%Y-%m-%d', time.gmtime(c['not_after'])))
+            bits.append('CRL %s' % c['crl_host'] if c['crl_host'] else 'no CRL')
+            if c['revoked'] or c['expired']:
+                bits.append('expired' if c['expired'] else 'revoked')
+            opts.append([c['name'], '%s - %s' % (c['name'], ', '.join(bits))])
+        said = '%d CA(s) that can sign' % len(opts)
+        if bad:
+            said += '; without their key (cannot sign): %s' % ', '.join(bad)
+        if not opts:
+            said = 'no CA on the router can sign - make one: Make a CA on the router…' + (
+                ' (without their key: %s)' % ', '.join(bad) if bad else '')
+        return {'options': opts, 'said': said,
+                'pick': opts[0][0] if len(opts) == 1 else ''}
+
+    def catalog_make(self, key, values):
+        """Make a CA on the router (a root, signed by itself): the wizard over the form."""
+        if key != 'ca':
+            raise PluginError('nothing to make for %s' % key, retry=False)
+        v = dict(values or {})
+        name = str(v.get('name') or '').strip()
+        cn = str(v.get('cn') or '').strip()
+        if not re.match(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', name):
+            raise PluginError('the name on the router is letters, digits, . _ - (up to 64)',
+                              retry=False)
+        if not cn or len(cn) > 64 or '"' in cn:
+            raise PluginError('the common name is 1 to 64 characters, no "', retry=False)
+        size = str(v.get('key') or 'secp384r1')
+        if size not in ('prime256v1', 'secp384r1', '2048', '4096'):
+            raise PluginError('no such key: %s' % size, retry=False)
+        try:
+            days = int(v.get('days') or 3650)
+        except (TypeError, ValueError):
+            raise PluginError('the days are a number', retry=False)
+        days = max(1, min(days, 36500))
+        crl = str(v.get('crl_host') or '').strip()
+        if crl and not re.match(r'^[A-Za-z0-9.:-]{1,253}$', crl):
+            raise PluginError('the CRL address is a name or an IP address', retry=False)
+        props = {'name': name, 'common-name': cn, 'key-size': size, 'days-valid': str(days),
+                 'key-usage': 'key-cert-sign,crl-sign'}
+        o, c = str(v.get('o') or '').strip()[:64], str(v.get('c') or '').strip()
+        if o:
+            props['organization'] = o
+        if c:
+            if not re.match(r'^[A-Za-z]{2}$', c):
+                raise PluginError('the country is two letters (CZ)', retry=False)
+            props['country'] = c.upper()
+        if self.rest_mode():
+            return self._make(None, props, crl)
+        with self._ssh() as s:
+            return self._make(s, props, crl)
+
+    def _make(self, s, props, crl):
+        name = props['name']
+        if any(c['name'] == name for c in self._certs(s)):
+            raise PluginError('the router has a certificate called %s already - choose it, or '
+                              'another name' % name, retry=False)
+        if s is None:
+            self._rest('PUT', '/certificate', props, what='adding the CA %s' % name)
+            body = {'.id': name}
+            if crl:
+                body['ca-crl-host'] = crl
+            try:
+                self._rest('POST', '/certificate/sign', body, what='signing the CA %s' % name)
+            except PluginError as e:
+                if 'answer' not in str(e) and 'timed out' not in str(e):
+                    raise
+                sc.say(self.ctx, 'the signing call ended before the router answered - '
+                                 'waiting for it', 'warn')
+        else:
+            self._ros(s, '/certificate add ' + ' '.join(
+                '%s=%s' % (k, ros_str(v)) for k, v in props.items()))
+            self._ros(s, '/certificate sign %s%s' % (
+                ros_str(name), ' ca-crl-host=%s' % ros_str(crl) if crl else ''), timeout=600)
+        sc.say(self.ctx, 'the router got the CA %s (%s, %s key, %s days) - signing it' % (
+            name, props['common-name'], props['key-size'], props['days-valid']))
+        ca = self._wait_signed(s, name, tries=150)
+        if not ca['ca'] or not ca['key']:
+            raise PluginError('the router made %s but not as a CA with its key' % name)
+        said = 'the CA %s (%s) made on the router%s' % (
+            name, props['common-name'],
+            ', its CRL at %s' % crl if crl else ', no CRL')
+        sc.say(self.ctx, said, 'ok')
+        return {'value': name, 'said': said}
+
+    def _crl_words(self, s, ca, certs):
+        """Where the CA's CRL is and whether it is served (Try it)."""
+        if not ca.get('crl_host'):
+            return 'it publishes no CRL (no ca-crl-host)'
+        mine = sorted(self._signed(certs), key=lambda c: c['not_before'] or 0, reverse=True)
+        urls = []
+        for c in mine[:3]:
+            try:
+                pem, _k = self._export(s, c, False)
+                urls = [u for u in pki.cert_info(pem).get('crl') or [] if u.startswith('http')]
+            except PluginError:
+                continue
+            if urls:
+                break
+        if not urls:
+            return 'CRL host %s - its address shows in the first certificate it signs' % \
+                ca['crl_host']
+        url = urls[0]
+        try:
+            st, _h, data = sc.http(self.ctx, 'GET', url, None, {}, who='the CRL', verify=False,
+                                   timeout=int(self.c('timeout') or 60))
+        except PluginError as e:
+            return 'its CRL %s could not be fetched: %s (the router\'s www service on?)' % (
+                url, e)
+        if st != 200:
+            return 'its CRL %s answered HTTP %s (the router\'s www service on?)' % (url, st)
+        try:
+            info = pki.crl_info(data)
+        except Exception:                               # noqa: BLE001
+            return 'its CRL %s is not a CRL' % url
+        nxt = info.get('next_update')
+        late = nxt is not None and nxt < time.time()
+        return 'its CRL %s: %d revoked%s%s' % (
+            url, len(info.get('revoked') or []),
+            ', next by %s' % time.strftime('%Y-%m-%d %H:%M', time.gmtime(nxt)) if nxt else '',
+            ' - OUT OF DATE' if late else '')
+
     # -- the source -----------------------------------------------------------------------
     def test(self):
         if self.rest_mode():
             res = self._rest('GET', '/system/resource', what='signing in') or {}
             ver = res.get('version', '?')
-            ca = self._the_ca(self._certs())
+            certs = self._certs()
+            ca = self._the_ca(certs)
+            crl = self._crl_words(None, ca, certs)
         else:
             with self._ssh() as s:
                 out = self._ros(s, '/system resource print')
                 m = re.search(r'version:\s*(\S+)', out)
                 ver = m.group(1) if m else '?'
-                ca = self._the_ca(self._certs(s))
-        return 'RouterOS %s at %s: the CA %s (%s) can sign%s' % (
+                certs = self._certs(s)
+                ca = self._the_ca(certs)
+                crl = self._crl_words(s, ca, certs)
+        return 'RouterOS %s at %s: the CA %s (%s) can sign%s; %s' % (
             ver, self.c('host'), ca['name'], ca['cn'] or '?',
             ', valid until %s' % time.strftime('%Y-%m-%d', time.gmtime(ca['not_after']))
-            if ca['not_after'] else '')
+            if ca['not_after'] else '', crl)
 
     def _template(self, req):
         names = [str(n) for n in (req.names or []) if str(n).strip()]

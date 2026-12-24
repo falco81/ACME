@@ -77,6 +77,15 @@
     line.appendChild(sel);
     line.appendChild(own);
     line.appendChild(load);
+    /* Made on the device by a wizard over the form (f.create, 1.0.254: a CA on a MikroTik
+       router): a popup over this one - the form under it stays as it was typed - and, once
+       made, the list loaded again with the new one chosen. */
+    var make = null;
+    if (f.create && typeof f.create === 'object' && window.ACME_CERTS && window.ACME_CERTS.fieldForm) {
+      make = cmdButton(f.create.label || 'Make one…', 'add', 'small');
+      make.classList.add('ct-catalog-make');
+      line.appendChild(make);
+    }
     wrap.appendChild(line);
     wrap.appendChild(said);
     var sets = {};
@@ -143,6 +152,58 @@
       }).then(function () { busy(load, false); });
     }
     load.onclick = ask;
+    if (make) make.onclick = function () { makeOne(); };
+    function makeOne() {
+      var c = f.create, now = current(), made = '';
+      var defs = {};
+      (c.fields || []).forEach(function (x) {
+        if (x.default_from && now[x.default_from] !== undefined && now[x.default_from] !== '') defs[x.key] = now[x.default_from];
+      });
+      var form = window.ACME_CERTS.fieldForm(c.fields || [], defs, {}, {});
+      var said = el('div', 'muted small cat-make-said');
+      var open = function () {
+        modal(c.title || c.label || 'Make one', function (body) {
+          if (c.intro) body.appendChild(el('p', 'note', c.intro));
+          body.appendChild(form.node);
+          body.appendChild(said);
+        }, [{words: 'Close', close: true},
+            {words: c.go || 'Make it', cls: 'primary', icon: 'add', noConfirm: true, go: function (b) {
+              var bad = form.check ? form.check() : '';
+              if (bad) { said.className = 'bad small cat-make-said'; said.textContent = bad; return; }
+              var row = opts.row || null, plug = opts.plug || {};
+              var q = {kind: plug.kind || (row && row.kind) || '', field: f.key, config: current(),
+                       values: form.read()};
+              if (row && row.id) { q.id = row.id; q.name = row.name; }
+              busy(b, true);
+              said.className = 'muted small cat-make-said';
+              said.textContent = catTr('working on the device…');
+              api(family() + '-catalog_make', q, 900).then(function (d) {
+                busy(b, false);
+                if (!d.made) {
+                  said.className = 'bad small cat-make-said';
+                  said.textContent = String(d.said || '');
+                  return;
+                }
+                made = String(d.value || '');
+                if (typeof toast === 'function') toast(String(d.said || ''), 'good');
+                closeModal(true);
+              }).catch(function (e) {
+                busy(b, false);
+                said.className = 'bad small cat-make-said';
+                said.textContent = String((e && e.message) || e);
+              });
+            }}], 'medium');
+      };
+      /* back in the form under it: the list asked again, the one made chosen */
+      var back = function () {
+        if (!made) return;
+        ask().then(function () {
+          put(made);
+          sel.dispatchEvent(new Event('change', {bubbles: true}));
+        });
+      };
+      if (typeof modalOver === 'function') modalOver(open, back); else open();
+    }
     sel.addEventListener('change', function () {
       ownShown();
       var want = sets[sel.value];

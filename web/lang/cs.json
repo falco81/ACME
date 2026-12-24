@@ -85259,6 +85259,74 @@
   "z_5012": {
    "source": "Every filter back to the start: every certificate, 50 a page. The filters you set are kept for your account - after F5 and the next sign-in too - until you change or clear them.",
    "text": "Všechny filtry zpět na začátek: všechny certifikáty, 50 na stránku. Nastavené filtry se pamatují u vašeho účtu - i po F5 a dalším přihlášení - dokud je nezměníte nebo nezrušíte."
+  },
+  "z_5013": {
+   "source": "Find on the router",
+   "text": "Najít na routeru"
+  },
+  "z_5014": {
+   "source": "Make a CA on the router…",
+   "text": "Založit CA na routeru…"
+  },
+  "z_5015": {
+   "source": "A new CA on the router",
+   "text": "Nová CA na routeru"
+  },
+  "z_5016": {
+   "source": "The router makes the CA's key and signs the CA itself (a root). Its key never leaves the router. With a CRL address, every certificate it signs carries where its CRL is, and the router serves it over HTTP (its www service on).",
+   "text": "Router vyrobí klíč CA a CA sám podepíše (kořenová CA). Její klíč router nikdy neopustí. S adresou CRL ponese každý certifikát, který podepíše, kde je její CRL, a router ho poskytuje přes HTTP (se zapnutou službou www)."
+  },
+  "z_5017": {
+   "source": "Make the CA",
+   "text": "Založit CA"
+  },
+  "z_5018": {
+   "source": "Name on the router",
+   "text": "Jméno na routeru"
+  },
+  "z_5019": {
+   "source": "letters, digits, . _ -",
+   "text": "písmena, číslice, . _ -"
+  },
+  "z_5020": {
+   "source": "CRL address (ca-crl-host)",
+   "text": "Adresa CRL (ca-crl-host)"
+  },
+  "z_5021": {
+   "source": "the router's name or IP the clients reach over HTTP; empty: no CRL",
+   "text": "jméno nebo IP routeru, na které se klienti dostanou přes HTTP; prázdné: bez CRL"
+  },
+  "z_5022": {
+   "source": "working on the device…",
+   "text": "pracuje se na zařízení…"
+  },
+  "z_5023": {
+   "source": "no CA on the router can sign - make one: Make a CA on the router…",
+   "text": "žádná CA na routeru neumí podepisovat - založte ji: Založit CA na routeru…"
+  },
+  "z_5024": {
+   "source": ", no CRL",
+   "text": ", bez CRL"
+  },
+  "z_5025": {
+   "source": "the name on the router is letters, digits, . _ - (up to 64)",
+   "text": "jméno na routeru jsou písmena, číslice, . _ - (nejvýš 64)"
+  },
+  "z_5026": {
+   "source": "the common name is 1 to 64 characters, no \"",
+   "text": "common name má 1 až 64 znaků, bez \""
+  },
+  "z_5027": {
+   "source": "the CRL address is a name or an IP address",
+   "text": "adresa CRL je jméno nebo IP adresa"
+  },
+  "z_5028": {
+   "source": "it publishes no CRL (no ca-crl-host)",
+   "text": "nepublikuje žádný CRL (chybí ca-crl-host)"
+  },
+  "z_5029": {
+   "source": " - OUT OF DATE",
+   "text": " - ZASTARALÝ"
   }
  },
  "patterns": {
@@ -118433,6 +118501,62 @@
   "pz_1757": {
    "source": "{0}: imported as {1} ({2}, valid until {3}) - {4}",
    "text": "{0}: importováno jako {1} ({2}, platné do {3}) - {4}"
+  },
+  "pz_1758": {
+   "source": "{0} CA(s) that can sign",
+   "text": "CA, které umí podepisovat: {0}"
+  },
+  "pz_1759": {
+   "source": "the CA {0} ({1}) made on the router{2}",
+   "text": "CA {0} ({1}) založena na routeru{2}"
+  },
+  "pz_1760": {
+   "source": ", its CRL at {0}",
+   "text": ", její CRL na {0}"
+  },
+  "pz_1761": {
+   "source": "the router got the CA {0} ({1}, {2} key, {3} days) - signing it",
+   "text": "router dostal CA {0} ({1}, klíč {2}, {3} dní) - podepisuje ji"
+  },
+  "pz_1762": {
+   "source": "the router has a certificate called {0} already - choose it, or another name",
+   "text": "router už má certifikát jménem {0} - vyberte ho, nebo jiné jméno"
+  },
+  "pz_1763": {
+   "source": "the router made {0} but not as a CA with its key",
+   "text": "router vyrobil {0}, ale ne jako CA s klíčem"
+  },
+  "pz_1764": {
+   "source": "CRL host {0} - its address shows in the first certificate it signs",
+   "text": "CRL na {0} - jeho adresa se ukáže v prvním certifikátu, který podepíše"
+  },
+  "pz_1765": {
+   "source": "its CRL {0} could not be fetched: {1} (the router's www service on?)",
+   "text": "její CRL {0} se nepodařilo stáhnout: {1} (je na routeru zapnutá služba www?)"
+  },
+  "pz_1766": {
+   "source": "its CRL {0} answered HTTP {1} (the router's www service on?)",
+   "text": "její CRL {0} odpověděl HTTP {1} (je na routeru zapnutá služba www?)"
+  },
+  "pz_1767": {
+   "source": "its CRL {0} is not a CRL",
+   "text": "její CRL {0} není CRL"
+  },
+  "pz_1768": {
+   "source": "its CRL {0}: {1} revoked{2}{3}",
+   "text": "její CRL {0}: revokováno {1}{2}{3}"
+  },
+  "pz_1769": {
+   "source": ", next by {0}",
+   "text": ", další do {0}"
+  },
+  "pz_1770": {
+   "source": "RouterOS {0} at {1}: the CA {2} ({3}) can sign{4}; {5}",
+   "text": "RouterOS {0} na {1}: CA {2} ({3}) umí podepisovat{4}; {5}"
+  },
+  "pz_1771": {
+   "source": "; without their key (cannot sign): {0}",
+   "text": "; bez klíče (neumí podepisovat): {0}"
   }
  },
  "rich": {

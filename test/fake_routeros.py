@@ -94,7 +94,9 @@ class FakeRouterOS(object):
         self.certs.append(rec)
         return rec
 
-    def sign(self, name, ca_name, key=None):
+    def sign(self, name, ca_name, key=None, crl_host=None):
+        if not ca_name:
+            return self.sign_self(name, crl_host)
         rec, ca = self.find(name), self.find(ca_name)
         if rec is None or ca is None:
             raise ValueError('no such item')
@@ -125,12 +127,66 @@ class FakeRouterOS(object):
         ekus = [EKU[x] for x in (rec.get('key-usage') or '').split(',') if x in EKU]
         if ekus:
             b = b.add_extension(x509.ExtendedKeyUsage(ekus), False)
+        if ca.get('ca-crl-host'):
+            b = b.add_extension(x509.CRLDistributionPoints([x509.DistributionPoint(
+                [x509.UniformResourceIdentifier(self.crl_url(ca))], None, None, None)]), False)
         rec['_cert'] = b.sign(ca['_key'], hashes.SHA256())
         rec['_key'] = key
         rec.update({'issuer': 'CN=%s' % ca['common-name'], 'ca': ca['name'],
                     'private-key': 'true', 'issued': 'true'})
         self._facts(rec)
         return rec
+
+    def sign_self(self, name, crl_host=None):
+        """A CA the router makes for itself: /certificate sign NAME [ca-crl-host=...]."""
+        rec = self.find(name)
+        if rec is None:
+            raise ValueError('no such item')
+        if 'key-cert-sign' not in (rec.get('key-usage') or ''):
+            raise ValueError('not a CA template')
+        key = make_key(rec.get('key-size') or '2048')
+        now = datetime.datetime.now(datetime.timezone.utc)
+        attrs = [x509.NameAttribute(NameOID.COMMON_NAME, rec['common-name'])]
+        if rec.get('organization'):
+            attrs.append(x509.NameAttribute(NameOID.ORGANIZATION_NAME, rec['organization']))
+        if rec.get('country'):
+            attrs.append(x509.NameAttribute(NameOID.COUNTRY_NAME, rec['country']))
+        subj = x509.Name(attrs)
+        rec['_cert'] = (x509.CertificateBuilder().subject_name(subj).issuer_name(subj)
+                        .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                        .not_valid_before(now - datetime.timedelta(minutes=5))
+                        .not_valid_after(now + datetime.timedelta(days=int(rec.get('days-valid') or 365)))
+                        .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+                        .add_extension(x509.KeyUsage(False, False, False, False, False, True, True,
+                                                     False, False), True)
+                        .sign(key, hashes.SHA256()))
+        rec.update({'_key': key, 'issuer': 'CN=%s' % rec['common-name'], 'private-key': 'true',
+                    'trusted': 'true'})
+        if crl_host:
+            rec['ca-crl-host'] = crl_host
+        self._facts(rec)
+        return rec
+
+    def crl_url(self, ca):
+        return 'http://%s/crl/%s.crl' % (ca['ca-crl-host'], ca['serial-number'])
+
+    def crl(self, ca):
+        """The CRL of a CA, as the router serves it at its ca-crl-host."""
+        now = datetime.datetime.now(datetime.timezone.utc)
+        b = (x509.CertificateRevocationListBuilder().issuer_name(ca['_cert'].subject)
+             .last_update(now).next_update(now + datetime.timedelta(days=1)))
+        for r in self.certs:
+            if r.get('revoked') == 'true' and r.get('ca') == ca['name'] and '_cert' in r:
+                b = b.add_revoked_certificate(x509.RevokedCertificateBuilder()
+                                              .serial_number(r['_cert'].serial_number)
+                                              .revocation_date(now).build())
+        return b.sign(ca['_key'], hashes.SHA256()).public_bytes(serialization.Encoding.DER)
+
+    def http_crl(self, url):
+        for r in self.certs:
+            if r.get('ca-crl-host') and self.crl_url(r) == url:
+                return 200, {'Content-Type': 'application/pkix-crl'}, self.crl(r)
+        return 404, {}, b'not found'
 
     def outside(self, name, cn, sans, with_key=True, by_ca=True):
         """A certificate on the router acme did not make (one signed by hand, imported...)."""
@@ -176,6 +232,9 @@ class FakeRouterOS(object):
     # -- REST --------------------------------------------------------------------------------
     def rest(self, method, url, body=None, headers=None, *_a):
         u = urllib.parse.urlsplit(url)
+        if u.path.startswith('/crl/'):
+            self.calls.append(('http', 'GET %s' % u.path))
+            return self.http_crl(url)
         path = u.path[len('/rest'):]
         q = urllib.parse.parse_qs(u.query)
         b = json.loads(body) if body else {}
@@ -190,7 +249,7 @@ class FakeRouterOS(object):
             if method == 'PUT' and path == '/certificate':
                 return self.ans(201, self.public(self.add(b)))
             if method == 'POST' and path == '/certificate/sign':
-                self.sign(b['.id'], b['ca'])
+                self.sign(b['.id'], b.get('ca'), crl_host=b.get('ca-crl-host'))
                 if self.sign_slow:
                     raise TimeoutError('timed out')
                 return self.ans(200, [])
@@ -259,9 +318,10 @@ class FakeRouterOS(object):
             if m:
                 self.add(kv(m.group(1)))
                 return 0, '', ''
-            m = re.match(r'^/certificate sign ("(?:[^"\\]|\\.)*") (.*)$', cmd)
+            m = re.match(r'^/certificate sign ("(?:[^"\\]|\\.)*")( .*)?$', cmd)
             if m:
-                self.sign(ros_unquote(m.group(1)), kv(m.group(2))['ca'])
+                a = kv(m.group(2) or '')
+                self.sign(ros_unquote(m.group(1)), a.get('ca'), crl_host=a.get('ca-crl-host'))
                 return 0, '  progress: done\n', ''
             m = re.match(r'^/certificate export-certificate ("(?:[^"\\]|\\.)*") (.*)$', cmd)
             if m:
