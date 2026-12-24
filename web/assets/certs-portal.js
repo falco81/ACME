@@ -243,7 +243,7 @@ function oldPart(host, me) {
 function query() {
   if (!CP.paged) return 'certs';
   var q = CP.q || {}, out = 'certs';
-  ['team', 'below', 'q', 'state', 'page', 'per'].forEach(function (k) {
+  ['team', 'below', 'mine', 'q', 'state', 'page', 'per'].forEach(function (k) {
     if (q[k] !== undefined && q[k] !== null && q[k] !== '') out += '&' + k + '=' + encodeURIComponent(q[k]);
   });
   /* "All my teams": one page of every certificate they see */
@@ -429,10 +429,17 @@ function row(c) {
     tools.appendChild(dl);
   }
   /* the workspace: Renew now beside it, where the team gives it */
-  if (CP.paged && has(c, 'cert.renew') && renewable(c) && c.not_after && !running(c)) {
-    var rn = iconButton('refresh', 'Renew it now');
+  /* 1.0.268: one that failed or was never issued gets Try again here too */
+  var againP = c.state === 'failed' || !c.not_after;
+  if (CP.paged && has(c, 'cert.renew') && renewable(c) && (c.not_after || againP) && !running(c)) {
+    var rn = iconButton('refresh', againP ? 'Try again - issue it now' : 'Renew it now');
     rn.classList.add('cp-renew');
-    rn.onclick = function (e) { e.stopPropagation(); renewDialogP(c); };
+    if (againP) rn.classList.add('cp-again');
+    rn.onclick = function (e) {
+      e.stopPropagation();
+      if (againP) { renewGo(c, rn); return; }
+      renewDialogP(c);
+    };
     tools.appendChild(rn);
   }
   tr.appendChild(tools);
@@ -485,8 +492,9 @@ function certDialog(id, fresh) {
     buttons.push({words: 'Revoke', cls: 'danger', icon: 'ban', once: true, go: function () { modalOver(function () { revokeDialogP(c); }, function () { certDialog(c.id); }); }});
   }
   if (has(c, 'cert.renew') && renewable(c)) {
-    buttons.push({words: 'Renew now', icon: 'refresh', go: function (b) {
-      if (!c.not_after || c.state === 'failed') { renewGo(c, b); return; }
+    var tryAgain = !c.not_after || c.state === 'failed';
+    buttons.push({words: tryAgain ? 'Try again' : 'Renew now', icon: 'refresh', cls: tryAgain ? 'primary' : '', go: function (b) {
+      if (tryAgain) { renewGo(c, b); return; }
       modalOver(function () { renewDialogP(c); }, function () { certDialog(c.id); });
     }});
   }

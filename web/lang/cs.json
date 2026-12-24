@@ -85583,6 +85583,10 @@
   "z_5093": {
    "source": "Members ask for what the team's limits allow and get it at once - the team does it all itself. Only a name a certificate of another owner already has waits for that owner - only while Settings → The enrolment pages → A name another owner holds waits for them is switched on (it is off by default).",
    "text": "Členové žádají o to, co dovolí omezení týmu, a dostanou to hned – tým si vše dělá sám. Čeká jen jméno, které už má certifikát jiného vlastníka - na schválení tím vlastníkem - jen dokud je zapnuté Nastavení → Stránky registrace → Jméno, které drží jiný vlastník, čeká na jeho schválení (ve výchozím stavu je vypnuté)."
+  },
+  "z_5094": {
+   "source": "Try again - issue it now",
+   "text": "Zkusit znovu - vystavit hned"
   }
  },
  "patterns": {
@@ -119101,6 +119105,10 @@
   "pz_1843": {
    "source": "still waiting for {0} to be visible - {1} s of at most {2} s",
    "text": "stále se čeká, až bude {0} vidět - {1} s z nejvýš {2} s"
+  },
+  "pz_1844": {
+   "source": "{0} - the group of acme's RouterOS user needs the policies sensitive (to export a key) and policy: System → Users → Groups, or /user group set [find name=<its group>] policy=read,write,policy,sensitive,rest-api,api,ssh,ftp",
+   "text": "{0} - skupina uživatele RouterOS, kterým se acme přihlašuje, potřebuje oprávnění sensitive (pro export klíče) a policy: System → Users → Groups, nebo /user group set [find name=<její skupina>] policy=read,write,policy,sensitive,rest-api,api,ssh,ftp"
   }
  },
  "rich": {

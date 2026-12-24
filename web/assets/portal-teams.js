@@ -286,6 +286,9 @@ function capsOf(name) {
   var t = teamOf(name);
   return t ? arr(t.caps) : [];
 }
+/* 1.0.268: a member of one team only has no "All my teams" to switch to - the certificates
+   they asked for as their own (not for the team) are shown in that team's list too */
+function mineArg() { return WS.team !== '*' && teams().length === 1 ? '&mine=1' : ''; }
 function can(cap, name) { return capsOf(name === undefined ? WS.team : name).indexOf(cap) >= 0; }
 function canApprove(name) {
   var c = capsOf(name === undefined ? WS.team : name);
@@ -728,7 +731,7 @@ function attention(list, seq) {
     add({tone: 'load', icon: 'inbox', title: nW(WS.inbox.count, 'requests wait for you'), words: 'Approve or decline them - the people who asked are told.', go: function () { go('inbox'); }, order: 0});
   }
   if (can('cert.view')) {
-    var q = WS.team === '*' ? '' : '&team=' + encodeURIComponent(WS.team) + (WS.below ? '&below=1' : '');
+    var q = WS.team === '*' ? '' : '&team=' + encodeURIComponent(WS.team) + (WS.below ? '&below=1' : '') + mineArg();
     asks.push(api('certs' + q + '&state=failing&per=4').then(function (d) {
       arr(d.rows).forEach(function (c) {
         add({tone: 'crit', icon: 'pulse', title: c.cn || c.name, isData: true, words: c.why || tr('its last renewal failed'), team: c.owner, go: function () { openCert(c); }, order: 1});
@@ -1028,6 +1031,7 @@ function viewCerts(main) {
   main.appendChild(c);
   if (!window.ACME_PORTAL_CERTS) return;
   window.ACME_PORTAL_CERTS.mount(list, {team: WS.team === '*' ? '' : WS.team, below: WS.team !== '*' && WS.below ? 1 : '',
+                                        mine: mineArg() ? 1 : '',
                                         q: WS.certQ.q, state: WS.certQ.state, page: 0, per: 50}, certCtx(said)).catch(function () { });
 }
 function certCtx(said) {

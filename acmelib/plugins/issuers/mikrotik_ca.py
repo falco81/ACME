@@ -632,6 +632,15 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
                     ros_str(cert['name']), ros_str(fn),
                     ' export-passphrase=%s' % ros_str(pw) if pw else ''))
             got = [self._read(s, f) for f in files]
+        except PluginError as e:
+            # 1.0.268: the router's own words ("not enough permissions") said what to change
+            if re.search(r'permission', str(e), re.I):
+                raise PluginError('%s - the group of acme\'s RouterOS user needs the policies '
+                                  'sensitive (to export a key) and policy: System → Users → '
+                                  'Groups, or /user group set [find name=<its group>] '
+                                  'policy=read,write,policy,sensitive,rest-api,api,ssh,ftp'
+                                  % e, retry=False)
+            raise
         finally:
             for f in files:
                 try:

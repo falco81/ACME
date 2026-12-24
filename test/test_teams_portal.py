@@ -462,6 +462,11 @@ class Workspace(unittest.TestCase):
             'state': 'failing'})['rows']], ['p03'])
         self.assertEqual([r['name'] for r in call('v', 'GET', 'certs', args={
             'team': 'me'})['rows']], ['mine1'])
+        # 1.0.268: mine=1 lists their own with the team's (a member of one team only)
+        got = call('v', 'GET', 'certs', args={'team': 'Web', 'mine': 1})
+        self.assertEqual(got['total'], 6)
+        self.assertIn('mine1', [r['name'] for r in got['rows']])
+        self.assertEqual(call('v', 'GET', 'certs', args={'team': 'Web'})['total'], 5)
         self.assertEqual(status('v', 'GET', 'certs', args={'state': 'nonsense'}), 400)
 
     def test_no_team_as_before(self):

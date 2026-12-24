@@ -269,3 +269,6 @@ td.cp-changed{color:var(--warn);font-weight:600}
 .cp-dl-w b{font-size:15px}
 .cp-dl-sec .cp-format{border-left:3px solid var(--sec)}
 .cp-dl-sec .cp-format .tag{background:var(--sec-bg);color:var(--sec)}
+
+/* 1.0.268: Try again on a certificate that failed or was never issued */
+.cp-again{color:var(--accent);border-color:var(--accent)}

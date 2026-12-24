@@ -1683,3 +1683,6 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
 .ct-chip.on{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent)}
 .ct-chip.on .ct-chip-dot{background:var(--accent)}
 .ct-chip.ghost{border-style:dashed;color:var(--tx-mut)}
+
+/* 1.0.268: Try again on a certificate that failed or was never issued */
+.ct-again{color:var(--accent);border-color:var(--accent)}

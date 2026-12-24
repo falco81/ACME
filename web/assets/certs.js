@@ -4282,7 +4282,10 @@ function certRow(c) {
      button only ended in "it has no issuer". */
   if (mayOn(c, 'cert.renew') && c.issuer && c.state !== 'revoked' && c.state !== 'pending' && !asked(c) &&
       c.state !== 'deleting' && c.state !== 'revoke-failed') {
-    var r = iconButton('refresh', 'Renew it now');
+    /* 1.0.268: one that failed, or was never issued, says Try again (accented) */
+    var again = c.state === 'failed' || !c.not_after;
+    var r = iconButton('refresh', again ? 'Try again - issue it now' : 'Renew it now');
+    if (again) r.classList.add('ct-again');
     r.onclick = function (ev) { ev.stopPropagation(); certRenew(c, r); };
     tools.appendChild(r);
   }
@@ -4498,7 +4501,7 @@ function certPeek(id) {
     if (mayOn(c, 'deploy.run') && deploys.length && c.not_after && c.state !== 'revoked') buttons.push({words: 'Deploy now', icon: 'deploy', go: function (b) { certDeploy(c, b, back); }});
     if (mayOn(c, 'cert.renew') && c.issuer && c.state === 'revoked') buttons.push({words: 'Issue a new one', cls: 'primary', icon: 'refresh', go: function (b) { certRenew(c, b, back); }});
     /* not for one whose approval was never recorded (1.0.107): refused until it is approved */
-    if (mayOn(c, 'cert.renew') && c.issuer && c.state !== 'revoked' && c.state !== 'revoke-failed' && !waiting && !asked(c) && !c.stuck) buttons.push({words: c.not_after ? 'Renew now' : 'Issue now', cls: 'primary', icon: 'refresh', go: function (b) { certRenew(c, b, back); }});
+    if (mayOn(c, 'cert.renew') && c.issuer && c.state !== 'revoked' && c.state !== 'revoke-failed' && !waiting && !asked(c) && !c.stuck) buttons.push({words: c.state === 'failed' ? 'Try again' : c.not_after ? 'Renew now' : 'Issue now', cls: 'primary', icon: 'refresh', go: function (b) { certRenew(c, b, back); }});
     /* ...and one out of the waiting state whose approval was never recorded (1.0.107: only
        `acme --decline` declined it) - Decline off, the why said, for one with a certificate */
     if (MANAGE && (c.state === 'pending-approval' || c.stuck)) {

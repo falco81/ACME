@@ -6,6 +6,17 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.268 - not released
 
+- A certificate whose issuing failed (or that was never issued) has a **Try again** button -
+  in its row and in its window, on the administration's pages and the enrolment pages
+  (where the team gives cert.renew). It asks for it at once, as Issue now did.
+
+- Team pages: a member of a single team saw no certificate they asked for as their own (not
+  for the team) - not while it was being issued, not when it failed, not when issued: the
+  pages open on the team, and there is no "All my teams" to switch to. Their own
+  certificates are listed with the team's now.
+- MikroTik CA: a key export refused with "not enough permissions" says which policies the
+  group of acme's RouterOS user lacks (sensitive, policy) and how to add them.
+
 ## 1.0.267 - 2026-12-24
 
 - Agent fleet: the page read every group again for each agent five times over (150 reads

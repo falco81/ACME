@@ -1262,8 +1262,12 @@ def mine_page(h, s):
             want = {team.lower()}
             if str(h.arg('below') or '') in ('1', 'true', 'yes'):
                 want |= set(tr.descendants(team))
+            # mine=1 (1.0.268): their own certificates too - a member of one team has no
+            # other place to see what they asked for as their own
+            mine_too = str(h.arg('mine') or '') in ('1', 'true', 'yes')
             pairs = [(r, v) for r, v in pairs
-                     if str(r.get('owner') or '').strip().lower() in want]
+                     if str(r.get('owner') or '').strip().lower() in want or
+                     (mine_too and v == 'me')]
     if q:
         def hit(r):
             return q in ' '.join(str(r.get(k) or '') for k in (
