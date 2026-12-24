@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.257 - not released
+## 1.0.257 - 2026-12-24
 
 - MikroTik target: **One name kept across renewals** (like the FortiGate's replace in
   place) - empty name: `acme-<certificate name>`, or typed, or found with **Find on the
