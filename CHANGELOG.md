@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.255 - not released
+## 1.0.255 - 2026-12-24
 
 - MikroTik RouterOS CA: a router not reached over REST says that REST is its www-ssl
   service (IP → Services), not api/api-ssl (8728/8729), or to choose SSH; the setup guides
