@@ -85459,6 +85459,18 @@
   "z_5062": {
    "source": "REST: HTTPS to www-ssl (443), which needs a certificate on the router; API: api-ssl (8729) or api (8728), no certificate needed - api-ssl talks without one with \"Check the device's certificate\" off; SSH: port 22, none needed either",
    "text": "REST: HTTPS na www-ssl (443), který na routeru potřebuje certifikát; API: api-ssl (8729) nebo api (8728), certifikát netřeba - api-ssl funguje i bez něj při vypnutém „Ověřovat certifikát zařízení“; SSH: port 22, také bez certifikátu"
+  },
+  "z_5063": {
+   "source": "Also bind it to",
+   "text": "Navíc navázat na"
+  },
+  "z_5064": {
+   "source": "empty: nothing - what uses it now keeps using it",
+   "text": "prázdné: nic - co ho používá teď, používá ho dál"
+  },
+  "z_5065": {
+   "source": "empty: acme binds nothing, what is bound to the certificate now (by hand) stays bound to it after every renewal; else one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn",
+   "text": "prázdné: acme nic nenavazuje, co je na certifikát navázané teď (ručně), zůstane na něm i po každé obnově; jinak jedna na řádek: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn"
   }
  },
  "patterns": {
@@ -118777,6 +118789,14 @@
   "pz_1793": {
    "source": "signed in to {0}{1}, RouterOS {2} on {3}",
    "text": "přihlášeno k {0}{1}, RouterOS {2} na {3}"
+  },
+  "pz_1794": {
+   "source": "removed {0}, left by \"a new one each time\"",
+   "text": "odstraněn {0}, zbylý po „pokaždé nový“"
+  },
+  "pz_1795": {
+   "source": "{0} stays: {1}",
+   "text": "{0} zůstává: {1}"
   }
  },
  "rich": {

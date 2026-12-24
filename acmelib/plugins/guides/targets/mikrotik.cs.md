@@ -8,7 +8,7 @@ acme nahraje certifikát (celý řetězec) a jeho klíč na router jako soubory 
 
 U REST nebo API lze soubory i **zapsat přes REST / API** (*Soubory na router*), takže SSH vůbec netřeba.
 
-**Jedno jméno napříč obnovami** (*Certifikát na routeru* v nasazení): certifikát má stále stejné jméno - prázdné: `acme-<jméno certifikátu>`, nebo zadané či nalezené přes **Najít na routeru**. Při obnově se nový naimportuje vedle, starý se přejmenuje na `<jméno>-old-<datum>`, nový dostane jméno a vše, co acme zná (IP služby, hotspot profily, IPsec identity, SSTP, OpenVPN), se na něj přepne; starý se pak smaže - nebo zůstane (a acme to řekne), když ho drží ještě něco jiného. Službu tak stačí na jméno navázat jednou (i ručně) a funguje dál.
+**Jedno jméno napříč obnovami** (*Certifikát na routeru* v nasazení): certifikát má stále stejné jméno - prázdné: `acme-<jméno certifikátu>`, nebo zadané či nalezené přes **Najít na routeru**. Při obnově se nový naimportuje vedle, starý se přejmenuje na `<jméno>-old-<datum>`, nový dostane jméno a vše, co acme zná (IP služby, hotspot profily, IPsec identity, SSTP, OpenVPN), se na něj přepne; starý se pak smaže - nebo zůstane (a acme to řekne), když ho drží ještě něco jiného. Službu tak stačí na jméno navázat jednou (i ručně) a funguje dál. Pro nové nasazení je to výchozí a acme pak samo nic nenavazuje (*Navíc navázat na* prázdné).
 
 ## Co potřebujete
 

@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.259 - not released
 
+- MikroTik target: **One name kept across renewals** is what a new deployment gets
+  (`acme-<certificate name>`, overwritten in place at every renewal). A deployment saved
+  before without the choice stays "a new one each time"; switched to one name, the dated
+  certificates it left are removed once nothing acme knows uses them.
+- With one name acme binds nothing by default (*Also bind it to* empty): what is bound to
+  the certificate (by hand in WinBox) stays bound after every renewal. RouterOS may keep a
+  binding by the certificate's id, so acme moves exactly those bindings that pointed at the
+  old one to the new one - nothing else is touched.
+
 ## 1.0.258 - 2026-12-24
 
 - A test module of its own, **MikroTik API (api-ssl)** (port 8729): the certificate the

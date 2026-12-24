@@ -361,6 +361,19 @@ class Rest(unittest.TestCase):
         self.assertTrue(any(lv == 'warn' and 'stays as router-https-old-' in w
                             for lv, w in self.ctx.steps))
 
+    def test_default_binds_nothing_keeps_what_was_bound(self):
+        t = self.target()
+        t.deploy(FakeBundle('a'), {'cert_mode': 'keep', 'bind': ''})
+        stable = 'acme-www.example.test'
+        c = self.r.by_name(stable)
+        self.assertTrue(all(s['cert'] is None for s in self.r.services))   # none touched
+        self.r.services[2]['cert'] = None
+        self.r.services[0]['cert'] = c['.id']                             # bound by hand
+        t.deploy(FakeBundle('b'), {'cert_mode': 'keep', 'bind': ''})
+        new = self.r.by_name(stable)
+        self.assertEqual(self.r.services[0]['cert'], new['.id'])
+        self.assertIsNone(self.r.services[1]['cert'])                     # api-ssl untouched
+
     def test_bad_name(self):
         with self.assertRaises(PluginError) as e:
             self.target().deploy(FakeBundle('a'), {'cert_mode': 'keep',
@@ -380,10 +393,15 @@ class Rest(unittest.TestCase):
         self.assertEqual(got['pick'], 'router-https')
 
     def test_new_each_time_is_as_before(self):
+        # a deployment saved without the choice: a new one each time, as before
         t = self.target()
         t.deploy(FakeBundle('a'), {'services': 'www-ssl', 'keep': 0})
         names = [x['name'] for x in self.r.certs]
         self.assertTrue(names and names[0].startswith('acme-www.example.test-'))
+        # switched to one name: the dated one goes once the kept name serves
+        t.deploy(FakeBundle('b'), {'cert_mode': 'keep', 'services': 'www-ssl'})
+        self.assertEqual([x['name'] for x in self.r.certs if not x.get('ca')],
+                         ['acme-www.example.test'])
 
 
 class Api(Rest):
@@ -470,7 +488,7 @@ class Describe(unittest.TestCase):
         cls = make('mikrotik', {'host': 'x', 'user': 'u'}, FakeCtx()).__class__
         d = cls.describe()
         f = {x['key']: x for x in d['fields'] + d.get('deploy_fields', [])}
-        self.assertEqual(f['cert_mode']['default'], 'new')           # as before
+        self.assertEqual(f['cert_mode']['default'], 'keep')          # new deployments
         self.assertEqual(f['cert_name']['type'], 'catalog')
         self.assertEqual(f['files']['default'], 'ssh')
         self.assertEqual(f['mode']['default'], 'rest')

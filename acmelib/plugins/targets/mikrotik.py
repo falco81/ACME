@@ -98,7 +98,9 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
     ] + tls_fields()
     deploy_fields = [
         # One name kept (1.0.257): what is bound to it - by acme or by hand - stays bound
-        field('cert_mode', 'Certificate on the router', 'select', default='new',
+        # 1.0.259: one name is what a new deployment gets; one saved before without the
+        # choice stays "a new one each time" (deploy() reads a missing one so)
+        field('cert_mode', 'Certificate on the router', 'select', default='keep',
               options=[['new', 'a new one each time (acme-<name>-<date>), the services below '
                                 'switched to it'],
                        ['keep', 'One name kept across renewals (replaced in place)']],
@@ -112,8 +114,15 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                    'or typed by hand; empty: acme-<certificate name>, made by the first '
                    'deployment and kept after it'),
         field('services', 'Use it for', 'list', default='www-ssl\napi-ssl',
-              help='one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn; '
-                   'with one name kept it may be empty - what uses the name keeps using it'),
+              show_if={'cert_mode': ['new']},
+              help='one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn'),
+        # 1.0.259: with one name nothing is bound unless listed - what was bound to the name
+        # (by hand) keeps it, moved to the new certificate with it
+        field('bind', 'Also bind it to', 'list', default='', show_if={'cert_mode': ['keep']},
+              placeholder='empty: nothing - what uses it now keeps using it',
+              help='empty: acme binds nothing, what is bound to the certificate now (by hand) '
+                   'stays bound to it after every renewal; else one a line: www-ssl, api-ssl, '
+                   'reverse-proxy (RouterOS 7.22+), sstp, ovpn'),
         keep_field(1),
     ] + verify_fields()
 
@@ -165,7 +174,12 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                                                          m.group(1) if m else '?')
 
     def services(self, options):
-        out = [x.lower() for x in lines(self.opt(options, 'services'))]
+        options = options or {}
+        if options.get('cert_mode') == 'keep' and 'bind' in options:
+            raw = options.get('bind') or ''             # empty: nothing (no default)
+        else:
+            raw = self.opt(options, 'services')
+        out = [x.lower() for x in lines(raw)]
         bad = [x for x in out if x not in IP_SERVICES and x not in SINGLETONS]
         if bad:
             raise PluginError('not a service acme can bind on RouterOS: %s' % ', '.join(bad),
@@ -176,7 +190,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
     def deploy(self, bundle, options):
         options = options or {}
         services = self.services(options)
-        if (options.get('cert_mode') or 'new') == 'keep':
+        if options.get('cert_mode') == 'keep':
             stable = self.keep_name_of(bundle, options)
             if self.rest_mode():
                 return self._keep_rest(bundle, options, stable, services)
@@ -345,6 +359,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                 self.ctx.step('%s moved to the new %s' % (w, stable), 'ok')
                 did.append(w.rsplit('/', 1)[-1])
         self._bind_rest(services, stable, did)
+        self._drop_dated(bundle, options, stable)
         if old:
             try:
                 self.rest('DELETE', '/certificate/%s' % cur['.id'], ok=range(200, 300),
@@ -355,6 +370,30 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                               'uses it: %s' % (old, e), 'warn')
         self.remember(bundle, options)
         return ', '.join(did)
+
+    def _drop_dated(self, bundle, options, stable):
+        """1.0.259: a deployment switched from "a new one each time" to one name - the dated
+        acme-<name>-<date>-<serial> it left are removed when nothing acme knows uses them."""
+        rx = re.compile(re.escape(name_prefix(bundle, options)) + r'\d{8}-')
+        used = set()
+        for path, prop, _single, _cli in USES:
+            try:
+                got = self.rest('GET', path, ok=range(0, 600)) or []
+            except PluginError:
+                continue
+            for rec in (got if isinstance(got, list) else [got]):
+                if isinstance(rec, dict):
+                    used.add(text(rec.get(prop)))
+        for c in self.rest('GET', '/certificate') or []:
+            name = text(c.get('name'))
+            if name == stable or not rx.match(name) or name in used or not c.get('.id'):
+                continue
+            try:
+                self.rest('DELETE', '/certificate/%s' % c['.id'], ok=range(200, 300),
+                          what='removing %s' % name)
+                self.ctx.step('removed %s, left by "a new one each time"' % name, 'ok')
+            except PluginError as e:
+                self.ctx.step('%s stays: %s' % (name, e), 'warn')
 
     def _keep_ssh(self, bundle, options, stable, services):
         fp = fp_of(bundle)

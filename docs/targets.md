@@ -924,7 +924,11 @@ error a domain mismatch gives without `nodomaincheck`, and whether
   services, hotspot profiles, IPsec identities, SSTP, OpenVPN) that names the old one,
   binds the services listed, and removes the old one - kept and said when RouterOS
   refuses (something else holds it). Whether RouterOS keeps a use by the certificate's id
-  or by its name, the uses end on the new one. The default stays *a new one each time*.
+  or by its name, the uses end on the new one. Since 1.0.259 a new deployment gets *one
+  name*; one saved before without the choice stays *a new one each time*, and switched to
+  one name its dated certificates are removed once nothing acme knows uses them. With one
+  name acme binds nothing unless *Also bind it to* lists services: what is bound to the
+  name by hand stays bound (moved with the name, as RouterOS may hold a binding by id).
 - **Tests made with a new deployment (1.0.258)**: www-ssl (and reverse-proxy / SSTP) on
   the HTTPS port as a TLS test, api-ssl as the test module **MikroTik API (api-ssl)** on
   8729 (the API port when acme speaks through api-ssl) - the services listed.

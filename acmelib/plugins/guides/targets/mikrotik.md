@@ -8,7 +8,7 @@ acme puts the certificate (full chain) and its key on the router as files over *
 
 With REST or the API the files can also be **written through REST / the API** (*The files put on the router*), so no SSH is needed at all.
 
-**One name kept across renewals** (*Certificate on the router* in the deployment): the certificate keeps one name - empty: `acme-<certificate name>`, or one typed or found with **Find on the router**. At a renewal the new one is imported beside it, the old one renamed `<name>-old-<date>`, the new one given the name, and every use acme knows (IP services, hotspot profiles, IPsec identities, SSTP, OpenVPN) moved to it; then the old one is removed - or kept, and said, when something else still holds it. So bind a service to the name once (by hand too) and it stays working.
+**One name kept across renewals** (*Certificate on the router* in the deployment): the certificate keeps one name - empty: `acme-<certificate name>`, or one typed or found with **Find on the router**. At a renewal the new one is imported beside it, the old one renamed `<name>-old-<date>`, the new one given the name, and every use acme knows (IP services, hotspot profiles, IPsec identities, SSTP, OpenVPN) moved to it; then the old one is removed - or kept, and said, when something else still holds it. So bind a service to the name once (by hand too) and it stays working. This is the default for a new deployment, and acme then binds nothing itself (*Also bind it to* empty).
 
 ## What you need
 
