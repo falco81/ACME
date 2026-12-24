@@ -104,7 +104,8 @@ def clean():
               'cert_targets'):
         STORE.db.run('DELETE FROM %s' % t)
     E.CONFIG.update(certs_certadmin_all=1, certs_readonly_all=1, certs_notify_mail='',
-                    portal=1, portal_cert=1, portal_local=1)
+                    portal=1, portal_cert=1, portal_local=1,
+                    portal_cert_held=1)    # these tests are of the held names: on (off by default)
     if not STORE.account('marta'):
         STORE.add_account('marta', 'readonly', 'Local-Only-Pw-77!x')
     if not STORE.db.row("SELECT id FROM cert_issuers WHERE name = 'self'"):

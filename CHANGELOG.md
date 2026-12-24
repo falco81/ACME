@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.267 - not released
 
+- Settings → The enrolment pages → *A name another owner holds waits for them*
+  (`portal_cert_held`) is **off by default** now (it was on): a request waits for approval
+  only where its request profile or its team says so - the same names in certificates of
+  several teams, of a person or added by hand are no conflict, every certificate is its own
+  by its id. Switch it on for the old protection; a value saved by hand stays as it was.
+  A request that waits already because of it is not let go by itself - approve it (or
+  delete it and ask again).
+
 ## 1.0.266 - 2026-12-24
 
 - Request profile *When asked for: issued at once* and a team's *Approval of requests:

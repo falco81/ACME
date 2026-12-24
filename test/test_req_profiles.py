@@ -552,7 +552,9 @@ class Portal(unittest.TestCase):
 
     def test_held_name_waits_or_not(self):
         # a name another owner holds (here under a wildcard of the team's) - the request waits
-        # by default (1.0.51); with portal_cert_held off (1.0.168) every certificate is its own
+        # while portal_cert_held is on (1.0.51); off (1.0.168, the default since 1.0.267) every
+        # certificate is its own
+        E.CONFIG['portal_cert_held'] = 1
         R.save_profile(STORE, base_profile(name='Mine', owner='person', teams=[],
                                            wildcards=True), 'x')
         r = {'profile': 'Web servers', 'names': ['*.example.test'], 'team': 'Web',
@@ -568,8 +570,11 @@ class Portal(unittest.TestCase):
                          dict(q, names=['k.example.test']))
             self.assertFalse(got['waits'])
             self.assertEqual(P.holders(STORE, ['k.example.test'], 'someone else'), {})
+            # the default: off
+            E.CONFIG.pop('portal_cert_held', None)
+            self.assertFalse(P.held_counts())
         finally:
-            E.CONFIG['portal_cert_held'] = 1
+            E.CONFIG['portal_cert_held'] = 0
 
     def test_renamed_profile_keeps_what_was_asked(self):
         """A profile renamed: what was asked for from it says the new name, counts in

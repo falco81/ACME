@@ -51,7 +51,7 @@ CERT_DEFAULTS = {
     'portal_cert_issuers': '',
     'portal_cert_max': 10,
     'portal_cert_auto': 0,
-    'portal_cert_held': 1,
+    'portal_cert_held': 0,          # 1.0.267: off by default (was on)
     'portal_cert_view': 1,
     'portal_cert_view_online': 1,
     'portal_cert_keys': 0,
@@ -206,12 +206,12 @@ SAYS.update({
     'portal_cert_view_online': 'The viewer may also look at what a server serves, a file at an '
                                'address, a server\'s TLS and a domain\'s records: this server '
                                'connects where the person says. Off: files and texts only.',
-    'portal_cert_held': 'On (as before 1.0.168): a request for a name that a certificate of '
-                        'another owner - another team, a person, one added by hand - already '
-                        'has, or a wildcard over it, waits for that owner\'s approval. Off: every '
-                        'certificate is its own, by its id - the same names in certificates of '
-                        'several teams or added by hand are no conflict, and a request waits '
-                        'only where its profile or its team says so.',
+    'portal_cert_held': 'Off (the default since 1.0.267): every certificate is its own, by its '
+                        'id - the same names in certificates of several teams or added by hand '
+                        'are no conflict, and a request waits only where its profile or its '
+                        'team says so. On: a request for a name that a certificate of another '
+                        'owner - another team, a person, one added by hand - already has, or a '
+                        'wildcard over it, waits for that owner\'s approval.',
     'portal_cert_auto': 'On: what is asked for is issued at once. Off: it waits under '
                         'Certificates (waiting for approval) until an administrator approves '
                         'or declines it - and the person is told by mail.',

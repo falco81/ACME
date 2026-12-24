@@ -85571,6 +85571,18 @@
   "z_5090": {
    "source": "this profile takes the first name as the common name",
    "text": "tento profil bere jako common name první jméno"
+  },
+  "z_5091": {
+   "source": "Approved by the certificate administrators (Certificates → waiting for approval), and on the portal by the members with the right approve of the team that owns it. Issued at once has one exception: a name a certificate of another owner (another team, a person, or one added by hand without an owner) already has - or a wildcard over it - waits for that owner - only while Settings → The enrolment pages → A name another owner holds waits for them is switched on (it is off by default).",
+   "text": "Schvalují správci certifikátů (Certifikáty → čeká na schválení) a na portálu členové s právem schvalovat v týmu, který ho vlastní. Vydání hned má jednu výjimku: jméno, které už má certifikát jiného vlastníka (jiného týmu, osoby nebo ručně přidaný bez vlastníka) - nebo wildcard nad ním - čeká na schválení tím vlastníkem - jen dokud je zapnuté Nastavení → Stránky registrace → Jméno, které drží jiný vlastník, čeká na jeho schválení (ve výchozím stavu je vypnuté)."
+  },
+  "z_5092": {
+   "source": "Off (the default since 1.0.267): every certificate is its own, by its id - the same names in certificates of several teams or added by hand are no conflict, and a request waits only where its profile or its team says so. On: a request for a name that a certificate of another owner - another team, a person, one added by hand - already has, or a wildcard over it, waits for that owner's approval.",
+   "text": "Vypnuto (výchozí od 1.0.267): každý certifikát je samostatný podle svého id - stejná jména v certifikátech více týmů nebo ručně přidaných nejsou konflikt a žádost čeká jen tam, kde to řekne její profil nebo tým. Zapnuto: žádost o jméno, které už má certifikát jiného vlastníka - jiného týmu, osoby, ručně přidaný - nebo wildcard nad ním, čeká na schválení tím vlastníkem."
+  },
+  "z_5093": {
+   "source": "Members ask for what the team's limits allow and get it at once - the team does it all itself. Only a name a certificate of another owner already has waits for that owner - only while Settings → The enrolment pages → A name another owner holds waits for them is switched on (it is off by default).",
+   "text": "Členové žádají o to, co dovolí omezení týmu, a dostanou to hned – tým si vše dělá sám. Čeká jen jméno, které už má certifikát jiného vlastníka - na schválení tím vlastníkem - jen dokud je zapnuté Nastavení → Stránky registrace → Jméno, které drží jiný vlastník, čeká na jeho schválení (ve výchozím stavu je vypnuté)."
   }
  },
  "patterns": {

@@ -753,11 +753,12 @@ def holders(store, names, who, exclude=None, waiting=True, rows=None, unowned=Fa
 
 def held_counts():
     """Whether a name another owner's certificate holds makes a request wait for them
-    (portal_cert_held, 1.0.168): off, every certificate is its own, by its id."""
+    (portal_cert_held, 1.0.168): off (the default since 1.0.267), every certificate is its
+    own, by its id."""
     try:
-        return bool(int(E.CONFIG.get('portal_cert_held', 1)))
+        return bool(int(E.CONFIG.get('portal_cert_held', 0)))
     except (TypeError, ValueError):
-        return True
+        return False
 
 
 def held_by_others(store, names, who, exclude=None):

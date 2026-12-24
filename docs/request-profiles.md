@@ -327,7 +327,7 @@ A certificate asked for from a profile is issued at once when all of these hold:
 
 - the profile's *When asked for* is *issued at once* (Approval and owner);
 - the team that will own it has no approval rule, or its rule is *none* (Owners and teams → the team → its limits → approval). A rule *always* makes every request wait, *outside* those outside its limits, *profile* does as the profile says;
-- none of its names belongs to a certificate of another owner (such a request waits for that owner's approval, so that nobody takes over another's names) - **unless** Settings → The enrolment pages → *A name another owner holds waits for them* (`portal_cert_held`, 1.0.168) is off. Off, every certificate is its own, by its id: the same names in certificates of several teams, of a person or added by hand are no conflict - nobody else approves, and a team administrator may add a certificate for names another team's certificate has. On is the default (as before).
+- none of its names belongs to a certificate of another owner (such a request waits for that owner's approval, so that nobody takes over another's names) - **unless** Settings → The enrolment pages → *A name another owner holds waits for them* (`portal_cert_held`, 1.0.168) is off. Off, every certificate is its own, by its id: the same names in certificates of several teams, of a person or added by hand are no conflict - nobody else approves, and a team administrator may add a certificate for names another team's certificate has. Off is the default since 1.0.267 (it was on before); switch it on for the old protection.
 
 Who approves is a membership's role *Approver* - it is not needed when nothing waits.
 

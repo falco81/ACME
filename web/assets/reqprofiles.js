@@ -949,7 +949,7 @@
       var sa = add(section('approval', 'Approval and owner', 'check'));
       f.approval = segmented([['0', 'issued at once', 'check'], ['1', 'waits for approval', 'clock']], p.approval ? '1' : '0', 'When asked for');
       f.approval.id = 'rp-f-approval';
-      sa.appendChild(reg('approval', row('When asked for', f.approval, 'Approved by the certificate administrators (Certificates → waiting for approval), and on the portal by the members with the right approve of the team that owns it. Issued at once has one exception: a name a certificate of another owner (another team, a person, or one added by hand without an owner) already has - or a wildcard over it - waits for that owner, while Settings → The enrolment pages → A name another owner holds waits for them is on.')));
+      sa.appendChild(reg('approval', row('When asked for', f.approval, 'Approved by the certificate administrators (Certificates → waiting for approval), and on the portal by the members with the right approve of the team that owns it. Issued at once has one exception: a name a certificate of another owner (another team, a person, or one added by hand without an owner) already has - or a wildcard over it - waits for that owner - only while Settings → The enrolment pages → A name another owner holds waits for them is switched on (it is off by default).')));
       /* 1.0.168: a name another owner's certificate holds (a wildcard of theirs over it too) */
       f.owner = segmented([['person', 'the person who asks', 'person'], ['team', 'a team they pick (where they may ask)', 'people'], ['fixed', 'this team', 'pin']],
         ['person', 'team', 'fixed'].indexOf(p.owner) >= 0 ? p.owner : 'person', 'Whose it is');
