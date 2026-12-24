@@ -85591,6 +85591,54 @@
   "z_5095": {
    "source": "RouterOS signs no two certificates of one subject - an earlier copy of acme's (acme keeps every one it issued)",
    "text": "RouterOS nepodepíše dva certifikáty se stejným subjektem - dřívější kopie od acme (acme má uložený každý vydaný)"
+  },
+  "z_5096": {
+   "source": "Portal…",
+   "text": "Portál…"
+  },
+  "z_5097": {
+   "source": "Given to the enrolment portal as asked for by a person: its \"Where it came from\" is the portal, and it is shown there as that person’s own request.",
+   "text": "Předá se portálu registrace, jako by o něj požádala daná osoba: jeho „Odkud“ je portál a na portálu se ukazuje jako vlastní žádost té osoby."
+  },
+  "z_5098": {
+   "source": "their sign-in name on the portal",
+   "text": "přihlašovací jméno na portálu"
+  },
+  "z_5099": {
+   "source": "Take it back from the portal",
+   "text": "Vzít zpět z portálu"
+  },
+  "z_5100": {
+   "source": "It is no longer a request of the portal - go on?",
+   "text": "Přestane být žádostí z portálu - pokračovat?"
+  },
+  "z_5101": {
+   "source": "Give it to the portal",
+   "text": "Předat portálu"
+  },
+  "z_5102": {
+   "source": "it needs the person’s sign-in name",
+   "text": "chybí přihlašovací jméno osoby"
+  },
+  "z_5103": {
+   "source": "As if the person had asked for it on the portal themselves: it is counted under \"The enrolment portal\" in Where it came from, and the portal shows it as their request - in the History of requests and under \"Asked by me\" - approved already. Its owner (team) stays as it is.",
+   "text": "Jako by o něj osoba požádala na portálu sama: ve filtru Odkud se počítá pod „Portál registrace“ a portál ho ukazuje jako její žádost - v Historii žádostí i pod „Mnou žádané“ - už schválenou. Jeho vlastník (tým) zůstává stejný."
+  },
+  "z_5104": {
+   "source": "Asked for by",
+   "text": "Požádal(a)"
+  },
+  "z_5105": {
+   "source": "The person’s sign-in name on the portal - as they sign in there.",
+   "text": "Přihlašovací jméno osoby na portálu - tak, jak se tam přihlašuje."
+  },
+  "z_5106": {
+   "source": "only an administrator who manages every certificate gives one to the portal",
+   "text": "certifikát portálu předá jen administrátor, který spravuje všechny certifikáty"
+  },
+  "z_5107": {
+   "source": "the person is their sign-in name on the portal, without spaces",
+   "text": "osoba se zadává přihlašovacím jménem na portálu, bez mezer"
   }
  },
  "patterns": {
@@ -119133,6 +119181,34 @@
   "pz_1849": {
    "source": "the CA does not find {0} yet (404) - asked again in {1} s; a CA can lag behind what it has just made",
    "text": "certifikační autorita {0} zatím nenachází (404) - znovu za {1} s; autorita může chvíli nevidět, co právě vytvořila"
+  },
+  "pz_1850": {
+   "source": "{0} is a request of {1} on the portal now",
+   "text": "{0} je teď žádostí osoby {1} na portálu"
+  },
+  "pz_1851": {
+   "source": "{0} is no longer a request of the portal",
+   "text": "{0} už není žádostí z portálu"
+  },
+  "pz_1852": {
+   "source": "{0} given to the portal as asked for by {1}, by {2}",
+   "text": "{0} předán portálu jako žádost osoby {1}, předal(a) {2}"
+  },
+  "pz_1853": {
+   "source": "{0} taken back from the portal by {1}",
+   "text": "{0} vzat zpět z portálu, provedl(a) {1}"
+  },
+  "pz_1854": {
+   "source": "{0} was not asked for on the portal",
+   "text": "o {0} se na portálu nežádalo"
+  },
+  "pz_1855": {
+   "source": "{0} was asked for on the portal itself - it is not taken back",
+   "text": "o {0} se žádalo přímo na portálu - zpět se nebere"
+  },
+  "pz_1856": {
+   "source": "{0} was asked for on the portal already",
+   "text": "o {0} se už na portálu žádalo"
   }
  },
  "rich": {

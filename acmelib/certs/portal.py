@@ -552,8 +552,10 @@ def asked_word(who):
 def used(store, who):
     """The requests a person has made that count: every one asked for here
     and still kept, but those declined."""
-    return int(store.db.value("SELECT COUNT(*) FROM certs WHERE created_by = ? AND "
-                              "COALESCE(state, '') <> ?", (asked_word(who), DECLINED), 0) or 0)
+    ids = [r['id'] for r in store.db.rows("SELECT id FROM certs WHERE created_by = ? AND "
+                                          "COALESCE(state, '') <> ?", (asked_word(who), DECLINED))]
+    # one an administrator gave to the portal for them (1.0.274) is not one they asked for
+    return sum(1 for i in ids if not asker(store, i).get('given_by'))
 
 
 def key_may(s, via, may, asked_by=''):

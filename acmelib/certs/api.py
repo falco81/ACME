@@ -1195,6 +1195,49 @@ def _cert_keep(h, s):
     return {'message': '%s is kept' % row['name']}
 
 
+@api('POST', '/api/certs/portal_give', 'certadmin')
+def _cert_portal_give(h, s):
+    """A certificate made in the administration (imported, from a source) given to the
+    enrolment portal (1.0.274): recorded as asked for there by `who` - its *Where it came
+    from* is the portal, and the portal shows it as the person's own request (its History,
+    "Asked by me"), approved already. `who` empty: taken back - what it was made by before."""
+    if not _lib('teams').unscoped(s, 'manage'):
+        raise E.ApiError(403, 'only an administrator who manages every certificate gives one '
+                              'to the portal')
+    b = h.body()
+    row = S.cert_need(h.store, _id(b.get('id')))
+    asked = str(b.get('who') or '').strip()
+    P = _lib('portal')
+    now = str(row.get('created_by') or '')
+    t = time.time()
+    if not asked:
+        if not now.startswith('portal:'):
+            raise E.ApiError(409, '%s was not asked for on the portal' % row['name'])
+        a = P.asker(h.store, row['id'])
+        if not a.get('given_by'):
+            raise E.ApiError(409, '%s was asked for on the portal itself - it is not taken '
+                                  'back' % row['name'])
+        h.store.db.update('certs', row['id'], {'created_by': str(a.get('was') or '')[:190],
+                                               'updated': t, 'updated_by': who(s)[:190]})
+        h.store.set_meta(P.META + str(row['id']), '')
+        h.store.add_event('certificates', '%s taken back from the portal by %s' % (
+            row['name'], who(s)), who=who(s))
+        return {'message': '%s is no longer a request of the portal' % row['name']}
+    if len(asked) > 180 or not re.match(r'^[^\s<>"\']+$', asked):
+        raise E.ApiError(400, 'the person is their sign-in name on the portal, without spaces')
+    if now.startswith('portal:') and not P.asker(h.store, row['id']).get('given_by'):
+        raise E.ApiError(409, '%s was asked for on the portal already' % row['name'])
+    was = P.asker(h.store, row['id']).get('was') if now.startswith('portal:') else now
+    h.store.db.update('certs', row['id'], {'created_by': P.asked_word(asked), 'updated': t,
+                                           'updated_by': who(s)[:190]})
+    h.store.set_meta(P.META + str(row['id']), json.dumps({
+        'who': asked, 'display': '', 'mail': '', 'at': t, 'note': '', 'held': [],
+        'ids': [asked], 'waits': False, 'given_by': who(s)[:190], 'was': str(was or '')[:190]}))
+    h.store.add_event('certificates', '%s given to the portal as asked for by %s, by %s' % (
+        row['name'], asked, who(s)), who=who(s))
+    return {'message': '%s is a request of %s on the portal now' % (row['name'], asked)}
+
+
 def start_renew(store, ref, force, by):
     row = S.cert_need(store, ref)
     # Not past the approval (1.0.45): Renew now issued a portal request that was waiting,

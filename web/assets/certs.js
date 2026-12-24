@@ -4495,6 +4495,11 @@ function certPeek(id) {
     if (mayOn(c, 'cert.edit') && c.not_after) buttons.push({words: 'Chain…', icon: 'link',
       says: 'Its chain checked now: what is missing or does not fit is looked for among the authorities acme knows, then fetched from the issuers\u2019 addresses - and kept. A chain that fits stays; a root is never added.',
       go: function () { over(function () { chainDialog(c); }, back); }});
+    /* 1.0.274: one made here (imported, from a source) given to the enrolment portal - as if a
+       person had asked for it there; taken back again */
+    if (FULL && c.state !== 'pending-approval' && c.state !== 'declined') buttons.push({words: 'Portal…', icon: 'person',
+      says: 'Given to the enrolment portal as asked for by a person: its "Where it came from" is the portal, and it is shown there as that person\u2019s own request.',
+      go: function () { over(function () { portalGiveDialog(c); }, back); }});
     if (mayOn(c, 'cert.edit') && (c.not_after || versions.length)) buttons.push({words: 'Export', icon: 'download', go: function () { over(function () { exportDialog(c, versions); }, back); }});
     if (mayOn(c, 'cert.edit') && waiting) buttons.push({words: 'Upload the answer', cls: 'primary', icon: 'upload', go: function () { over(function () { csrAnswer(c); }, back); }});
     if (mayOn(c, 'cert.edit') && !c.issuer && !waiting) buttons.push({words: 'Import a new one', icon: 'upload', go: function () { over(function () { importDialog(c); }, back); }});
@@ -8898,6 +8903,32 @@ function chainDialog(c) {
     body.appendChild(W);
     run();
   }, [{words: 'Close', close: true}, {words: 'Check again', icon: 'refresh', noConfirm: true, go: function (b) { run(b); }}]);
+}
+function portalGiveDialog(c) {
+  var by = String(c.created_by || '');
+  var onPortal = by.indexOf('portal:') === 0;
+  var who = textBox(onPortal ? by.slice(7) : '', tr('their sign-in name on the portal'));
+  noI18n(who);
+  var send = function (b, value) {
+    busy(b, true);
+    capi('certs/portal_give', {id: c.id, who: value}).then(function (x) {
+      toast(said(x, 'saved'), 'good'); closeModal(); CT.refresh(); certPeek(c.id);
+    }).catch(function (e) { busy(b, false); toast(String((e && e.message) || e), 'bad'); });
+  };
+  var buttons = [{words: 'Close', close: true}];
+  if (onPortal) buttons.unshift({words: 'Take it back from the portal', icon: 'undo', left: true,
+    confirm: 'It is no longer a request of the portal - go on?', go: function (b) { send(b, ''); }});
+  buttons.push({words: onPortal ? 'Save' : 'Give it to the portal', cls: 'primary', icon: 'person', go: function (b) {
+    var v = who.value.trim();
+    if (!v) { toast(tr('it needs the person\u2019s sign-in name'), 'bad'); return; }
+    send(b, v);
+  }});
+  modal(tr('The enrolment portal') + ' - ' + c.name, function (body) {
+    body.appendChild(el('p', 'muted', 'As if the person had asked for it on the portal themselves: it is counted under "The enrolment portal" in Where it came from, and the portal shows it as their request - in the History of requests and under "Asked by me" - approved already. Its owner (team) stays as it is.'));
+    var g = el('div', 'set-grid');
+    g.appendChild(formField('Asked for by', who, 'The person\u2019s sign-in name on the portal - as they sign in there.'));
+    body.appendChild(g);
+  }, buttons);
 }
 function signCsrForm(ca) {
   /* 1.0.23: the request is read as soon as it is pasted or read from a file

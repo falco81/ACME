@@ -6,6 +6,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.274 - not released
 
+- Certificates: Portal… in a certificate's window (a full administrator) - one made in the
+  administration (imported, from a source) given to the enrolment portal as asked for by a
+  person: Where it came from counts it under the portal, and the portal shows it as their
+  own request (History, "Asked by me"), approved already; it does not count against their
+  limit of requests. Taken back the same way.
+
 ## 1.0.273 - 2026-12-24
 
 - Add a certificate: a name taken by a certificate of another source is offered after what

@@ -717,6 +717,53 @@ class Approvals(unittest.TestCase):
             self.assertTrue(STORE.db.value('SELECT id FROM cert_targets WHERE id = ?', (did,)))
 
 
+class PortalGive(unittest.TestCase):
+    """1.0.274: a certificate made in the administration given to the portal, as if a person
+    had asked for it there - and taken back."""
+
+    def setUp(self):
+        clean()
+
+    def give(self, cid, who, role='fulladmin'):
+        s = {'name': 'boss', 'kind': 'admin', 'role': role}
+        h = FakeH(None, {'id': cid, 'who': who})
+        return A._cert_portal_give(h, s)
+
+    def test_give_and_take_back(self):
+        T.save_team(STORE, {'name': 'Radius', 'members': [{'who': 'tom', 'role': 'requester'}]}, 'x')
+        cid = cert('ipad', 'Radius')
+        STORE.db.update('certs', cid, {'created_by': 'admin'})
+        self.assertEqual(A.cert_origins(STORE)['portal'], 0)
+        self.give(cid, 'tom')
+        self.assertEqual(STORE.db.value('SELECT created_by FROM certs WHERE id = ?', (cid,)),
+                         'portal:tom')
+        self.assertEqual(A.cert_origins(STORE)['portal'], 1)
+        self.assertIn('tom', P.askers_of(STORE, cid))
+        self.assertEqual(P.used(STORE, 'tom'), 0)          # not counted against their limit
+        from acmelib.certs import store as CS
+        self.assertEqual(CS.unapproved_why(STORE, STORE.db.row('SELECT * FROM certs WHERE id = ?',
+                                                               (cid,))), '')   # approved already
+        # "Asked by me" on the portal
+        rows = call('tom', 'GET', 'certs', args={'state': 'mine'})
+        self.assertIn(cid, [r['id'] for r in rows['rows']])
+        self.give(cid, '')
+        self.assertEqual(STORE.db.value('SELECT created_by FROM certs WHERE id = ?', (cid,)),
+                         'admin')
+        self.assertEqual(A.cert_origins(STORE)['portal'], 0)
+
+    def test_refused(self):
+        cid = cert('web1', '')
+        with self.assertRaises(E.ApiError):
+            self.give(cid, '')                              # never on the portal
+        with self.assertRaises(E.ApiError):
+            self.give(cid, 'two words')
+        STORE.db.update('certs', cid, {'created_by': 'portal:ann'})
+        with self.assertRaises(E.ApiError):
+            self.give(cid, 'tom')                           # asked for there itself
+        with self.assertRaises(E.ApiError):
+            self.give(cid, '')
+
+
 class Agents(unittest.TestCase):
     def setUp(self):
         clean()

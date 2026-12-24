@@ -370,3 +370,14 @@ The code: `acmelib/certs/portal.py` (the routes, the approval, the mail),
 `web/assets/certs-portal.js` and `certs-portal.css` (the page's part, plugged
 into `portal.js` through `window.ACME_PORTAL_PARTS`), the settings in
 `acmelib/engine/900_certificates.py`.
+
+## A certificate made in the administration, given to the portal
+
+A certificate imported or brought in from a source in the administration can be given to the
+portal: **Portal…** in its window (a full administrator), and the person's sign-in name on the
+portal. From then on it is as if they had asked for it there - *Where it came from* counts it
+under the enrolment portal, and the portal shows it as their own request (the History of
+requests, *Asked by me*), approved already. It does not count against their limit of
+requests. Like any request of theirs, they may take its key. Its owner (team) stays as it is.
+**Take it back from the portal** in the same window makes it what it was before.
+
