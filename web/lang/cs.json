@@ -85519,6 +85519,58 @@
   "z_5077": {
    "source": "there is no hotspot server profile on the router",
    "text": "na routeru není žádný profil hotspot serveru"
+  },
+  "z_5078": {
+   "source": "Approved by the certificate administrators (Certificates → waiting for approval), and on the portal by the members with the right approve of the team that owns it. Issued at once has one exception: a name a certificate of another owner (another team, a person, or one added by hand without an owner) already has - or a wildcard over it - waits for that owner, while Settings → The enrolment pages → A name another owner holds waits for them is on.",
+   "text": "Schvalují správci certifikátů (Certifikáty → čeká na schválení) a na portálu členové s právem schvalovat v týmu, který ho vlastní. Vydání hned má jednu výjimku: jméno, které už má certifikát jiného vlastníka (jiného týmu, osoby nebo ručně přidaný bez vlastníka) - nebo wildcard nad ním - čeká na schválení tím vlastníkem, dokud je zapnuté Nastavení → Stránky registrace → Jméno, které drží jiný vlastník, čeká na jeho schválení."
+  },
+  "z_5079": {
+   "source": "Members ask for what the team's limits allow and get it at once - the team does it all itself. Only a name a certificate of another owner already has waits for that owner, while Settings → The enrolment pages → A name another owner holds waits for them is on.",
+   "text": "Členové žádají o to, co dovolí omezení týmu, a dostanou to hned – tým si vše dělá sám. Čeká jen jméno, které už má certifikát jiného vlastníka - na schválení tím vlastníkem, dokud je zapnuté Nastavení → Stránky registrace → Jméno, které drží jiný vlastník, čeká na jeho schválení."
+  },
+  "z_5080": {
+   "source": "a certificate with no name",
+   "text": "certifikát bez jména"
+  },
+  "z_5081": {
+   "source": "a test asks with GET or POST only",
+   "text": "test se ptá jen metodou GET nebo POST"
+  },
+  "z_5082": {
+   "source": "another key",
+   "text": "jiný klíč"
+  },
+  "z_5083": {
+   "source": "not a request a test sends",
+   "text": "takový požadavek test neposílá"
+  },
+  "z_5084": {
+   "source": "settings: health is on, off or null (each agent its own)",
+   "text": "nastavení: health je on, off nebo null (každý agent své)"
+  },
+  "z_5085": {
+   "source": "the agent sent an answer that cannot be read",
+   "text": "agent poslal odpověď, kterou nelze přečíst"
+  },
+  "z_5086": {
+   "source": "the filters are an object of lists",
+   "text": "filtry jsou objekt se seznamy"
+  },
+  "z_5087": {
+   "source": "the template would allow nothing - left as it is",
+   "text": "šablona by nepovolila nic - ponechána, jak je"
+  },
+  "z_5088": {
+   "source": "this profile says what it is used for",
+   "text": "tento profil určuje, k čemu se certifikát používá"
+  },
+  "z_5089": {
+   "source": "this profile takes no e-mail or URI names",
+   "text": "tento profil nepřijímá jména e-mail ani URI"
+  },
+  "z_5090": {
+   "source": "this profile takes the first name as the common name",
+   "text": "tento profil bere jako common name první jméno"
   }
  },
  "patterns": {
@@ -118869,6 +118921,170 @@
   "pz_1801": {
    "source": "acme is still working on it - no answer in {0} s; it may finish on its own, look again in a while",
    "text": "acme na tom ještě pracuje - za {0} s nepřišla odpověď; může to doběhnout samo, podívejte se znovu za chvíli"
+  },
+  "pz_1802": {
+   "source": "\"{0}\" of this agent is set by its group {1} - change it there, or take the agent out of the group",
+   "text": "„{0}“ tohoto agenta nastavuje jeho skupina {1} - změňte to tam, nebo agenta ze skupiny vyjměte"
+  },
+  "pz_1803": {
+   "source": "GetCACert was answered HTTP {0} - {1}",
+   "text": "GetCACert odpověděl HTTP {0} - {1}"
+  },
+  "pz_1804": {
+   "source": "acme has not heard the policy of any member of {0} yet - ask them first",
+   "text": "acme zatím nezná politiku žádného člena {0} - nejdřív se jich zeptejte"
+  },
+  "pz_1805": {
+   "source": "acme has not heard the policy of {0} yet - ask it first",
+   "text": "acme zatím nezná politiku {0} - nejdřív se ho zeptejte"
+  },
+  "pz_1806": {
+   "source": "an add-on is {0} bytes at most, without NUL",
+   "text": "doplněk má nejvýš {0} bajtů, bez znaku NUL"
+  },
+  "pz_1807": {
+   "source": "certificate {0} imported from {1} (its id there {2}) by {3}, {4}",
+   "text": "certifikát {0} naimportován z {1} (jeho id tam {2}), provedl {3}, {4}"
+  },
+  "pz_1808": {
+   "source": "no answer came: {0}",
+   "text": "nepřišla žádná odpověď: {0}"
+  },
+  "pz_1809": {
+   "source": "no group follows the template {0} - it is checked against a group's members",
+   "text": "šablonu {0} nepoužívá žádná skupina - kontroluje se proti členům skupiny"
+  },
+  "pz_1810": {
+   "source": "no single service of PostgreSQL was found on this machine to {0}",
+   "text": "na tomto stroji se nenašla jediná služba PostgreSQL, aby šlo {0}"
+  },
+  "pz_1811": {
+   "source": "no such filter: {0}",
+   "text": "takový filtr není: {0}"
+  },
+  "pz_1812": {
+   "source": "no such key: {0}",
+   "text": "takový klíč není: {0}"
+  },
+  "pz_1813": {
+   "source": "not an http(s) address: {0}",
+   "text": "není to adresa http(s): {0}"
+  },
+  "pz_1814": {
+   "source": "nothing to make for {0}",
+   "text": "pro {0} se nic nevytváří"
+  },
+  "pz_1815": {
+   "source": "scp from {0}:{1}: {2}",
+   "text": "scp z {0}:{1}: {2}"
+  },
+  "pz_1816": {
+   "source": "settings: {0} is not a setting of a group",
+   "text": "nastavení: {0} není nastavení skupiny"
+  },
+  "pz_1817": {
+   "source": "settings: {0} is true, false or null (each agent its own)",
+   "text": "nastavení: {0} je true, false nebo null (každý agent své)"
+  },
+  "pz_1818": {
+   "source": "the TLS handshake with {0}:{1} failed: {2}",
+   "text": "TLS handshake s {0}:{1} selhal: {2}"
+  },
+  "pz_1819": {
+   "source": "the answer to GetCACert is not certificates: {0}",
+   "text": "odpověď na GetCACert nejsou certifikáty: {0}"
+  },
+  "pz_1820": {
+   "source": "the deployment to {0} made to reload what the server needs (by {1})",
+   "text": "nasazení na {0} upraveno, aby znovu načetlo, co server potřebuje (provedl {1})"
+  },
+  "pz_1821": {
+   "source": "the drawing is one of {0}",
+   "text": "kresba je jedna z {0}"
+  },
+  "pz_1822": {
+   "source": "the filter {0} is a word or a number",
+   "text": "filtr {0} je slovo nebo číslo"
+  },
+  "pz_1823": {
+   "source": "the filters of {0} are an object",
+   "text": "filtry {0} jsou objekt"
+  },
+  "pz_1824": {
+   "source": "the fleet add-on of {0} was saved by {1} (version {2}, {3} line(s)) - documentation only: acme never sends a policy",
+   "text": "doplněk flotily {0} uložil {1} (verze {2}, řádků: {3}) - jen dokumentace: acme politiku nikdy neposílá"
+  },
+  "pz_1825": {
+   "source": "the fleet add-on of {0} was taken away by {1}",
+   "text": "doplněk flotily {0} odebral {1}"
+  },
+  "pz_1826": {
+   "source": "the fleet template {0} was brought up to date with the group {1} by {2}: {3} line(s) added{4}",
+   "text": "šablonu flotily {0} sladil se skupinou {1} uživatel {2}: přidáno řádků {3}{4}"
+  },
+  "pz_1827": {
+   "source": "the group {0} changed what acme watches on {1}, but switching it failed: {2}",
+   "text": "skupina {0} změnila, co acme na {1} hlídá, ale přepnutí selhalo: {2}"
+  },
+  "pz_1828": {
+   "source": "the members of {0} allow nothing alike",
+   "text": "členové {0} nemají povolené nic společného"
+  },
+  "pz_1829": {
+   "source": "the responder answered HTTP {0}{1} - the path, or the responder (Online Responder: IIS, its virtual folder /ocsp)",
+   "text": "responder odpověděl HTTP {0}{1} - cesta, nebo responder (Online Responder: IIS, jeho virtuální složka /ocsp)"
+  },
+  "pz_1830": {
+   "source": "the server does not speak HTTP there (it sent: {0})",
+   "text": "server tam nemluví HTTP (poslal: {0})"
+  },
+  "pz_1831": {
+   "source": "the template is for {0}, the members of {1} run on {2}",
+   "text": "šablona je pro {0}, členové {1} běží na {2}"
+  },
+  "pz_1832": {
+   "source": "used for one or more of {0}",
+   "text": "k jednomu či více z {0}"
+  },
+  "pz_1833": {
+   "source": "{0} did not revoke {1}",
+   "text": "{0} nezneplatnil {1}"
+  },
+  "pz_1834": {
+   "source": "{0} has not been heard from - it cannot rebuild itself now; when it is back, or on it: acme --ha-resync --yes",
+   "text": "{0} se neozval - teď se nemůže znovu sestavit; až bude zpět, nebo na něm: acme --ha-resync --yes"
+  },
+  "pz_1835": {
+   "source": "{0} is a word or a number",
+   "text": "{0} je slovo nebo číslo"
+  },
+  "pz_1836": {
+   "source": "{0} is not a path of HTTP (it starts with /)",
+   "text": "{0} není cesta HTTP (začíná znakem /)"
+  },
+  "pz_1837": {
+   "source": "{0} makes nothing for {1}",
+   "text": "{0} pro {1} nic nevytváří"
+  },
+  "pz_1838": {
+   "source": "{0} sent more than {1} bytes",
+   "text": "{0} poslal víc než {1} bajtů"
+  },
+  "pz_1839": {
+   "source": "{0}: a name is a DNS name, an IP address, an e-mail, a URI or a UPN",
+   "text": "{0}: jméno je DNS jméno, IP adresa, e-mail, URI nebo UPN"
+  },
+  "pz_1840": {
+   "source": "{0}: sending to isemon switched off on every node and cleaned up{1}",
+   "text": "{0}: odesílání do isemon vypnuto na všech uzlech a uklizeno{1}"
+  },
+  "pz_1841": {
+   "source": "“{0}” is not a user principal name (its domain)",
+   "text": "„{0}“ není user principal name (jeho doména)"
+  },
+  "pz_1842": {
+   "source": "“{0}” is not a user principal name (user@domain)",
+   "text": "„{0}“ není user principal name (uživatel@doména)"
   }
  },
  "rich": {

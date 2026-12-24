@@ -1543,7 +1543,7 @@
   ];
   var POLICY_GROUPS = [['req', 'Requests', 'lock'], ['dev', 'Keys, devices and agents', 'router'], ['appr', 'Approvals', 'check']];
   var MODE_WORDS = {none: 'Never waits', profile: 'As the profile says', always: 'Always waits', outside: 'Waits outside the envelope'};
-  var MODE_SAYS = {none: 'Members ask for what the team\'s limits allow and get it at once - the team does it all itself.',
+  var MODE_SAYS = {none: 'Members ask for what the team\'s limits allow and get it at once - the team does it all itself. Only a name a certificate of another owner already has waits for that owner, while Settings → The enrolment pages → A name another owner holds waits for them is on.',
                    profile: 'The request profile decides, as before.',
                    always: 'Every request waits for an approval.',
                    outside: 'Inside the pre-approved envelope at once; anything outside it waits.'};

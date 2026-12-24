@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.266 - not released
 
+- Request profile *When asked for: issued at once* and a team's *Approval of requests:
+  Never* now say their one exception where they are set: a name a certificate of another
+  owner already has (another team's, a person's, or one added by hand without an owner -
+  a wildcard over it too) waits for that owner while Settings → The enrolment pages → *A
+  name another owner holds waits for them* is on (as before; switched off, every
+  certificate is its own by its id and only the profile or the team makes a request wait).
+- 52 texts of the daemon had no Czech (fleet templates and add-ons, the HTTP/OCSP/SCEP
+  tests, profile checks, imports...) - translated.
+
 ## 1.0.265 - 2026-12-24
 
 - MikroTik CA source, *A new CA on the router*: an RSA 4096 root takes minutes on a small
