@@ -445,6 +445,26 @@ class Ssh(Rest):
         self.assertTrue(any(lv == 'warn' for lv, w in self.ctx.steps))
 
 
+class Served(unittest.TestCase):
+    def test_places(self):
+        mk = lambda **c: make('mikrotik', dict({'host': 'rtr.example.test', 'user': 'u'}, **c),
+                              FakeCtx())
+        self.assertEqual(mk().served_places({'services': 'www-ssl\napi-ssl'}),
+                         [('rtr.example.test', 443), ('rtr.example.test', 8729, '', 'mikrotik-api-ssl')])
+        self.assertEqual(mk(port=8443).served_places({'services': 'www-ssl'}),
+                         [('rtr.example.test', 8443)])
+        self.assertEqual(mk(mode='api', api_port=9729).served_places({'services': 'api-ssl'}),
+                         [('rtr.example.test', 9729, '', 'mikrotik-api-ssl')])
+        self.assertEqual(mk().served_places({'services': 'ovpn', 'cert_mode': 'keep'}), [])
+        self.assertEqual(mk().served_places({'services': 'www-ssl\nsstp'}),
+                         [('rtr.example.test', 443)])
+
+    def test_the_check_kind(self):
+        from acmelib.plugins.base import Registry
+        cls = Registry(extra_dirs=[]).reload().get('check', 'mikrotik-api-ssl')
+        self.assertEqual(cls.default_port, 8729)
+
+
 class Describe(unittest.TestCase):
     def test_fields_and_czech(self):
         cls = make('mikrotik', {'host': 'x', 'user': 'u'}, FakeCtx()).__class__

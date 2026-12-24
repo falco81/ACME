@@ -85435,6 +85435,30 @@
   "z_5056": {
    "source": "a CA",
    "text": "CA"
+  },
+  "z_5057": {
+   "source": "MikroTik API (api-ssl)",
+   "text": "MikroTik API (api-ssl)"
+  },
+  "z_5058": {
+   "source": "MikroTik API over TLS",
+   "text": "MikroTik API přes TLS"
+  },
+  "z_5059": {
+   "source": "The RouterOS API over TLS (api-ssl) on port 8729 - the certificate Winbox, scripts and management tools get. Without a certificate bound api-ssl talks anonymously: the test then says that no certificate is served.",
+   "text": "RouterOS API přes TLS (api-ssl) na portu 8729 - certifikát, který dostanou Winbox, skripty a nástroje pro správu. Bez navázaného certifikátu komunikuje api-ssl anonymně: test pak hlásí, že se žádný certifikát neposílá."
+  },
+  "z_5060": {
+   "source": "through REST / the API: the same connection as above (REST: www-ssl, API: api-ssl 8729) - nothing else is opened, SSH not used; over SSH: copied by scp to the SSH port",
+   "text": "přes REST / API: stejným spojením jako výše (REST: www-ssl, API: api-ssl 8729) - nic dalšího se neotevírá, SSH se nepoužije; přes SSH: zkopírováno přes scp na port SSH"
+  },
+  "z_5061": {
+   "source": "used only in SSH mode, or when the files go over SSH",
+   "text": "použije se jen v režimu SSH, nebo když soubory jdou přes SSH"
+  },
+  "z_5062": {
+   "source": "REST: HTTPS to www-ssl (443), which needs a certificate on the router; API: api-ssl (8729) or api (8728), no certificate needed - api-ssl talks without one with \"Check the device's certificate\" off; SSH: port 22, none needed either",
+   "text": "REST: HTTPS na www-ssl (443), který na routeru potřebuje certifikát; API: api-ssl (8729) nebo api (8728), certifikát netřeba - api-ssl funguje i bez něj při vypnutém „Ověřovat certifikát zařízení“; SSH: port 22, také bez certifikátu"
   }
  },
  "patterns": {

@@ -93,6 +93,7 @@ once, not at every run.
 | `mqtts`, `sips`, `dot` | MQTT, SIP, DNS over TLS | 8883, 5061, 853 |
 | `eap` | EAP over RADIUS (802.1X, 1.0.215): the certificate a Wi-Fi (WPA-Enterprise) or wired 802.1X client gets in PEAP, EAP-TTLS or EAP-TLS - acme asks as a RADIUS client | 1812 (UDP) |
 | `radsec` | RADIUS over TLS (RadSec, 1.0.214): the server's certificate read even when it asks for a client certificate and refuses the handshake without one | 2083 |
+| `mikrotik-api-ssl` | MikroTik API (api-ssl, 1.0.258): the certificate the RouterOS API over TLS serves; made by itself with a MikroTik deployment listing api-ssl. Without a certificate bound api-ssl talks anonymously - the test says no certificate is served | 8729 |
 | `ocsp` | an OCSP responder (the Online Responder of Windows): asked about the certificate tested, the answer's signing certificate compared | 80 |
 | `scep` | a SCEP service (NDES of Windows): GetCACert, its RA certificate compared | 80 |
 | `ssh_relay` | a connector: tests of the above, run from a Linux server over SSH | 22 |

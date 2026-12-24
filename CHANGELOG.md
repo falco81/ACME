@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.258 - not released
 
+- A test module of its own, **MikroTik API (api-ssl)** (port 8729): the certificate the
+  RouterOS API over TLS serves.
+- MikroTik target: a new deployment makes its tests by itself - HTTPS of www-ssl (and of
+  reverse-proxy / SSTP) on the HTTPS port, the api-ssl test on 8729 (or the API port).
+
 ## 1.0.257 - 2026-12-24
 
 - MikroTik target: **One name kept across renewals** (like the FortiGate's replace in

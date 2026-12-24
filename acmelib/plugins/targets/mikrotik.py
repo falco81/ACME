@@ -65,8 +65,10 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
               options=[['rest', 'REST API (RouterOS 7) + SSH for the files'],
                        ['api', 'API: api-ssl / api (RouterOS 6 and 7)'],
                        ['ssh', 'SSH only (RouterOS 6)']],
-              help='REST needs the router\'s www-ssl with a certificate; the API (api-ssl '
-                   'talks without one, the check below off) and SSH need none on it'),
+              help='REST: HTTPS to www-ssl (443), which needs a certificate on the router; '
+                   'API: api-ssl (8729) or api (8728), no certificate needed - api-ssl talks '
+                   'without one with "Check the device\'s certificate" off; SSH: port 22, none '
+                   'needed either'),
         field('user', 'User', 'text', required=True, default='acme'),
         field('password', 'Password', 'secret',
               help='for REST and the API, and for SSH when no key is given'),
@@ -81,9 +83,11 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
               show_if={'mode': ['rest', 'api']},
               options=[['ssh', 'over SSH (scp)'],
                        ['api', 'written through REST / the API - no SSH needed (RouterOS 7)']],
-              help='through REST / the API: each certificate a file of its own, written by '
-                   '/file add; SSH: copied by scp'),
-        field('ssh_port', 'SSH port', 'number', default=22),
+              help='through REST / the API: the same connection as above (REST: www-ssl, '
+                   'API: api-ssl 8729) - nothing else is opened, SSH not used; over SSH: copied '
+                   'by scp to the SSH port'),
+        field('ssh_port', 'SSH port', 'number', default=22,
+              help='used only in SSH mode, or when the files go over SSH'),
         field('ssh_key', 'The SSH key', 'sshkey', secret=True, pass_key='ssh_key_pass',
               howto='mikrotik', try_command='/system identity print',
               help='for the files over SSH (and for everything in SSH mode); without one '
@@ -416,6 +420,28 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                     self.ctx.step('removed the old one', 'ok')
         self.remember(bundle, options)
         return ', '.join(did)
+
+    # -- where it is served, for the tests made with a new deployment (1.0.258) ---------
+    def served_places(self, options):
+        """www-ssl and reverse-proxy on the HTTPS port, api-ssl on 8729 (the API port when
+        acme speaks to the router through api-ssl), SSTP on 443 - the services listed."""
+        host = text(self.c('host')).strip()
+        if not host:
+            return []
+        services = self.services(options or {})
+        out = []
+        if 'www-ssl' in services:
+            out.append((host, as_int(self.c('port'), 443) if self.c('mode') in (None, '', 'rest')
+                        else 443))
+        if 'api-ssl' in services:
+            port = 8729
+            if self.c('mode') == 'api' and as_bool(self.c('api_tls'), True):
+                port = as_int(self.c('api_port'), 8729) or 8729
+            out.append((host, port, '', 'mikrotik-api-ssl'))
+        for svc in ('reverse-proxy', 'sstp'):
+            if svc in services and (host, 443) not in out:
+                out.append((host, 443))
+        return out
 
     # -- the certificates of the router, for "Find on the router" (1.0.257) -------------
     def catalog(self, key):

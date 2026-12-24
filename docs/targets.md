@@ -925,6 +925,9 @@ error a domain mismatch gives without `nodomaincheck`, and whether
   binds the services listed, and removes the old one - kept and said when RouterOS
   refuses (something else holds it). Whether RouterOS keeps a use by the certificate's id
   or by its name, the uses end on the new one. The default stays *a new one each time*.
+- **Tests made with a new deployment (1.0.258)**: www-ssl (and reverse-proxy / SSTP) on
+  the HTTPS port as a TLS test, api-ssl as the test module **MikroTik API (api-ssl)** on
+  8729 (the API port when acme speaks through api-ssl) - the services listed.
 
 **Rights**: a user in a group with `read, write, api, rest-api, ssh, ftp`
 (`ftp` is what lets SCP/SFTP write files). REST needs `www-ssl` enabled; the

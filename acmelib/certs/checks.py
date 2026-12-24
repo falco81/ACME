@@ -414,7 +414,7 @@ def verify_to_tests(store, dep, opts, by):
     return made
 
 
-def served_places(store, dep):
+def served_places(store, dep, kinds=False):
     """Where the target of the deployment `dep` serves the certificate (its module's
     served_places for the deployment's options), as the tests made of it name it: [(host,
     port, key_want)] - host '' for the certificate's first name. None: not read."""
@@ -436,6 +436,8 @@ def served_places(store, dep):
         # certificate's first name (the test made with no host connects to it)
         host, port = place[0], place[1]
         want = str(place[2] or '') if len(place) > 2 else ''
+        # 1.0.258: a fourth thing - the test module for the place (MikroTik's api-ssl)
+        kind = str(place[3] or '') if len(place) > 3 else ''
         host = str(host or '').strip()
         first = host == CERT_NAME
         if first:
@@ -453,7 +455,10 @@ def served_places(store, dep):
             port = int(port)
         except (TypeError, ValueError):
             continue
-        out.append((host, port, want.strip().lower()))
+        if kinds:
+            out.append((host, port, want.strip().lower(), kind.strip() or 'tls'))
+        else:
+            out.append((host, port, want.strip().lower()))
     return out
 
 
@@ -473,11 +478,11 @@ def served_tests(store, dep, by):
     1.0.92 - what is served is checked by the tests attached only. -> the names."""
     if dep and dep.get('id') and store.get_meta('certs:served_off:%s' % int(dep['id'])):
         return []
-    places = served_places(store, dep)
+    places = served_places(store, dep, kinds=True)
     made = []
-    for host, port, want in places or []:
+    for host, port, want, kind in places or []:
         try:
-            got = for_target(store, dep['cert_id'], dep['target'], by, 'tls', host, int(port),
+            got = for_target(store, dep['cert_id'], dep['target'], by, kind, host, int(port),
                              auto=True, key_want=want)
             if got:
                 made.append(got)

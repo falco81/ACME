@@ -1158,7 +1158,7 @@ class Target(Plugin):
         where one port serves an RSA and an ECDSA certificate (CUCM's tomcat and
         tomcat-ECDSA), so the test gets the one this deployment put there; without it the test
         takes whichever the server picks. The host self.CERT_NAME: the certificate's first
-        name."""
+        name. A fourth thing (1.0.258): the test module for the place ('' = 'tls')."""
         return []
 
     def remove(self, bundle, options):
