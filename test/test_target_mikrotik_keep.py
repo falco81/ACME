@@ -422,7 +422,10 @@ class Api(Rest):
                                 'acme-www.example.test-new-ca1.crt',
                                 'acme-www.example.test-new.key'])
         self.assertEqual(self.r.files, {})
+        logins = lambda: len([x for x in self.r.log if x[:2] == ('api', '/login')])  # noqa: E731
+        self.assertEqual(logins(), 1)                   # one session for the whole deployment
         self.assertIn('(API)', t.test())
+        self.assertEqual(logins(), 2)
         # the chain's CA: named by its CN, not <name>-new; one copy after a renewal
         cas = [x['name'] for x in self.r.certs if x.get('ca')]
         self.assertEqual(cas, ['acme-ca-www.example.test'])

@@ -85475,6 +85475,10 @@
   "z_5066": {
    "source": "removing a second copy of a CA",
    "text": "odstranění druhé kopie CA"
+  },
+  "z_5067": {
+   "source": "automatic: acme-<certificate name>",
+   "text": "automaticky: acme-<jméno certifikátu>"
   }
  },
  "patterns": {

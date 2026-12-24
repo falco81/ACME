@@ -138,6 +138,21 @@ class RosApi(object):
         return rows, trap, done
 
 
+def api_job(fn):
+    """A job of the plugin on one API session (1.0.261)."""
+    import functools
+
+    @functools.wraps(fn)
+    def run(self, *a, **k):
+        with self.api_session():
+            return fn(self, *a, **k)
+    return run
+
+
+class _Gone(Exception):
+    """A kept API session found closed."""
+
+
 class RosApiMixin(object):
     """The RouterOS API for a module whose settings are host, user, password, api_tls,
     api_port, verify_tls, ca_pem, timeout: the REST calls (method, path, body) said in the
@@ -229,9 +244,53 @@ class RosApiMixin(object):
             raise PluginError('the router has nothing called %s in %s' % (val, base))
         return rows[0]['.id']
 
+    # 1.0.261: one API session for a whole job (a deployment, a test, an issue) - signed
+    # in once, not for every command; closed at the job's end (api_session) or when the
+    # plugin is let go
+    def api_session(self):
+        mixin = self
+
+        class _S(object):
+            def __enter__(self):
+                mixin._api_depth = getattr(mixin, '_api_depth', 0) + 1
+                return mixin
+
+            def __exit__(self, *a):
+                mixin._api_depth -= 1
+                if mixin._api_depth <= 0:
+                    mixin._api_close()
+        return _S()
+
+    def _api_close(self):
+        live = getattr(self, '_api_live', None)
+        self._api_live = None
+        if live is not None:
+            try:
+                live.sock.close()
+            except OSError:
+                pass
+
+    def _api_conn(self):
+        live = getattr(self, '_api_live', None)
+        if live is None:
+            live = self._api_open()
+            if getattr(self, '_api_depth', 0) > 0:
+                self._api_live = live
+        return live
+
     def _api(self, method, path, body, what, ok=None):
+        try:
+            return self._api_once(method, path, body, what, ok)
+        except _Gone:
+            # a kept session the router closed meanwhile: once more on a new one
+            self._api_close()
+            return self._api_once(method, path, body, what, ok)
+
+    def _api_once(self, method, path, body, what, ok=None):
         path, _q, query = path.partition('?')
-        api = self._api_open()
+        kept = getattr(self, '_api_live', None) is not None
+        api = self._api_conn()
+        keep = getattr(self, '_api_live', None) is api
         try:
             if method == 'GET':
                 words = [path + '/print'] + ['?%s' % x for x in query.split('&') if x]
@@ -256,7 +315,12 @@ class RosApiMixin(object):
             try:
                 rows, trap, _done = api.talk(words)
             except (OSError, ConnectionError) as e:
+                if kept:
+                    raise _Gone()
                 raise PluginError('the router (%s) does not answer: %s' % (what or path, e))
+            finally:
+                if path.endswith('/sign'):
+                    api.sock.settimeout(int(self.c('timeout') or 60))
             if trap:
                 if ok is not None and 400 in ok:        # a refusal the caller lets pass
                     return []
@@ -266,10 +330,11 @@ class RosApiMixin(object):
                 return rows[0] if rows else {}
             return rows
         finally:
-            try:
-                api.sock.close()
-            except OSError:
-                pass
+            if not keep:
+                try:
+                    api.sock.close()
+                except OSError:
+                    pass
 
 
 KEY_SIZES = {'ec-256': 'prime256v1', 'ec-384': 'secp384r1', 'rsa-2048': '2048',
@@ -630,6 +695,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
         with self._ssh() as s:
             return self._certs(s)
 
+    @api_job
     def catalog(self, key):
         if key != 'ca':
             raise PluginError('there is no list called %s' % key, retry=False)
@@ -657,6 +723,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
         return {'options': opts, 'said': said,
                 'pick': opts[0][0] if len(opts) == 1 else ''}
 
+    @api_job
     def catalog_make(self, key, values):
         """Make a CA on the router (a root, signed by itself): the wizard over the form."""
         if key != 'ca':
@@ -765,6 +832,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
             ' - OUT OF DATE' if late else '')
 
     # -- the source -----------------------------------------------------------------------
+    @api_job
     def test(self):
         if self.rest_mode():
             res = self._rest('GET', '/system/resource', what='signing in') or {}
@@ -833,6 +901,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
             time.sleep(2)
         raise PluginError('the router did not finish signing %s in time' % name)
 
+    @api_job
     def issue(self, req):
         props = self._template(req)
         if self.rest_mode():
@@ -914,6 +983,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
             out.append(c)
         return out
 
+    @api_job
     def list_existing(self):
         if self.rest_mode():
             certs = self._certs()
@@ -934,6 +1004,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
                                 'the router holds no key of it: imported without one'})
         return out
 
+    @api_job
     def fetch_existing(self, ref):
         if self.rest_mode():
             return self._fetch(None, ref)
@@ -960,6 +1031,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
         return out
 
     # -- revoking -------------------------------------------------------------------------
+    @api_job
     def revoke(self, cert_pem, reason='unspecified', key_pem=None):
         serial = sc.serial_hex(cert_pem).upper().lstrip('0')
         if self.rest_mode():

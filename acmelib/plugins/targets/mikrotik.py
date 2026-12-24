@@ -33,7 +33,7 @@ from acmelib.plugins.targets._common import (
     HttpTarget, SshMixin, PluginError, field, lines, as_bool, as_int, object_name,
     name_prefix, prune, tls_fields, verify_fields, keep_field,
     norm_fp, fp_of, text, put_scp, label_of, covers)
-from acmelib.plugins.issuers.mikrotik_ca import RosApiMixin, parse_terse, norm
+from acmelib.plugins.issuers.mikrotik_ca import RosApiMixin, parse_terse, norm, api_job
 
 IP_SERVICES = ('www-ssl', 'api-ssl', 'reverse-proxy')     # reverse-proxy: RouterOS 7.22+
 SINGLETONS = {'sstp': '/interface/sstp-server/server', 'ovpn': '/interface/ovpn-server/server'}
@@ -110,6 +110,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
         field('cert_name', 'The certificate on the router', 'catalog',
               catalog='router_certs', autoload=False, load_label='Find on the router',
               show_if={'cert_mode': ['keep']}, placeholder='acme-<certificate name>',
+              empty_label='automatic: acme-<certificate name>',
               help='a certificate with its key in System → Certificates - found on the router '
                    'or typed by hand; empty: acme-<certificate name>, made by the first '
                    'deployment and kept after it'),
@@ -161,6 +162,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
         """REST or the API: the router's records (else the CLI over SSH)."""
         return (self.c('mode') or 'rest') in ('rest', 'api')
 
+    @api_job
     def test(self):
         if self.rest_mode():
             d = self.rest('GET', '/system/resource', what='signing in')
@@ -187,6 +189,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
         # the one acme speaks REST through goes last
         return sorted(out, key=lambda x: x == 'www-ssl')
 
+    @api_job
     def deploy(self, bundle, options):
         options = options or {}
         services = self.services(options)
@@ -535,6 +538,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
         return out
 
     # -- the certificates of the router, for "Find on the router" (1.0.257) -------------
+    @api_job
     def catalog(self, key):
         if key != 'router_certs':
             raise PluginError('there is no list called %s here' % key, retry=False)

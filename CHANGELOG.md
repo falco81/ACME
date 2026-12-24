@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.261 - not released
 
+- MikroTik (target and CA source) through the API: one session for a whole job - a
+  deployment, a test, an issue signs in once (it signed in and out for every command).
+- MikroTik target: "The certificate on the router" left empty reads "automatic:
+  acme-<certificate name>" in the list.
+
 ## 1.0.260 - 2026-12-24
 
 - MikroTik: the CAs of the chain imported with a certificate are named `acme-ca-<CN>`

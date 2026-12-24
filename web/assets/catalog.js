@@ -100,11 +100,13 @@
         sel.appendChild(o);
       };
       if (keep === OWN) keep = own.value.trim();
+      /* f.empty_label (1.0.261): what empty means - "automatic: acme-<certificate name>" */
+      var empty = f.empty_label ? catTr(f.empty_label) : '';
       if (!pairs) {
-        add('', catTr(keep ? 'chosen before - Load the list to see the others' : 'not loaded yet - Load the list'));
+        add('', empty || catTr(keep ? 'chosen before - Load the list to see the others' : 'not loaded yet - Load the list'));
         if (keep) add(keep, keep);
       } else {
-        add('', '–');
+        add('', empty || '–');
         pairs.forEach(function (p) { add(p[0], p[1] + (p[1].indexOf(p[0]) < 0 ? ' · ' + p[0] : '')); });
         if (keep && !pairs.some(function (p) { return p[0] === keep; })) {
           add(keep, keep + ' - ' + catTr('not in the list'));
