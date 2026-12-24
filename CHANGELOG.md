@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.254 - not released
+## 1.0.254 - 2026-12-24
 
 - MikroTik RouterOS CA source: *The CA on the router* is found on the router - **Find on
   the router** lists the CAs holding their key (CN, end, CRL address; the only one chosen),
