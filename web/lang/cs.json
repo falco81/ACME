@@ -85327,6 +85327,46 @@
   "z_5029": {
    "source": " - OUT OF DATE",
    "text": " - ZASTARALÝ"
+  },
+  "z_5030": {
+   "source": "API: api-ssl / api (RouterOS 6 and 7)",
+   "text": "API: api-ssl / api (RouterOS 6 i 7)"
+  },
+  "z_5031": {
+   "source": "for REST and the API, and for SSH when no key is given",
+   "text": "pro REST a API a pro SSH, když není zadán klíč"
+  },
+  "z_5032": {
+   "source": "api-ssl (TLS)",
+   "text": "api-ssl (TLS)"
+  },
+  "z_5033": {
+   "source": "on: the api-ssl service (8729); off: the plain api service (8728) - the password and the exported keys then go unencrypted",
+   "text": "zapnuto: služba api-ssl (8729); vypnuto: obyčejná služba api (8728) - heslo i exportované klíče pak jdou nešifrovaně"
+  },
+  "z_5034": {
+   "source": "API port",
+   "text": "Port API"
+  },
+  "z_5035": {
+   "source": "empty: 8729 with api-ssl, 8728 without",
+   "text": "prázdné: 8729 s api-ssl, 8728 bez"
+  },
+  "z_5036": {
+   "source": "8729 (api-ssl) / 8728 (api)",
+   "text": "8729 (api-ssl) / 8728 (api)"
+  },
+  "z_5037": {
+   "source": "off only for a router that still has its self-signed certificate - or, for api-ssl, none at all (it then talks without one, anonymously)",
+   "text": "vypnout jen u routeru, který má ještě self-signed certifikát - nebo u api-ssl žádný (pak komunikuje bez něj, anonymně)"
+  },
+  "z_5038": {
+   "source": "turn off \"Check the device's certificate\" for an api-ssl with no certificate (or its own), or give its CA",
+   "text": "vypněte „Ověřovat certifikát zařízení“ u api-ssl bez certifikátu (nebo s vlastním), nebo zadejte jeho CA"
+  },
+  "z_5039": {
+   "source": "the api-ssl service is on that port?",
+   "text": "běží na tom portu služba api-ssl?"
   }
  },
  "patterns": {
@@ -118565,6 +118605,38 @@
   "pz_1773": {
    "source": "{0} - the router's www-ssl has no certificate (IP → Services → www-ssl → Certificate), or another service (reverse-proxy) holds the port",
    "text": "{0} - www-ssl routeru nemá certifikát (IP → Services → www-ssl → Certificate), nebo port drží jiná služba (reverse-proxy)"
+  },
+  "pz_1774": {
+   "source": "{0}:{1} could not be reached: {2} - the {3} service of the router (IP → Services), its port here as API port; or choose REST or SSH",
+   "text": "{0}:{1} není dostupný: {2} - služba {3} routeru (IP → Services), její port sem jako Port API; nebo zvolte REST či SSH"
+  },
+  "pz_1775": {
+   "source": "{0}:{1}: TLS refused - {2} - {3}",
+   "text": "{0}:{1}: TLS odmítnuto - {2} - {3}"
+  },
+  "pz_1776": {
+   "source": "{0}:{1}: the router did not answer the sign-in: {2}",
+   "text": "{0}:{1}: router neodpověděl na přihlášení: {2}"
+  },
+  "pz_1777": {
+   "source": "the router refused the sign-in of {0}: {1} (the user, the password, or its group lacks the policy \"api\")",
+   "text": "router odmítl přihlášení {0}: {1} (uživatel, heslo, nebo jeho skupině chybí právo „api“)"
+  },
+  "pz_1778": {
+   "source": "the router has nothing called {0} in {1}",
+   "text": "router nemá v {1} nic jménem {0}"
+  },
+  "pz_1779": {
+   "source": "the router ({0}) does not answer: {1}",
+   "text": "router ({0}) neodpovídá: {1}"
+  },
+  "pz_1780": {
+   "source": "the router ({0}): {1}",
+   "text": "router ({0}): {1}"
+  },
+  "pz_1781": {
+   "source": "the router gave no contents of {0} over {1} (a larger file than it hands out?) - choose SSH in the source",
+   "text": "router nevydal obsah {0} přes {1} (větší soubor, než vydá?) - zvolte ve zdroji SSH"
   }
  },
  "rich": {

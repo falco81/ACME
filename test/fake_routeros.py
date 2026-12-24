@@ -288,6 +288,109 @@ class FakeRouterOS(object):
             data = json.dumps(data).encode()
         return st, {'Content-Type': 'application/json'}, data
 
+    # -- the API (api / api-ssl) ---------------------------------------------------------------
+    def api_serve(self, sock):
+        """One API connection: sentences in, replies out (until the client closes it)."""
+        from acmelib.plugins.issuers.mikrotik_ca import RosApi
+        api = RosApi(sock)
+        signed_in = False
+        try:
+            while True:
+                try:
+                    sen = api.sentence()
+                except (ConnectionError, OSError):
+                    return
+                if not sen:
+                    continue
+                cmd, attrs, query = sen[0], {}, {}
+                for w in sen[1:]:
+                    if w.startswith('='):
+                        k, _s, v = w[1:].partition('=')
+                        attrs[k] = v
+                    elif w.startswith('?'):
+                        k, _s, v = w[1:].partition('=')
+                        query[k] = v
+                self.calls.append(('api', cmd, dict(attrs), dict(query)))
+                if cmd == '/login':
+                    if attrs.get('name') == 'acme' and attrs.get('password') == 'secret':
+                        signed_in = True
+                        api.send(['!done'])
+                    else:
+                        api.send(['!trap', '=message=invalid user name or password (6)'])
+                        api.send(['!done'])
+                    continue
+                if not signed_in:
+                    api.send(['!fatal', 'not logged in'])
+                    return
+                for sen_out in self.api_do(cmd, attrs, query):
+                    api.send(sen_out)
+        finally:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+    def api_do(self, cmd, a, q):
+        def rows(items):
+            return [['!re'] + ['=%s=%s' % (k, v) for k, v in it.items()] for it in items] + \
+                [['!done']]
+
+        def trap(msg):
+            return [['!trap', '=message=' + msg], ['!done']]
+
+        def need_id(v):
+            if not str(v).startswith('*'):
+                raise ValueError('invalid internal item number')
+            return v
+        try:
+            if cmd == '/system/resource/print':
+                return rows([{'version': self.version, 'board-name': 'RB5009'}])
+            if cmd == '/certificate/print':
+                got = [self.public(r) for r in self.certs]
+                if 'name' in q:
+                    got = [r for r in got if r.get('name') == q['name']]
+                if a.get('.proplist'):
+                    keep = a['.proplist'].split(',')
+                    got = [{k: v for k, v in r.items() if k in keep} for r in got]
+                return rows(got)
+            if cmd == '/certificate/add':
+                if self.find(a.get('name')):
+                    return trap('failure: certificate with the same name already exists')
+                self.add(a)
+                return [['!done', '=ret=*X']]
+            if cmd == '/certificate/sign':
+                rec = self.find(need_id(a['.id']))
+                if not a.get('ca') and 'key-cert-sign' not in (rec.get('key-usage') or ''):
+                    return trap('failure: CA not found')
+                self.sign(rec['name'], a.get('ca'), crl_host=a.get('ca-crl-host'))
+                return [['!re', '=progress=done'], ['!done']]
+            if cmd == '/certificate/export-certificate':
+                rec = self.find(need_id(a['.id']))
+                self.export(rec['name'], a['file-name'], a.get('export-passphrase'))
+                return [['!done']]
+            if cmd == '/certificate/issued-revoke':
+                return trap('no such command')
+            if cmd == '/certificate/revoke':
+                self.revoke(self.find(need_id(a['.id']))['name'])
+                return [['!done']]
+            if cmd == '/certificate/remove':
+                self.certs = [r for r in self.certs if r['.id'] != need_id(a['.id'])]
+                return [['!done']]
+            if cmd == '/file/print':
+                name = q.get('name', '')
+                if name not in self.files:
+                    return rows([])
+                d = {'.id': '*F' + name, 'name': name, 'size': str(len(self.files[name]))}
+                if self.rest_contents:
+                    d['contents'] = self.files[name].decode()
+                return rows([d])
+            if cmd == '/file/remove':
+                self.files.pop(need_id(a['.id'])[2:], None)
+                return [['!done']]
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            return trap(str(e) or 'failure')
+        return trap('no such command prefix')
+
     # -- SSH ---------------------------------------------------------------------------------
     def ssh(self, conn):
         self.calls.append(('ssh-conn', dict(conn)))

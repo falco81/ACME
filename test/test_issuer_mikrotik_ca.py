@@ -11,7 +11,10 @@ revoke taken), the errors in words; the describe, the docs and the Czech words.
 """
 import json
 import os
+import socket
+import ssl
 import sys
+import threading
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +26,7 @@ from test_targets import FakeCtx, read  # noqa: E402
 from fake_routeros import FakeRouterOS  # noqa: E402
 from acmelib.certs import pki  # noqa: E402
 from acmelib.plugins.base import CertRequest, PluginError, Registry  # noqa: E402
+from acmelib.plugins.issuers import mikrotik_ca as MT  # noqa: E402
 
 
 def setUpModule():
@@ -54,6 +58,8 @@ def source(router, mode='rest', **cfg):
          'ca': 'myCA'}
     c.update(cfg)
     ctx = Ctx(router)
+    if mode == 'api':                       # MT.OPEN is the module's the tests patch
+        return MT.MikroTikCaIssuer(c, ctx), ctx
     reg = Registry(extra_dirs=[]).reload()
     return reg.get('issuer', 'mikrotik_ca')(c, ctx), ctx
 
@@ -304,6 +310,113 @@ class RestTest(Both, MakeCa, unittest.TestCase):
         self.assertIn('choose SSH', str(e.exception))
         self.assertFalse([c for c in self.r.certs if c['name'].startswith('acme-')])
         self.assertEqual(self.r.files, {})
+
+
+class ApiBase(object):
+    """The API (1.0.256): the fake router's api service over a socket pair."""
+    tls = False
+
+    def setUp(self):
+        super().setUp()
+        self.opened = []
+        self.was = MT.OPEN
+
+        def opener(addr, timeout=None):
+            self.opened.append(addr)
+            if getattr(self, 'refuse', False):
+                raise ConnectionRefusedError(111, 'Connection refused')
+            c, srv = socket.socketpair()
+
+            def serve():
+                sock = srv
+                if self.tls:
+                    sctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                    sctx.set_ciphers('aNULL:@SECLEVEL=0')        # api-ssl, no certificate
+                    sctx.maximum_version = ssl.TLSVersion.TLSv1_2
+                    try:
+                        sock = sctx.wrap_socket(srv, server_side=True)
+                    except (ssl.SSLError, OSError):
+                        srv.close()
+                        return
+                self.r.api_serve(sock)
+            threading.Thread(target=serve, daemon=True).start()
+            return c
+        MT.OPEN = opener
+
+    def tearDown(self):
+        MT.OPEN = self.was
+        super().tearDown() if hasattr(super(), 'tearDown') else None
+
+    def api_cmds(self):
+        return [c[1] for c in self.r.calls if c[0] == 'api']
+
+
+class ApiTest(ApiBase, Both, MakeCa, unittest.TestCase):
+    mode = 'api'
+
+    def src(self, **cfg):
+        cfg.setdefault('api_tls', False)
+        return source(self.r, self.mode, **cfg)
+
+    def test_api_only(self):
+        s, ctx = self.src()
+        got = s.issue(request())
+        self.assertTrue(pki.key_matches(got.cert_pem, got.key_pem))
+        self.assertEqual([c for c in ctx.calls if '/rest/' in c['url']], [])   # no REST
+        self.assertEqual(self.opened[0], ('router.example.test', 8728))
+        cmds = self.api_cmds()
+        for c in ('/login', '/certificate/add', '/certificate/sign',
+                  '/certificate/export-certificate', '/file/print', '/file/remove'):
+            self.assertIn(c, cmds)
+        # a name is never sent where the router wants its id
+        sign = [c for c in self.r.calls if c[0] == 'api' and c[1] == '/certificate/sign'][0]
+        self.assertTrue(sign[2]['.id'].startswith('*'))
+        self.assertFalse(any('export-passphrase' in str(st) for st in ctx.steps))
+
+    def test_wrong_password(self):
+        s, ctx = self.src(password='nope')
+        with self.assertRaises(PluginError) as e:
+            s.test()
+        self.assertIn('refused the sign-in of acme: invalid user name or password', str(e.exception))
+
+    def test_refused(self):
+        self.refuse = True
+        s, ctx = self.src(api_port=9999)
+        with self.assertRaises(PluginError) as e:
+            s.test()
+        self.assertIn('router.example.test:9999 could not be reached', str(e.exception))
+        self.assertIn('the api service of the router', str(e.exception))
+
+    def test_no_contents_says_ssh(self):
+        self.r.rest_contents = False
+        s, ctx = self.src()
+        with self.assertRaises(PluginError) as e:
+            s.issue(request())
+        self.assertIn('over the API', str(e.exception))
+
+
+class ApiSslTest(ApiBase, unittest.TestCase):
+    """api-ssl with no certificate on the router: anonymous TLS, only with the check off."""
+    tls = True
+    mode = 'api'
+
+    def setUp(self):
+        self.r = FakeRouterOS()
+        super().setUp()
+
+    def test_anonymous_api_ssl(self):
+        s, ctx = source(self.r, 'api', verify_tls=False)
+        self.assertIn('the CA myCA (Test Router CA) can sign', s.test())
+        self.assertEqual(self.opened[0], ('router.example.test', 8729))
+        got = s.issue(request())
+        self.assertTrue(pki.key_matches(got.cert_pem, got.key_pem))
+
+    def test_checked_is_refused_with_hint(self):
+        s, ctx = source(self.r, 'api')
+        with self.assertRaises(PluginError) as e:
+            s.test()
+        self.assertIn('TLS refused', str(e.exception))
+        self.assertIn('turn off "Check the device\'s certificate"', str(e.exception))
 
 
 class SshTest(Both, MakeCa, unittest.TestCase):

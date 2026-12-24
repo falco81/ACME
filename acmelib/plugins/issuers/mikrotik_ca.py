@@ -40,13 +40,103 @@ Less certain:
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import secrets
+import socket
+import ssl
 import time
 
 from acmelib.certs import pki
 from acmelib.plugins.base import Issuer, PluginError, field
 from acmelib.plugins.issuers import _source_common as sc
+
+# How the API connection is made (1.0.256) - the tests put their own here.
+OPEN = socket.create_connection
+
+
+class RosApi(object):
+    """The RouterOS API (api 8728 / api-ssl 8729): sentences of words, each word its length
+    then its bytes; replies !re (a row), !done, !trap (refused), !fatal."""
+
+    def __init__(self, sock):
+        self.sock = sock
+        self.buf = b''
+
+    @staticmethod
+    def enc_len(n):
+        if n < 0x80:
+            return bytes([n])
+        if n < 0x4000:
+            return (n | 0x8000).to_bytes(2, 'big')
+        if n < 0x200000:
+            return (n | 0xC00000).to_bytes(3, 'big')
+        if n < 0x10000000:
+            return (n | 0xE0000000).to_bytes(4, 'big')
+        return b'\xf0' + n.to_bytes(4, 'big')
+
+    def send(self, words):
+        out = b''
+        for w in words:
+            b = w.encode('utf-8')
+            out += self.enc_len(len(b)) + b
+        self.sock.sendall(out + b'\x00')
+
+    def _take(self, n):
+        while len(self.buf) < n:
+            got = self.sock.recv(65536)
+            if not got:
+                raise ConnectionError('the router closed the connection')
+            self.buf += got
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def _word(self):
+        c = self._take(1)[0]
+        if c < 0x80:
+            n = c
+        elif c < 0xC0:
+            n = ((c & 0x3F) << 8) | self._take(1)[0]
+        elif c < 0xE0:
+            n = ((c & 0x1F) << 16) | int.from_bytes(self._take(2), 'big')
+        elif c < 0xF0:
+            n = ((c & 0x0F) << 24) | int.from_bytes(self._take(3), 'big')
+        else:
+            n = int.from_bytes(self._take(4), 'big')
+        return self._take(n).decode('utf-8', 'replace')
+
+    def sentence(self):
+        words = []
+        while True:
+            w = self._word()
+            if w == '':
+                return words
+            words.append(w)
+
+    def talk(self, words):
+        """Rows ([{attr: value}]) of a command, or ('trap', message)."""
+        self.send(words)
+        rows, trap, done = [], None, None
+        while True:
+            sen = self.sentence()
+            if not sen:
+                continue
+            attrs = {}
+            for w in sen[1:]:
+                if w.startswith('='):
+                    k, _sep, v = w[1:].partition('=')
+                    attrs[k] = v
+            if sen[0] == '!re':
+                rows.append(attrs)
+            elif sen[0] == '!trap':
+                trap = attrs.get('message') or 'refused'
+            elif sen[0] == '!fatal':
+                raise ConnectionError(' '.join(sen[1:]) or 'fatal')
+            elif sen[0] == '!done':
+                done = attrs
+                break
+        return rows, trap, done
+
 
 KEY_SIZES = {'ec-256': 'prime256v1', 'ec-384': 'secp384r1', 'rsa-2048': '2048',
              'rsa-4096': '4096'}
@@ -160,13 +250,21 @@ class MikroTikCaIssuer(Issuer):
         field('host', 'Address', 'text', required=True, placeholder='router.example.local',
               help='name or IP address'),
         field('mode', 'Speak through', 'select', default='rest',
-              options=[['rest', 'REST API (RouterOS 7)'], ['ssh', 'SSH (RouterOS 6 and 7)']]),
+              options=[['rest', 'REST API (RouterOS 7)'],
+                     ['api', 'API: api-ssl / api (RouterOS 6 and 7)'],
+                     ['ssh', 'SSH (RouterOS 6 and 7)']]),
         field('user', 'User', 'text', required=True, default='acme',
               help='a RouterOS user of a group with read, write, policy, sensitive (and api, '
                    'rest-api or ssh, ftp)'),
         field('password', 'Password', 'secret',
-              help='for REST, and for SSH when no key is given'),
+              help='for REST and the API, and for SSH when no key is given'),
         field('port', 'HTTPS port', 'number', default=443, show_if={'mode': ['rest']}),
+        field('api_tls', 'api-ssl (TLS)', 'bool', default=True, show_if={'mode': ['api']},
+              help='on: the api-ssl service (8729); off: the plain api service (8728) - the '
+                   'password and the exported keys then go unencrypted'),
+        field('api_port', 'API port', 'number', show_if={'mode': ['api']},
+              placeholder='8729 (api-ssl) / 8728 (api)',
+              help='empty: 8729 with api-ssl, 8728 without'),
         field('ssh_port', 'SSH port', 'number', default=22, show_if={'mode': ['ssh']}),
         field('ssh_key', 'The SSH key', 'sshkey', secret=True, pass_key='ssh_key_pass',
               howto='mikrotik', try_command='/certificate print count-only',
@@ -216,9 +314,11 @@ class MikroTikCaIssuer(Issuer):
               help='on: the router keeps it (and its key) so it can revoke it; off: deleted '
                    'once acme has it - it can then not be revoked there'),
         field('verify_tls', 'Check the device\'s certificate', 'bool', default=True,
-              show_if={'mode': ['rest']},
-              help='off only for a router that still has its self-signed certificate'),
-        field('ca_pem', 'CA certificate', 'pem', advanced=True, show_if={'mode': ['rest']},
+              show_if={'mode': ['rest', 'api']},
+              help='off only for a router that still has its self-signed certificate - or, '
+                   'for api-ssl, none at all (it then talks without one, anonymously)'),
+        field('ca_pem', 'CA certificate', 'pem', advanced=True,
+              show_if={'mode': ['rest', 'api']},
               help='the CA the router\'s own certificate is from, when not a public one'),
         field('timeout', 'Timeout (s)', 'number', default=60, advanced=True),
     ]
@@ -227,7 +327,118 @@ class MikroTikCaIssuer(Issuer):
     def rest_mode(self):
         return (self.c('mode') or 'rest') != 'ssh'
 
+    def api_mode(self):
+        return (self.c('mode') or 'rest') == 'api'
+
+    # -- the API (api-ssl / api, 1.0.256): the REST calls below said in its words ----------
+    def _api_open(self):
+        host = str(self.c('host') or '').strip()
+        if not host:
+            raise PluginError('the router\'s address is not set', retry=False)
+        tls = sc.as_bool(self.c('api_tls'), True)
+        port = int(self.c('api_port') or (8729 if tls else 8728))
+        verify = sc.as_bool(self.c('verify_tls'), True)
+        tmo = int(self.c('timeout') or 60)
+        try:
+            raw = OPEN((host.strip('[]'), port), tmo)
+        except OSError as e:
+            raise PluginError('%s:%d could not be reached: %s - the %s service of the router '
+                              '(IP → Services), its port here as API port; or choose REST or '
+                              'SSH' % (host, port, e, 'api-ssl' if tls else 'api'))
+        sock = raw
+        if tls:
+            if verify:
+                tctx = ssl.create_default_context()
+                if self.c('ca_pem'):
+                    tctx.load_verify_locations(cadata=str(self.c('ca_pem')))
+            else:
+                tctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                tctx.check_hostname = False
+                tctx.verify_mode = ssl.CERT_NONE
+                try:
+                    # api-ssl with no certificate talks anonymously (ADH) - allowed only here
+                    tctx.set_ciphers('aNULL:DEFAULT:@SECLEVEL=0')
+                    tctx.minimum_version = ssl.TLSVersion.TLSv1_2
+                except (ssl.SSLError, ValueError):
+                    pass
+            try:
+                sock = tctx.wrap_socket(raw, server_hostname=host.strip('[]'))
+            except (ssl.SSLError, OSError) as e:
+                raw.close()
+                hint = ('turn off "Check the device\'s certificate" for an api-ssl with no '
+                        'certificate (or its own), or give its CA' if verify else
+                        'the api-ssl service is on that port?')
+                raise PluginError('%s:%d: TLS refused - %s - %s' % (host, port, e, hint),
+                                  retry=False)
+        sock.settimeout(tmo)
+        api = RosApi(sock)
+        try:
+            rows, trap, done = api.talk(['/login', '=name=%s' % (self.c('user') or ''),
+                                         '=password=%s' % (self.c('password') or '')])
+            if not trap and done and done.get('ret'):           # before RouterOS 6.43
+                ch = bytes.fromhex(done['ret'])
+                md = hashlib.md5(b'\x00' + str(self.c('password') or '').encode() + ch)
+                rows, trap, done = api.talk(['/login', '=name=%s' % (self.c('user') or ''),
+                                             '=response=00' + md.hexdigest()])
+        except (OSError, ConnectionError, ValueError) as e:
+            sock.close()
+            raise PluginError('%s:%d: the router did not answer the sign-in: %s' % (
+                host, port, e))
+        if trap:
+            sock.close()
+            raise PluginError('the router refused the sign-in of %s: %s (the user, the '
+                              'password, or its group lacks the policy "api")' % (
+                                  self.c('user'), trap), retry=False)
+        return api
+
+    def _api_id(self, api, base, val):
+        val = str(val or '')
+        if val.startswith('*'):
+            return val
+        rows, trap, _d = api.talk([base + '/print', '?name=' + val, '=.proplist=.id'])
+        if trap or not rows or not rows[0].get('.id'):
+            raise PluginError('the router has nothing called %s in %s' % (val, base))
+        return rows[0]['.id']
+
+    def _api(self, method, path, body, what):
+        path, _q, query = path.partition('?')
+        api = self._api_open()
+        try:
+            if method == 'GET':
+                words = [path + '/print'] + ['?%s' % x for x in query.split('&') if x]
+            elif method == 'PUT':
+                words = [path + '/add'] + ['=%s=%s' % (k, v) for k, v in (body or {}).items()]
+            elif method == 'DELETE':
+                base, _s, iid = path.rpartition('/')
+                words = [base + '/remove', '=.id=%s' % iid]
+            else:
+                base = path.rsplit('/', 1)[0]
+                words = [path]
+                for k, v in (body or {}).items():
+                    if k == '.id':
+                        v = self._api_id(api, base, v)
+                    words.append('=%s=%s' % (k, v))
+            if path.endswith('/sign'):
+                api.sock.settimeout(max(600, int(self.c('timeout') or 60)))
+            try:
+                rows, trap, _done = api.talk(words)
+            except (OSError, ConnectionError) as e:
+                raise PluginError('the router (%s) does not answer: %s' % (what or path, e))
+            if trap:
+                raise PluginError('the router (%s): %s' % (what or path, trap),
+                                  detail=' '.join(words[:1]))
+            if path == '/system/resource':
+                return rows[0] if rows else {}
+            return rows
+        finally:
+            try:
+                api.sock.close()
+            except OSError:
+                pass
+
     def _rest(self, method, path, body=None, ok=(200, 201, 204), what=None):
+        if self.api_mode():
+            return self._api(method, path, body, what)
         import base64
         host = str(self.c('host') or '').strip()
         if not host:
@@ -357,8 +568,9 @@ class MikroTikCaIssuer(Issuer):
                     str(r.get('name') or '').rsplit('/', 1)[-1] == name]
             data = str((rows[0] if rows else {}).get('contents') or '')
             if not data.strip():
-                raise PluginError('the router gave no contents of %s over REST (a larger file '
-                                  'than REST hands out?) - choose SSH in the source' % name)
+                raise PluginError('the router gave no contents of %s over %s (a larger file '
+                                  'than it hands out?) - choose SSH in the source' % (
+                                      name, 'the API' if self.api_mode() else 'REST'))
             return data.encode()
         from acmelib.plugins.targets._common import get_scp
         try:

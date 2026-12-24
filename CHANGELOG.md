@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.256 - not released
 
+- MikroTik RouterOS CA: a third way to the router - **API: api-ssl / api** (RouterOS 6
+  and 7), the router's own API protocol on 8729 (TLS) or 8728 (plain). An api-ssl with no
+  certificate on the router talks anonymously (*Check the device's certificate* off);
+  names are turned into the router's ids; the user's group needs the policy `api`.
+  Everything else (issue, import with keys, revoke, the CA wizard, the CRL) as over REST.
+- The setup guides: www-ssl's certificate signed by the router's CA (RouterOS 7 signs
+  only a CA without `ca=` - *failure: CA not found*).
+
 ## 1.0.255 - 2026-12-24
 
 - MikroTik RouterOS CA: a router not reached over REST says that REST is its www-ssl

@@ -14,6 +14,8 @@ router má.
 - Router RouterOS s CA, která má svůj klíč (příznaky `K` a `A` v `/certificate print`).
 - Přístup pro acme - jeden z:
   - **REST API** (RouterOS 7): zapnutá služba `www-ssl`, TCP 443 z acme;
+  - **API** (RouterOS 6 i 7): zapnutá služba `api-ssl` (TCP 8729) nebo `api` (8728) -
+    certifikát na routeru netřeba (pak vypněte *Ověřovat certifikát zařízení*);
   - **SSH** (RouterOS 6 i 7): zapnutá služba `ssh`, TCP 22 z acme.
 
 ## Nastavení routeru
@@ -27,26 +29,28 @@ router má.
    ```
 
 2. **Skupina a uživatel pro acme** - práva **read, write, policy, sensitive**
-   (*sensitive* dovolí export klíčů), k tomu **rest-api** pro REST, nebo **ssh, ftp**
+   (*sensitive* dovolí export klíčů), k tomu **rest-api** pro REST, **api** pro API, nebo **ssh, ftp**
    pro SSH:
 
    ```
-   /user group add name=acme policy=read,write,policy,sensitive,rest-api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
+   /user group add name=acme policy=read,write,policy,sensitive,rest-api,api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
    /user add name=acme group=acme password="<dlouhé heslo>" address=<IP acme>/32
    ```
 
 3. **REST** je služba `www-ssl` (ne `api`/`api-ssl` na 8728/8729 - to je vlastní
-   protokol). Když na routeru ještě žádný certifikát není, self-signed certifikát pro ni
-   (v acme pak vypněte *Ověřovat certifikát zařízení*); na volném portu (443 může držet
-   `reverse-proxy`):
+   protokol). Potřebuje certifikát; když na routeru žádný není, podepište ho CA z kroku 1
+   (RouterOS 7 bez `ca=` podepíše jen CA - jinak *failure: CA not found*), na volném
+   portu (443 může držet `reverse-proxy`):
 
    ```
-   /certificate add name=www-self common-name=<IP routeru> days-valid=3650 key-usage=digital-signature,key-encipherment,tls-server
-   /certificate sign www-self
-   /ip service set www-ssl certificate=www-self port=8443 address=<IP acme>/32 disabled=no
+   /certificate add name=www-router common-name=<IP routeru> subject-alt-name=IP:<IP routeru> days-valid=3650 key-usage=digital-signature,key-encipherment,tls-server
+   /certificate sign www-router ca=myCA
+   /ip service set www-ssl certificate=www-router port=8443 address=<IP acme>/32 disabled=no
    ```
 
-   *Port HTTPS* v acme: `8443`. Nebo REST vynechte a zvolte **SSH**.
+   *Port HTTPS* v acme: `8443`; *Ověřovat certifikát zařízení* vypnuto, nebo její CA (myCA,
+   exportovanou) do *Certifikát CA*. Jednodušší: **API** (api-ssl) žádný certifikát na
+   routeru nepotřebuje - pak vypněte *Ověřovat certifikát zařízení* - nebo **SSH**.
 
 4. **SSH s klíčem** (lepší než heslo): ve zdroji stiskněte **Vytvořit klíč**, **Stáhnout**
    (veřejnou část), nahrajte `acme.pub` na router (Files, přetažením) a importujte ho:
@@ -103,6 +107,8 @@ při podpisu: `/certificate sign myCA ca-crl-host=<adresa>`.
 | Problém | Řešení |
 |---|---|
 | `401` / špatné přihlašovací údaje | Uživatel nebo heslo; skupině chybí `rest-api`. |
+| *refused the sign-in* (API) | Uživatel nebo heslo; skupině chybí `api`. |
+| *TLS refused* (API) | api-ssl bez certifikátu: vypněte *Ověřovat certifikát zařízení*. |
 | *has no certificate called ...* | Jméno CA ve zdroji není to v `/certificate`. |
 | *holds no private key of the CA* | CA byla importována bez klíče - neumí podepisovat. |
 | *gave no contents ... choose SSH* | REST ten soubor nevydá - přepněte na SSH. |

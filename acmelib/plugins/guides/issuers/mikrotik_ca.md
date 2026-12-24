@@ -15,6 +15,8 @@ where the router holds it.
   `/certificate print`).
 - A way in for acme - one of:
   - **REST API** (RouterOS 7): the `www-ssl` service on, TCP 443 from acme;
+  - **API** (RouterOS 6 and 7): the `api-ssl` service (TCP 8729) or `api` (8728) on -
+    no certificate needed on the router (*Check the device's certificate* off then);
   - **SSH** (RouterOS 6 and 7): the `ssh` service on, TCP 22 from acme.
 
 ## Set up the router
@@ -29,25 +31,27 @@ where the router holds it.
    ```
 
 2. **A group and a user for acme** - policies **read, write, policy, sensitive**
-   (*sensitive* lets it export keys), plus **rest-api** for REST or **ssh, ftp** for SSH:
+   (*sensitive* lets it export keys), plus **rest-api** for REST, **api** for the API or **ssh, ftp** for SSH:
 
    ```
-   /user group add name=acme policy=read,write,policy,sensitive,rest-api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
+   /user group add name=acme policy=read,write,policy,sensitive,rest-api,api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
    /user add name=acme group=acme password="<a long password>" address=<acme's IP>/32
    ```
 
 3. **REST** is the `www-ssl` service (not `api`/`api-ssl` on 8728/8729 - a protocol of
-   its own). With no certificate on the router yet, a self-signed one for it (turn off
-   *Check the device's certificate* in acme then); a port that is free (443 may be held
-   by `reverse-proxy`):
+   its own). It needs a certificate; with none on the router yet, sign one by the CA
+   from step 1 (RouterOS 7 signs only a CA without `ca=` - *failure: CA not found*
+   otherwise), on a port that is free (443 may be held by `reverse-proxy`):
 
    ```
-   /certificate add name=www-self common-name=<the router's IP> days-valid=3650 key-usage=digital-signature,key-encipherment,tls-server
-   /certificate sign www-self
-   /ip service set www-ssl certificate=www-self port=8443 address=<acme's IP>/32 disabled=no
+   /certificate add name=www-router common-name=<the router's IP> subject-alt-name=IP:<the router's IP> days-valid=3650 key-usage=digital-signature,key-encipherment,tls-server
+   /certificate sign www-router ca=myCA
+   /ip service set www-ssl certificate=www-router port=8443 address=<acme's IP>/32 disabled=no
    ```
 
-   *HTTPS port* in acme: `8443`. Or skip REST and choose **SSH**.
+   *HTTPS port* in acme: `8443`; *Check the device's certificate* off, or its CA (myCA,
+   exported) in *CA certificate*. Simpler: **API** (api-ssl) needs no certificate on the
+   router - *Check the device's certificate* off then - or **SSH**.
 
 4. **SSH with a key** (better than a password): in the source press **Make a key**,
    **Download it** (the public half), upload `acme.pub` to the router (Files, drag and
@@ -105,6 +109,8 @@ made by hand gets the address on signing: `/certificate sign myCA ca-crl-host=<a
 | Problem | Fix |
 |---|---|
 | `401` / the credentials are wrong | User or password; the group lacks `rest-api`. |
+| *refused the sign-in* (API) | User or password; the group lacks `api`. |
+| *TLS refused* (API) | api-ssl without a certificate: *Check the device's certificate* off. |
 | *has no certificate called ...* | The CA's name in the source is not the one in `/certificate`. |
 | *holds no private key of the CA* | The CA was imported without its key - it cannot sign. |
 | *gave no contents ... choose SSH* | REST does not hand out that file - switch to SSH. |

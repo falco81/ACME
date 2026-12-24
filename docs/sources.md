@@ -1139,6 +1139,14 @@ asks it for the whole certificate and brings the certificate *and its key* back.
 - **REST API (RouterOS 7)**: `https://<router>/rest/...` with the user and its
   password (HTTP Basic). The router's `www-ssl` service must be on, with a
   certificate (*Check the device's certificate* off while it is self-signed).
+- **API: api-ssl / api (RouterOS 6 and 7, 1.0.256)**: the router's own API protocol
+  (sentences of words) on `api-ssl` (8729, TLS) or `api` (8728, plain - the password and
+  the exported keys then go unencrypted). The user's group needs the policy `api`. An
+  api-ssl with no certificate talks anonymously: *Check the device's certificate* off
+  for it. The same steps as REST, in the API's words (`/certificate/add`, `/sign`,
+  `/export-certificate`, `/file/print`, `/file/remove`); names are turned into the
+  router's ids (`*1`) first. The exported files are read with `/file/print`, as with
+  REST - a file larger than it hands out: choose SSH.
 - **SSH (RouterOS 6 and 7)**: the CLI; the files are taken with `scp`. A key or
   the password - *The SSH key* makes a key here (*Make a key*), tells how to put
   its public half on the router (*How to set it up on the server...*) and *Try
@@ -1211,11 +1219,11 @@ it and says how many are revoked and its next update (*OUT OF DATE* when past), 
 
    The CA must hold its key (flags `K` and `A`/`T` in `/certificate print`).
 2. A group and a user for acme - **policies read, write, policy, sensitive**
-   (sensitive: the export of keys), plus `rest-api` (REST) or `ssh`, `ftp` (SSH and
+   (sensitive: the export of keys), plus `rest-api` (REST), `api` (API) or `ssh`, `ftp` (SSH and
    scp):
 
    ```
-   /user group add name=acme policy=read,write,policy,sensitive,rest-api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
+   /user group add name=acme policy=read,write,policy,sensitive,rest-api,api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
    /user add name=acme group=acme password="<a long password>" address=<acme's IP>/32
    ```
 3. REST: `/ip service enable www-ssl` with a certificate (`/ip service set www-ssl
