@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.271 - not released
+## 1.0.271 - 2026-12-24
 
 - ACME: an order, an authorization or a certificate the CA has just made, answered 404
   ("No order for ID ...", "Certificate not found" - Let's Encrypt's read copies lagging
