@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.257 - not released
 
+- MikroTik target: **One name kept across renewals** (like the FortiGate's replace in
+  place) - empty name: `acme-<certificate name>`, or typed, or found with **Find on the
+  router** (the certificates with a key and what uses each); at a renewal the uses acme
+  knows (IP services, hotspot, IPsec, SSTP, OpenVPN) move to the new one, so a service
+  bound once (by hand too) keeps working. The default stays a new name each time.
+- MikroTik target: the **API (api-ssl / api)** as a way in, and the files **written
+  through REST / the API** - a router with no certificate and no SSH can be served.
+- The setup guides: the first www-ssl certificate signed by a small CA (RouterOS 7 signs
+  only a CA without `ca=`).
+
 ## 1.0.256 - 2026-12-24
 
 - MikroTik RouterOS CA: a third way to the router - **API: api-ssl / api** (RouterOS 6

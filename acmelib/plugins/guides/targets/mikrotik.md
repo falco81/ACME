@@ -2,8 +2,13 @@
 
 acme puts the certificate (full chain) and its key on the router as files over **SSH** (SCP/SFTP), imports them (`/certificate import`), names the result `acme-<name>-<date>-<serial>`, deletes the uploaded files and binds it to the services you choose - `www-ssl`, `api-ssl`, `reverse-proxy` (RouterOS 7.22+), the SSTP server and the OpenVPN server. Older acme certificates no service uses any more are removed. Two ways to talk to the router:
 
-- **REST API (RouterOS 7) + SSH for the files** - the default;
-- **SSH only (RouterOS 6)** - the same with CLI commands.
+- **REST API (RouterOS 7) + SSH for the files** - the default; needs `www-ssl` with a certificate;
+- **API: api-ssl / api (RouterOS 6 and 7)** - needs **no certificate on the router** (api-ssl talks without one when *Check the device's certificate* is off);
+- **SSH only (RouterOS 6)** - the same with CLI commands, no certificate needed either.
+
+With REST or the API the files can also be **written through REST / the API** (*The files put on the router*), so no SSH is needed at all.
+
+**One name kept across renewals** (*Certificate on the router* in the deployment): the certificate keeps one name - empty: `acme-<certificate name>`, or one typed or found with **Find on the router**. At a renewal the new one is imported beside it, the old one renamed `<name>-old-<date>`, the new one given the name, and every use acme knows (IP services, hotspot profiles, IPsec identities, SSTP, OpenVPN) moved to it; then the old one is removed - or kept, and said, when something else still holds it. So bind a service to the name once (by hand too) and it stays working.
 
 ## What you need
 
@@ -34,13 +39,17 @@ acme puts the certificate (full chain) and its key on the router as files over *
 /ip service set ssh disabled=no address=192.0.2.10/32,10.0.0.0/8
 ```
 
-4. For REST (RouterOS 7): `www-ssl` must be on. On a new router it has no certificate - make a self-signed one for the first run:
+4. For REST (RouterOS 7): `www-ssl` must be on, with a certificate. A new router has none, and RouterOS 7 signs without `ca=` only a CA (*failure: CA not found* otherwise) - make a small CA and sign the first one with it (or skip this: choose the **API** or **SSH only**, which need no certificate, and let acme's first deployment give `www-ssl` its certificate):
 
 ```text
+/certificate add name=local-ca common-name=router-local-ca key-usage=key-cert-sign,crl-sign
+/certificate sign local-ca
 /certificate add name=selfsigned common-name=router.example.local key-usage=digital-signature,key-encipherment,tls-server
-/certificate sign selfsigned
+/certificate sign selfsigned ca=local-ca
 /ip service set www-ssl certificate=selfsigned disabled=no
 ```
+
+   For the **API**: `/ip service set api-ssl disabled=no address=192.0.2.10/32` (8729; without a certificate it talks anonymously - *Check the device's certificate* off), or `api` (8728, unencrypted).
 
    Add the acme server to the `address` of `www-ssl` if you limit it. **Keep the plain `www` (HTTP) service off** - the password travels in every REST request.
 
@@ -51,7 +60,9 @@ acme puts the certificate (full chain) and its key on the router as files over *
 | acme field | What to put there |
 |---|---|
 | Address | the router's address |
-| Speak through | REST API (RouterOS 7) + SSH for the files, or SSH only (RouterOS 6) |
+| Speak through | REST API (RouterOS 7) + SSH for the files, API: api-ssl / api, or SSH only (RouterOS 6) |
+| api-ssl (TLS) / API port | API: on = api-ssl 8729, off = api 8728; the port when another |
+| The files put on the router | REST / API: over SSH (scp), or written through REST / the API (no SSH) |
 | User | `acme` |
 | Password | its password (for REST, and for SSH when no key is given) |
 | HTTPS port | 443 (the `www-ssl` port) |
@@ -59,7 +70,9 @@ acme puts the certificate (full chain) and its key on the router as files over *
 | The SSH key | the key made in acme (public half imported in step 2); empty: the password is used |
 | SSH host key / Trust the first host key seen (advanced) | the router's host key, or trust the first one seen |
 | Check the device's certificate | off for the first run while `www-ssl` is self-signed (or paste it as *CA certificate*); on afterwards |
-| Use it for (deployment) | one a line: `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn` |
+| Certificate on the router (deployment) | a new one each time (as before), or **One name kept across renewals** |
+| The certificate on the router (deployment) | one name: empty = `acme-<certificate name>`; **Find on the router** lists those with a key and what uses them |
+| Use it for (deployment) | one a line: `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn`; with one name kept it may be empty |
 | Previous versions to keep | older acme certificates kept on the router |
 | Check what is served | `router.example.com:443`, one a line |
 

@@ -138,6 +138,123 @@ class RosApi(object):
         return rows, trap, done
 
 
+class RosApiMixin(object):
+    """The RouterOS API for a module whose settings are host, user, password, api_tls,
+    api_port, verify_tls, ca_pem, timeout: the REST calls (method, path, body) said in the
+    API's words - the source and the target (1.0.257) alike."""
+
+    def _api_open(self):
+        host = str(self.c('host') or '').strip()
+        if not host:
+            raise PluginError('the router\'s address is not set', retry=False)
+        tls = sc.as_bool(self.c('api_tls'), True)
+        port = int(self.c('api_port') or (8729 if tls else 8728))
+        verify = sc.as_bool(self.c('verify_tls'), True)
+        tmo = int(self.c('timeout') or 60)
+        try:
+            raw = (getattr(self, 'api_opener', None) or OPEN)((host.strip('[]'), port), tmo)
+        except OSError as e:
+            raise PluginError('%s:%d could not be reached: %s - the %s service of the router '
+                              '(IP → Services), its port here as API port; or choose REST or '
+                              'SSH' % (host, port, e, 'api-ssl' if tls else 'api'))
+        sock = raw
+        if tls:
+            if verify:
+                tctx = ssl.create_default_context()
+                if self.c('ca_pem'):
+                    tctx.load_verify_locations(cadata=str(self.c('ca_pem')))
+            else:
+                tctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                tctx.check_hostname = False
+                tctx.verify_mode = ssl.CERT_NONE
+                try:
+                    # api-ssl with no certificate talks anonymously (ADH) - allowed only here
+                    tctx.set_ciphers('aNULL:DEFAULT:@SECLEVEL=0')
+                    tctx.minimum_version = ssl.TLSVersion.TLSv1_2
+                except (ssl.SSLError, ValueError):
+                    pass
+            try:
+                sock = tctx.wrap_socket(raw, server_hostname=host.strip('[]'))
+            except (ssl.SSLError, OSError) as e:
+                raw.close()
+                hint = ('turn off "Check the device\'s certificate" for an api-ssl with no '
+                        'certificate (or its own), or give its CA' if verify else
+                        'the api-ssl service is on that port?')
+                raise PluginError('%s:%d: TLS refused - %s - %s' % (host, port, e, hint),
+                                  retry=False)
+        sock.settimeout(tmo)
+        api = RosApi(sock)
+        try:
+            rows, trap, done = api.talk(['/login', '=name=%s' % (self.c('user') or ''),
+                                         '=password=%s' % (self.c('password') or '')])
+            if not trap and done and done.get('ret'):           # before RouterOS 6.43
+                ch = bytes.fromhex(done['ret'])
+                md = hashlib.md5(b'\x00' + str(self.c('password') or '').encode() + ch)
+                rows, trap, done = api.talk(['/login', '=name=%s' % (self.c('user') or ''),
+                                             '=response=00' + md.hexdigest()])
+        except (OSError, ConnectionError, ValueError) as e:
+            sock.close()
+            raise PluginError('%s:%d: the router did not answer the sign-in: %s' % (
+                host, port, e))
+        if trap:
+            sock.close()
+            raise PluginError('the router refused the sign-in of %s: %s (the user, the '
+                              'password, or its group lacks the policy "api")' % (
+                                  self.c('user'), trap), retry=False)
+        return api
+
+    def _api_id(self, api, base, val):
+        val = str(val or '')
+        if val.startswith('*'):
+            return val
+        rows, trap, _d = api.talk([base + '/print', '?name=' + val, '=.proplist=.id'])
+        if trap or not rows or not rows[0].get('.id'):
+            raise PluginError('the router has nothing called %s in %s' % (val, base))
+        return rows[0]['.id']
+
+    def _api(self, method, path, body, what, ok=None):
+        path, _q, query = path.partition('?')
+        api = self._api_open()
+        try:
+            if method == 'GET':
+                words = [path + '/print'] + ['?%s' % x for x in query.split('&') if x]
+            elif method == 'PUT':
+                words = [path + '/add'] + ['=%s=%s' % (k, v) for k, v in (body or {}).items()]
+            elif method == 'DELETE':
+                base, _s, iid = path.rpartition('/')
+                words = [base + '/remove', '=.id=%s' % iid]
+            elif method == 'PATCH':                     # a record changed (the target)
+                base, _s, iid = path.rpartition('/')
+                words = [base + '/set', '=.id=%s' % self._api_id(api, base, iid)] + \
+                    ['=%s=%s' % (k, v) for k, v in (body or {}).items()]
+            else:
+                base = path.rsplit('/', 1)[0]
+                words = [path]
+                for k, v in (body or {}).items():
+                    if k == '.id':
+                        v = self._api_id(api, base, v)
+                    words.append('=%s=%s' % (k, v))
+            if path.endswith('/sign'):
+                api.sock.settimeout(max(600, int(self.c('timeout') or 60)))
+            try:
+                rows, trap, _done = api.talk(words)
+            except (OSError, ConnectionError) as e:
+                raise PluginError('the router (%s) does not answer: %s' % (what or path, e))
+            if trap:
+                if ok is not None and 400 in ok:        # a refusal the caller lets pass
+                    return []
+                raise PluginError('the router (%s): %s' % (what or path, trap),
+                                  detail=' '.join(words[:1]))
+            if path == '/system/resource':
+                return rows[0] if rows else {}
+            return rows
+        finally:
+            try:
+                api.sock.close()
+            except OSError:
+                pass
+
+
 KEY_SIZES = {'ec-256': 'prime256v1', 'ec-384': 'secp384r1', 'rsa-2048': '2048',
              'rsa-4096': '4096'}
 EKU = {'serverAuth': 'tls-server', 'clientAuth': 'tls-client', 'codeSigning': 'code-sign',
@@ -229,7 +346,7 @@ def san_names(san):
     return out
 
 
-class MikroTikCaIssuer(Issuer):
+class MikroTikCaIssuer(RosApiMixin, Issuer):
     kind = 'mikrotik_ca'
     discovery = True                # the CAs of the router (1.0.254)
     title = 'MikroTik RouterOS CA'
@@ -329,112 +446,6 @@ class MikroTikCaIssuer(Issuer):
 
     def api_mode(self):
         return (self.c('mode') or 'rest') == 'api'
-
-    # -- the API (api-ssl / api, 1.0.256): the REST calls below said in its words ----------
-    def _api_open(self):
-        host = str(self.c('host') or '').strip()
-        if not host:
-            raise PluginError('the router\'s address is not set', retry=False)
-        tls = sc.as_bool(self.c('api_tls'), True)
-        port = int(self.c('api_port') or (8729 if tls else 8728))
-        verify = sc.as_bool(self.c('verify_tls'), True)
-        tmo = int(self.c('timeout') or 60)
-        try:
-            raw = OPEN((host.strip('[]'), port), tmo)
-        except OSError as e:
-            raise PluginError('%s:%d could not be reached: %s - the %s service of the router '
-                              '(IP → Services), its port here as API port; or choose REST or '
-                              'SSH' % (host, port, e, 'api-ssl' if tls else 'api'))
-        sock = raw
-        if tls:
-            if verify:
-                tctx = ssl.create_default_context()
-                if self.c('ca_pem'):
-                    tctx.load_verify_locations(cadata=str(self.c('ca_pem')))
-            else:
-                tctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-                tctx.check_hostname = False
-                tctx.verify_mode = ssl.CERT_NONE
-                try:
-                    # api-ssl with no certificate talks anonymously (ADH) - allowed only here
-                    tctx.set_ciphers('aNULL:DEFAULT:@SECLEVEL=0')
-                    tctx.minimum_version = ssl.TLSVersion.TLSv1_2
-                except (ssl.SSLError, ValueError):
-                    pass
-            try:
-                sock = tctx.wrap_socket(raw, server_hostname=host.strip('[]'))
-            except (ssl.SSLError, OSError) as e:
-                raw.close()
-                hint = ('turn off "Check the device\'s certificate" for an api-ssl with no '
-                        'certificate (or its own), or give its CA' if verify else
-                        'the api-ssl service is on that port?')
-                raise PluginError('%s:%d: TLS refused - %s - %s' % (host, port, e, hint),
-                                  retry=False)
-        sock.settimeout(tmo)
-        api = RosApi(sock)
-        try:
-            rows, trap, done = api.talk(['/login', '=name=%s' % (self.c('user') or ''),
-                                         '=password=%s' % (self.c('password') or '')])
-            if not trap and done and done.get('ret'):           # before RouterOS 6.43
-                ch = bytes.fromhex(done['ret'])
-                md = hashlib.md5(b'\x00' + str(self.c('password') or '').encode() + ch)
-                rows, trap, done = api.talk(['/login', '=name=%s' % (self.c('user') or ''),
-                                             '=response=00' + md.hexdigest()])
-        except (OSError, ConnectionError, ValueError) as e:
-            sock.close()
-            raise PluginError('%s:%d: the router did not answer the sign-in: %s' % (
-                host, port, e))
-        if trap:
-            sock.close()
-            raise PluginError('the router refused the sign-in of %s: %s (the user, the '
-                              'password, or its group lacks the policy "api")' % (
-                                  self.c('user'), trap), retry=False)
-        return api
-
-    def _api_id(self, api, base, val):
-        val = str(val or '')
-        if val.startswith('*'):
-            return val
-        rows, trap, _d = api.talk([base + '/print', '?name=' + val, '=.proplist=.id'])
-        if trap or not rows or not rows[0].get('.id'):
-            raise PluginError('the router has nothing called %s in %s' % (val, base))
-        return rows[0]['.id']
-
-    def _api(self, method, path, body, what):
-        path, _q, query = path.partition('?')
-        api = self._api_open()
-        try:
-            if method == 'GET':
-                words = [path + '/print'] + ['?%s' % x for x in query.split('&') if x]
-            elif method == 'PUT':
-                words = [path + '/add'] + ['=%s=%s' % (k, v) for k, v in (body or {}).items()]
-            elif method == 'DELETE':
-                base, _s, iid = path.rpartition('/')
-                words = [base + '/remove', '=.id=%s' % iid]
-            else:
-                base = path.rsplit('/', 1)[0]
-                words = [path]
-                for k, v in (body or {}).items():
-                    if k == '.id':
-                        v = self._api_id(api, base, v)
-                    words.append('=%s=%s' % (k, v))
-            if path.endswith('/sign'):
-                api.sock.settimeout(max(600, int(self.c('timeout') or 60)))
-            try:
-                rows, trap, _done = api.talk(words)
-            except (OSError, ConnectionError) as e:
-                raise PluginError('the router (%s) does not answer: %s' % (what or path, e))
-            if trap:
-                raise PluginError('the router (%s): %s' % (what or path, trap),
-                                  detail=' '.join(words[:1]))
-            if path == '/system/resource':
-                return rows[0] if rows else {}
-            return rows
-        finally:
-            try:
-                api.sock.close()
-            except OSError:
-                pass
 
     def _rest(self, method, path, body=None, ok=(200, 201, 204), what=None):
         if self.api_mode():

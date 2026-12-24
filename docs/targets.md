@@ -911,6 +911,20 @@ error a domain mismatch gives without `nodomaincheck`, and whether
 - **SSH only (RouterOS 6)**: the same with CLI commands (`/certificate
   import`, the imported `<file>_0` renamed, `/ip service set`).
 - older acme certificates beyond *keep* are removed unless a service uses them.
+- **API: api-ssl / api (1.0.257)**: the same records through the RouterOS API (8729 TLS
+  / 8728 plain) - no certificate needed on the router (an api-ssl without one talks
+  anonymously, *Check the device's certificate* off). With REST or the API the files can
+  be **written through them** (*The files put on the router*: `/file add` / `PUT /file`,
+  each certificate of the chain a file of its own - RouterOS takes ~4 KB a file), so no
+  SSH at all; less certain: which RouterOS 7 release first writes contents so.
+- **One name kept across renewals (1.0.257)**, *Certificate on the router* → *One name*:
+  the name typed, found (**Find on the router**: those with a key, what uses each), or
+  `acme-<certificate name>`. A renewal imports the new one beside it, renames the old one
+  `<name>-old-<date>`, gives the new one the name, moves every use acme knows (IP
+  services, hotspot profiles, IPsec identities, SSTP, OpenVPN) that names the old one,
+  binds the services listed, and removes the old one - kept and said when RouterOS
+  refuses (something else holds it). Whether RouterOS keeps a use by the certificate's id
+  or by its name, the uses end on the new one. The default stays *a new one each time*.
 
 **Rights**: a user in a group with `read, write, api, rest-api, ssh, ftp`
 (`ftp` is what lets SCP/SFTP write files). REST needs `www-ssl` enabled; the

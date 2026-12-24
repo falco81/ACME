@@ -85367,6 +85367,74 @@
   "z_5039": {
    "source": "the api-ssl service is on that port?",
    "text": "běží na tom portu služba api-ssl?"
+  },
+  "z_5040": {
+   "source": "REST needs the router's www-ssl with a certificate; the API (api-ssl talks without one, the check below off) and SSH need none on it",
+   "text": "REST potřebuje na routeru www-ssl s certifikátem; API (api-ssl funguje i bez něj, s vypnutou kontrolou níže) a SSH na routeru žádný certifikát nepotřebují"
+  },
+  "z_5041": {
+   "source": "on: the api-ssl service (8729); off: the plain api service (8728) - the password and the key then go unencrypted",
+   "text": "zapnuto: služba api-ssl (8729); vypnuto: obyčejná služba api (8728) - heslo i klíč pak jdou nešifrovaně"
+  },
+  "z_5042": {
+   "source": "The files put on the router",
+   "text": "Soubory na router"
+  },
+  "z_5043": {
+   "source": "through REST / the API: each certificate a file of its own, written by /file add; SSH: copied by scp",
+   "text": "přes REST / API: každý certifikát jako samostatný soubor, zapsaný přes /file add; SSH: zkopírováno přes scp"
+  },
+  "z_5044": {
+   "source": "over SSH (scp)",
+   "text": "přes SSH (scp)"
+  },
+  "z_5045": {
+   "source": "written through REST / the API - no SSH needed (RouterOS 7)",
+   "text": "zapsat přes REST / API - SSH netřeba (RouterOS 7)"
+  },
+  "z_5046": {
+   "source": "Certificate on the router",
+   "text": "Certifikát na routeru"
+  },
+  "z_5047": {
+   "source": "One name: the certificate keeps its name at every renewal, and every use of it acme knows (IP services, hotspot, IPsec, SSTP, OpenVPN) moves to the new one - bind a service to it once, by hand if you like",
+   "text": "Jedno jméno: certifikát si při každé obnově ponechá jméno a vše, co ho používá a acme o tom ví (IP služby, hotspot, IPsec, SSTP, OpenVPN), přejde na nový - službu na něj stačí navázat jednou, klidně ručně"
+  },
+  "z_5048": {
+   "source": "a new one each time (acme-<name>-<date>), the services below switched to it",
+   "text": "pokaždé nový (acme-<jméno>-<datum>), služby níže se na něj přepnou"
+  },
+  "z_5049": {
+   "source": "One name kept across renewals (replaced in place)",
+   "text": "Jedno jméno napříč obnovami (nahrazen na místě)"
+  },
+  "z_5050": {
+   "source": "The certificate on the router",
+   "text": "Certifikát na routeru"
+  },
+  "z_5051": {
+   "source": "a certificate with its key in System → Certificates - found on the router or typed by hand; empty: acme-<certificate name>, made by the first deployment and kept after it",
+   "text": "certifikát s klíčem v System → Certificates - nalezený na routeru nebo zadaný ručně; prázdné: acme-<jméno certifikátu>, vytvořený prvním nasazením a dál zachovaný"
+  },
+  "z_5052": {
+   "source": "one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn; with one name kept it may be empty - what uses the name keeps using it",
+   "text": "jedna na řádek: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn; s jedním jménem může být prázdné - co jméno používá, používá ho dál"
+  },
+  "z_5053": {
+   "source": "removed the old one",
+   "text": "starý odstraněn"
+  },
+  "z_5054": {
+   "source": "the router did not take the certificate with its key",
+   "text": "router certifikát s klíčem nepřijal"
+  },
+  "z_5055": {
+   "source": "no certificate with its key on the router yet - leave the name empty (acme-<certificate name>) or type one: the first deployment makes it",
+   "text": "na routeru zatím není certifikát s klíčem - nechte jméno prázdné (acme-<jméno certifikátu>) nebo nějaké zadejte: první nasazení ho vytvoří"
+  },
+  "z_5056": {
+   "source": "a CA",
+   "text": "CA"
   }
  },
  "patterns": {
@@ -118637,6 +118705,54 @@
   "pz_1781": {
    "source": "the router gave no contents of {0} over {1} (a larger file than it hands out?) - choose SSH in the source",
    "text": "router nevydal obsah {0} přes {1} (větší soubor, než vydá?) - zvolte ve zdroji SSH"
+  },
+  "pz_1782": {
+   "source": "the new certificate is {0}{1}",
+   "text": "nový certifikát je {0}{1}"
+  },
+  "pz_1783": {
+   "source": " (the old one: {0})",
+   "text": " (starý: {0})"
+  },
+  "pz_1784": {
+   "source": "{0} moved to the new {1}",
+   "text": "{0} přešlo na nový {1}"
+  },
+  "pz_1785": {
+   "source": "the uses of the old one moved to {0}",
+   "text": "použití starého přešla na {0}"
+  },
+  "pz_1786": {
+   "source": "the old one stays as {0} - something acme does not know still uses it: {1}",
+   "text": "starý zůstává jako {0} - používá ho ještě něco, o čem acme neví: {1}"
+  },
+  "pz_1787": {
+   "source": "{0} is this certificate already",
+   "text": "{0} už je tento certifikát"
+  },
+  "pz_1788": {
+   "source": "{0} replaced",
+   "text": "{0} nahrazen"
+  },
+  "pz_1789": {
+   "source": "put {0} on the router",
+   "text": "{0} nahráno na router"
+  },
+  "pz_1790": {
+   "source": "the certificate's name on the router is letters, digits and . _ @ + - (up to 63): {0}",
+   "text": "jméno certifikátu na routeru jsou písmena, číslice a . _ @ + - (nejvýš 63): {0}"
+  },
+  "pz_1791": {
+   "source": "{0} - the router did not take the file (RouterOS 7 writes files through REST / the API); choose \"over SSH\" for the files",
+   "text": "{0} - router soubor nepřijal (RouterOS 7 zapisuje soubory přes REST / API); zvolte pro soubory „přes SSH“"
+  },
+  "pz_1792": {
+   "source": "{0} certificate(s) with their key on the router",
+   "text": "certifikátů s klíčem na routeru: {0}"
+  },
+  "pz_1793": {
+   "source": "signed in to {0}{1}, RouterOS {2} on {3}",
+   "text": "přihlášeno k {0}{1}, RouterOS {2} na {3}"
   }
  },
  "rich": {
