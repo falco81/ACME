@@ -5535,7 +5535,7 @@ function certWizard(cert, detail, opts) {
   var MOVE = editing && !!opts.move;
   var FROM = (cert && cert.issuer) || '';
   var HAND = '-';               /* W.d.issuer in MOVE: by hand */
-  var W = {step: 0, seen: {0: true}, sources: [], vals: [], targets: [], deploys: {}, tests: null};
+  var W = {step: 0, seen: {0: true}, sources: [], vals: [], targets: [], deploys: {}, tests: null, taken: []};
   var c = cert || {};
   var prof = obj(c.profile);
   var subj = obj(prof.subject);
@@ -6010,8 +6010,13 @@ function certWizard(cert, detail, opts) {
     var name = textBox(W.d.name, tr('the first name'), '');
     noI18n(name);
     var autoName = !W.d.name || W.d.name === certName(names()[0] || '')
-      || W.d.name === certAutoName(String(W.d.cn || '').trim(), names());
-    guardName(name, false);
+      || W.d.name === certAutoName(String(W.d.cn || '').trim(), names())
+      || W.d.name === certName(names()[0] || '', W.taken)
+      || W.d.name === certName(certAutoName(String(W.d.cn || '').trim(), names()), W.taken);
+    if (autoName && !editing) {
+      name.value = certName(certAutoName(String(W.d.cn || '').trim(), names()) || names()[0] || '', W.taken);
+    }
+    guardName(name, false, W.taken);
     g.appendChild(formField('Name in acme', name, 'What it is called here. The first name, unless you say otherwise.'));
     var tags = tagsBox(splitNames(W.d.tags));
     g.appendChild(formField('Tags', tags, 'Picked from the tags of Settings → Owners and teams.'));
@@ -6098,7 +6103,7 @@ function certWizard(cert, detail, opts) {
       });
       var all = list.length + sanOther().length;
       if (all) chips.appendChild(el('span', 'muted small', all === 1 ? '1 name' : all + ' names'));
-      if (autoName) { name.value = certAutoName(cnv, list); if (name._nameCheck) name._nameCheck(); }
+      if (autoName) { name.value = certName(certAutoName(cnv, list), editing ? [] : W.taken); if (name._nameCheck) name._nameCheck(); }
     };
     var soon = null;
     var tick = modalTicket();
@@ -6154,7 +6159,7 @@ function certWizard(cert, detail, opts) {
       if (!paste.hidden && String(pta.value || '').trim()) pasteGo.onclick();
       W.d.sans = W.d.sans.filter(function (x, i) { return String(x.value || '').trim() || (i === 0 && W.d.sans.length === 1); });
       W.d.names = names().join('\n');
-      W.d.name = name.value.trim() || (names()[0] ? certName(names()[0]) : '');
+      W.d.name = name.value.trim() || (names()[0] ? certName(names()[0], editing ? [] : W.taken) : '');
       W.d.tags = tags.value; W.d.owner = owner.value; W.d.note = note.value;
     };
   }
@@ -6878,7 +6883,7 @@ function certWizard(cert, detail, opts) {
       /* its name as it is, its kind in the page's language (1.0.80: "Self-signed" translated
          as a name - "Podepsaný sám sebou · Podepsaný sám sebou") */
       ['Source', s ? data('span', '', ownName(s) + ' · ' + tr(plugTitle('issuer', s.kind))) : data('span', '', W.d.issuer || '')],
-      ['Name in acme', W.d.name || (list[0] ? certName(list[0]) : '–')],
+      ['Name in acme', W.d.name || (list[0] ? certName(list[0], editing ? [] : W.taken) : '–')],
       ['Common name (CN)', data('span', 'mono', String(W.d.cn || '').trim() || list[0] || '–')],
       ['Names', namesChips(list.concat(sanOther()))],
       ['Key', W.d.csr_from ? data('span', '', tr(keyWords(W.d.key_type)) + ' · ' + tr('key made by') + ' ' + W.d.csr_from)
@@ -7206,7 +7211,7 @@ function certWizard(cert, detail, opts) {
     if (sanOther().length) profile.san_other = sanOther();
     var useChallenge = can().challenge;
     var tw = W.compat && W.compat.source && W.compat.source.name === d.issuer ? W.compat.twin.ok : (src() && src().dual);
-    return {id: c.id, name: d.name || certName(names()[0] || String(d.cn || '').trim()), names: names(), key_type: d.key_type,
+    return {id: c.id, name: d.name || certName(names()[0] || String(d.cn || '').trim(), editing ? [] : W.taken), names: names(), key_type: d.key_type,
             key_type_alt: tw && !d.csr_from ? (d.key_type_alt || '') : '', issuer: d.issuer,
             csr_from: d.csr_from || '',
             challenge: useChallenge ? d.challenge : '', challenge_map: useChallenge ? d.challenge_map : {},
@@ -7338,9 +7343,13 @@ function certWizard(cert, detail, opts) {
      (or on the other node) is offered at once. */
   var fresh = function (key) { return loadRows(key, true).catch(function () { return []; }); };
   Promise.all([fresh('sources'), fresh('validation'), fresh('targets'), plugins(true).catch(function () { return null; }),
-               MOVE ? capi('checks' + qs({cert_id: c.id})).catch(function () { return {}; }) : null, teamsNow()])
+               MOVE ? capi('checks' + qs({cert_id: c.id})).catch(function () { return {}; }) : null, teamsNow(),
+               /* 1.0.272: the names other certificates have - a new one's own name is
+                  offered free (the same CN from another source is "sw-poe.example.net 2") */
+               capi('certs' + qs({per: 1000})).then(function (x) { return rowsOf(x, 'certs'); }).catch(function () { return []; })])
     .then(function (got) {
       if (!modalStill(ticket)) return;
+      W.taken = arr(got[6]).filter(function (x) { return !c.id || x.id !== c.id; }).map(function (x) { return String(x.name || ''); });
       W.sources = got[0];
       W.vals = got[1];
       /* The default target first, offered (ticked) for a new certificate. */

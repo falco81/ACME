@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.272 - not released
 
+- Add a certificate: the name in acme is offered free - a certificate of the same names from
+  another source (Let's Encrypt staging beside Let's Encrypt) is "sw-poe.example.net 2" at
+  once, and a name taken is said under the box, not refused only at the end.
+
 ## 1.0.271 - 2026-12-24
 
 - ACME: an order, an authorization or a certificate the CA has just made, answered 404
