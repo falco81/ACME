@@ -698,6 +698,8 @@ class AcmeIssuer(Issuer):
 
     def _wait_ready_loop(self, left, end, every, span):
         said = False
+        began = time.time()
+        told = began
         while left:
             if self.ctx.cancelled():
                 raise PluginError('stopped', retry=False)
@@ -723,6 +725,11 @@ class AcmeIssuer(Issuer):
             if not said:
                 self._say('waiting for %s to be visible' % ', '.join(t['shown'] for t in left))
                 said = True
+            elif time.time() - told >= 30:
+                # 1.0.267: a line every 30 s - a wait of minutes looked stuck
+                told = time.time()
+                self._say('still waiting for %s to be visible - %d s of at most %d s' % (
+                    ', '.join(t['shown'] for t in left), int(told - began), span))
             time.sleep(every)
 
     # -- after -----------------------------------------------------------------------

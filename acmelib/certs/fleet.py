@@ -38,6 +38,7 @@ server. Nothing of this changes what any agent may do.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -505,7 +506,13 @@ def _guard_after(store, before, by, via):
                             who=by)
 
 
+_VIEW = threading.local()      # 1.0.267: the groups read once while view() draws the fleet
+
+
 def groups(store):
+    held = getattr(_VIEW, 'groups', None)
+    if held is not None and getattr(_VIEW, 'store', None) is store:
+        return copy.deepcopy(held)
     out = []
     for r in _rows_like(store, GROUP_PREFIX):
         g = _jload(r['v'], {})
@@ -1144,6 +1151,14 @@ def view(store):
     with their health, the templates, the versions, the rollout."""
     G = _G()
     gs = groups(store)
+    _VIEW.groups, _VIEW.store = copy.deepcopy(gs), store
+    try:
+        return _view(store, G, gs)
+    finally:
+        _VIEW.groups = _VIEW.store = None
+
+
+def _view(store, G, gs):
     gmap = {}
     for g in gs:
         for x in g['members']:

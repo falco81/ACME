@@ -119097,6 +119097,10 @@
   "pz_1842": {
    "source": "“{0}” is not a user principal name (user@domain)",
    "text": "„{0}“ není user principal name (uživatel@doména)"
+  },
+  "pz_1843": {
+   "source": "still waiting for {0} to be visible - {1} s of at most {2} s",
+   "text": "stále se čeká, až bude {0} vidět - {1} s z nejvýš {2} s"
   }
  },
  "rich": {

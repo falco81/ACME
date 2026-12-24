@@ -169,6 +169,13 @@ def old_holders(names, who, exclude, waiting, rows, unowned=False):
 
 
 class Holders(unittest.TestCase):
+    # the held names counted (portal_cert_held, off by default since 1.0.267)
+    def setUp(self):
+        E.CONFIG['portal_cert_held'] = 1
+
+    def tearDown(self):
+        E.CONFIG.pop('portal_cert_held', None)
+
     def test_the_same_answer_in_the_same_order(self):
         rnd = random.Random(5)
         labels = ['a', 'b', 'www', 'mail', 'x-1', 'Api']

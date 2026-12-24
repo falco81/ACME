@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.267 - not released
 
+- Agent fleet: the page read every group again for each agent five times over (150 reads
+  of the groups for 30 agents) - the groups are read once for the page now.
+
+- ACME: while the proof (a DNS-01 TXT record) waits to be visible on the zone's name
+  servers, the job says every 30 s how long it has waited of how long at most - a wait of
+  minutes (slow name servers) looked stuck.
+
 - Settings → The enrolment pages → *A name another owner holds waits for them*
   (`portal_cert_held`) is **off by default** now (it was on): a request waits for approval
   only where its request profile or its team says so - the same names in certificates of
