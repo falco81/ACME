@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.253 - not released
+## 1.0.253 - 2026-12-24
 
 - New source **MikroTik RouterOS CA** (`mikrotik_ca`): certificates from a CA kept on a MikroTik
   router, through its REST API (RouterOS 7) or over SSH (RouterOS 6 and 7) - chosen in the
