@@ -35,9 +35,18 @@ router má.
    /user add name=acme group=acme password="<dlouhé heslo>" address=<IP acme>/32
    ```
 
-3. **REST**: `/ip service enable www-ssl`, přiřaďte mu certifikát
-   (`/ip service set www-ssl certificate=<nějaký>`) a omezte ho na acme
-   (`/ip service set www-ssl address=<IP acme>/32`).
+3. **REST** je služba `www-ssl` (ne `api`/`api-ssl` na 8728/8729 - to je vlastní
+   protokol). Když na routeru ještě žádný certifikát není, self-signed certifikát pro ni
+   (v acme pak vypněte *Ověřovat certifikát zařízení*); na volném portu (443 může držet
+   `reverse-proxy`):
+
+   ```
+   /certificate add name=www-self common-name=<IP routeru> days-valid=3650 key-usage=digital-signature,key-encipherment,tls-server
+   /certificate sign www-self
+   /ip service set www-ssl certificate=www-self port=8443 address=<IP acme>/32 disabled=no
+   ```
+
+   *Port HTTPS* v acme: `8443`. Nebo REST vynechte a zvolte **SSH**.
 
 4. **SSH s klíčem** (lepší než heslo): ve zdroji stiskněte **Vytvořit klíč**, **Stáhnout**
    (veřejnou část), nahrajte `acme.pub` na router (Files, přetažením) a importujte ho:
@@ -100,5 +109,7 @@ při podpisu: `/certificate sign myCA ca-crl-host=<adresa>`.
 | *failure: ... not enough permissions* | Skupině chybí `sensitive` (export klíče) nebo `write`/`policy`. |
 | *the router did not finish signing in time* | Velký RSA klíč na pomalém routeru - zkuste znovu, nebo ECDSA. |
 | SSH: změnil se klíč hostitele | Router byl přeinstalován - nastavte *SSH host key* znovu. |
+| *Connection refused* (REST) | REST je služba **www-ssl**, ne `api`/`api-ssl` (8728/8729, vlastní protokol). Zapněte www-ssl s certifikátem (na volném portu, např. 8443, když 443 drží `reverse-proxy`) a jeho port dejte do *Port HTTPS* - nebo zvolte **SSH**. |
+| *handshake failure* (REST) | `www-ssl` je zapnuté, ale bez certifikátu, nebo na tom portu odpovídá `reverse-proxy` - krok 3 výše. |
 | *no CA on the router can sign* | Založte ji: **Založit CA na routeru…** |
 | *its CRL ... answered HTTP ...* / *could not be fetched* | `/ip service enable www` a jeho `address=` pustí acme i klienty. |

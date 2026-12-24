@@ -256,6 +256,27 @@ class MakeCa(object):
 class RestTest(Both, MakeCa, unittest.TestCase):
     mode = 'rest'
 
+    def test_refused_says_www_ssl(self):
+        def refused(*a, **k):
+            raise PluginError('router.example.test could not be reached: [Errno 111] '
+                              'Connection refused')
+        self.r.rest = refused
+        s, ctx = self.src()
+        with self.assertRaises(PluginError) as e:
+            s.test()
+        self.assertIn('Connection refused - REST is the www-ssl service', str(e.exception))
+        self.assertIn('not api/api-ssl (8728/8729); or choose SSH', str(e.exception))
+
+    def test_handshake_says_no_certificate(self):
+        def bad(*a, **k):
+            raise PluginError('router.example.test could not be reached: [SSL: '
+                              'SSLV3_ALERT_HANDSHAKE_FAILURE] ssl/tls alert handshake failure')
+        self.r.rest = bad
+        s, ctx = self.src()
+        with self.assertRaises(PluginError) as e:
+            s.test()
+        self.assertIn("www-ssl has no certificate", str(e.exception))
+
     def test_wrong_password(self):
         s, ctx = self.src(password='bad')
         with self.assertRaises(PluginError) as e:

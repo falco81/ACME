@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.255 - not released
 
+- MikroTik RouterOS CA: a router not reached over REST says that REST is its www-ssl
+  service (IP → Services), not api/api-ssl (8728/8729), or to choose SSH; the setup guides
+  tell how to give www-ssl a certificate on a free port. A TLS handshake failure says
+  that www-ssl has no certificate, or reverse-proxy holds the port.
+
 ## 1.0.254 - 2026-12-24
 
 - MikroTik RouterOS CA source: *The CA on the router* is found on the router - **Find on

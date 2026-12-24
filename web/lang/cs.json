@@ -118557,6 +118557,14 @@
   "pz_1771": {
    "source": "; without their key (cannot sign): {0}",
    "text": "; bez klíče (neumí podepisovat): {0}"
+  },
+  "pz_1772": {
+   "source": "{0} - REST is the www-ssl service of the router (IP → Services, its port here as HTTPS port), not api/api-ssl (8728/8729); or choose SSH",
+   "text": "{0} - REST je služba www-ssl routeru (IP → Services, její port sem jako Port HTTPS), ne api/api-ssl (8728/8729); nebo zvolte SSH"
+  },
+  "pz_1773": {
+   "source": "{0} - the router's www-ssl has no certificate (IP → Services → www-ssl → Certificate), or another service (reverse-proxy) holds the port",
+   "text": "{0} - www-ssl routeru nemá certifikát (IP → Services → www-ssl → Certificate), nebo port drží jiná služba (reverse-proxy)"
   }
  },
  "rich": {

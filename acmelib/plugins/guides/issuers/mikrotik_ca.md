@@ -36,9 +36,18 @@ where the router holds it.
    /user add name=acme group=acme password="<a long password>" address=<acme's IP>/32
    ```
 
-3. **REST**: `/ip service enable www-ssl`, give it a certificate
-   (`/ip service set www-ssl certificate=<one>`) and limit it to acme
-   (`/ip service set www-ssl address=<acme's IP>/32`).
+3. **REST** is the `www-ssl` service (not `api`/`api-ssl` on 8728/8729 - a protocol of
+   its own). With no certificate on the router yet, a self-signed one for it (turn off
+   *Check the device's certificate* in acme then); a port that is free (443 may be held
+   by `reverse-proxy`):
+
+   ```
+   /certificate add name=www-self common-name=<the router's IP> days-valid=3650 key-usage=digital-signature,key-encipherment,tls-server
+   /certificate sign www-self
+   /ip service set www-ssl certificate=www-self port=8443 address=<acme's IP>/32 disabled=no
+   ```
+
+   *HTTPS port* in acme: `8443`. Or skip REST and choose **SSH**.
 
 4. **SSH with a key** (better than a password): in the source press **Make a key**,
    **Download it** (the public half), upload `acme.pub` to the router (Files, drag and
@@ -102,5 +111,7 @@ made by hand gets the address on signing: `/certificate sign myCA ca-crl-host=<a
 | *failure: ... not enough permissions* | The group lacks `sensitive` (key export) or `write`/`policy`. |
 | *the router did not finish signing in time* | A big RSA key on a slow router - try again, or use ECDSA. |
 | SSH: the host key changed | The router was reinstalled - set *SSH host key* anew. |
+| *Connection refused* (REST) | REST is the **www-ssl** service, not `api`/`api-ssl` (8728/8729, a protocol of its own). Enable www-ssl with a certificate (a port other than one taken, e.g. 8443 when `reverse-proxy` holds 443) and put its port as *HTTPS port* - or choose **SSH**. |
+| *handshake failure* (REST) | `www-ssl` is on but has no certificate, or `reverse-proxy` answers on that port - step 3 above. |
 | *no CA on the router can sign* | Make one: **Make a CA on the router…** |
 | *its CRL ... answered HTTP ...* / *could not be fetched* | `/ip service enable www`, and its `address=` lets acme and the clients in. |

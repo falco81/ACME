@@ -237,10 +237,23 @@ class MikroTikCaIssuer(Issuer):
         url = 'https://%s%s/rest%s' % (h, '' if port == 443 else ':%d' % port, path)
         tok = base64.b64encode(('%s:%s' % (self.c('user') or '', self.c('password') or ''))
                                .encode()).decode()
-        st, hd, data = sc.http(self.ctx, method, url, body, {'Authorization': 'Basic ' + tok},
-                               who='the router', verify=sc.as_bool(self.c('verify_tls'), True),
-                               ca_pem=self.c('ca_pem') or None,
-                               timeout=int(self.c('timeout') or 60))
+        try:
+            st, hd, data = sc.http(self.ctx, method, url, body, {'Authorization': 'Basic ' + tok},
+                                   who='the router', verify=sc.as_bool(self.c('verify_tls'), True),
+                                   ca_pem=self.c('ca_pem') or None,
+                                   timeout=int(self.c('timeout') or 60))
+        except PluginError as e:
+            # 1.0.255: the REST API is the router's www-ssl service (IP → Services), not "api"
+            # or "api-ssl" (8728/8729: the older API of its own, which acme does not speak)
+            if re.search(r'HANDSHAKE_FAILURE|handshake failure', str(e)):
+                raise PluginError('%s - the router\'s www-ssl has no certificate (IP → '
+                                  'Services → www-ssl → Certificate), or another service '
+                                  '(reverse-proxy) holds the port' % e, retry=False)
+            if re.search(r'could not be reached|refused|timed out', str(e), re.I):
+                raise PluginError('%s - REST is the www-ssl service of the router (IP → '
+                                  'Services, its port here as HTTPS port), not api/api-ssl '
+                                  '(8728/8729); or choose SSH' % e, retry=e.retry)
+            raise
         parsed = sc.parse_json(data)
         if st not in ok:
             raise sc.refusal('the router (%s)' % (what or path), st, parsed, data,
