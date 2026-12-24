@@ -43,6 +43,21 @@ USES = (('/ip/service', 'certificate', False, '/ip service'),
         ('/ip/ipsec/identity', 'certificate', False, '/ip ipsec identity'),
         ('/interface/sstp-server/server', 'certificate', True, '/interface sstp-server server'),
         ('/interface/ovpn-server/server', 'certificate', True, '/interface ovpn-server server'))
+def configured(rows):
+    """1.0.263: the records of a menu without the dynamic ones - RouterOS 7.2x lists in
+    /ip/service a row of each open connection (the api-ssl acme speaks through among them),
+    named as the service and refused to be set ("this is configured elsewhere")."""
+    out = []
+    for r in rows if isinstance(rows, list) else [rows]:
+        if not isinstance(r, dict):
+            continue
+        if str(r.get('dynamic', '')).lower() in ('true', 'yes') or r.get('connection') in (
+                'true', True, 'yes') or r.get('remote-address') or r.get('remote'):
+            continue
+        out.append(r)
+    return out
+
+
 NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._@+-]{0,62}$')
 
 
@@ -349,8 +364,8 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                 got = self.rest('GET', path, ok=range(0, 600)) or []
             except PluginError:
                 continue
-            for rec in (got if isinstance(got, list) else [got]):
-                if not isinstance(rec, dict) or text(rec.get(prop)) != old:
+            for rec in configured(got):
+                if text(rec.get(prop)) != old:
                     continue
                 what = '%s %s' % (path, rec.get('name') or rec.get('.id') or '')
                 try:
@@ -365,7 +380,8 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
         return moved
 
     def _bind_rest(self, services, name, did):
-        ip_services = {s_.get('name'): s_ for s_ in (self.rest('GET', '/ip/service') or [])}
+        ip_services = {s_.get('name'): s_ for s_ in configured(self.rest('GET', '/ip/service')
+                                                                or [])}
         for svc in services:
             try:
                 if svc in IP_SERVICES:
@@ -380,7 +396,8 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
             except PluginError as e:
                 if svc != 'www-ssl' or 'cannot be reached' not in str(e):
                     raise
-                cur = {x.get('name'): x for x in self.rest('GET', '/ip/service') or []}
+                cur = {x.get('name'): x for x in configured(self.rest('GET', '/ip/service')
+                                                            or [])}
                 if cur.get('www-ssl', {}).get('certificate') != name:
                     raise
             self.ctx.step('%s uses %s' % (svc, name), 'ok')
@@ -614,7 +631,8 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
         keep = self.keep(options)
         if keep >= 0:
             certs = self.rest('GET', '/certificate') or []
-            used = set(x.get('certificate') for x in self.rest('GET', '/ip/service') or [])
+            used = set(x.get('certificate') for x in configured(self.rest('GET', '/ip/service')
+                                                                 or []))
             # ...and the VPN servers' (1.0.51): an old one still bound to SSTP or OpenVPN was
             # taken away
             for path in SINGLETONS.values():

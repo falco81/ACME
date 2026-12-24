@@ -83,8 +83,11 @@ class Router(object):
         if path == '/certificate':
             return [dict(c) for c in self.certs]
         if path == '/ip/service':
+            # RouterOS 7.2x: a dynamic row of each open connection, named as the service
             return [{'.id': s['.id'], 'name': s['name'], 'certificate': self.name_of(s['cert'])}
-                    for s in self.services]
+                    for s in self.services] + [
+                {'.id': '*D1', 'name': 'api-ssl', 'dynamic': 'true', 'connection': 'true',
+                 'remote': '192.0.2.10:52340', 'certificate': ''}]
         if path == '/ip/hotspot/profile':
             return [{'.id': h['.id'], 'name': h['name'],
                      'ssl-certificate': self.name_of(h['cert'])} for h in self.hotspot]
@@ -131,6 +134,8 @@ class Router(object):
             if base == '/certificate':
                 self.by_id(iid)['name'] = body['name']
                 return {}
+            if iid == '*D1':
+                raise ValueError('failure: this is configured elsewhere')
             rec = next(r for r in (self.services if base == '/ip/service' else self.hotspot)
                        if r['.id'] == iid)
             target = self.by_name(list(body.values())[0])

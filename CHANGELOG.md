@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.263 - not released
 
+- MikroTik deployment: binding a service failed with "this is configured elsewhere" -
+  RouterOS 7.2x lists in /ip/service a dynamic row of each open connection (the api-ssl
+  acme speaks through among them) named as the service, and acme set that row. The
+  dynamic rows are left alone now.
+
 ## 1.0.262 - 2026-12-24
 
 - MikroTik deployment: *Also bind it to* (and *Use it for*) with chips over the box -
