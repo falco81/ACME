@@ -6,6 +6,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.271 - not released
 
+- ACME: an order, an authorization or a certificate the CA has just made, answered 404
+  ("No order for ID ...", "Certificate not found" - Let's Encrypt's read copies lagging
+  behind), is read again (2, 4, 8, 16, 30, 30 s) instead of failing the issue: a finalized order
+  has a certificate already, and every failed try counted against Let's Encrypt's limit of
+  5 certificates of one set of names a week.
+
 ## 1.0.270 - 2026-12-24
 
 - MikroTik CA renewals: RouterOS removes no issued certificate while its CA has a CRL

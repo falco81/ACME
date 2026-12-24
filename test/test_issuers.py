@@ -328,6 +328,8 @@ class MockAcme(object):
         self.require_eab = require_eab
         self.bad_nonce_once = bad_nonce_once
         self.rate_limit_once = rate_limit_once
+        self.lag = 0                # 404s an order or a certificate is answered first (1.0.271)
+        self.lag_seen = 0
         self.revoked = []
         self.n = 0
         self.seen = []              # (path, protected header) of every POST
@@ -426,6 +428,11 @@ class MockAcme(object):
                     return self.send(200, app.authz[path[7:]], headers=self.common())
                 if path.startswith('/chal/'):
                     return self.respond(path[6:], jwk)
+                if (path.startswith('/o/') or path.startswith('/cert/')) and payload is None \
+                        and app.lag:
+                    app.lag -= 1
+                    app.lag_seen += 1
+                    return self.problem(404, 'malformed', 'No order for ID 1')
                 if path.startswith('/o/'):
                     return self.send(200, app.orders[path[3:]], headers=self.common())
                 if path.startswith('/fin/'):
@@ -701,6 +708,45 @@ class TestAcmeOrder(unittest.TestCase):
         got = iss.issue(req)
         self.assertIn('BEGIN CERTIFICATE', got.cert_pem)
         self.assertTrue(any('rate limit' in w for _l, w in self.ctx.steps))
+
+    def test_ca_lags_behind(self):
+        # 1.0.271: Let's Encrypt answered 404 ("No order for ID", "Certificate not found")
+        # for an order it had just made - read again, not failed
+        self.ca.lag = 3
+        names = ['lag.example.com']
+        key, csr_pem, csr_der = make_key_csr(names)
+        web = FakeChallenge(('http-01',), self.ca.board)
+        sleeps = []
+        import acmelib.plugins.issuers._acme_client as AC
+        real = AC.AcmeClient.__init__
+
+        def init(this, *a, **kw):
+            real(this, *a, **kw)
+            this.sleep = sleeps.append
+        AC.AcmeClient.__init__ = init
+        try:
+            got = self.issuer().issue(CertRequest(names=names, key_pem=key, csr_pem=csr_pem,
+                                                  csr_der=csr_der,
+                                                  challenges={'lag.example.com': web}))
+        finally:
+            AC.AcmeClient.__init__ = real
+        self.assertIn('BEGIN CERTIFICATE', got.cert_pem)
+        self.assertEqual(self.ca.lag_seen, 3)
+        self.assertTrue(any('does not find' in w for _l, w in self.ctx.steps))
+        # a 404 that stays is still an error
+        self.ca.lag = 500
+        names = ['gone.example.com']
+        key, csr_pem, csr_der = make_key_csr(names)
+        AC.AcmeClient.__init__ = init
+        try:
+            with self.assertRaises(PluginError):
+                self.issuer().issue(CertRequest(names=names, key_pem=key, csr_pem=csr_pem,
+                                                csr_der=csr_der, challenges={
+                                                    'gone.example.com': FakeChallenge(
+                                                        ('http-01',), self.ca.board)}))
+        finally:
+            AC.AcmeClient.__init__ = real
+            self.ca.lag = 0
 
     def test_account_forgotten_and_rsa_key(self):
         iss = self.issuer(account_key='rsa-2048')

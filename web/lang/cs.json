@@ -119129,6 +119129,10 @@
   "pz_1848": {
    "source": "{0} revoked on the router as superseded: {1}; the router keeps an issued certificate for its CRL",
    "text": "{0} na routeru revokován jako nahrazený: {1}; router si vydaný certifikát ponechává kvůli své CRL"
+  },
+  "pz_1849": {
+   "source": "the CA does not find {0} yet (404) - asked again in {1} s; a CA can lag behind what it has just made",
+   "text": "certifikační autorita {0} zatím nenachází (404) - znovu za {1} s; autorita může chvíli nevidět, co právě vytvořila"
   }
  },
  "rich": {

@@ -439,10 +439,15 @@ class AcmeClient(object):
     def post(self, url, payload, use_jwk=False, key=None, accept='application/json'):
         """A JWS POST (POST-as-GET when payload is None) -> (status, headers, body).
         badNonce is tried again (up to five times), rateLimited once when the
-        CA asks for a short wait."""
+        CA asks for a short wait. A POST-as-GET of an order, an authorization or a
+        certificate the CA gave the address of, answered 404, is asked again (2, 4, 8, 16, 30,
+        30 s)
+        (1.0.271): a CA's read copies can lag behind what it has just made (Let's Encrypt:
+        "No order for ID ...", "Certificate not found" seconds after the order)."""
         key = key or self.key
         limited = False
-        for attempt in range(6):
+        missing = 0
+        for attempt in range(14):
             if not self.nonce:
                 self.new_nonce()
             nonce, self.nonce = self.nonce, None
@@ -457,6 +462,13 @@ class AcmeClient(object):
                 short = str(json.loads(data.decode('utf-8')).get('type') or '').rsplit(':', 1)[-1]
             except (ValueError, UnicodeDecodeError, AttributeError):
                 pass
+            if status == 404 and payload is None and missing < 6:
+                missing += 1
+                wait = min(30, 2 ** missing)
+                self.say('the CA does not find %s yet (404) - asked again in %d s; a CA '
+                         'can lag behind what it has just made' % (url, wait), 'warn')
+                self.sleep(wait)
+                continue
             if short == 'badNonce' and attempt < 5:
                 self.ctx.debug('ACME: badNonce, asked again')
                 continue
