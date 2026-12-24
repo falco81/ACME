@@ -1,6 +1,6 @@
 # MikroTik RouterOS - setup for acme
 
-acme puts the certificate (full chain) and its key on the router as files over **SSH** (SCP/SFTP), imports them (`/certificate import`), names the result `acme-<name>-<date>-<serial>`, deletes the uploaded files and binds it to the services you choose - `www-ssl`, `api-ssl`, `reverse-proxy` (RouterOS 7.22+), the SSTP server and the OpenVPN server. Older acme certificates no service uses any more are removed. Two ways to talk to the router:
+acme puts the certificate (full chain) and its key on the router as files over **SSH** (SCP/SFTP), imports them (`/certificate import`), names the result `acme-<name>-<date>-<serial>`, deletes the uploaded files and binds it to the services you choose - `www-ssl`, `api-ssl`, `reverse-proxy` (RouterOS 7.22+), the SSTP server, the OpenVPN server and the hotspot server profiles (HTTPS login). Older acme certificates no service uses any more are removed. Two ways to talk to the router:
 
 - **REST API (RouterOS 7) + SSH for the files** - the default; needs `www-ssl` with a certificate;
 - **API: api-ssl / api (RouterOS 6 and 7)** - needs **no certificate on the router** (api-ssl talks without one when *Check the device's certificate* is off);
@@ -72,7 +72,7 @@ With REST or the API the files can also be **written through REST / the API** (*
 | Check the device's certificate | off for the first run while `www-ssl` is self-signed (or paste it as *CA certificate*); on afterwards |
 | Certificate on the router (deployment) | a new one each time (as before), or **One name kept across renewals** |
 | The certificate on the router (deployment) | one name: empty = `acme-<certificate name>`; **Find on the router** lists those with a key and what uses them |
-| Use it for (deployment) | one a line: `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn`; with one name kept it may be empty |
+| Use it for (deployment) | one a line: `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn`, `hotspot` (every hotspot server profile) or `hotspot:<profile>`; with one name kept it may be empty |
 | Previous versions to keep | older acme certificates kept on the router |
 | Check what is served | `router.example.com:443`, one a line |
 
@@ -95,5 +95,5 @@ With REST or the API the files can also be **written through REST / the API** (*
 | File upload fails | the group lacks `ftp` (needed for SCP/SFTP writes) |
 | TLS error on the first REST run | `www-ssl` is self-signed: turn off *Check the device's certificate* once or give its certificate as CA |
 | `the router took the certificate without its key` | the key upload failed or did not match; check the files and free space on the router |
-| `not a service acme can bind on RouterOS` | use only `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn` |
+| `not a service acme can bind on RouterOS` | use only `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn`, `hotspot`, `hotspot:<profile>` (the profile must exist on the router) |
 | `the old … is still used: kept` | another service (e.g. IPsec, hotspot) uses it; switch that one by hand |

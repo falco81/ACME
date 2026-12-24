@@ -37,6 +37,29 @@ from acmelib.plugins.issuers.mikrotik_ca import RosApiMixin, parse_terse, norm, 
 
 IP_SERVICES = ('www-ssl', 'api-ssl', 'reverse-proxy')     # reverse-proxy: RouterOS 7.22+
 SINGLETONS = {'sstp': '/interface/sstp-server/server', 'ovpn': '/interface/ovpn-server/server'}
+
+
+def hotspot_of(svc):
+    """1.0.264: 'hotspot' (every hotspot server profile) or 'hotspot:<profile>' (that
+    one); None for anything else."""
+    s = str(svc or '')
+    if s.lower() == 'hotspot':
+        return ''
+    if s.lower().startswith('hotspot:') and s[8:].strip():
+        return s[8:].strip()
+    return None
+
+
+def ssh_bind(svc, name):
+    """The RouterOS CLI line binding one service to the certificate name."""
+    if svc in IP_SERVICES:
+        return '/ip service set [find where name=%s] certificate=%s' % (ros_str(svc), ros_str(name))
+    hs = hotspot_of(svc)
+    if hs is not None:
+        return '/ip hotspot profile set [find%s] ssl-certificate=%s' % (
+            (' where name=%s' % ros_str(hs)) if hs else '', ros_str(name))
+    cli = '/' + ' '.join(SINGLETONS[svc].strip('/').split('/'))
+    return '%s set certificate=%s' % (cli, ros_str(name))
 # The uses of a certificate acme knows of: (REST path, property, a singleton?, CLI menu)
 USES = (('/ip/service', 'certificate', False, '/ip service'),
         ('/ip/hotspot/profile', 'ssl-certificate', False, '/ip hotspot profile'),
@@ -133,18 +156,22 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
               show_if={'cert_mode': ['new']},
               suggest=[['www-ssl', 'Web (HTTPS), 443'], ['api-ssl', 'API over TLS, 8729'],
                        ['reverse-proxy', 'Reverse proxy, 443 (RouterOS 7.22+)'],
-                       ['sstp', 'SSTP server'], ['ovpn', 'OpenVPN server']],
-              help='one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn'),
+                       ['sstp', 'SSTP server'], ['ovpn', 'OpenVPN server'],
+                       ['hotspot', 'Hotspot - every server profile (HTTPS login)']],
+              help='one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn, '
+                   'hotspot (every hotspot server profile) or hotspot:<profile>'),
         # 1.0.259: with one name nothing is bound unless listed - what was bound to the name
         # (by hand) keeps it, moved to the new certificate with it
         field('bind', 'Also bind it to', 'list', default='', show_if={'cert_mode': ['keep']},
               suggest=[['www-ssl', 'Web (HTTPS), 443'], ['api-ssl', 'API over TLS, 8729'],
                        ['reverse-proxy', 'Reverse proxy, 443 (RouterOS 7.22+)'],
-                       ['sstp', 'SSTP server'], ['ovpn', 'OpenVPN server']],
+                       ['sstp', 'SSTP server'], ['ovpn', 'OpenVPN server'],
+                       ['hotspot', 'Hotspot - every server profile (HTTPS login)']],
                             placeholder='empty: nothing - what uses it now keeps using it',
               help='empty: acme binds nothing, what is bound to the certificate now (by hand) '
                    'stays bound to it after every renewal; else one a line: www-ssl, api-ssl, '
-                   'reverse-proxy (RouterOS 7.22+), sstp, ovpn'),
+                   'reverse-proxy (RouterOS 7.22+), sstp, ovpn, hotspot (every hotspot server '
+                   'profile) or hotspot:<profile>'),
         keep_field(1),
     ] + verify_fields()
 
@@ -202,8 +229,9 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
             raw = options.get('bind') or ''             # empty: nothing (no default)
         else:
             raw = self.opt(options, 'services')
-        out = [x.lower() for x in lines(raw)]
-        bad = [x for x in out if x not in IP_SERVICES and x not in SINGLETONS]
+        out = [x if hotspot_of(x) is not None else x.lower() for x in lines(raw)]
+        bad = [x for x in out if x not in IP_SERVICES and x not in SINGLETONS
+               and hotspot_of(x) is None]
         if bad:
             raise PluginError('not a service acme can bind on RouterOS: %s' % ', '.join(bad),
                               retry=False)
@@ -391,6 +419,8 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                     if cur.get('certificate') != name:
                         self.rest('PATCH', '/ip/service/%s' % cur['.id'],
                                   {'certificate': name}, what='binding %s' % svc)
+                elif hotspot_of(svc) is not None:
+                    self.bind_hotspot(hotspot_of(svc), name)
                 else:
                     self.bind_server(svc, name)
             except PluginError as e:
@@ -519,12 +549,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                     self.ros(s, cmd, check=False)
                 self.ctx.step('the uses of the old one moved to %s' % stable, 'ok')
             for svc in services:
-                if svc in IP_SERVICES:
-                    self.ros(s, '/ip service set [find where name=%s] certificate=%s'
-                             % (ros_str(svc), ros_str(stable)))
-                else:
-                    cli = '/' + ' '.join(SINGLETONS[svc].strip('/').split('/'))
-                    self.ros(s, '%s set certificate=%s' % (cli, ros_str(stable)))
+                self._ssh_bind(s, svc, stable)
                 self.ctx.step('%s uses %s' % (svc, stable), 'ok')
                 did.append(svc)
             if old:
@@ -661,6 +686,20 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
         self.remember(bundle, options)
         return ', '.join(did)
 
+    def bind_hotspot(self, profile, name):
+        """Hotspot: the server profiles' ssl-certificate - every profile, or the one named."""
+        recs = configured(self.rest('GET', '/ip/hotspot/profile') or [])
+        if profile:
+            recs = [r for r in recs if r.get('name') == profile]
+            if not recs:
+                raise PluginError('there is no hotspot server profile %s' % profile, retry=False)
+        if not recs:
+            raise PluginError('there is no hotspot server profile on the router', retry=False)
+        for r in recs:
+            if r.get('ssl-certificate') != name:
+                self.rest('PATCH', '/ip/hotspot/profile/%s' % r['.id'], {'ssl-certificate': name},
+                          what='binding hotspot profile %s' % (r.get('name') or r['.id']))
+
     def bind_server(self, svc, name):
         """SSTP / OpenVPN server: its settings' set command (POST .../set); on a
         RouterOS where the OpenVPN server is a menu of records (7.26 lists it as a
@@ -682,6 +721,16 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                           what='binding %s %s' % (svc, r.get('name') or r['.id']))
 
     # -- RouterOS 6, CLI over SSH -------------------------------------------------
+    def _ssh_bind(self, s, svc, name):
+        hs = hotspot_of(svc)
+        if hs is not None:          # the CLI's set on [find] of nothing is no error
+            n = self.ros(s, ':put [:len [/ip hotspot profile find%s]]'
+                         % ((' where name=%s' % ros_str(hs)) if hs else ''), check=False)
+            if n.strip() in ('', '0'):
+                raise PluginError('there is no hotspot server profile %s' % hs if hs else
+                                  'there is no hotspot server profile on the router', retry=False)
+        self.ros(s, ssh_bind(svc, name))
+
     def _names(self, s, prefix):
         out = self.ros(s, ':foreach c in=[/certificate find where name~%s] do={:put '
                           '[/certificate get $c name]}' % ros_str('^' + re.escape(prefix)),
@@ -728,12 +777,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                     raise PluginError('the router did not take the certificate as %s' % name)
             self.ctx.step('imported as %s' % name, 'ok')
             for svc in services:
-                if svc in IP_SERVICES:
-                    self.ros(s, '/ip service set [find where name=%s] certificate=%s'
-                             % (ros_str(svc), ros_str(name)))
-                else:
-                    cli = '/' + ' '.join(SINGLETONS[svc].strip('/').split('/'))
-                    self.ros(s, '%s set certificate=%s' % (cli, ros_str(name)))
+                self._ssh_bind(s, svc, name)
                 self.ctx.step('%s uses %s' % (svc, name), 'ok')
             keep = self.keep(options)
             if keep >= 0:

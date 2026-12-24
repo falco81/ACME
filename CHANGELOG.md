@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.264 - not released
 
+- MikroTik deployment: *Also bind it to* / *Use it for* can bind the hotspot -
+  `hotspot` sets the certificate (ssl-certificate) on every hotspot server profile,
+  `hotspot:<profile>` on the one named; a chip for it over the box. Over REST, API and SSH.
+
 ## 1.0.263 - 2026-12-24
 
 - MikroTik deployment: binding a service failed with "this is configured elsewhere" -

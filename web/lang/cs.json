@@ -85503,6 +85503,22 @@
   "z_5073": {
    "source": "OpenVPN server",
    "text": "OpenVPN server"
+  },
+  "z_5074": {
+   "source": "Hotspot - every server profile (HTTPS login)",
+   "text": "Hotspot - všechny profily serveru (přihlášení přes HTTPS)"
+  },
+  "z_5075": {
+   "source": "one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn, hotspot (every hotspot server profile) or hotspot:<profile>",
+   "text": "jedna na řádek: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn, hotspot (všechny profily hotspot serveru) nebo hotspot:<profil>"
+  },
+  "z_5076": {
+   "source": "empty: acme binds nothing, what is bound to the certificate now (by hand) stays bound to it after every renewal; else one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn, hotspot (every hotspot server profile) or hotspot:<profile>",
+   "text": "prázdné: acme nic nenaváže, co je na certifikát navázané teď (ručně), zůstane navázané i po každé obnově; jinak jedna na řádek: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn, hotspot (všechny profily hotspot serveru) nebo hotspot:<profil>"
+  },
+  "z_5077": {
+   "source": "there is no hotspot server profile on the router",
+   "text": "na routeru není žádný profil hotspot serveru"
   }
  },
  "patterns": {
@@ -118841,6 +118857,10 @@
   "pz_1798": {
    "source": "the chain's CA {0} left as {1}: {2}",
    "text": "CA z řetězce {0} ponechána jako {1}: {2}"
+  },
+  "pz_1799": {
+   "source": "there is no hotspot server profile {0}",
+   "text": "na routeru není profil hotspot serveru {0}"
   }
  },
  "rich": {

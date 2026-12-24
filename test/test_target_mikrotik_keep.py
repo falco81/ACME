@@ -278,6 +278,19 @@ class Router(object):
                 r.by_name(q(m.group(2)))['.id']
             return 0, '', ''
 
+        def bind_hs(c, i):
+            m = re.match(r'/ip hotspot profile set \[find(?: where name=("[^"]*"))?\] '
+                         r'ssl-certificate=("[^"]*")$', c)
+            for h in r.hotspot:
+                if m.group(1) is None or h['name'] == q(m.group(1)):
+                    h['cert'] = r.by_name(q(m.group(2)))['.id']
+            return 0, '', ''
+
+        def hs_len(c, i):
+            m = re.search(r'name=("[^"]*")', c)
+            return 0, '%d\n' % len([h for h in r.hotspot
+                                     if not m or h['name'] == q(m.group(1))]), ''
+
         def rm(c, i):
             name = q(re.search(r'name=("[^"]*")', c).group(1))
             try:
@@ -291,6 +304,8 @@ class Router(object):
             (r'^/certificate import', imp),
             (r'^/certificate set \[find where name=', setname),
             (r'^/ip service set \[find where name=', bind),
+            (r'^:put \[:len \[/ip hotspot profile find', hs_len),
+            (r'^/ip hotspot profile set \[find(?: where name="[^"]*")?\] ssl-certificate=', bind_hs),
             (r'^/ip (service|hotspot profile|ipsec identity) set \[find where', repoint),
             (r'^/certificate remove', rm),
         ])
@@ -378,6 +393,21 @@ class Rest(unittest.TestCase):
         new = self.r.by_name(stable)
         self.assertEqual(self.r.services[0]['cert'], new['.id'])
         self.assertIsNone(self.r.services[1]['cert'])                     # api-ssl untouched
+
+    def test_hotspot(self):
+        """1.0.264: 'hotspot' binds every hotspot server profile, 'hotspot:<profile>' one."""
+        self.r.hotspot.append({'.id': '*H2', 'name': 'guests', 'cert': None})
+        t = self.target()
+        t.deploy(FakeBundle('a'), {'cert_mode': 'keep', 'bind': 'hotspot:guests'})
+        c = self.r.by_name('acme-www.example.test')
+        self.assertIsNone(self.r.hotspot[0]['cert'])
+        self.assertEqual(self.r.hotspot[1]['cert'], c['.id'])
+        t.deploy(FakeBundle('b'), {'cert_mode': 'keep', 'bind': 'hotspot'})
+        c = self.r.by_name('acme-www.example.test')
+        self.assertEqual([h['cert'] for h in self.r.hotspot], [c['.id'], c['.id']])
+        with self.assertRaises(PluginError) as e:
+            t.deploy(FakeBundle('a'), {'cert_mode': 'keep', 'bind': 'hotspot:nope'})
+        self.assertIn('nope', str(e.exception))
 
     def test_bad_name(self):
         with self.assertRaises(PluginError) as e:

@@ -929,6 +929,9 @@ error a domain mismatch gives without `nodomaincheck`, and whether
   one name its dated certificates are removed once nothing acme knows uses them. With one
   name acme binds nothing unless *Also bind it to* lists services: what is bound to the
   name by hand stays bound (moved with the name, as RouterOS may hold a binding by id).
+- **Hotspot (1.0.264)**: `hotspot` in *Also bind it to* / *Use it for* sets the certificate
+  (`ssl-certificate`) of every hotspot server profile, `hotspot:<profile>` of that one;
+  HTTPS login (`login-by` https) is left as it is set on the router.
 - **Tests made with a new deployment (1.0.258)**: www-ssl (and reverse-proxy / SSTP) on
   the HTTPS port as a TLS test, api-ssl as the test module **MikroTik API (api-ssl)** on
   8729 (the API port when acme speaks through api-ssl) - the services listed.

@@ -1,6 +1,6 @@
 # MikroTik RouterOS - nastavení pro acme
 
-acme nahraje certifikát (celý řetězec) a jeho klíč na router jako soubory přes **SSH** (SCP/SFTP), naimportuje je (`/certificate import`), výsledek pojmenuje `acme-<jméno>-<datum>-<sériové číslo>`, nahrané soubory smaže a certifikát přiřadí vybraným službám - `www-ssl`, `api-ssl`, `reverse-proxy` (RouterOS 7.22+), SSTP serveru a OpenVPN serveru. Starší certifikáty acme, které žádná služba nepoužívá, se odstraní. Dva způsoby komunikace s routerem:
+acme nahraje certifikát (celý řetězec) a jeho klíč na router jako soubory přes **SSH** (SCP/SFTP), naimportuje je (`/certificate import`), výsledek pojmenuje `acme-<jméno>-<datum>-<sériové číslo>`, nahrané soubory smaže a certifikát přiřadí vybraným službám - `www-ssl`, `api-ssl`, `reverse-proxy` (RouterOS 7.22+), SSTP serveru, OpenVPN serveru a profilům hotspotu (přihlášení přes HTTPS). Starší certifikáty acme, které žádná služba nepoužívá, se odstraní. Dva způsoby komunikace s routerem:
 
 - **REST API (RouterOS 7) + SSH pro soubory** - výchozí; potřebuje `www-ssl` s certifikátem;
 - **API: api-ssl / api (RouterOS 6 i 7)** - **na routeru nepotřebuje žádný certifikát** (api-ssl funguje i bez něj, když je vypnuté *Ověřovat certifikát zařízení*);
@@ -72,7 +72,7 @@ U REST nebo API lze soubory i **zapsat přes REST / API** (*Soubory na router*),
 | Check the device's certificate | při prvním běhu vypnuto, dokud je `www-ssl` self-signed (nebo ho vložte jako *CA certificate*); potom zapnuto |
 | Certifikát na routeru (nasazení) | pokaždé nový (jako dřív), nebo **Jedno jméno napříč obnovami** |
 | Certifikát na routeru - jméno (nasazení) | jedno jméno: prázdné = `acme-<jméno certifikátu>`; **Najít na routeru** vypíše certifikáty s klíčem a co je používá |
-| Use it for (nasazení) | jedno na řádek: `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn`; s jedním jménem může být prázdné |
+| Use it for (nasazení) | jedno na řádek: `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn`, `hotspot` (všechny profily hotspot serveru) nebo `hotspot:<profil>`; s jedním jménem může být prázdné |
 | Previous versions to keep | kolik starších certifikátů acme zůstane na routeru |
 | Check what is served | `router.example.com:443`, jeden na řádek |
 
@@ -95,5 +95,5 @@ U REST nebo API lze soubory i **zapsat přes REST / API** (*Soubory na router*),
 | Nahrání souboru selže | skupina nemá `ftp` (potřeba pro zápis přes SCP/SFTP) |
 | Chyba TLS při prvním běhu REST | `www-ssl` je self-signed: jednou vypněte *Check the device's certificate* nebo zadejte jeho certifikát jako CA |
 | `the router took the certificate without its key` | nahrání klíče selhalo nebo nesedí; zkontrolujte soubory a volné místo na routeru |
-| `not a service acme can bind on RouterOS` | používejte jen `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn` |
+| `not a service acme can bind on RouterOS` | používejte jen `www-ssl`, `api-ssl`, `reverse-proxy`, `sstp`, `ovpn`, `hotspot`, `hotspot:<profil>` (profil musí na routeru existovat) |
 | `the old … is still used: kept` | používá ho jiná služba (např. IPsec, hotspot); přepněte ji ručně |
