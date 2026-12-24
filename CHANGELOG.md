@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.261 - not released
+
 ## 1.0.260 - 2026-12-24
 
 - MikroTik: the CAs of the chain imported with a certificate are named `acme-ca-<CN>`
