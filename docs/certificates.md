@@ -213,6 +213,17 @@ under the portal its teams (the owners) and its people (who asked), each with ho
 API: `GET /api/certs?origin=admin|portal&who=team:NAME|person:NAME`, the counts
 `GET /api/certs/origins` - only what the session sees.
 
+### The filters kept (1.0.253)
+
+What is set on the list - the search, the state, the source, the owner, the tag, Where from
+(its team or person) and the rows a page - is kept with the account (`prefs.filters.certs`,
+`POST /api/auth/prefs {"filters": {"certs": {...}}}`) and set again after F5, on another
+computer and at the next sign-in, until it is changed. Where from stays closed: its button
+shows what is chosen. **Clear** beside the filters puts every one back (every certificate, 50 a
+page) and forgets them; it is yellow while anything hides part of the list. A tile that opens the
+list (*2 waiting for approval*) still shows every certificate of what it counted, and that is kept
+as the new filters. The kept filters travel in the file of one's own settings too.
+
 ### Key and CSR, Convert
 
 *Key and CSR* makes a private key and its CSR, drawn as the portal's request form - its names,

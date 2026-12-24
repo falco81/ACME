@@ -1,0 +1,86 @@
+# MikroTik RouterOS CA - setup for acme
+
+acme gets certificates from a **certificate authority kept on a MikroTik router**
+(System → Certificates). RouterOS cannot sign a request made elsewhere, so **the router
+makes the key**: acme adds a template, has the CA sign it, exports the certificate and its
+key (the key locked with a one-time passphrase), reads both and deletes the files from the
+router at once. The key is then sealed in acme as every key.
+
+**Import from a source** brings in what the CA already signed - **with the private key**
+where the router holds it.
+
+## What you need
+
+- A RouterOS router with a CA that holds its key (flags `K` and `A` in
+  `/certificate print`).
+- A way in for acme - one of:
+  - **REST API** (RouterOS 7): the `www-ssl` service on, TCP 443 from acme;
+  - **SSH** (RouterOS 6 and 7): the `ssh` service on, TCP 22 from acme.
+
+## Set up the router
+
+1. **The CA**, if there is none:
+
+   ```
+   /certificate add name=myCA common-name="Example Router CA" key-size=prime256v1 days-valid=3650 key-usage=key-cert-sign,crl-sign
+   /certificate sign myCA
+   ```
+
+2. **A group and a user for acme** - policies **read, write, policy, sensitive**
+   (*sensitive* lets it export keys), plus **rest-api** for REST or **ssh, ftp** for SSH:
+
+   ```
+   /user group add name=acme policy=read,write,policy,sensitive,rest-api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
+   /user add name=acme group=acme password="<a long password>" address=<acme's IP>/32
+   ```
+
+3. **REST**: `/ip service enable www-ssl`, give it a certificate
+   (`/ip service set www-ssl certificate=<one>`) and limit it to acme
+   (`/ip service set www-ssl address=<acme's IP>/32`).
+
+4. **SSH with a key** (better than a password): in the source press **Make a key**,
+   **Download it** (the public half), upload `acme.pub` to the router (Files, drag and
+   drop) and import it:
+
+   ```
+   /user ssh-keys import public-key-file=acme.pub user=acme
+   ```
+
+   **How to set it up on the server…** in the source shows the same.
+
+## Fill in acme
+
+| acme field | What to put there |
+|---|---|
+| Address | The router's name or IP, e.g. `router.example.local` |
+| Speak through | **REST API (RouterOS 7)** or **SSH (RouterOS 6 and 7)** |
+| User / Password | The `acme` user; the password for REST, and for SSH without a key |
+| HTTPS port | `443` (REST) |
+| SSH port / The SSH key | `22`; the key made here (SSH) - **Try reaching it** signs in |
+| The CA on the router | Its name in `/certificate`, e.g. `myCA` |
+| Validity (days) | `365`; a certificate's own days win |
+| Keep the certificate on the router | On: the router keeps it and can revoke it |
+| Check the device's certificate | REST: off while `www-ssl` has a self-signed certificate |
+
+Key types: ECDSA P-256 / P-384, RSA 2048 / 4096 (RouterOS has no RSA 3072).
+
+## Check it
+
+- **Test** on the source: `RouterOS 7.x at ...: the CA myCA (...) can sign`.
+- A certificate from this source: its job says *the router got the template ...*,
+  *the CA myCA signed ...*, *the certificate came*.
+- On the router: `/certificate print` shows `acme-<name>-<date>-...` (flags `K I`),
+  and no `acme-x-*` files are left in `/file print`.
+- **Certificates → Import from a source → this source** lists what the CA signed.
+
+## Common problems
+
+| Problem | Fix |
+|---|---|
+| `401` / the credentials are wrong | User or password; the group lacks `rest-api`. |
+| *has no certificate called ...* | The CA's name in the source is not the one in `/certificate`. |
+| *holds no private key of the CA* | The CA was imported without its key - it cannot sign. |
+| *gave no contents ... choose SSH* | REST does not hand out that file - switch to SSH. |
+| *failure: ... not enough permissions* | The group lacks `sensitive` (key export) or `write`/`policy`. |
+| *the router did not finish signing in time* | A big RSA key on a slow router - try again, or use ECDSA. |
+| SSH: the host key changed | The router was reinstalled - set *SSH host key* anew. |

@@ -1321,7 +1321,23 @@ class SshSession(base.SshSession):
         cmd += ' && mv -f %s %s || { rm -f %s; exit 1; }' % (shq(tmp), shq(path), shq(tmp))
         self.run(cmd, input=data, timeout=300)
 
-    def get(self, remote_path):
+    def get(self, remote_path, via='shell'):
+        if via == 'scp':
+            # 1.0.253: a device with no POSIX shell (RouterOS): straight from the path with scp
+            local = os.path.join(self.d, 'down-' + secrets.token_hex(4))
+            argv = ['scp'] + self.opts + ['-P', str(self.port), '-q']
+            if self.conn.get('scp_legacy'):
+                argv.append('-O')
+            got = self._exec(argv + ['%s:%s' % (self.rdest, remote_path), local], timeout=300)
+            try:
+                if got.returncode != 0:
+                    raise base.PluginError('scp from %s:%s: %s' % (
+                        self.host, remote_path, self._why(got.stderr, got.returncode)))
+                with open(local, 'rb') as f:
+                    return f.read()
+            finally:
+                if os.path.exists(local):
+                    os.unlink(local)
         got = self._exec(['ssh'] + self.opts + ['-p', str(self.port), self.dest,
                                                 'cat %s' % shq(remote_path)], timeout=300)
         if got.returncode != 0:

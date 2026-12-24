@@ -33,6 +33,7 @@ certificate with its chain, ordered and checked against the key. *Try it*
 | [SSL.com (SWS API)](#sslcom-sws-api) | `sslcom` | account key and secret key | yes (DCV: kept) | yes (by serial) |
 | [The SSL Store (REST API)](#the-ssl-store-rest-api) | `sslstore` | partner code and auth token | yes (DCV: kept) | yes |
 | [GlobalSign MSSL (GCC API)](#globalsign-mssl-gcc-api) | `globalsign_mssl` | API user and password (SOAP) | yes (kept) | yes (the order) |
+| [MikroTik RouterOS CA](#mikrotik-routeros-ca) | `mikrotik_ca` | RouterOS user: REST API (password) or SSH (key or password) | - | yes (on the router) |
 
 A request a CA keeps waiting is remembered in the module's state together
 with its key (sealed): the next try asks for it again instead of making a new
@@ -1124,6 +1125,105 @@ out). The HTTP method of the domain validation is not offered: what `gsdv.txt` h
 not said (the answer's `MetaTag` is a meta tag). A renewal order (`OrderKind renewal`,
 `RenewalTargetOrderID`) is not made. The SSL API (`ServerSSLService`: DomainSSL,
 AlphaSSL with `DVDNSOrder`) is not used.
+
+## MikroTik RouterOS CA
+
+What it is: a certificate authority kept on a MikroTik router (System → Certificates,
+`/certificate`) - for a network whose devices already trust the router's CA (VPN
+clients, Hotspot, CAPsMAN, internal servers). **Unlike the other sources here, the
+router makes the key**: RouterOS cannot sign a request made elsewhere, so acme
+asks it for the whole certificate and brings the certificate *and its key* back.
+
+**How acme reaches it** - chosen in the source (*Speak through*):
+
+- **REST API (RouterOS 7)**: `https://<router>/rest/...` with the user and its
+  password (HTTP Basic). The router's `www-ssl` service must be on, with a
+  certificate (*Check the device's certificate* off while it is self-signed).
+- **SSH (RouterOS 6 and 7)**: the CLI; the files are taken with `scp`. A key or
+  the password - *The SSH key* makes a key here (*Make a key*), tells how to put
+  its public half on the router (*How to set it up on the server...*) and *Try
+  reaching it* signs in.
+
+**What acme does** for each certificate:
+
+1. `/certificate add` a template `acme-<name>-<date>-<random>`: `common-name`
+   (the certificate's first name), `subject-alt-name` (`DNS:`, `IP:`, `email:`),
+   `organization`/`unit`/`country`/`state`/`locality` of the profile, `key-size`
+   (`prime256v1`, `secp384r1`, `2048`, `4096` - ECDSA P-256/P-384, RSA 2048/4096),
+   `days-valid` (the certificate's days, else the source's), `key-usage` (the
+   source's list; a certificate's extended key usage puts in `tls-server`,
+   `tls-client`, `code-sign`, `email-protect`...).
+2. `/certificate sign <template> ca=<the CA>` - the router makes the key and the CA
+   signs (RSA 4096 can take a minute; acme waits).
+3. `/certificate export-certificate <it> type=pem export-passphrase=<one-time>
+   file-name=acme-x-<random>` - two files, `.crt` and `.key` (the key locked with a
+   passphrase made for this one export and never kept); read (REST: `/rest/file`
+   *contents*; SSH: `scp`) and **deleted from the router at once**. The CA's
+   certificate is exported the same way (without a key) as the chain.
+4. The key is checked to belong to the certificate, then sealed in acme as every key.
+5. *Keep the certificate on the router* (on by default): the router keeps it, so
+   it can revoke it and put it in its CRL. Off: acme removes it from the router once
+   it has it (then it can not be revoked there).
+
+**Import from a source** lists every certificate the CA signed (by the CA's name or
+its subject) and brings each in **with its private key** where the router holds
+it (flag `K`); one without a key comes alone (its key can be added later, or its
+renewal makes one). Renewing one imported issues a new one from the CA.
+
+**Revoking**: the certificate found on the router by its serial, then
+`/certificate issued-revoke` (RouterOS 6) or `revoke` (7).
+
+### On the router
+
+1. A CA, if there is none (System → Certificates, or):
+
+   ```
+   /certificate add name=myCA common-name="Example Router CA" key-size=prime256v1 \
+       days-valid=3650 key-usage=key-cert-sign,crl-sign
+   /certificate sign myCA
+   ```
+
+   The CA must hold its key (flags `K` and `A`/`T` in `/certificate print`).
+2. A group and a user for acme - **policies read, write, policy, sensitive**
+   (sensitive: the export of keys), plus `rest-api` (REST) or `ssh`, `ftp` (SSH and
+   scp):
+
+   ```
+   /user group add name=acme policy=read,write,policy,sensitive,rest-api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
+   /user add name=acme group=acme password="<a long password>" address=<acme's IP>/32
+   ```
+3. REST: `/ip service enable www-ssl` with a certificate (`/ip service set www-ssl
+   certificate=<one>`); limit it to acme's address (`address=`). SSH: `/ip service
+   enable ssh`; the public key from *The SSH key* imported:
+
+   ```
+   /file print                         # the uploaded acme.pub
+   /user ssh-keys import public-key-file=acme.pub user=acme
+   ```
+
+### In acme
+
+| Field | |
+|---|---|
+| Address | the router's name or IP |
+| Speak through | REST API (RouterOS 7) or SSH (RouterOS 6 and 7) |
+| User / Password | the `acme` user (the password: REST, and SSH without a key) |
+| HTTPS port / SSH port | 443 / 22 |
+| The SSH key | SSH: made here, its public half on the router |
+| The CA on the router | its name in `/certificate`, e.g. `myCA` |
+| Validity (days) | 365; a certificate's own days win |
+| Key usage | advanced: RouterOS words |
+| Keep the certificate on the router | on: it can be revoked there |
+
+*Try* signs in and checks the CA can sign: it exists, is a CA and holds its key.
+
+**Less certain** (no router was at hand; the RouterOS manual and a fake of it):
+the REST shapes are the manual's general mapping (PUT adds, POST runs a command
+with the record's `.id`), not examples of `/certificate`; a long signing may outlast
+the REST call (acme then waits for the certificate to show); `/rest/file` gives the
+contents of small files only (a key and a certificate are small - otherwise choose
+SSH); revoking is `issued-revoke` on RouterOS 6 and `revoke` on 7 (both are tried);
+the dates the router lists are in its time zone (only the list shows them).
 
 ## Checked against the vendors' documents (1.0.28)
 

@@ -1668,3 +1668,8 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
 .ct-chain-one.stored .ct-chain-n{background:var(--ok-bg);color:var(--ok)}
 .ct-chain-one.stored b{color:var(--tx-dim)}
 .ct-chain-dl{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px}
+
+/* Clear (1.0.253): every filter back to the start; yellow while anything hides part of the list */
+.ct-filters .ct-clear{height:38px;padding:0 13px;display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.ct-filters .ct-clear.on{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}
+.ct-filters .ct-clear.on:hover{color:var(--tx);border-color:var(--warn)}

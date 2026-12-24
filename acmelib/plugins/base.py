@@ -805,7 +805,9 @@ class Issuer(Plugin):
     def fetch_existing(self, ref):
         """The certificate `ref` of list_existing(): {'cert_pem', 'chain_pems' (nearest
         first), 'ref' (the id to keep, when it is another one), 'acme_cert_id' (where the
-        module knows acme has it)}. Never a key."""
+        module knows acme has it)}. Never a key - except a source that holds the keys it
+        made itself (a MikroTik router's CA, 1.0.253): 'key_pem', taken only when it belongs
+        to the certificate."""
         raise PluginError('%s cannot hand out the certificates of its account' % self.title,
                           retry=False)
 

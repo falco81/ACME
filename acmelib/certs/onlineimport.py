@@ -5,8 +5,10 @@ the certificates an account already has at a source whose API lists them
 (SSLS.cz, SSLmarket, DigiCert CertCentral, acme's own authorities, Vault...)
 listed, and those picked brought in - each bound to that source with the
 source's own id of it (certs.issuer_ref), so its renewals reissue that very
-order. acme gets no private key from a source: the key is added later in the
-certificate's window (add_key), or a renewal makes a new one.
+order. acme gets no private key from a source - but from one that holds the keys
+it made (a MikroTik router's CA, 1.0.253: key_pem of fetch_existing), taken when it
+belongs to the certificate; otherwise the key is added later in the certificate's
+window (add_key), or a renewal makes a new one.
 
     sources(store)                     the sources whose module lists (lists_existing)
     listing(store, name, s)            what the account has there, each marked when
@@ -322,10 +324,11 @@ def run_import(store, job, irow, picks, by, s=None):
                 continue
             one.update(state='imported', id=cid, name=name, cn=info.get('cn') or '',
                        not_after=info.get('not_after'))
-            job.step('%s: imported as %s (%s, valid until %s) - without its private key'
+            job.step('%s: imported as %s (%s, valid until %s) - %s'
                      % (p['ref'], name, ', '.join(info.get('names') or [])[:300],
-                        time.strftime('%Y-%m-%d', time.gmtime(info.get('not_after') or 0))),
-                     'ok')
+                        time.strftime('%Y-%m-%d', time.gmtime(info.get('not_after') or 0)),
+                        'with its private key' if info.get('_with_key') else
+                        'without its private key'), 'ok')
     finally:
         ctx.tidy()
         _keep_result(store, job.id, irow['name'], results)
@@ -411,6 +414,17 @@ def _keep(store, irow, p, got, kn, by, s=None):
             except E.ApiError as e:
                 raise ValueError(str(e))
     ref = str(got.get('ref') or p['ref'])[:190]
+    # the private key, where the source holds it (1.0.253) - only one that fits the certificate
+    key = str(got.get('key_pem') or '').strip() or None
+    if key:
+        try:
+            if not pki.key_matches(leaf, key):
+                raise ValueError('another key')
+            key += '\n'
+        except Exception as e:                          # noqa: BLE001
+            raise base.PluginError('the key the source gave does not belong to %s (%s) - not '
+                                   'imported' % (p['ref'], e))
+    info['_with_key'] = bool(key)
     t = time.time()
     prof = profile_of(info)
     cid = store.db.insert('certs', {
@@ -421,13 +435,15 @@ def _keep(store, irow, p, got, kn, by, s=None):
         'profile': json.dumps(prof), 'setup_due': 1, 'source': 'import', 'state': 'new', 'state_at': t, 'version': 0, 'fails': 0,
         'tags': json.dumps(p['tags']), 'note': '', 'owner': p['owner'], 'created': t,
         'created_by': str(by)[:190], 'enabled': 1, 'ari': '{}'})
-    S.save_version(store, cid, leaf, chain, None, 'import', by, info=info)
+    S.save_version(store, cid, leaf, chain, key, 'import', by,
+                   info={k: v for k, v in info.items() if k != '_with_key'})
     one = {'id': cid, 'name': name, 'owner': p['owner']}
     kn['ref'][ref] = one
     if info.get('serial'):
         kn['serial'][_serial(info['serial'])] = one
     store.add_event('certificates', 'certificate %s imported from %s (its id there %s) by %s, '
-                    'without its key' % (name, irow['name'], ref, by or '?'), who=by)
+                    '%s' % (name, irow['name'], ref, by or '?',
+                            'with its private key' if key else 'without its key'), who=by)
     return cid, name, info
 
 

@@ -1679,9 +1679,10 @@ class FakeSsh(object):
             except Exception:                           # noqa: BLE001
                 pass
 
-    def get(self, remote_path):
+    def get(self, remote_path, via='shell'):
         rec({'kind': 'ssh-get', 'host': self.host, 'path': str(remote_path),
-             'command': 'cat %s' % _shq(str(remote_path)), 'fallback': 'empty',
+             'command': ('scp -P %s <host>:%s .' % (self.port, _shq(str(remote_path))))
+             if via == 'scp' else 'cat %s' % _shq(str(remote_path)), 'fallback': 'empty',
              'answer': {'exit': 0, 'stdout': '', 'stderr': ''}})
         return b''
 

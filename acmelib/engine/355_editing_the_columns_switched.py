@@ -254,6 +254,16 @@ def _prefs(h):
     # ...and the performance meter's look and its details' style (1.0.48), as Storage keeps them
     try:
         prefs.update(h.store.clean_prefs({k: b[k] for k in ('hload', 'hpanel', 'look', 'theme') if k in b}))
+        # the filters of a list (1.0.253): only the lists named change, an empty one is forgotten
+        if 'filters' in b:
+            fl = prefs.get('filters') if isinstance(prefs.get('filters'), dict) else {}
+            fl = dict(fl)
+            for page, f in h.store.clean_filters(b['filters']).items():
+                if f:
+                    fl[page] = f
+                else:
+                    fl.pop(page, None)
+            prefs['filters'] = fl
     except ValueError as e:
         raise ApiError(400, str(e))
     h.store.set_account(acc['name'], prefs=json.dumps(prefs))

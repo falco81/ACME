@@ -3957,6 +3957,78 @@ function origToggle() {
   try { localStorage.setItem('acme.ct.orig', host.hidden ? '' : '1'); } catch (e) { }
   origDraw();
 }
+/* The filters kept for the person (1.0.253): what is set on the list is saved with the account
+   (prefs.filters.certs) and set again after F5 or the next sign-in; "Clear" puts every one back
+   and is yellow while anything hides part of the list. */
+var CT_KEEP = {q: 'ct-q', state: 'ct-state', issuer: 'ct-issuer', owner: 'ct-owner', tag: 'ct-tag', per: 'ct-per'};
+var CT_SAVED = {done: false, last: null};
+function ctNow() {
+  var f = {};
+  Object.keys(CT_KEEP).forEach(function (k) {
+    var e = $(CT_KEEP[k]);
+    var v = e ? String(e.value || '').trim() : '';
+    if (k === 'per' && v === '50') v = '';
+    if (v) f[k] = v;
+  });
+  if (CL.origin) f.origin = CL.origin;
+  if (CL.who) f.who = CL.who;
+  return f;
+}
+function ctFiltered(f) {
+  return Object.keys(f || ctNow()).some(function (k) { return k !== 'per'; });
+}
+function ctMark() {
+  var b = $('ct-clear');
+  if (!b) return;
+  var f = ctNow(), on = ctFiltered(f);
+  b.classList.toggle('on', on || !!f.per);
+  b.setAttribute('aria-pressed', String(on));
+}
+function ctSet(id, v) {
+  var e = $(id);
+  if (!e) return;
+  v = String(v || '');
+  if (e.tagName === 'SELECT' && v && !Array.prototype.some.call(e.options, function (o) { return o.value === v; })) {
+    var o = el('option', '', v);
+    o.value = v;
+    noI18n(o);
+    e.appendChild(o);
+  }
+  e.value = v;
+  if (e.tagName === 'SELECT' && v) e.hidden = false;
+}
+function ctRestore() {
+  if (CT_SAVED.done) return;
+  CT_SAVED.done = true;
+  var f = (typeof ME === 'object' && ME && ME.prefs && ME.prefs.filters && ME.prefs.filters.certs) || {};
+  if (typeof f !== 'object') f = {};
+  Object.keys(CT_KEEP).forEach(function (k) { if (f[k]) ctSet(CT_KEEP[k], f[k]); });
+  if (f.origin === 'admin' || f.origin === 'portal') CL.origin = f.origin;
+  if (/^(team|person):/.test(String(f.who || ''))) { CL.origin = 'portal'; CL.who = String(f.who); }
+  CT_SAVED.last = JSON.stringify(ctNow());
+  origNow();
+}
+var ctSave = debounce(function () {
+  if (!CT_SAVED.done || typeof api !== 'function') return;
+  var f = ctNow(), j = JSON.stringify(f);
+  if (j === CT_SAVED.last) return;
+  CT_SAVED.last = j;
+  api('prefs', {filters: {certs: f}}).then(function () {
+    if (typeof ME === 'object' && ME) {
+      ME.prefs = ME.prefs || {};
+      ME.prefs.filters = Object.assign({}, ME.prefs.filters || {});
+      ME.prefs.filters.certs = f;
+    }
+  }).catch(function () { CT_SAVED.last = null; });
+}, 700);
+function ctClear() {
+  ['ct-q', 'ct-state', 'ct-issuer', 'ct-owner', 'ct-tag'].forEach(function (k) { if ($(k)) $(k).value = ''; });
+  if ($('ct-per')) $('ct-per').value = '50';
+  CL.origin = ''; CL.who = ''; CL.page = 0;
+  origNow();
+  origDraw();
+  loadCerts();
+}
 function certFilters() {
   return {search: $('ct-q') ? $('ct-q').value.trim() : '', state: $('ct-state') ? $('ct-state').value : '',
           issuer: $('ct-issuer') ? $('ct-issuer').value : '', per: $('ct-per') ? Number($('ct-per').value || 50) : 50,
@@ -3983,7 +4055,10 @@ function fillIssuerFilter() {
 function loadCerts(live) {
   var host = $('ct-table');
   if (!host) return;
+  ctRestore();
   fillIssuerFilter();
+  ctMark();
+  ctSave();
   var f = certFilters();
   if (!live && !host.children.length) host.appendChild(el('p', 'muted', 'Asking…'));
   if (window.ACME_TEAMS) ACME_TEAMS.fillFilters();
@@ -7763,7 +7838,7 @@ function onlineImport() {
       title: 'Import from a source',
       size: 'large',
       build: function (body) {
-        body.appendChild(el('p', 'note', 'The certificates your account already has at a source that can list them - SSLS.cz, SSLmarket, DigiCert, Vault, an authority of acme’s own… The source is only asked: nothing is ordered or changed there. Each one imported stays bound to the source with its own id there, so its renewals go through that very order. Its private key is not at the source: add it later in the certificate’s window - until then it goes only where the certificate alone is needed (its first renewal makes a new key).'));
+        body.appendChild(el('p', 'note', 'The certificates your account already has at a source that can list them - SSLS.cz, SSLmarket, DigiCert, Vault, an authority of acme’s own… The source is only asked: nothing is ordered or changed there. Each one imported stays bound to the source with its own id there, so its renewals go through that very order. Its private key is not at the source - except a source that holds the keys it made (a MikroTik router’s CA brings it with the certificate): add it later in the certificate’s window - until then it goes only where the certificate alone is needed (its first renewal makes a new key).'));
         if (!srcs.length) {
           var none = el('div', 'ct-blank');
           none.appendChild(el('h3', '', 'No source can list its certificates'));
@@ -11797,6 +11872,7 @@ on('ct-q', 'input', certsAgain);
 if ($('ct-q')) qSuggest($('ct-q'), 'certs');
 ['ct-state', 'ct-issuer', 'ct-per', 'ct-owner', 'ct-tag'].forEach(function (id) { on(id, 'change', function () { CL.page = 0; loadCerts(); }); });
 on('ct-orig-btn', 'click', origToggle);
+on('ct-clear', 'click', ctClear);
 (function () {
   var open = '';
   try { open = localStorage.getItem('acme.ct.orig') || ''; } catch (e) { }

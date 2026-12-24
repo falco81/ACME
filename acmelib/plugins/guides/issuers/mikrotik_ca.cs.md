@@ -1,0 +1,85 @@
+# MikroTik RouterOS CA - nastavení pro acme
+
+acme získává certifikáty od **certifikační autority uložené na routeru MikroTik**
+(System → Certificates). RouterOS neumí podepsat žádost vytvořenou jinde, proto **klíč
+vyrábí router**: acme přidá šablonu, nechá ji CA podepsat, vyexportuje certifikát i klíč
+(klíč zamčený jednorázovým heslem), oba přečte a soubory z routeru hned smaže. Klíč se pak
+v acme zapečetí jako každý jiný.
+
+**Import ze zdroje** převezme, co už CA podepsala - **i s privátním klíčem**, pokud ho
+router má.
+
+## Co je potřeba
+
+- Router RouterOS s CA, která má svůj klíč (příznaky `K` a `A` v `/certificate print`).
+- Přístup pro acme - jeden z:
+  - **REST API** (RouterOS 7): zapnutá služba `www-ssl`, TCP 443 z acme;
+  - **SSH** (RouterOS 6 i 7): zapnutá služba `ssh`, TCP 22 z acme.
+
+## Nastavení routeru
+
+1. **CA**, pokud žádná není:
+
+   ```
+   /certificate add name=myCA common-name="Example Router CA" key-size=prime256v1 days-valid=3650 key-usage=key-cert-sign,crl-sign
+   /certificate sign myCA
+   ```
+
+2. **Skupina a uživatel pro acme** - práva **read, write, policy, sensitive**
+   (*sensitive* dovolí export klíčů), k tomu **rest-api** pro REST, nebo **ssh, ftp**
+   pro SSH:
+
+   ```
+   /user group add name=acme policy=read,write,policy,sensitive,rest-api,ssh,ftp,!local,!telnet,!reboot,!winbox,!web,!sniff,!test,!romon,!password
+   /user add name=acme group=acme password="<dlouhé heslo>" address=<IP acme>/32
+   ```
+
+3. **REST**: `/ip service enable www-ssl`, přiřaďte mu certifikát
+   (`/ip service set www-ssl certificate=<nějaký>`) a omezte ho na acme
+   (`/ip service set www-ssl address=<IP acme>/32`).
+
+4. **SSH s klíčem** (lepší než heslo): ve zdroji stiskněte **Vytvořit klíč**, **Stáhnout**
+   (veřejnou část), nahrajte `acme.pub` na router (Files, přetažením) a importujte ho:
+
+   ```
+   /user ssh-keys import public-key-file=acme.pub user=acme
+   ```
+
+   Totéž ukazuje **Jak to nastavit na serveru…** ve zdroji.
+
+## Vyplnění v acme
+
+| Pole v acme | Co tam dát |
+|---|---|
+| Adresa | Jméno nebo IP routeru, např. `router.example.local` |
+| Mluvit přes | **REST API (RouterOS 7)** nebo **SSH (RouterOS 6 i 7)** |
+| Uživatel / Heslo | Uživatel `acme`; heslo pro REST a pro SSH bez klíče |
+| Port HTTPS | `443` (REST) |
+| SSH port / SSH klíč | `22`; klíč vytvořený zde (SSH) - **Zkusit spojení** se přihlásí |
+| CA na routeru | Její jméno v `/certificate`, např. `myCA` |
+| Platnost (dny) | `365`; vlastní dny certifikátu mají přednost |
+| Ponechat certifikát na routeru | Zapnuto: router ho drží a umí ho revokovat |
+| Ověřovat certifikát zařízení | REST: vypnuto, dokud má `www-ssl` self-signed certifikát |
+
+Typy klíčů: ECDSA P-256 / P-384, RSA 2048 / 4096 (RouterOS nemá RSA 3072).
+
+## Kontrola
+
+- **Test** u zdroje: `RouterOS 7.x at ...: the CA myCA (...) can sign`.
+- Certifikát z tohoto zdroje: jeho úloha píše *the router got the template ...*,
+  *the CA myCA signed ...*, *the certificate came*.
+- Na routeru: `/certificate print` ukazuje `acme-<jméno>-<datum>-...` (příznaky `K I`)
+  a v `/file print` nezůstal žádný soubor `acme-x-*`.
+- **Certifikáty → Import ze zdroje → tento zdroj** vypíše, co CA podepsala.
+
+## Časté problémy
+
+| Problém | Řešení |
+|---|---|
+| `401` / špatné přihlašovací údaje | Uživatel nebo heslo; skupině chybí `rest-api`. |
+| *has no certificate called ...* | Jméno CA ve zdroji není to v `/certificate`. |
+| *holds no private key of the CA* | CA byla importována bez klíče - neumí podepisovat. |
+| *gave no contents ... choose SSH* | REST ten soubor nevydá - přepněte na SSH. |
+| *failure: ... not enough permissions* | Skupině chybí `sensitive` (export klíče) nebo `write`/`policy`. |
+| *the router did not finish signing in time* | Velký RSA klíč na pomalém routeru - zkuste znovu, nebo ECDSA. |
+| SSH: změnil se klíč hostitele | Router byl přeinstalován - nastavte *SSH host key* znovu. |

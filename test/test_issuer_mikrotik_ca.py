@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""The source mikrotik_ca (a CA kept on a MikroTik router), without a network.
+
+    python3 test/test_issuer_mikrotik_ca.py
+
+Against test/fake_routeros.py through its REST API and over SSH: Try, a certificate issued
+(the router makes the key; certificate and key exported, read and deleted from the router;
+the chain is the router's CA), the template removed when it fails, Keep off, key types, the
+listing of what the CA signed and a fetch with the key, revoking (issued-revoke refused,
+revoke taken), the errors in words; the describe, the docs and the Czech words.
+"""
+import json
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+
+import test_targets as T  # noqa: E402
+from test_targets import FakeCtx, read  # noqa: E402
+from fake_routeros import FakeRouterOS  # noqa: E402
+from acmelib.certs import pki  # noqa: E402
+from acmelib.plugins.base import CertRequest, PluginError, Registry  # noqa: E402
+
+
+def setUpModule():
+    T.setUpModule()
+
+
+def tearDownModule():
+    T.tearDownModule()
+
+
+class Ctx(FakeCtx):
+    def __init__(self, router):
+        FakeCtx.__init__(self, [('GET|PUT|POST|DELETE', r'', None)])
+        self.router = router
+
+    def http(self, method, url, body=None, headers=None, timeout=30, verify=True, ca_pem=None,
+             client_cert=None, proxy=True):
+        self.calls.append({'method': method, 'url': url, 'verify': verify})
+        assert url.startswith('https://router.example.test/rest/'), url
+        return self.router.rest(method, url, body, headers)
+
+    def ssh(self, conn):
+        return self.router.ssh(conn)
+
+
+def source(router, mode='rest', **cfg):
+    c = {'host': 'router.example.test', 'mode': mode, 'user': 'acme', 'password': 'secret',
+         'ca': 'myCA'}
+    c.update(cfg)
+    ctx = Ctx(router)
+    reg = Registry(extra_dirs=[]).reload()
+    return reg.get('issuer', 'mikrotik_ca')(c, ctx), ctx
+
+
+def request(names=('www.example.test', 'example.test', '192.0.2.10'), key_type='ec-256', **kw):
+    key = pki.make_key(key_type)
+    csr = pki.make_csr(key, list(names))
+    csr_pem = csr[0] if isinstance(csr, (tuple, list)) else csr
+    return CertRequest(names=list(names), sans=list(names), key_type=key_type, key_pem=key,
+                       csr_pem=csr_pem, subject={'CN': names[0], 'O': 'Example'}, **kw)
+
+
+class Both(object):
+    mode = 'rest'
+
+    def setUp(self):
+        self.r = FakeRouterOS()
+
+    def src(self, **cfg):
+        return source(self.r, self.mode, **cfg)
+
+    def test_try(self):
+        s, ctx = self.src()
+        said = s.test()
+        self.assertIn('RouterOS 7.16.1', said)
+        self.assertIn('the CA myCA (Test Router CA) can sign', said)
+
+    def test_issue_router_makes_the_key(self):
+        s, ctx = self.src()
+        req = request()
+        got = s.issue(req)
+        info = pki.cert_info(got.cert_pem)
+        self.assertEqual(info['cn'], 'www.example.test')
+        self.assertEqual(sorted(info['names']), ['192.0.2.10', 'example.test', 'www.example.test'])
+        self.assertTrue(got.key_pem and 'ENCRYPTED' not in got.key_pem)
+        self.assertTrue(pki.key_matches(got.cert_pem, got.key_pem))
+        self.assertFalse(pki.key_matches(got.cert_pem, req.key_pem))     # not acme's key
+        self.assertEqual(len(got.chain_pems), 1)
+        self.assertIn('Test Router CA', pki.cert_info(got.chain_pems[0])['subject_dn'])
+        self.assertEqual(self.r.files, {})                              # read and deleted
+        mine = [c for c in self.r.certs if c['name'].startswith('acme-www.example.test-')]
+        self.assertEqual(len(mine), 1)                                  # kept: can be revoked
+        self.assertEqual(mine[0]['key-size'], 'prime256v1')
+        self.assertEqual(mine[0]['organization'], 'Example')
+        self.assertIn('tls-server', mine[0]['key-usage'])
+        self.assertEqual(mine[0]['days-valid'], '365')
+        # the passphrase is in no step
+        self.assertNotIn('export-passphrase', json.dumps(ctx.steps))
+
+    def test_key_types_days_eku_keep_off(self):
+        s, ctx = self.src(keep=False, days=90)
+        got = s.issue(request(('vpn.example.test',), 'rsa-2048',
+                              profile={'eku': ['clientAuth']}))
+        self.assertEqual(pki.key_info(got.key_pem)['key_type'], 'rsa-2048')
+        self.assertFalse([c for c in self.r.certs if c['name'].startswith('acme-')])
+        self.assertTrue(any('removed from the router' in w for _l, w in ctx.steps))
+        days = (pki.cert_info(got.cert_pem)['not_after'] -
+                pki.cert_info(got.cert_pem)['not_before']) / 86400
+        self.assertLess(days, 91)
+        with self.assertRaises(PluginError) as e:
+            s.issue(request(('x.example.test',), 'rsa-3072'))
+        self.assertIn('not rsa-3072', str(e.exception))
+
+    def test_ca_errors(self):
+        for cfg, words in (({'ca': 'nope'}, 'has no certificate called nope'),
+                           ({'ca': ''}, 'not named')):
+            s, ctx = self.src(**cfg)
+            with self.assertRaises(PluginError) as e:
+                s.issue(request())
+            self.assertIn(words, str(e.exception))
+        self.r.find('myCA')['private-key'] = 'false'
+        s, ctx = self.src()
+        with self.assertRaises(PluginError) as e:
+            s.test()
+        self.assertIn('no private key of the CA', str(e.exception))
+
+    def test_list_and_fetch_with_key(self):
+        self.r.outside('vpn1', 'vpn1.example.test', ['vpn1.example.test'])
+        self.r.outside('printer', 'printer.example.test', ['printer.example.test'],
+                       with_key=False)
+        self.r.outside('webfig', 'router', ['router'], by_ca=False)       # not the CA's
+        s, ctx = self.src()
+        items = {x['ref']: x for x in s.list_existing()}
+        self.assertEqual(sorted(items), ['printer', 'vpn1'])
+        self.assertEqual(items['vpn1']['names'], ['vpn1.example.test'])
+        self.assertEqual(items['vpn1']['renewable'], 'issue')
+        self.assertTrue(items['vpn1']['not_after'] > items['vpn1']['not_before'] > 0)
+        self.assertEqual(items['vpn1']['serial'], self.r.find('vpn1')['serial-number'].lower())
+        self.assertIn('with its private key', items['vpn1']['note'])
+        self.assertIn('no private key', items['printer']['status'])
+        got = s.fetch_existing('vpn1')
+        self.assertTrue(got['cert_pem'].startswith('-----BEGIN CERTIFICATE-----'))
+        self.assertTrue(got['chain_pems'][0].startswith('-----BEGIN CERTIFICATE-----'))
+        self.assertTrue(pki.key_matches(got['cert_pem'], got['key_pem']))
+        self.assertEqual(len(got['chain_pems']), 1)
+        got = s.fetch_existing('printer')
+        self.assertNotIn('key_pem', got)
+        self.assertEqual(self.r.files, {})
+        with self.assertRaises(PluginError):
+            s.fetch_existing('gone')
+
+    def test_revoke(self):
+        s, ctx = self.src()
+        got = s.issue(request(('rev.example.test',)))
+        self.assertIn('revoked on the router', s.revoke(got.cert_pem))
+        mine = [c for c in self.r.certs if c['name'].startswith('acme-rev.')][0]
+        self.assertEqual(mine.get('revoked'), 'true')
+        self.assertIn('already', s.revoke(got.cert_pem))
+        other = FakeRouterOS()
+        o = other.outside('x', 'x.example.test', ['x.example.test'])
+        from cryptography.hazmat.primitives import serialization
+        pem = o['_cert'].public_bytes(serialization.Encoding.PEM).decode()
+        with self.assertRaises(PluginError) as e:
+            s.revoke(pem)
+        self.assertIn('does not hold the certificate', str(e.exception))
+
+
+class RestTest(Both, unittest.TestCase):
+    mode = 'rest'
+
+    def test_wrong_password(self):
+        s, ctx = self.src(password='bad')
+        with self.assertRaises(PluginError) as e:
+            s.test()
+        self.assertIn('401', str(e.exception))
+
+    def test_verify_tls_and_no_ssh(self):
+        s, ctx = self.src(verify_tls=False)
+        s.issue(request())
+        self.assertTrue(all(c['verify'] is False for c in ctx.calls))
+        self.assertFalse([c for c in self.r.calls if c[0].startswith('ssh')])
+
+    def test_slow_sign_waited(self):
+        self.r.sign_slow = True
+        s, ctx = self.src()
+        got = s.issue(request())
+        self.assertTrue(pki.key_matches(got.cert_pem, got.key_pem))
+        self.assertTrue(any('waiting for it' in w for _l, w in ctx.steps))
+
+    def test_no_contents_says_ssh(self):
+        self.r.rest_contents = False
+        s, ctx = self.src()
+        with self.assertRaises(PluginError) as e:
+            s.issue(request())
+        self.assertIn('choose SSH', str(e.exception))
+        self.assertFalse([c for c in self.r.certs if c['name'].startswith('acme-')])
+        self.assertEqual(self.r.files, {})
+
+
+class SshTest(Both, unittest.TestCase):
+    mode = 'ssh'
+
+    def test_over_ssh_only(self):
+        s, ctx = self.src(ssh_key='', ssh_port=2222)
+        s.issue(request())
+        self.assertEqual(ctx.calls, [])                                 # no HTTP at all
+        conn = [c for c in self.r.calls if c[0] == 'ssh-conn'][0][1]
+        self.assertEqual((conn['port'], conn['user'], conn['password']), (2222, 'acme', 'secret'))
+        gets = [c[1] for c in self.r.calls if c[0] == 'ssh-get']
+        self.assertTrue(gets and all(g.startswith('scp ') for g in gets))
+        cmds = [c[1] for c in self.r.calls if c[0] == 'ssh']
+        self.assertTrue(any(c.startswith('/certificate sign "acme-www.example.test-')
+                            for c in cmds))
+
+    def test_key_instead_of_password(self):
+        s, ctx = self.src(ssh_key='-----BEGIN OPENSSH PRIVATE KEY-----\nx\n'
+                                  '-----END OPENSSH PRIVATE KEY-----\n')
+        s.test()
+        conn = [c for c in self.r.calls if c[0] == 'ssh-conn'][0][1]
+        self.assertIsNone(conn['password'])
+        self.assertIn('OPENSSH', conn['key'])
+
+
+class Describe(unittest.TestCase):
+    def test_describe_docs_czech(self):
+        reg = Registry(extra_dirs=[]).reload()
+        self.assertEqual(reg.broken, [])
+        d = reg.get('issuer', 'mikrotik_ca').describe()
+        self.assertTrue(d['makes_key'] and d['lists_existing'])
+        f = {x['key']: x for x in d['fields']}
+        self.assertEqual(f['ssh_key']['type'], 'sshkey')
+        self.assertEqual(f['ssh_key']['howto'], 'mikrotik')
+        self.assertEqual(f['password']['type'], 'secret')
+        self.assertEqual(f['mode']['options'][0][0], 'rest')
+        root = os.path.dirname(HERE)
+        docs = read(os.path.join(root, 'docs', 'sources.md'))
+        self.assertIn('mikrotik_ca', docs)
+        cs = json.loads(read(os.path.join(root, 'web', 'lang', 'cs.json')))
+        sources = {v['source'] for v in cs['strings'].values() if v.get('text')}
+        words = [d['title'], d['description']]
+        for x in d['fields']:
+            words += [x['label'], x.get('help', '')] + [o[1] for o in x.get('options') or []]
+        self.assertEqual([w for w in words if w and w not in sources], [])
+        for lang in ('', '.cs'):
+            self.assertTrue(os.path.exists(os.path.join(
+                root, 'acmelib', 'plugins', 'guides', 'issuers', 'mikrotik_ca%s.md' % lang)))
+
+
+if __name__ == '__main__':
+    unittest.main()

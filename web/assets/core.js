@@ -859,6 +859,7 @@ var ICONS = {
   cancel: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  clear: '<path d="M6 6l12 12M18 6L6 18"/>',     /* a cross that keeps its words (1.0.253: Clear the filters) */
   spray: '<path d="M7 20h6v-9H7z"/><path d="M8 11V7h4v4"/><path d="M14 5h2M14 8h3"/>'
     + '<path d="M14 11h2M18 6h.01M19 10h.01"/>',
   in: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/>'

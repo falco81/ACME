@@ -264,6 +264,38 @@ class CertsCore(unittest.TestCase):
         return json.loads(got.stdout.strip().splitlines()[-1])
 
     # ---- the tests (in order: test_NN_) ------------------------------------------------------
+    def test_00b_list_filters_kept(self):
+        """The filters of the list of certificates (1.0.253) kept with the account: saved,
+        given back with who is signed in (F5, the next sign-in), one list changed without the
+        others, an empty one forgotten, nonsense refused, the language kept."""
+        tok = self.admin
+        self.ok('POST', '/api/auth/prefs', {'lang': 'cs'}, tok)
+        got = self.ok('POST', '/api/auth/prefs', {'filters': {'certs': {
+            'state': 'ok', 'q': 'web', 'origin': 'portal', 'who': 'team:Web', 'per': 100,
+            'tag': ''}}}, tok)
+        self.assertEqual(got['prefs']['filters']['certs'], {
+            'state': 'ok', 'q': 'web', 'origin': 'portal', 'who': 'team:Web', 'per': '100'})
+        self.ok('POST', '/api/auth/prefs', {'filters': {'jobs': {'kind': 'renew'}}}, tok)
+        me = self.ok('GET', '/api/auth/whoami', None, tok)['who']['prefs']
+        self.assertEqual(me['lang'], 'cs')
+        self.assertEqual(me['filters']['certs']['state'], 'ok')
+        self.assertEqual(me['filters']['jobs'], {'kind': 'renew'})
+        again = self.login('tester')            # the next sign-in
+        me = self.ok('GET', '/api/auth/whoami', None, again)['who']['prefs']
+        self.assertEqual(me['filters']['certs']['who'], 'team:Web')
+        self.ok('POST', '/api/auth/prefs', {'filters': {'certs': {}}}, tok)     # Clear
+        me = self.ok('GET', '/api/auth/whoami', None, tok)['who']['prefs']
+        self.assertNotIn('certs', me['filters'])
+        self.assertEqual(me['filters']['jobs'], {'kind': 'renew'})
+        for bad in ({'certs': 'x'}, {'Certs': {}}, {'certs': {'q': ['a']}},
+                    {'certs': {'q': 'x' * 301}}, 'all'):
+            st, got = self.call('POST', '/api/auth/prefs', {'filters': bad}, tok)
+            self.assertEqual(st, 400, (bad, got))
+        # in the file of one's own settings too
+        f = self.ok('GET', '/api/auth/settings', None, tok)
+        self.assertEqual(f['settings']['prefs']['filters']['jobs'], {'kind': 'renew'})
+        self.ok('POST', '/api/auth/prefs', {'lang': 'en', 'filters': {'jobs': None}}, tok)
+
     def test_00_first_start(self):
         """Let's Encrypt first: the sources and the validation a new installation has."""
         src = {r['name']: r for r in self.ok('GET', '/api/sources')['rows']}

@@ -775,6 +775,39 @@ class Storage(object):
                 if str(prefs[k]) not in allowed:
                     raise ValueError('%s is one of %s' % (k, ', '.join(allowed)))
                 out[k] = str(prefs[k])
+        # The filters of a list, kept for the person (1.0.253): {list: {filter: value}}, shown
+        # again after F5 or the next sign-in. Only short words; an empty list is forgotten.
+        if 'filters' in prefs:
+            out['filters'] = Storage.clean_filters(prefs['filters'])
+        return out
+
+    @staticmethod
+    def clean_filters(got):
+        if got in (None, [], ''):
+            return {}
+        if not isinstance(got, dict):
+            raise ValueError('the filters are an object of lists')
+        out = {}
+        for page, f in list(got.items())[:30]:
+            if not re.match(r'^[a-z][a-z0-9_-]{0,31}$', str(page)):
+                raise ValueError('no such list: %s' % str(page)[:40])
+            if f in (None, [], ''):
+                out[str(page)] = {}
+                continue
+            if not isinstance(f, dict):
+                raise ValueError('the filters of %s are an object' % page)
+            one = {}
+            for k, v in list(f.items())[:24]:
+                if not re.match(r'^[a-z][a-z0-9_]{0,31}$', str(k)):
+                    raise ValueError('no such filter: %s' % str(k)[:40])
+                if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+                    raise ValueError('the filter %s is a word or a number' % k)
+                v = str(v).strip()
+                if len(v) > 300:
+                    raise ValueError('the filter %s is too long' % k)
+                if v:
+                    one[str(k)] = v
+            out[str(page)] = one
         return out
 
     def user_prefs(self, name):
@@ -786,7 +819,16 @@ class Storage(object):
         if not one:
             raise ValueError('there is no account called %s' % name)
         kept = dict(self._cols_of(one.get('prefs')))
-        kept.update(self.clean_prefs(prefs))
+        new = self.clean_prefs(prefs)
+        if 'filters' in new:
+            fl = dict(kept.get('filters') or {}) if isinstance(kept.get('filters'), dict) else {}
+            for page, f in new.pop('filters').items():
+                if f:
+                    fl[page] = f
+                else:
+                    fl.pop(page, None)
+            kept['filters'] = fl
+        kept.update(new)
         self.db.update('accounts', one['id'], {'prefs': json.dumps(kept)})
         return kept
 

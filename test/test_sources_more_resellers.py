@@ -554,7 +554,7 @@ class TestGlobalSignMssl(Base):
                                    '</OrderStatus></OrderInfo><CertificateInfo><CommonName>'
                                    'www.firma.cz</CommonName><SerialNumber>0a1b</SerialNumber>'
                                    '<StartDate>2026-06-01T00:00:00.000Z</StartDate><EndDate>'
-                                   '2026-12-17T00:00:00.000Z</EndDate></CertificateInfo>'
+                                   '2099-12-17T00:00:00.000Z</EndDate></CertificateInfo>'
                                    '</OrderDetail><OrderDetail><OrderInfo><OrderId>CE2</OrderId>'
                                    '<OrderStatus>7</OrderStatus></OrderInfo></OrderDetail>'
                                    '</OrderDetails>', head='QueryResponseHeader')

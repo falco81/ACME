@@ -451,6 +451,92 @@ class TestOwnCa(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# A MikroTik router's CA: imported with the keys it holds (1.0.253)
+# ---------------------------------------------------------------------------
+class TestMikrotikCa(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._http = runtime.RunContext.http
+        runtime.RunContext.http = fake_http
+
+    @classmethod
+    def tearDownClass(cls):
+        runtime.RunContext.http = cls._http
+
+    def setUp(self):
+        from fake_routeros import FakeRouterOS
+        clean()
+        self.r = FakeRouterOS()
+        FAKE['router.example.test'] = self.r.rest
+        source('Router', 'mikrotik_ca', {'host': 'router.example.test', 'mode': 'rest',
+                                         'user': 'acme', 'password': 'secret', 'ca': 'myCA',
+                                         'verify_tls': False})
+
+    def test_imported_with_key_then_renewed(self):
+        self.r.outside('vpn1', 'vpn1.example.test', ['vpn1.example.test'])
+        self.r.outside('printer', 'printer.example.test', ['printer.example.test'],
+                       with_key=False)
+        items = {x['ref']: x for x in OI.listing(STORE, 'Router')['items']}
+        self.assertEqual(sorted(items), ['printer', 'vpn1'])
+        self.assertTrue(items['vpn1']['importable'])
+        jid = call('POST', '/api/certs/online_import', {'source': 'Router', 'items': [
+            {'ref': 'vpn1', 'owner': '', 'tags': [], 'auto_renew': 1},
+            {'ref': 'printer', 'owner': '', 'tags': [], 'auto_renew': 1}]})['job_id']
+        r = wait_job(jid)
+        self.assertTrue(r['ok'], r)
+        steps = json.dumps(STORE.db.row('SELECT steps FROM cert_jobs WHERE id = ?', (jid,)))
+        self.assertIn('vpn1: imported as vpn1.example.test', steps)
+        self.assertIn('with its private key', steps)
+        self.assertIn('printer: imported as printer.example.test', steps)
+        vpn = STORE.db.row('SELECT * FROM certs WHERE issuer_ref = ?', ('vpn1',))
+        self.assertTrue(vpn['key_sealed'])
+        self.assertTrue(pki.key_matches(vpn['cert_pem'], S.cert_key(vpn)))
+        ver = STORE.db.row('SELECT key_sealed FROM cert_versions WHERE cert_id = ?', (vpn['id'],))
+        self.assertEqual(ver['key_sealed'], vpn['key_sealed'])
+        self.assertIn('Test Router CA', pki.cert_info(S.chain_list(vpn['chain_pem'])[0])[
+            'subject_dn'])
+        printer = STORE.db.row('SELECT * FROM certs WHERE issuer_ref = ?', ('printer',))
+        self.assertFalse(printer['key_sealed'])
+        self.assertEqual(self.r.files, {})
+        # renewed: a new certificate from the router's CA, the key the router made
+        old_key = S.cert_key(vpn)
+        j = jobs.run_now(STORE, 'renew', lambda job: __import__(
+            'acmelib.certs.renewer', fromlist=['x']).renew_cert(STORE, job, vpn['id'], True,
+                                                                'test'), cert_id=vpn['id'])
+        self.assertTrue(j.ok, j.steps[-6:])
+        after = S.cert_need(STORE, vpn['id'])
+        self.assertGreater(after['version'], vpn['version'])
+        new_key = S.cert_key(after)
+        self.assertTrue(pki.key_matches(after['cert_pem'], new_key))
+        self.assertNotEqual(pki.key_info(new_key)['pub_sha256'], pki.key_info(old_key)['pub_sha256'])
+        self.assertEqual(pki.cert_info(after['cert_pem'])['names'], ['vpn1.example.test'])
+        self.assertTrue([c for c in self.r.certs if c['name'].startswith('acme-vpn1.')])
+        self.assertEqual(self.r.files, {})
+        self.assertNotIn('secret', json.dumps(j.steps))
+        self.assertNotIn('export-passphrase', json.dumps(j.steps))
+
+    def test_a_wrong_key_is_refused(self):
+        self.r.outside('vpn2', 'vpn2.example.test', ['vpn2.example.test'])
+        cls = S.plugin_class('issuer', 'mikrotik_ca')
+        real = cls.fetch_existing
+
+        def wrong(inst, ref):
+            got = real(inst, ref)
+            got['key_pem'] = pki.make_key('ec-256')
+            return got
+        cls.fetch_existing = wrong
+        try:
+            jid = call('POST', '/api/certs/online_import', {'source': 'Router', 'items': [
+                {'ref': 'vpn2', 'owner': '', 'tags': [], 'auto_renew': 0}]})['job_id']
+            wait_job(jid)
+        finally:
+            cls.fetch_existing = real
+        self.assertIsNone(STORE.db.row('SELECT id FROM certs WHERE issuer_ref = ?', ('vpn2',)))
+        res = call('GET', '/api/certs/online_import_result', args={'job': jid})['result']
+        self.assertIn('does not belong to vpn2', json.dumps(res))
+
+
+# ---------------------------------------------------------------------------
 # SSLmarket
 # ---------------------------------------------------------------------------
 class TestSslmarket(TM.Base):

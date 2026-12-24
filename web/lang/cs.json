@@ -85159,6 +85159,106 @@
   "z_4987": {
    "source": "the JetKVM answered without an error, but getTLSState shows another certificate - it did not keep it",
    "text": "JetKVM odpověděl bez chyby, ale getTLSState ukazuje jiný certifikát - neuložil ho"
+  },
+  "z_4988": {
+   "source": "MikroTik RouterOS CA",
+   "text": "MikroTik RouterOS CA"
+  },
+  "z_4989": {
+   "source": "Certificates signed by a CA kept on a MikroTik router, through its REST API (RouterOS 7) or over SSH: the router makes the key, acme brings the certificate and the key; Import from a source brings in what it signed, keys included.",
+   "text": "Certifikáty podepsané CA uloženou na routeru MikroTik, přes jeho REST API (RouterOS 7) nebo SSH: klíč vyrobí router, acme převezme certifikát i klíč; Import ze zdroje převezme, co CA podepsala, i s klíči."
+  },
+  "z_4990": {
+   "source": "REST API (RouterOS 7)",
+   "text": "REST API (RouterOS 7)"
+  },
+  "z_4991": {
+   "source": "SSH (RouterOS 6 and 7)",
+   "text": "SSH (RouterOS 6 i 7)"
+  },
+  "z_4992": {
+   "source": "a RouterOS user of a group with read, write, policy, sensitive (and api, rest-api or ssh, ftp)",
+   "text": "uživatel RouterOS ve skupině s právy read, write, policy, sensitive (a api, rest-api nebo ssh, ftp)"
+  },
+  "z_4993": {
+   "source": "without one the password is used",
+   "text": "bez něj se použije heslo"
+  },
+  "z_4994": {
+   "source": "The CA on the router",
+   "text": "CA na routeru"
+  },
+  "z_4995": {
+   "source": "the name of the CA certificate in System → Certificates (flags K and A: it holds its key and signs)",
+   "text": "jméno certifikátu CA v System → Certificates (příznaky K a A: má svůj klíč a podepisuje)"
+  },
+  "z_4996": {
+   "source": "never past the end of the CA itself",
+   "text": "nikdy za konec platnosti samotné CA"
+  },
+  "z_4997": {
+   "source": "RouterOS words, one a line: digital-signature, key-encipherment, tls-server, tls-client, code-sign, email-protect...; a certificate's extended key usage adds its own",
+   "text": "slova RouterOS, jedno na řádek: digital-signature, key-encipherment, tls-server, tls-client, code-sign, email-protect...; rozšířené použití klíče certifikátu přidá svá"
+  },
+  "z_4998": {
+   "source": "Keep the certificate on the router",
+   "text": "Ponechat certifikát na routeru"
+  },
+  "z_4999": {
+   "source": "on: the router keeps it (and its key) so it can revoke it; off: deleted once acme has it - it can then not be revoked there",
+   "text": "zapnuto: router ho (i jeho klíč) ponechá, aby ho mohl revokovat; vypnuto: smaže se, jakmile ho acme má - pak ho tam nelze revokovat"
+  },
+  "z_5000": {
+   "source": "off only for a router that still has its self-signed certificate",
+   "text": "vypnout jen u routeru, který má ještě svůj self-signed certifikát"
+  },
+  "z_5001": {
+   "source": "the CA the router's own certificate is from, when not a public one",
+   "text": "CA, od které je vlastní certifikát routeru, pokud není veřejná"
+  },
+  "z_5002": {
+   "source": "the signing call ended before the router answered - waiting for it",
+   "text": "volání podpisu skončilo dřív, než router odpověděl - čeká se na něj"
+  },
+  "z_5003": {
+   "source": "stopped while the router signed",
+   "text": "zastaveno, zatímco router podepisoval"
+  },
+  "z_5004": {
+   "source": "the key the router exported does not belong to the certificate",
+   "text": "klíč vyexportovaný routerem nepatří k certifikátu"
+  },
+  "z_5005": {
+   "source": "the CA on the router is not named in the source's settings",
+   "text": "v nastavení zdroje není uvedena CA na routeru"
+  },
+  "z_5006": {
+   "source": "the router's address is not set",
+   "text": "adresa routeru není nastavena"
+  },
+  "z_5007": {
+   "source": "revoked already on the router",
+   "text": "na routeru už revokován"
+  },
+  "z_5008": {
+   "source": "with its private key",
+   "text": "i s privátním klíčem"
+  },
+  "z_5009": {
+   "source": "the router holds no key of it: imported without one",
+   "text": "router k němu nemá klíč: importuje se bez něj"
+  },
+  "z_5010": {
+   "source": "without its private key",
+   "text": "bez privátního klíče"
+  },
+  "z_5011": {
+   "source": "The certificates your account already has at a source that can list them - SSLS.cz, SSLmarket, DigiCert, Vault, an authority of acme’s own… The source is only asked: nothing is ordered or changed there. Each one imported stays bound to the source with its own id there, so its renewals go through that very order. Its private key is not at the source - except a source that holds the keys it made (a MikroTik router’s CA brings it with the certificate): add it later in the certificate’s window - until then it goes only where the certificate alone is needed (its first renewal makes a new key).",
+   "text": "Certifikáty, které váš účet už má u zdroje, jenž je umí vypsat - SSLS.cz, SSLmarket, DigiCert, Vault, vlastní autorita acme… Zdroj se jen dotáže: nic se tam neobjedná ani nezmění. Každý importovaný zůstane svázaný se zdrojem svým tamním id, takže jeho obnovy jdou přes tutéž objednávku. Jeho privátní klíč u zdroje není - kromě zdroje, který drží klíče, jež sám vyrobil (CA routeru MikroTik ho dodá s certifikátem): doplňte ho později v okně certifikátu - do té doby jde jen tam, kde stačí samotný certifikát (první obnova vyrobí nový klíč)."
+  },
+  "z_5012": {
+   "source": "Every filter back to the start: every certificate, 50 a page. The filters you set are kept for your account - after F5 and the next sign-in too - until you change or clear them.",
+   "text": "Všechny filtry zpět na začátek: všechny certifikáty, 50 na stránku. Nastavené filtry se pamatují u vašeho účtu - i po F5 a dalším přihlášení - dokud je nezměníte nebo nezrušíte."
   }
  },
  "patterns": {
@@ -118245,6 +118345,94 @@
   "pz_1735": {
    "source": "JetKVM {0} at {1}: HTTPS {2}{3}",
    "text": "JetKVM {0} na {1}: HTTPS {2}{3}"
+  },
+  "pz_1736": {
+   "source": "the router got the template {0} ({1}, {2} key, {3} days)",
+   "text": "router dostal šablonu {0} ({1}, klíč {2}, {3} dní)"
+  },
+  "pz_1737": {
+   "source": "the CA {0} signed {1} (serial {2})",
+   "text": "CA {0} podepsala {1} (sériové číslo {2})"
+  },
+  "pz_1738": {
+   "source": "the router did not finish signing {0} in time",
+   "text": "router nedokončil podpis {0} včas"
+  },
+  "pz_1739": {
+   "source": "{0} removed from the router: {1}",
+   "text": "{0} odstraněn z routeru: {1}"
+  },
+  "pz_1740": {
+   "source": "{0} stays on the router: {1}",
+   "text": "{0} zůstává na routeru: {1}"
+  },
+  "pz_1741": {
+   "source": "the file {0} stays on the router: {1}",
+   "text": "soubor {0} zůstává na routeru: {1}"
+  },
+  "pz_1742": {
+   "source": "the router exported no certificate for {0}",
+   "text": "router nevyexportoval žádný certifikát pro {0}"
+  },
+  "pz_1743": {
+   "source": "the router exported no key for {0}",
+   "text": "router nevyexportoval žádný klíč pro {0}"
+  },
+  "pz_1744": {
+   "source": "the key the router exported cannot be read: {0}",
+   "text": "klíč vyexportovaný routerem nelze přečíst: {0}"
+  },
+  "pz_1745": {
+   "source": "the router gave no contents of {0} over REST (a larger file than REST hands out?) - choose SSH in the source",
+   "text": "router přes REST nevydal obsah {0} (soubor větší, než REST vydá?) - zvolte ve zdroji SSH"
+  },
+  "pz_1746": {
+   "source": "{0} could not be read from the router",
+   "text": "{0} se nepodařilo z routeru přečíst"
+  },
+  "pz_1747": {
+   "source": "the router has no certificate called {0} (System → Certificates)",
+   "text": "router nemá certifikát jménem {0} (System → Certificates)"
+  },
+  "pz_1748": {
+   "source": "{0} on the router is not a CA (it has no key-cert-sign)",
+   "text": "{0} na routeru není CA (nemá key-cert-sign)"
+  },
+  "pz_1749": {
+   "source": "the router holds no private key of the CA {0} - it cannot sign",
+   "text": "router nemá privátní klíč CA {0} - neumí podepisovat"
+  },
+  "pz_1750": {
+   "source": "RouterOS makes RSA 2048/4096 and ECDSA P-256/P-384 keys, not {0}",
+   "text": "RouterOS vyrábí klíče RSA 2048/4096 a ECDSA P-256/P-384, ne {0}"
+  },
+  "pz_1751": {
+   "source": "RouterOS {0} at {1}: the CA {2} ({3}) can sign{4}",
+   "text": "RouterOS {0} na {1}: CA {2} ({3}) umí podepisovat{4}"
+  },
+  "pz_1752": {
+   "source": "the router has no certificate called {0} any more",
+   "text": "router už nemá certifikát jménem {0}"
+  },
+  "pz_1753": {
+   "source": "the CA could not be exported: {0}",
+   "text": "CA se nepodařilo vyexportovat: {0}"
+  },
+  "pz_1754": {
+   "source": "the router does not hold the certificate of serial {0} (removed from it?) - it cannot revoke it",
+   "text": "router nemá certifikát se sériovým číslem {0} (odstraněn z něj?) - nemůže ho revokovat"
+  },
+  "pz_1755": {
+   "source": "revoked on the router ({0})",
+   "text": "revokován na routeru ({0})"
+  },
+  "pz_1756": {
+   "source": "the key the source gave does not belong to {0} ({1}) - not imported",
+   "text": "klíč od zdroje nepatří k {0} ({1}) - neimportováno"
+  },
+  "pz_1757": {
+   "source": "{0}: imported as {1} ({2}, valid until {3}) - {4}",
+   "text": "{0}: importováno jako {1} ({2}, platné do {3}) - {4}"
   }
  },
  "rich": {

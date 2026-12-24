@@ -524,6 +524,15 @@ def put_scp(s, data, path, mode=0o600):
         return s.put(data, path, mode)
 
 
+def get_scp(s, path):
+    """s.get for a device with no POSIX shell (RouterOS): straight from the path with scp,
+    where the session can (1.0.253)."""
+    try:
+        return s.get(path, via='scp')
+    except TypeError:
+        return s.get(path)
+
+
 def form(d):
     return urllib.parse.urlencode([(k, v) for k, v in d.items() if v is not None]).encode()
 

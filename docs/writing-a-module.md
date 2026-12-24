@@ -397,7 +397,8 @@ def list_existing(self):        # -> [ {...}, ... ]
              'note': '',                    # words: why it cannot be imported, say
              'acme_cert_id': None}]         # acme's certificate it is, where the module knows
 
-def fetch_existing(self, ref):  # -> the certificate, never a key
+def fetch_existing(self, ref):  # -> the certificate, never a key (only a source that made
+                                #    the key itself may add 'key_pem', 1.0.253)
     return {'cert_pem': leaf, 'chain_pems': [intermediate, root], 'ref': ref,
             'acme_cert_id': None}
 ```

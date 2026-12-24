@@ -1,0 +1,316 @@
+"""A fake MikroTik RouterOS with a CA in /certificate, for the tests of the source mikrotik_ca:
+its REST API (/rest/...) and its CLI over SSH (commands, scp of a file) on one state - a
+template added, signed by the CA (a real certificate, a real key made "on the router"),
+exported as PEM (the key locked with the passphrase given), the files read and removed,
+revoked. As RouterOS is described in the manual; nothing of a real router."""
+import datetime
+import json
+import re
+import urllib.parse
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
+
+CURVES = {'prime256v1': ec.SECP256R1, 'secp384r1': ec.SECP384R1, 'secp521r1': ec.SECP521R1}
+EKU = {'tls-server': ExtendedKeyUsageOID.SERVER_AUTH, 'tls-client': ExtendedKeyUsageOID.CLIENT_AUTH,
+       'code-sign': ExtendedKeyUsageOID.CODE_SIGNING,
+       'email-protect': ExtendedKeyUsageOID.EMAIL_PROTECTION}
+
+
+def ros_unquote(v):
+    if v.startswith('"') and v.endswith('"'):
+        return re.sub(r'\\(.)', r'\1', v[1:-1])
+    return v
+
+
+def kv(text):
+    return {k: ros_unquote(v) for k, v in
+            re.findall(r'([a-z][\w-]*)=("(?:[^"\\]|\\.)*"|\S*)', text)}
+
+
+def when(t):
+    return t.strftime('%Y-%m-%d %H:%M:%S')
+
+
+def make_key(size):
+    if size in CURVES:
+        return ec.generate_private_key(CURVES[size]())
+    return rsa.generate_private_key(public_exponent=65537, key_size=int(size or 2048))
+
+
+class FakeRouterOS(object):
+    def __init__(self, ca='myCA', ca_cn='Test Router CA', version='7.16.1'):
+        self.version = version
+        self.certs = []                 # REST-like records, with '_key' and '_pem'
+        self.files = {}
+        self.n = 0
+        self.calls = []                 # (how, what)
+        self.sign_slow = False          # the REST sign call ends before the router answers
+        self.rest_contents = True       # /rest/file gives contents
+        self.ca = self._make_ca(ca, ca_cn)
+        self.ca_name = ca
+
+    # -- the state -----------------------------------------------------------------------
+    def _id(self):
+        self.n += 1
+        return '*%X' % self.n
+
+    def _make_ca(self, name, cn):
+        key = ec.generate_private_key(ec.SECP256R1())
+        now = datetime.datetime.now(datetime.timezone.utc)
+        subj = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+        cert = (x509.CertificateBuilder().subject_name(subj).issuer_name(subj)
+                .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(now - datetime.timedelta(days=1))
+                .not_valid_after(now + datetime.timedelta(days=3650))
+                .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+                .add_extension(x509.KeyUsage(True, False, False, False, False, True, True, False,
+                                             False), True)
+                .sign(key, hashes.SHA256()))
+        rec = {'.id': self._id(), 'name': name, 'common-name': cn, 'key-usage':
+               'key-cert-sign,crl-sign', 'trusted': 'true', 'private-key': 'true',
+               'issuer': 'CN=%s' % cn, '_key': key, '_cert': cert}
+        self._facts(rec)
+        self.certs.append(rec)
+        return rec
+
+    def _facts(self, rec):
+        c = rec['_cert']
+        rec['serial-number'] = '%X' % c.serial_number
+        rec['fingerprint'] = c.fingerprint(hashes.SHA256()).hex()
+        rec['invalid-before'] = when(c.not_valid_before_utc)
+        rec['invalid-after'] = when(c.not_valid_after_utc)
+
+    def find(self, name_or_id):
+        return next((r for r in self.certs if r['name'] == name_or_id or
+                     r['.id'] == name_or_id), None)
+
+    def add(self, props):
+        if self.find(props.get('name')):
+            raise ValueError('failure: certificate with the same name already exists')
+        rec = dict(props, **{'.id': self._id()})
+        self.certs.append(rec)
+        return rec
+
+    def sign(self, name, ca_name, key=None):
+        rec, ca = self.find(name), self.find(ca_name)
+        if rec is None or ca is None:
+            raise ValueError('no such item')
+        key = key or make_key(rec.get('key-size') or '2048')
+        now = datetime.datetime.now(datetime.timezone.utc)
+        attrs = [x509.NameAttribute(NameOID.COMMON_NAME, rec['common-name'])]
+        if rec.get('organization'):
+            attrs.append(x509.NameAttribute(NameOID.ORGANIZATION_NAME, rec['organization']))
+        sans = []
+        for part in (rec.get('subject-alt-name') or '').split(','):
+            if ':' not in part:
+                continue
+            t, v = part.split(':', 1)
+            if t == 'DNS':
+                sans.append(x509.DNSName(v))
+            elif t == 'IP':
+                import ipaddress
+                sans.append(x509.IPAddress(ipaddress.ip_address(v)))
+            elif t == 'email':
+                sans.append(x509.RFC822Name(v))
+        b = (x509.CertificateBuilder().subject_name(x509.Name(attrs))
+             .issuer_name(ca['_cert'].subject).public_key(key.public_key())
+             .serial_number(x509.random_serial_number())
+             .not_valid_before(now - datetime.timedelta(minutes=5))
+             .not_valid_after(now + datetime.timedelta(days=int(rec.get('days-valid') or 365))))
+        if sans:
+            b = b.add_extension(x509.SubjectAlternativeName(sans), False)
+        ekus = [EKU[x] for x in (rec.get('key-usage') or '').split(',') if x in EKU]
+        if ekus:
+            b = b.add_extension(x509.ExtendedKeyUsage(ekus), False)
+        rec['_cert'] = b.sign(ca['_key'], hashes.SHA256())
+        rec['_key'] = key
+        rec.update({'issuer': 'CN=%s' % ca['common-name'], 'ca': ca['name'],
+                    'private-key': 'true', 'issued': 'true'})
+        self._facts(rec)
+        return rec
+
+    def outside(self, name, cn, sans, with_key=True, by_ca=True):
+        """A certificate on the router acme did not make (one signed by hand, imported...)."""
+        rec = self.add({'name': name, 'common-name': cn, 'subject-alt-name': ','.join(
+            'DNS:' + s for s in sans), 'key-size': 'prime256v1', 'days-valid': '200',
+            'key-usage': 'digital-signature,tls-server'})
+        if by_ca:
+            self.sign(name, self.ca_name)
+        else:
+            key = ec.generate_private_key(ec.SECP256R1())
+            subj = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+            now = datetime.datetime.now(datetime.timezone.utc)
+            rec['_cert'] = (x509.CertificateBuilder().subject_name(subj).issuer_name(subj)
+                            .public_key(key.public_key()).serial_number(5)
+                            .not_valid_before(now).not_valid_after(now + datetime.timedelta(days=9))
+                            .sign(key, hashes.SHA256()))
+            rec.update({'_key': key, 'issuer': 'CN=%s' % cn, 'private-key': 'true'})
+            self._facts(rec)
+        if not with_key:
+            rec.pop('_key', None)
+            rec['private-key'] = 'false'
+        return rec
+
+    def export(self, name, fn, pw):
+        rec = self.find(name)
+        if rec is None or '_cert' not in rec:
+            raise ValueError('no such item')
+        self.files[fn + '.crt'] = rec['_cert'].public_bytes(serialization.Encoding.PEM)
+        if pw and rec.get('_key') is not None:
+            self.files[fn + '.key'] = rec['_key'].private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                serialization.BestAvailableEncryption(pw.encode()))
+
+    def revoke(self, name):
+        rec = self.find(name)
+        if rec is None:
+            raise ValueError('no such item')
+        rec['revoked'] = 'true'
+
+    def public(self, rec):
+        return {k: v for k, v in rec.items() if not k.startswith('_')}
+
+    # -- REST --------------------------------------------------------------------------------
+    def rest(self, method, url, body=None, headers=None, *_a):
+        u = urllib.parse.urlsplit(url)
+        path = u.path[len('/rest'):]
+        q = urllib.parse.parse_qs(u.query)
+        b = json.loads(body) if body else {}
+        self.calls.append(('rest', '%s %s' % (method, path)))
+        if (headers or {}).get('Authorization', '') != 'Basic YWNtZTpzZWNyZXQ=':
+            return self.ans(401, {'error': 401, 'message': 'Unauthorized'})
+        try:
+            if method == 'GET' and path == '/system/resource':
+                return self.ans(200, {'version': self.version, 'board-name': 'RB5009'})
+            if method == 'GET' and path == '/certificate':
+                return self.ans(200, [self.public(r) for r in self.certs])
+            if method == 'PUT' and path == '/certificate':
+                return self.ans(201, self.public(self.add(b)))
+            if method == 'POST' and path == '/certificate/sign':
+                self.sign(b['.id'], b['ca'])
+                if self.sign_slow:
+                    raise TimeoutError('timed out')
+                return self.ans(200, [])
+            if method == 'POST' and path == '/certificate/export-certificate':
+                self.export(b['.id'], b['file-name'], b.get('export-passphrase'))
+                return self.ans(200, [])
+            if method == 'POST' and path == '/certificate/issued-revoke':
+                return self.ans(400, {'error': 400, 'message': 'Bad Request',
+                                      'detail': 'no such command'})
+            if method == 'POST' and path == '/certificate/revoke':
+                self.revoke(b['.id'])
+                return self.ans(200, [])
+            if method == 'DELETE' and path.startswith('/certificate/'):
+                self.certs = [r for r in self.certs if r['.id'] != path.rsplit('/', 1)[1]]
+                return self.ans(204, b'')
+            if method == 'GET' and path == '/file':
+                name = (q.get('name') or [''])[0]
+                if name not in self.files:
+                    return self.ans(200, [])
+                d = {'.id': '*F' + name, 'name': name, 'size': str(len(self.files[name]))}
+                if self.rest_contents:
+                    d['contents'] = self.files[name].decode()
+                return self.ans(200, [d])
+            if method == 'DELETE' and path.startswith('/file/*F'):
+                self.files.pop(path[len('/file/*F'):], None)
+                return self.ans(204, b'')
+        except TimeoutError:
+            raise
+        except (ValueError, KeyError) as e:
+            return self.ans(400, {'error': 400, 'message': 'Bad Request', 'detail': str(e)})
+        return self.ans(404, {'error': 404, 'message': 'Not Found'})
+
+    @staticmethod
+    def ans(st, data):
+        if isinstance(data, (dict, list)):
+            data = json.dumps(data).encode()
+        return st, {'Content-Type': 'application/json'}, data
+
+    # -- SSH ---------------------------------------------------------------------------------
+    def ssh(self, conn):
+        self.calls.append(('ssh-conn', dict(conn)))
+        return _Session(self)
+
+    def terse(self):
+        out = []
+        for i, r in enumerate(self.certs):
+            flags = ('K' if r.get('private-key') == 'true' else '') + \
+                ('A' if 'key-cert-sign' in (r.get('key-usage') or '') else '') + \
+                ('I' if r.get('issued') == 'true' else '') + \
+                ('R' if r.get('revoked') == 'true' else '') + \
+                ('T' if r.get('trusted') == 'true' else '')
+            props = ' '.join('%s="%s"' % (k, str(v).replace('"', '\\"'))
+                             for k, v in self.public(r).items()
+                             if k not in ('.id', 'private-key', 'issued', 'revoked', 'trusted'))
+            out.append('%2d %-5s %s' % (i, ' '.join(flags), props))
+        return '\n'.join(out) + '\n'
+
+    def cli(self, cmd):
+        self.calls.append(('ssh', cmd))
+        try:
+            if cmd == '/system resource print':
+                return 0, '   version: %s (stable)\nboard-name: RB5009\n' % self.version, ''
+            if cmd == '/certificate print detail terse without-paging':
+                return 0, self.terse(), ''
+            m = re.match(r'^/certificate add (.*)$', cmd)
+            if m:
+                self.add(kv(m.group(1)))
+                return 0, '', ''
+            m = re.match(r'^/certificate sign ("(?:[^"\\]|\\.)*") (.*)$', cmd)
+            if m:
+                self.sign(ros_unquote(m.group(1)), kv(m.group(2))['ca'])
+                return 0, '  progress: done\n', ''
+            m = re.match(r'^/certificate export-certificate ("(?:[^"\\]|\\.)*") (.*)$', cmd)
+            if m:
+                a = kv(m.group(2))
+                self.export(ros_unquote(m.group(1)), a['file-name'], a.get('export-passphrase'))
+                return 0, '', ''
+            m = re.match(r'^/file remove \[find name=("(?:[^"\\]|\\.)*")\]$', cmd)
+            if m:
+                self.files.pop(ros_unquote(m.group(1)), None)
+                return 0, '', ''
+            m = re.match(r'^/certificate remove \[find name=("(?:[^"\\]|\\.)*")\]$', cmd)
+            if m:
+                self.certs = [r for r in self.certs if r['name'] != ros_unquote(m.group(1))]
+                return 0, '', ''
+            if cmd.startswith('/certificate issued-revoke '):
+                return 0, 'bad command name issued-revoke (line 1 column 14)\n', ''
+            m = re.match(r'^/certificate revoke ("(?:[^"\\]|\\.)*")$', cmd)
+            if m:
+                self.revoke(ros_unquote(m.group(1)))
+                return 0, '', ''
+        except (ValueError, KeyError) as e:
+            return 0, 'failure: %s\n' % e, ''
+        return 0, 'bad command name\n', ''
+
+
+class _Session(object):
+    def __init__(self, router):
+        self.r = router
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        pass
+
+    def close(self):
+        pass
+
+    def run(self, cmd, input=None, timeout=120, check=True):
+        return self.r.cli(cmd)
+
+    def get(self, path, via='shell'):
+        self.r.calls.append(('ssh-get', '%s %s' % (via, path)))
+        if via != 'scp':
+            raise AssertionError('RouterOS has no cat: %s' % path)
+        if path not in self.r.files:
+            from acmelib.plugins.base import PluginError
+            raise PluginError('scp: %s: No such file' % path)
+        return self.r.files[path]
+
+    def put(self, *a, **k):
+        raise AssertionError('nothing is put on the router')

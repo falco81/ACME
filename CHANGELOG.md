@@ -6,6 +6,24 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.253 - not released
 
+- New source **MikroTik RouterOS CA** (`mikrotik_ca`): certificates from a CA kept on a MikroTik
+  router, through its REST API (RouterOS 7) or over SSH (RouterOS 6 and 7) - chosen in the
+  source; for SSH the same key card as everywhere (make a key, how to put it on the router, try
+  reaching it). RouterOS signs no request made elsewhere, so the router makes the key: acme adds
+  a template, has the CA sign it, exports the certificate and its key (locked with a one-time
+  passphrase), reads both, deletes the files from the router and seals the key. ECDSA P-256/P-384,
+  RSA 2048/4096, IP and e-mail names, days, key usage; keep it on the router (revocable there)
+  or not; revoking by serial. **Import from a source** lists what the CA signed and brings each
+  in with its private key where the router holds it (the key is checked to belong to it). Guide
+  in the app (EN/CS) and docs/sources.md. Tested against a fake RouterOS only.
+- Import from a source takes a private key from a source that gives one, when it belongs to the
+  certificate (only the MikroTik CA does); every other source as before.
+- SSH: a file can be taken with scp (for a router that has no `cat`).
+- The list of certificates keeps its filters with the account (F5, another computer, the next
+  sign-in) until they are changed; **Clear** puts every one back and is yellow while the list
+  is filtered.
+- Tests: a fake GlobalSign order whose end date has now passed moved to 2099.
+
 ## 1.0.252 - 2026-12-22
 
 - New target **JetKVM** (`jetkvm`): the HTTPS certificate of a JetKVM set over its JSON-RPC
