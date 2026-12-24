@@ -37,6 +37,11 @@ def _online_list(h, s):
 @A.api('POST', '/api/certs/online_import', 'certadmin')
 def _online_import(h, s):
     b = h.body()
+    from acmelib.certs import teams as T
+    if any(isinstance(it, dict) and str(it.get('portal') or '').strip()
+           for it in (b.get('items') or [])) and not T.unscoped(s, 'manage'):
+        raise E.ApiError(403, 'only an administrator who manages every certificate gives one '
+                              'to the portal')
     try:
         return {'job_id': OI.import_job(h.store, A._text(b, 'source', 200), b.get('items'),
                                         A.who(s), s)}

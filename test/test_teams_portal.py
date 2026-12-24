@@ -751,6 +751,18 @@ class PortalGive(unittest.TestCase):
                          'admin')
         self.assertEqual(A.cert_origins(STORE)['portal'], 0)
 
+    def test_people_offered(self):
+        # 1.0.275: the box offers acme's local accounts (and the portal's directory)
+        person('radiusdesk')
+        h = FakeH(None, {'action': 'people', 'like': 'radius', 'local': 1, 'portal': 1})
+        h.me = lambda role: {'name': 'boss', 'role': 'fulladmin'}
+        got = E.ROUTES[('POST', '/api/directories')](h)
+        self.assertIn('radiusdesk', [p['name'] for p in got['people']])
+        self.assertTrue(all(p.get('local') for p in got['people']))
+        h = FakeH(None, {'action': 'people', 'like': 'radius'})
+        h.me = lambda role: {'name': 'boss', 'role': 'fulladmin'}
+        self.assertEqual(E.ROUTES[('POST', '/api/directories')](h), {'people': []})
+
     def test_refused(self):
         cid = cert('web1', '')
         with self.assertRaises(E.ApiError):

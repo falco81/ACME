@@ -1223,16 +1223,13 @@ def _cert_portal_give(h, s):
         h.store.add_event('certificates', '%s taken back from the portal by %s' % (
             row['name'], who(s)), who=who(s))
         return {'message': '%s is no longer a request of the portal' % row['name']}
-    if len(asked) > 180 or not re.match(r'^[^\s<>"\']+$', asked):
+    if not P.PERSON_RE.match(asked):
         raise E.ApiError(400, 'the person is their sign-in name on the portal, without spaces')
     if now.startswith('portal:') and not P.asker(h.store, row['id']).get('given_by'):
         raise E.ApiError(409, '%s was asked for on the portal already' % row['name'])
     was = P.asker(h.store, row['id']).get('was') if now.startswith('portal:') else now
-    h.store.db.update('certs', row['id'], {'created_by': P.asked_word(asked), 'updated': t,
-                                           'updated_by': who(s)[:190]})
-    h.store.set_meta(P.META + str(row['id']), json.dumps({
-        'who': asked, 'display': '', 'mail': '', 'at': t, 'note': '', 'held': [],
-        'ids': [asked], 'waits': False, 'given_by': who(s)[:190], 'was': str(was or '')[:190]}))
+    P.give(h.store, row['id'], asked, who(s), was)
+    h.store.db.update('certs', row['id'], {'updated': t, 'updated_by': who(s)[:190]})
     h.store.add_event('certificates', '%s given to the portal as asked for by %s, by %s' % (
         row['name'], asked, who(s)), who=who(s))
     return {'message': '%s is a request of %s on the portal now' % (row['name'], asked)}

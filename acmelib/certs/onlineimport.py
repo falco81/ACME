@@ -248,7 +248,13 @@ def clean_picks(store, items):
                 raise ValueError('there is no validation %s' % ch)
             ch = crow['name']
         owner = str(it.get('owner') or '').strip()[:190]
-        out.append({'ref': ref, 'owner': owner, 'tags': [str(t)[:60] for t in tags][:50],
+        # 1.0.275: given to the enrolment portal as asked for by this person, at once
+        portal = str(it.get('portal') or '').strip()
+        if portal:
+            from acmelib.certs import portal as P
+            if not P.PERSON_RE.match(portal):
+                raise ValueError('the person is their sign-in name on the portal, without spaces')
+        out.append({'ref': ref, 'owner': owner, 'portal': portal, 'tags': [str(t)[:60] for t in tags][:50],
                     'challenge': ch, 'auto_renew': 1 if it.get('auto_renew') in
                     (True, 1, '1', 'true', 'on', 'yes') else 0,
                     'name': str(it.get('name') or '').strip()[:120]})
@@ -437,6 +443,11 @@ def _keep(store, irow, p, got, kn, by, s=None):
         'created_by': str(by)[:190], 'enabled': 1, 'ari': '{}'})
     S.save_version(store, cid, leaf, chain, key, 'import', by,
                    info={k: v for k, v in info.items() if k != '_with_key'})
+    if p.get('portal'):
+        from acmelib.certs import portal as P
+        P.give(store, cid, p['portal'], by, by)
+        store.add_event('certificates', '%s given to the portal as asked for by %s, by %s' % (
+            name, p['portal'], by or '?'), who=by or None)
     one = {'id': cid, 'name': name, 'owner': p['owner']}
     kn['ref'][ref] = one
     if info.get('serial'):

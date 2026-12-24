@@ -380,4 +380,6 @@ under the enrolment portal, and the portal shows it as their own request (the Hi
 requests, *Asked by me*), approved already. It does not count against their limit of
 requests. Like any request of theirs, they may take its key. Its owner (team) stays as it is.
 **Take it back from the portal** in the same window makes it what it was before.
+*Import from a source* does the same for every certificate it imports: *On the portal, asked
+for by* (a full administrator).
 

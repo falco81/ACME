@@ -963,7 +963,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
                 # that failed) is taken away, then it is signed again
                 if not re.search(r'same subject', str(e), re.I):
                     raise
-                if not self._clear_same(s, props, name):
+                if not self._clear_same(s, props, name, req):
                     raise PluginError('%s - a certificate on the router that acme did not make '
                                       'has the same subject (%s): remove or rename it there'
                                       % (e, props['common-name']), retry=False)
@@ -1065,7 +1065,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
             self._ros(s, '/certificate sign %s ca=%s' % (ros_str(name), ros_str(ca['name'])),
                       timeout=600)
 
-    def _clear_same(self, s, props, name):
+    def _clear_same(self, s, props, name, req=None):
         """acme's own earlier copies (named acme-..., not a CA, not the template being
         signed) of the same common name, so that the router signs a new one -> their names.
         Only one acme keeps (its serial among acme's versions): taken away where the router
@@ -1074,9 +1074,22 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
         again once its earlier certificate is revoked."""
         cn = str(props.get('common-name') or '').lower()
         known = self._known_serials() or set()
+        # 1.0.275: the certificate being renewed, whatever its name on the router - one
+        # imported from it ("iPhone", made there by hand) has no acme- name
+        prev = ''
+        if req is not None and getattr(req, 'previous', None):
+            from acmelib.certs import pki
+            try:
+                prev = re.sub(r'[^0-9A-Fa-f]', '', str(pki.cert_info(req.previous).get('serial')
+                                                       or '')).upper().lstrip('0')
+            except Exception:                           # noqa: BLE001
+                prev = ''
         done = []
         for c in self._certs(s):
-            if c['name'] == name or c['ca'] or c['template'] or not c['name'].startswith('acme-'):
+            ser = re.sub(r'[^0-9A-Fa-f]', '', str(c['serial'] or '')).upper().lstrip('0')
+            if c['name'] == name or c['ca'] or c['template']:
+                continue
+            if not c['name'].startswith('acme-') and not (prev and ser == prev):
                 continue
             if str(c['cn'] or '').lower() != cn or c['revoked']:
                 continue
@@ -1084,17 +1097,23 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
                 continue                    # not one acme has: never touched
             why = ('RouterOS signs no two certificates of one subject - an earlier copy of '
                    'acme\'s (acme keeps every one it issued)')
-            try:
-                if s is None:
-                    if c['id']:
-                        self._rest('DELETE', '/certificate/%s' % c['id'],
-                                   what='removing %s' % c['name'])
-                else:
-                    self._ros(s, '/certificate remove [find name=%s]' % ros_str(c['name']))
-                sc.say(self.ctx, '%s removed from the router: %s' % (c['name'], why))
-            except PluginError as e:
-                if not re.search(r'only be revoked|crl in use', str(e), re.I):
-                    raise
+            # not one acme named: a service of the router may use it - kept, only revoked
+            # (1.0.275)
+            removed = False
+            if c['name'].startswith('acme-'):
+                try:
+                    if s is None:
+                        if c['id']:
+                            self._rest('DELETE', '/certificate/%s' % c['id'],
+                                       what='removing %s' % c['name'])
+                    else:
+                        self._ros(s, '/certificate remove [find name=%s]' % ros_str(c['name']))
+                    sc.say(self.ctx, '%s removed from the router: %s' % (c['name'], why))
+                    removed = True
+                except PluginError as e:
+                    if not re.search(r'only be revoked|crl in use', str(e), re.I):
+                        raise
+            if not removed:
                 self._revoke(s, c['serial'].lstrip('0'))
                 sc.say(self.ctx, '%s revoked on the router as superseded: %s; the router '
                                  'keeps an issued certificate for its CRL' % (c['name'], why),

@@ -81,19 +81,32 @@ def _dirs_do(h):
         # its name, else the one administrators sign in against.
         h.me('certadmin')
         like = str(b.get('like') or '').strip()
-        dname = str(b.get('directory') or CONFIG.get('admin_directory') or '').strip()
+        # 1.0.275: `portal`: the people of the enrolment portal - its directory, and with
+        # `local` acme's own accounts too (they sign in on the portal as well)
+        portal = str(b.get('portal') or '') in ('1', 'true')
+        dname = str(b.get('directory') or (CONFIG.get('portal_directory') if portal else '') or
+                    CONFIG.get('admin_directory') or '').strip()
         ad = h.d.dirs.get(dname.lower()) if dname else None
+        locals_ = []
+        if str(b.get('local') or '') in ('1', 'true'):
+            want = like.split('@', 1)[0].lower()
+            locals_ = [{'name': str(r.get('name') or ''), 'display': str(r.get('note') or ''),
+                        'mail': '', 'mobile': '', 'disabled': False, 'local': True}
+                       for r in h.store.accounts()
+                       if want in str(r.get('name') or '').lower()][:20]
         if not ad:
-            return {'people': []}
+            return {'people': locals_}
         try:
             found = ad.find_users(like.split('@', 1)[0], max(1, min(50, int(b.get('limit') or 20))))
         except LdapUnreachable as e:
             log('the directory could not be reached: %s' % e, 'warn')
+            if locals_:
+                return {'people': locals_}
             raise ApiError(503, 'the directory cannot be reached just now')
-        return {'people': [{'name': (u['upn'] or u['sam'] or '').lower(),
-                            'display': u['display'], 'mail': u['mail'],
-                            'mobile': u.get('mobile') or '',
-                            'disabled': u['disabled']} for u in found]}
+        return {'people': locals_ + [{'name': (u['upn'] or u['sam'] or '').lower(),
+                                      'display': u['display'], 'mail': u['mail'],
+                                      'mobile': u.get('mobile') or '',
+                                      'disabled': u['disabled']} for u in found]}
     if act == 'ca':
         s = h.me('fulladmin')
         one = next((x for x in h.store.directories() if x['id'] == int(b.get('id') or 0)), None)

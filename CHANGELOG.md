@@ -6,6 +6,18 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.275 - not released
 
+- Import from a source: "On the portal, asked for by" (a full administrator) - the
+  certificates imported are given to the enrolment portal at once, as asked for by that
+  person (as Portal… in a certificate's window does).
+- MikroTik CA: a certificate imported from the router (made there by hand, not named
+  acme-...) failed to renew - RouterOS signs no two certificates of one subject, and only
+  acme's own copies were freed. The one being renewed is revoked as superseded now - never
+  removed, a service of the router may use it.
+
+- Portal… (giving a certificate to the portal): the person's box offers acme's local
+  accounts and the people of the portal's directory while their name is typed, and picks
+  from the directory by its button.
+
 ## 1.0.274 - 2026-12-24
 
 - Certificates: Portal… in a certificate's window (a full administrator) - one made in the

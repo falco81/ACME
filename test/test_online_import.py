@@ -348,6 +348,21 @@ class TestSsls(unittest.TestCase):
         self.assertNotIn(TS.TOKEN, json.dumps(j.steps))
         self.assertNotIn(TS.TOKEN, json.dumps(STORE.db.rows('SELECT * FROM events')))
 
+    def test_given_to_the_portal(self):
+        # 1.0.275: imported and given to the enrolment portal at once, as asked for by a person
+        from acmelib.certs import portal as P
+        from acmelib.certs import api as A2
+        a, _ = self.bought(['portal.example.cz'])
+        res = self.run_import([a], portal='tom')
+        self.assertEqual([r['state'] for r in res['results']], ['imported'], res)
+        cid = STORE.db.value("SELECT id FROM certs WHERE created_by = 'portal:tom'")
+        self.assertTrue(cid)
+        self.assertEqual(P.asker(STORE, cid).get('who'), 'tom')
+        self.assertEqual(A2.cert_origins(STORE)['portal'], 1)
+        self.assertEqual(P.used(STORE, 'tom'), 0)
+        with self.assertRaises(Exception):
+            self.run_import([a], portal='two words')
+
     def test_known_by_acme_order_and_serial(self):
         a, _ = self.bought(['a.example.cz'])
         b, _ = self.bought(['b.example.cz'])
@@ -511,6 +526,10 @@ class TestMikrotikCa(unittest.TestCase):
         self.assertNotEqual(pki.key_info(new_key)['pub_sha256'], pki.key_info(old_key)['pub_sha256'])
         self.assertEqual(pki.cert_info(after['cert_pem'])['names'], ['vpn1.example.test'])
         self.assertTrue([c for c in self.r.certs if c['name'].startswith('acme-vpn1.')])
+        # 1.0.275: the one made on the router stays there (a service may use it), revoked
+        # as superseded so the router signs its subject again
+        self.assertEqual([c.get('revoked') for c in self.r.certs if c['name'] == 'vpn1'],
+                         ['true'])
         self.assertEqual(self.r.files, {})
         self.assertNotIn('secret', json.dumps(j.steps))
         self.assertNotIn('export-passphrase', json.dumps(j.steps))

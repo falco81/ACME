@@ -85639,6 +85639,26 @@
   "z_5107": {
    "source": "the person is their sign-in name on the portal, without spaces",
    "text": "osoba se zadává přihlašovacím jménem na portálu, bez mezer"
+  },
+  "z_5108": {
+   "source": "a local account",
+   "text": "lokální účet"
+  },
+  "z_5109": {
+   "source": "Local accounts and the directory",
+   "text": "Lokální účty a adresář"
+  },
+  "z_5110": {
+   "source": "nobody - stays in the administration",
+   "text": "nikdo - zůstanou v administraci"
+  },
+  "z_5111": {
+   "source": "On the portal, asked for by",
+   "text": "Na portálu, požádal(a)"
+  },
+  "z_5112": {
+   "source": "Empty: they stay certificates of the administration. A person’s sign-in name: each one is theirs on the portal as if they had asked for it there - approved already (Portal… in its window takes it back).",
+   "text": "Prázdné: zůstanou certifikáty administrace. Přihlašovací jméno osoby: každý bude na portálu její, jako by o něj požádala sama - už schválený (Portál… v jeho okně ho vezme zpět)."
   }
  },
  "patterns": {

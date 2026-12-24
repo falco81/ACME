@@ -7673,7 +7673,7 @@ function onlineImport() {
     var vals = arr(got[1]);
     var S = {items: [], picks: {}, source: '', running: false};
     var pick = null, again = null, listHost = null, sumHost = null, q = null, all = null;
-    var owner = null, tags = null, val = null, auto = null, resHost = null, goBtn = null;
+    var owner = null, tags = null, val = null, auto = null, resHost = null, goBtn = null, portalWho = null;
     var picked = function () { return S.items.filter(function (x) { return x.importable && S.picks[x.ref]; }); };
     var count = function () {
       var n = picked().length, can = S.items.filter(function (x) { return x.importable; }).length;
@@ -7869,6 +7869,7 @@ function onlineImport() {
       var items = picked();
       if (!items.length) { toast('pick at least one certificate to import', 'bad'); return; }
       var o = owner.value, tg = splitNames(tags.value), ch = val.value, ar = auto._get();
+      var pw = portalWho ? portalWho.value.trim() : '';
       S.running = true;
       count();
       busy(goBtn, true);
@@ -7878,7 +7879,7 @@ function onlineImport() {
       log.appendChild(el('p', 'muted small', 'Starting…'));
       var ticket = modalTicket();
       capi('certs/online_import', {source: S.source, items: items.map(function (x) {
-        return {ref: x.ref, owner: o, tags: tg, challenge: ch, auto_renew: ar && x.renewable !== 'none' ? 1 : 0};
+        return {ref: x.ref, owner: o, tags: tg, challenge: ch, auto_renew: ar && x.renewable !== 'none' ? 1 : 0, portal: pw};
       })}).then(function (d) {
         var id = d && d.job_id;
         var poll = function () {
@@ -7967,6 +7968,17 @@ function onlineImport() {
         g.appendChild(formField('Tags', tags));
         g.appendChild(formField('Validation', val, 'How their names are proved at a renewal - for a CA that checks the domains by DNS or a file (SSLS.cz, SSLmarket, DigiCert). Not needed for e-mail validation or a private CA.'));
         g.appendChild(formField('Renew by itself', auto, 'On: renewed before they run out, through their own order at the source - where the source can renew them.'));
+        /* 1.0.275: given to the enrolment portal at once, as asked for by a person (Portal… of
+           a certificate's window) - a full administrator */
+        if (FULL) {
+          portalWho = textBox('', tr('nobody - stays in the administration'));
+          noI18n(portalWho);
+          g.appendChild(formField('On the portal, asked for by', portalWho, 'Empty: they stay certificates of the administration. A person\u2019s sign-in name: each one is theirs on the portal as if they had asked for it there - approved already (Portal… in its window takes it back).'));
+          setTimeout(function () {
+            if (typeof personSuggest === 'function') personSuggest(portalWho, {local: true, portal: true});
+            if (typeof dirPickButton === 'function') dirPickButton(portalWho, {kinds: ['user'], format: 'login', quiet: true, id: 'ct-oi-portal-pick'});
+          }, 0);
+        }
         sec._body.appendChild(g);
         body.appendChild(sec);
         resHost = el('div', 'ct-oi-reshost');
@@ -8928,6 +8940,10 @@ function portalGiveDialog(c) {
     var g = el('div', 'set-grid');
     g.appendChild(formField('Asked for by', who, 'The person\u2019s sign-in name on the portal - as they sign in there.'));
     body.appendChild(g);
+    /* 1.0.275: offered while typed - acme's local accounts and the portal's directory - and
+       picked from the directory by its button */
+    if (typeof personSuggest === 'function') personSuggest(who, {local: true, portal: true});
+    if (typeof dirPickButton === 'function') dirPickButton(who, {kinds: ['user'], format: 'login', quiet: true, id: 'ct-portal-pick'});
   }, buttons);
 }
 function signCsrForm(ca) {

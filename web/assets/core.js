@@ -3345,18 +3345,20 @@ function personSuggest(input, opts) {
     st.typed = !!text;
     var bare = text.indexOf('@') >= 0 ? text.slice(0, text.indexOf('@')) : text;
     if (bare.length < 2) return Promise.resolve(null);
-    return api('directories', {action: 'people', like: bare, limit: 12, directory: opts.directory || ''})
+    return api('directories', {action: 'people', like: bare, limit: 12, directory: opts.directory || '',
+                               local: opts.local ? 1 : '', portal: opts.portal ? 1 : ''})
       .catch(function () { return {people: []}; }).then(function (d) {
         var items = [], seen = {};
         (d.people || []).forEach(function (p) {
           if (!p.name || seen[p.name]) return;
           seen[p.name] = 1;
-          items.push({show: p.name, note: (p.display || '') + (p.mail ? ' · ' + p.mail : '')
+          items.push({show: p.name, note: (p.local ? ((typeof i18nText === 'function' && i18nText('a local account')) || 'a local account') + (p.display ? ' · ' : '') : '')
+                        + (p.display || '') + (p.mail ? ' · ' + p.mail : '')
                         + (p.disabled ? ' · switched off in the directory' : ''), data: true,
                       put: p.name, from: 0, to: input.value.length, done: true, space: false,
                       picked: opts.picked ? function () { opts.picked(p); } : null});
         });
-        return items.length ? {title: 'In the directory', items: items.slice(0, 20)} : null;
+        return items.length ? {title: opts.local ? 'Local accounts and the directory' : 'In the directory', items: items.slice(0, 20)} : null;
       });
   }, null);
 }
