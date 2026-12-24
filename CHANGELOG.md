@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.262 - not released
+## 1.0.262 - 2026-12-24
 
 - MikroTik deployment: *Also bind it to* (and *Use it for*) with chips over the box -
   www-ssl, api-ssl, reverse-proxy, sstp, ovpn, a click adds or takes off its line;
