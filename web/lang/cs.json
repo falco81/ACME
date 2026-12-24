@@ -85479,6 +85479,30 @@
   "z_5067": {
    "source": "automatic: acme-<certificate name>",
    "text": "automaticky: acme-<jméno certifikátu>"
+  },
+  "z_5068": {
+   "source": "Suggested:",
+   "text": "Návrhy:"
+  },
+  "z_5069": {
+   "source": "Web (HTTPS), 443",
+   "text": "Web (HTTPS), 443"
+  },
+  "z_5070": {
+   "source": "API over TLS, 8729",
+   "text": "API přes TLS, 8729"
+  },
+  "z_5071": {
+   "source": "Reverse proxy, 443 (RouterOS 7.22+)",
+   "text": "Reverse proxy, 443 (RouterOS 7.22+)"
+  },
+  "z_5072": {
+   "source": "SSTP server",
+   "text": "SSTP server"
+  },
+  "z_5073": {
+   "source": "OpenVPN server",
+   "text": "OpenVPN server"
   }
  },
  "patterns": {

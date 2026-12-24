@@ -923,9 +923,53 @@ function fieldForm(fields, values, secrets, opts) {
       get = function () { return arr(Array.isArray(v) ? v : []); };
       wide = true;
     } else if (type === 'list') {
-      input = areaBox(arr(Array.isArray(v) ? v : (typeof v === 'string' ? v.split(/\n/) : v)).join('\n'),
-                      f.placeholder ? String(f.placeholder) : 'one a line', f.rows || 4, 'mono');
-      get = function () { return input.value.split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean); };
+      var box = areaBox(arr(Array.isArray(v) ? v : (typeof v === 'string' ? v.split(/\n/) : v)).join('\n'),
+                        f.placeholder ? String(f.placeholder) : 'one a line', f.rows || 4, 'mono');
+      var linesOf = function () { return box.value.split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean); };
+      get = linesOf;
+      input = box;
+      /* f.suggest (1.0.262, a MikroTik's services): chips over the box - a click adds or
+         takes off its line; the box stays to type in */
+      if (Array.isArray(f.suggest) && f.suggest.length) {
+        input = el('div', 'ct-suggest');
+        var chipRow = el('div', 'ct-suggest-row');
+        chipRow.appendChild(el('span', 'ct-suggest-hint', tr('Suggested:')));
+        var chips = [];
+        var paintChips = function () {
+          var have = linesOf();
+          chips.forEach(function (c) {
+            var on = have.indexOf(c._val) >= 0;
+            c.classList.toggle('on', on);
+            c.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          clearB.hidden = !have.length;
+        };
+        f.suggest.forEach(function (s) {
+          var val = String(Array.isArray(s) ? s[0] : s), words = Array.isArray(s) && s[1] ? String(s[1]) : '';
+          var c = el('button', 'ct-chip');
+          c.type = 'button';
+          c._val = val;
+          c.appendChild(el('span', 'ct-chip-dot'));
+          c.appendChild(data('span', 'mono', val));
+          if (words) c.title = tr(words);
+          c.onclick = function () {
+            var have = linesOf(), i = have.indexOf(val);
+            if (i >= 0) have.splice(i, 1); else have.push(val);
+            box.value = have.join('\n');
+            paintChips();
+          };
+          chips.push(c);
+          chipRow.appendChild(c);
+        });
+        var clearB = el('button', 'ct-chip ghost', tr('Clear'));
+        clearB.type = 'button';
+        clearB.onclick = function () { box.value = ''; paintChips(); };
+        chipRow.appendChild(clearB);
+        box.addEventListener('input', paintChips);
+        input.appendChild(chipRow);
+        input.appendChild(box);
+        paintChips();
+      }
       wide = true;
     } else {
       input = textBox(v === undefined || v === null ? '' : v, f.placeholder || (type === 'hostport' ? 'host:port' : ''),

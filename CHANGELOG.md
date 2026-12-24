@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.262 - not released
 
+- MikroTik deployment: *Also bind it to* (and *Use it for*) with chips over the box -
+  www-ssl, api-ssl, reverse-proxy, sstp, ovpn, a click adds or takes off its line;
+  the box stays to type in. (Any list field of a module can suggest so: `suggest`.)
+
 ## 1.0.261 - 2026-12-24
 
 - MikroTik (target and CA source) through the API: one session for a whole job - a

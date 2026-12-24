@@ -116,11 +116,17 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                    'deployment and kept after it'),
         field('services', 'Use it for', 'list', default='www-ssl\napi-ssl',
               show_if={'cert_mode': ['new']},
+              suggest=[['www-ssl', 'Web (HTTPS), 443'], ['api-ssl', 'API over TLS, 8729'],
+                       ['reverse-proxy', 'Reverse proxy, 443 (RouterOS 7.22+)'],
+                       ['sstp', 'SSTP server'], ['ovpn', 'OpenVPN server']],
               help='one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn'),
         # 1.0.259: with one name nothing is bound unless listed - what was bound to the name
         # (by hand) keeps it, moved to the new certificate with it
         field('bind', 'Also bind it to', 'list', default='', show_if={'cert_mode': ['keep']},
-              placeholder='empty: nothing - what uses it now keeps using it',
+              suggest=[['www-ssl', 'Web (HTTPS), 443'], ['api-ssl', 'API over TLS, 8729'],
+                       ['reverse-proxy', 'Reverse proxy, 443 (RouterOS 7.22+)'],
+                       ['sstp', 'SSTP server'], ['ovpn', 'OpenVPN server']],
+                            placeholder='empty: nothing - what uses it now keeps using it',
               help='empty: acme binds nothing, what is bound to the certificate now (by hand) '
                    'stays bound to it after every renewal; else one a line: www-ssl, api-ssl, '
                    'reverse-proxy (RouterOS 7.22+), sstp, ovpn'),
