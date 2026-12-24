@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.269 - not released
+
 ## 1.0.268 - 2026-12-24
 
 - A certificate whose issuing failed (or that was never issued) has a **Try again** button -
