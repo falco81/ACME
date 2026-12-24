@@ -551,7 +551,10 @@ if (isset($_GET['api'])) {
     if (preg_match('#^(certs|cas|plugins|modules|checks|tests|sources|validations|targets|deploys|dns|dnssets|sshkey|teams|tags|reqprofiles|agents|fleet|roles|dir|history|trash|views|search|calendar|reports|helpdesk)(?:[/-]([a-z_]{1,40}(?:[/-][a-z_]{1,40})?))?$#', $what, $road)) {
         $path = '/api/' . $road[1] . (isset($road[2]) && $road[2] !== '' ? '/' . $road[2] : '');
         if ($post) {
-            acme_relay($path, 'POST', sent_json(), 120.0);
+            /* making a CA on a device (a MikroTik signs an RSA 4096 root for minutes, 1.0.265)
+               waits as long as the module does */
+            acme_relay($path, 'POST', sent_json(),
+                       preg_match('#/catalog_make$#', $path) ? 660.0 : 120.0);
             exit;
         }
         $query = $_GET;

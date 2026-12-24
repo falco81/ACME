@@ -226,7 +226,11 @@ class MakeCa(object):
         self.assertIn(': 0 revoked, next by', said)
         s.revoke(got.cert_pem)
         self.assertIn(': 1 revoked', s.test())
-        # once more: the name is taken
+        # asked again the same (the first call cut while the router signed, 1.0.265): taken
+        again = s.catalog_make('ca', {'name': 'acme-CA', 'cn': 'Example Router CA'})
+        self.assertEqual(again['value'], 'acme-CA')
+        self.assertIn('on the router already - taken', again['said'])
+        # once more with another CN: the name is taken
         with self.assertRaises(PluginError) as e:
             s.catalog_make('ca', {'name': 'acme-CA', 'cn': 'X'})
         self.assertIn('already', str(e.exception))

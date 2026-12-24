@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.265 - not released
 
+- MikroTik CA source, *A new CA on the router*: an RSA 4096 root takes minutes on a small
+  router (hEX) - the page waits up to 11 minutes for it (was 2), acme up to 10 (was 5).
+  Asked again with the same name and common name (the first call cut), the CA already on
+  the router is taken and chosen instead of "the name is taken".
+- A page call acme took but did not answer in time says "acme is still working on it"
+  (504), no longer an upgrade's word left from earlier or "the daemon is not answering".
+
 ## 1.0.264 - 2026-12-24
 
 - MikroTik deployment: *Also bind it to* / *Use it for* can bind the hotspot -

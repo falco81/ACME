@@ -118861,6 +118861,14 @@
   "pz_1799": {
    "source": "there is no hotspot server profile {0}",
    "text": "na routeru není profil hotspot serveru {0}"
+  },
+  "pz_1800": {
+   "source": "the CA {0} ({1}) is on the router already - taken",
+   "text": "CA {0} ({1}) už na routeru je - převzata"
+  },
+  "pz_1801": {
+   "source": "acme is still working on it - no answer in {0} s; it may finish on its own, look again in a while",
+   "text": "acme na tom ještě pracuje - za {0} s nepřišla odpověď; může to doběhnout samo, podívejte se znovu za chvíli"
   }
  },
  "rich": {

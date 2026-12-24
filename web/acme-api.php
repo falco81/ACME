@@ -262,6 +262,7 @@ function acme_call(string $path, string $method = 'GET', array|object|null $payl
             $info = stream_get_meta_data($sock);
             if (!empty($info['timed_out'])) {
                 @fclose($sock);
+                $GLOBALS['acme_call_timed_out'] = (int) $timeout;     /* 1.0.265 */
                 return [0, ''];
             }
             break;
@@ -444,7 +445,17 @@ function acme_relay(string $path, string $method = 'GET', array|object|null $pay
             : 'the daemon is not answering — is acme.service running?']);
         return;
     }
+    $GLOBALS['acme_call_timed_out'] = 0;
     [$status, $body] = acme_call($path, $method, $payload, $timeout, $extra);
+    if ($status === 0 && !empty($GLOBALS['acme_call_timed_out'])) {
+        /* The daemon took the call and is still at it (1.0.265): not "not answering", nor
+           an upgrade's word left from earlier - the work may well finish on its own. */
+        http_response_code(504);
+        echo json_encode(['ok' => false, 'error' => sprintf(
+            'acme is still working on it - no answer in %d s; it may finish on its own, '
+            . 'look again in a while', (int) $GLOBALS['acme_call_timed_out'])]);
+        return;
+    }
     if ($status === 0) {
         /* Not "not answering" while root says it is upgrading this node (1.0.120): 503 with
            how far it is - the page waits, asks again and draws no red. */

@@ -763,7 +763,17 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
 
     def _make(self, s, props, crl):
         name = props['name']
-        if any(c['name'] == name for c in self._certs(s)):
+        have = next((c for c in self._certs(s) if c['name'] == name), None)
+        if have is not None and have['cn'] == props['common-name'] and \
+                (have['ca'] or not have.get('fingerprint')):
+            # 1.0.265: the same CA asked again - the first call was cut (acme restarted while
+            # the router signed it): taken as made, or waited for if still being signed
+            ca = have if have['ca'] and have['key'] else self._wait_signed(s, name, tries=300)
+            if ca['ca'] and ca['key']:
+                said = 'the CA %s (%s) is on the router already - taken' % (name, ca['cn'])
+                sc.say(self.ctx, said, 'ok')
+                return {'value': name, 'said': said}
+        if have is not None:
             raise PluginError('the router has a certificate called %s already - choose it, or '
                               'another name' % name, retry=False)
         if s is None:
@@ -785,7 +795,7 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
                 ros_str(name), ' ca-crl-host=%s' % ros_str(crl) if crl else ''), timeout=600)
         sc.say(self.ctx, 'the router got the CA %s (%s, %s key, %s days) - signing it' % (
             name, props['common-name'], props['key-size'], props['days-valid']))
-        ca = self._wait_signed(s, name, tries=150)
+        ca = self._wait_signed(s, name, tries=300)      # 10 min: an RSA 4096 root on a hEX
         if not ca['ca'] or not ca['key']:
             raise PluginError('the router made %s but not as a CA with its key' % name)
         said = 'the CA %s (%s) made on the router%s' % (
