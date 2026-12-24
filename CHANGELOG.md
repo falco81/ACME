@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.265 - not released
+## 1.0.265 - 2026-12-24
 
 - MikroTik CA source, *A new CA on the router*: an RSA 4096 root takes minutes on a small
   router (hEX) - the page waits up to 11 minutes for it (was 2), acme up to 10 (was 5).
