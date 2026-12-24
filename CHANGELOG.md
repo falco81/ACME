@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.269 - not released
+## 1.0.269 - 2026-12-24
 
 - MikroTik CA: a certificate the router signed but acme could not fetch (the key export
   refused, a connection cut) stays on the router, and **Try again fetches it** - it is not
