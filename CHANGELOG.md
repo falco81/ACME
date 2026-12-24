@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.260 - not released
 
+- MikroTik: the CAs of the chain imported with a certificate are named `acme-ca-<CN>`
+  (they were named `<name>-new` like the certificate); a CA already on the router is not
+  imported twice - the second copy is removed, and the `-new` copies an earlier version
+  left are tidied at the next deployment.
+- MikroTik API: an api-ssl with a certificate bound refused acme with "handshake failure"
+  when "Check the device's certificate" was off (the anonymous ciphers offered first) -
+  plain TLS is tried first now, the anonymous one (api-ssl with no certificate) after it.
+
 ## 1.0.259 - 2026-12-24
 
 - MikroTik target: **One name kept across renewals** is what a new deployment gets

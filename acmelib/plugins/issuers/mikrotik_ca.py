@@ -151,36 +151,53 @@ class RosApiMixin(object):
         port = int(self.c('api_port') or (8729 if tls else 8728))
         verify = sc.as_bool(self.c('verify_tls'), True)
         tmo = int(self.c('timeout') or 60)
-        try:
-            raw = (getattr(self, 'api_opener', None) or OPEN)((host.strip('[]'), port), tmo)
-        except OSError as e:
-            raise PluginError('%s:%d could not be reached: %s - the %s service of the router '
-                              '(IP → Services), its port here as API port; or choose REST or '
-                              'SSH' % (host, port, e, 'api-ssl' if tls else 'api'))
-        sock = raw
-        if tls:
-            if verify:
-                tctx = ssl.create_default_context()
-                if self.c('ca_pem'):
-                    tctx.load_verify_locations(cadata=str(self.c('ca_pem')))
-            else:
-                tctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-                tctx.check_hostname = False
-                tctx.verify_mode = ssl.CERT_NONE
-                try:
-                    # api-ssl with no certificate talks anonymously (ADH) - allowed only here
-                    tctx.set_ciphers('aNULL:DEFAULT:@SECLEVEL=0')
-                    tctx.minimum_version = ssl.TLSVersion.TLSv1_2
-                except (ssl.SSLError, ValueError):
-                    pass
+        opener = getattr(self, 'api_opener', None) or OPEN
+
+        def connect():
             try:
-                sock = tctx.wrap_socket(raw, server_hostname=host.strip('[]'))
-            except (ssl.SSLError, OSError) as e:
-                raw.close()
+                return opener((host.strip('[]'), port), tmo)
+            except OSError as e:
+                raise PluginError('%s:%d could not be reached: %s - the %s service of the router '
+                                  '(IP → Services), its port here as API port; or choose REST or '
+                                  'SSH' % (host, port, e, 'api-ssl' if tls else 'api'))
+        if not tls:
+            sock = connect()
+        else:
+            # 1.0.260: an api-ssl with a certificate refuses a client that offers the anonymous
+            # ciphers first - plain TLS first, the anonymous one (no certificate bound) after
+            ways = ['default'] if verify else ['default', 'anon']
+            err = None
+            for way in ways:
+                raw = connect()
+                if verify:
+                    tctx = ssl.create_default_context()
+                    if self.c('ca_pem'):
+                        tctx.load_verify_locations(cadata=str(self.c('ca_pem')))
+                else:
+                    tctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                    tctx.check_hostname = False
+                    tctx.verify_mode = ssl.CERT_NONE
+                    try:
+                        if way == 'anon':
+                            tctx.set_ciphers('aNULL:@SECLEVEL=0')
+                            tctx.maximum_version = ssl.TLSVersion.TLSv1_2
+                        else:
+                            tctx.set_ciphers('DEFAULT:@SECLEVEL=0')
+                        tctx.minimum_version = ssl.TLSVersion.TLSv1_2
+                    except (ssl.SSLError, ValueError):
+                        pass
+                try:
+                    sock = tctx.wrap_socket(raw, server_hostname=host.strip('[]'))
+                    err = None
+                    break
+                except (ssl.SSLError, OSError) as e:
+                    raw.close()
+                    err = e
+            if err is not None:
                 hint = ('turn off "Check the device\'s certificate" for an api-ssl with no '
                         'certificate (or its own), or give its CA' if verify else
                         'the api-ssl service is on that port?')
-                raise PluginError('%s:%d: TLS refused - %s - %s' % (host, port, e, hint),
+                raise PluginError('%s:%d: TLS refused - %s - %s' % (host, port, err, hint),
                                   retry=False)
         sock.settimeout(tmo)
         api = RosApi(sock)

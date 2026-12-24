@@ -85471,6 +85471,10 @@
   "z_5065": {
    "source": "empty: acme binds nothing, what is bound to the certificate now (by hand) stays bound to it after every renewal; else one a line: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn",
    "text": "prázdné: acme nic nenavazuje, co je na certifikát navázané teď (ručně), zůstane na něm i po každé obnově; jinak jedna na řádek: www-ssl, api-ssl, reverse-proxy (RouterOS 7.22+), sstp, ovpn"
+  },
+  "z_5066": {
+   "source": "removing a second copy of a CA",
+   "text": "odstranění druhé kopie CA"
   }
  },
  "patterns": {
@@ -118797,6 +118801,18 @@
   "pz_1795": {
    "source": "{0} stays: {1}",
    "text": "{0} zůstává: {1}"
+  },
+  "pz_1796": {
+   "source": "naming the CA {0}",
+   "text": "pojmenování CA {0}"
+  },
+  "pz_1797": {
+   "source": "the chain's CA {0} is {1}",
+   "text": "CA z řetězce {0} je {1}"
+  },
+  "pz_1798": {
+   "source": "the chain's CA {0} left as {1}: {2}",
+   "text": "CA z řetězce {0} ponechána jako {1}: {2}"
   }
  },
  "rich": {

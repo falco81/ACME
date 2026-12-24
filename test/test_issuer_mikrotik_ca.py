@@ -331,8 +331,12 @@ class ApiBase(object):
                 sock = srv
                 if self.tls:
                     sctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-                    sctx.set_ciphers('aNULL:@SECLEVEL=0')        # api-ssl, no certificate
-                    sctx.maximum_version = ssl.TLSVersion.TLSv1_2
+                    if getattr(self, 'cert_files', None):        # api-ssl with a certificate
+                        sctx.load_cert_chain(*self.cert_files)
+                        sctx.set_ciphers('DEFAULT:!aNULL')
+                    else:
+                        sctx.set_ciphers('aNULL:@SECLEVEL=0')    # api-ssl, no certificate
+                        sctx.maximum_version = ssl.TLSVersion.TLSv1_2
                     try:
                         sock = sctx.wrap_socket(srv, server_side=True)
                     except (ssl.SSLError, OSError):
@@ -417,6 +421,28 @@ class ApiSslTest(ApiBase, unittest.TestCase):
             s.test()
         self.assertIn('TLS refused', str(e.exception))
         self.assertIn('turn off "Check the device\'s certificate"', str(e.exception))
+
+
+class ApiSslCertTest(ApiBase, unittest.TestCase):
+    """api-ssl with a certificate bound (1.0.260): plain TLS, the check off."""
+    tls = True
+    mode = 'api'
+
+    def setUp(self):
+        import subprocess
+        import tempfile
+        self.r = FakeRouterOS()
+        d = tempfile.mkdtemp()
+        self.cert_files = (os.path.join(d, 'c.pem'), os.path.join(d, 'k.pem'))
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt',
+                        'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj',
+                        '/CN=router.example.test', '-keyout', self.cert_files[1], '-out',
+                        self.cert_files[0]], check=True, capture_output=True)
+        super().setUp()
+
+    def test_with_a_certificate(self):
+        s, ctx = source(self.r, 'api', verify_tls=False)
+        self.assertIn('can sign', s.test())
 
 
 class SshTest(Both, MakeCa, unittest.TestCase):

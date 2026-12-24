@@ -423,6 +423,13 @@ class Api(Rest):
                                 'acme-www.example.test-new.key'])
         self.assertEqual(self.r.files, {})
         self.assertIn('(API)', t.test())
+        # the chain's CA: named by its CN, not <name>-new; one copy after a renewal
+        cas = [x['name'] for x in self.r.certs if x.get('ca')]
+        self.assertEqual(cas, ['acme-ca-www.example.test'])
+        t.deploy(FakeBundle('b'), {'cert_mode': 'keep', 'services': 'api-ssl'})
+        self.assertEqual([x['name'] for x in self.r.certs if x.get('ca')],
+                         ['acme-ca-www.example.test'])
+        self.assertFalse([x for x in self.r.certs if x['name'].endswith('-new')])
 
 
 class Ssh(Rest):

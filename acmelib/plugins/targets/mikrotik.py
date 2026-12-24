@@ -254,6 +254,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
             with self.ssh() as s:
                 files = list(self._upload(s, name, bundle))
         self.ctx.step('put %s on the router' % ', '.join(files))
+        before = self.rest('GET', '/certificate') or []
         try:
             for fn in files:
                 try:
@@ -269,9 +270,57 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                                   'is not among its certificates)')
             if found.get('private-key') not in ('true', True):
                 raise PluginError('the router took the certificate without its key')
+            self._tidy_chain(found, before, name)
             return found
         finally:
             self._drop_files(files)
+
+    @staticmethod
+    def ca_name(cn, taken):
+        """1.0.260: a CA of the chain named acme-ca-<its CN> (not the leaf's name)."""
+        base = 'acme-ca-' + (re.sub(r'[^A-Za-z0-9._@+-]+', '-', text(cn)).strip('-') or 'chain')
+        base = base[:58]
+        name, n = base, 2
+        while name in taken:
+            name, n = '%s-%d' % (base, n), n + 1
+        return name
+
+    def _tidy_chain(self, leaf, before, tmp):
+        """The CAs of the chain imported with the leaf (1.0.260): one already on the router
+        (the same fingerprint) - the new copy removed; else named acme-ca-<CN>. Also the
+        copies an earlier acme left named <name>-new."""
+        had = {c.get('.id') for c in before if isinstance(c, dict)}
+        had_fp = {norm_fp(c.get('fingerprint')): c.get('name') for c in before
+                  if isinstance(c, dict) and c.get('.id')}
+        now = [c for c in self.rest('GET', '/certificate') or [] if isinstance(c, dict)]
+        taken = {text(c.get('name')) for c in now}
+        for c in now:
+            if c.get('.id') == leaf.get('.id') or c.get('private-key') in ('true', True):
+                continue
+            name = text(c.get('name'))
+            fresh = c.get('.id') not in had
+            if not fresh and not name.startswith(tmp):
+                continue
+            fp = norm_fp(c.get('fingerprint'))
+            twin = next((o for o in now if o is not c and norm_fp(o.get('fingerprint')) == fp
+                         and not text(o.get('name')).startswith(tmp)), None)
+            try:
+                if twin or (fresh and fp in had_fp and had_fp[fp] != name):
+                    self.rest('DELETE', '/certificate/%s' % c['.id'], ok=range(200, 300),
+                              what='removing a second copy of a CA')
+                    taken.discard(name)
+                    continue
+                new = self.ca_name(c.get('common-name'), taken - {name})
+                if new != name:
+                    self.rest('PATCH', '/certificate/%s' % c['.id'], {'name': new},
+                              what='naming the CA %s' % new)
+                    taken.discard(name)
+                    taken.add(new)
+                    self.ctx.step('the chain\'s CA %s is %s' % (c.get('common-name') or '?',
+                                                               new), 'ok')
+            except PluginError as e:
+                self.ctx.step('the chain\'s CA %s left as %s: %s' % (
+                    c.get('common-name') or '?', name, e), 'warn')
 
     # -- One name kept across renewals (1.0.257) --------------------------------------
     @staticmethod
@@ -337,12 +386,15 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                 cur.get('private-key') in ('true', True):
             if self.unchanged(bundle, options):
                 return self.same(bundle, 'as %s' % stable)
+            self._tidy_chain(cur, certs, stable + '-new')
             self._bind_rest(services, stable, did)
             self.remember(bundle, options)
             return ', '.join(['%s is this certificate already' % stable] + did)
         found = self._find(fp)
         if not found or found.get('private-key') not in ('true', True):
             found = self._import_rest(stable + '-new', bundle)
+        else:
+            self._tidy_chain(found, certs, stable + '-new')
         old = None
         if cur and cur.get('.id') != found.get('.id'):
             old = '%s-old-%s' % (stable[:40], time.strftime('%Y%m%d%H%M%S', time.gmtime()))
