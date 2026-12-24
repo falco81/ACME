@@ -1,3 +1,3 @@
-# 1.0.259
+# 1.0.260
 
-The agent of acme 1.0.259 - what changed is in acme's CHANGELOG.md.
+The agent of acme 1.0.260 - what changed is in acme's CHANGELOG.md.
