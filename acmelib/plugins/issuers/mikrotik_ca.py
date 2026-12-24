@@ -1066,20 +1066,41 @@ class MikroTikCaIssuer(RosApiMixin, Issuer):
                       timeout=600)
 
     def _clear_same(self, s, props, name):
-        """Takes away acme's own earlier copies (named acme-..., not a CA, not the template
-        being signed) of the same common name -> their names. acme holds each one it issued;
-        a copy of a try that failed was never given out."""
+        """acme's own earlier copies (named acme-..., not a CA, not the template being
+        signed) of the same common name, so that the router signs a new one -> their names.
+        Only one acme keeps (its serial among acme's versions): taken away where the router
+        lets it, else - an issued one while the CA has a CRL ("crl in use, issued certificate
+        can only be revoked", 1.0.270) - revoked as superseded: RouterOS signs a subject
+        again once its earlier certificate is revoked."""
         cn = str(props.get('common-name') or '').lower()
-        gone = []
+        known = self._known_serials() or set()
+        done = []
         for c in self._certs(s):
             if c['name'] == name or c['ca'] or c['template'] or not c['name'].startswith('acme-'):
                 continue
-            if str(c['cn'] or '').lower() != cn:
+            if str(c['cn'] or '').lower() != cn or c['revoked']:
                 continue
-            self._drop(s, c['name'], 'RouterOS signs no two certificates of one subject - '
-                                     'an earlier copy of acme\'s (acme keeps every one it issued)')
-            gone.append(c['name'])
-        return gone
+            if c['serial'].lstrip('0') not in known:
+                continue                    # not one acme has: never touched
+            why = ('RouterOS signs no two certificates of one subject - an earlier copy of '
+                   'acme\'s (acme keeps every one it issued)')
+            try:
+                if s is None:
+                    if c['id']:
+                        self._rest('DELETE', '/certificate/%s' % c['id'],
+                                   what='removing %s' % c['name'])
+                else:
+                    self._ros(s, '/certificate remove [find name=%s]' % ros_str(c['name']))
+                sc.say(self.ctx, '%s removed from the router: %s' % (c['name'], why))
+            except PluginError as e:
+                if not re.search(r'only be revoked|crl in use', str(e), re.I):
+                    raise
+                self._revoke(s, c['serial'].lstrip('0'))
+                sc.say(self.ctx, '%s revoked on the router as superseded: %s; the router '
+                                 'keeps an issued certificate for its CRL' % (c['name'], why),
+                       'warn')
+            done.append(c['name'])
+        return done
 
     def _drop(self, s, name, why):
         try:

@@ -103,7 +103,7 @@ class FakeRouterOS(object):
         # as RouterOS 7: no two signed certificates of one subject (1.0.269)
         for o in self.certs:
             if o is not rec and o.get('common-name') == rec.get('common-name') and \
-                    '_cert' in o and o.get('organization') == rec.get('organization'):
+                    o.get('revoked') != 'true' and '_cert' in o and o.get('organization') == rec.get('organization'):
                 raise ValueError('failure: certificate with the same subject exists!')
         key = key or make_key(rec.get('key-size') or '2048')
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -228,6 +228,13 @@ class FakeRouterOS(object):
                 serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                 serialization.BestAvailableEncryption(pw.encode()))
 
+    def may_remove(self, rec):
+        """As RouterOS 7 with a CA that has a CRL (crl_in_use): an issued certificate is not
+        removed - only revoked."""
+        if rec is not None and getattr(self, 'crl_in_use', False) and '_cert' in rec and \
+                rec.get('ca') and not rec.get('authority'):
+            raise ValueError('failure: crl in use, issued certificate can only be revoked')
+
     def revoke(self, name):
         rec = self.find(name)
         if rec is None:
@@ -271,6 +278,8 @@ class FakeRouterOS(object):
                 self.revoke(b['.id'])
                 return self.ans(200, [])
             if method == 'DELETE' and path.startswith('/certificate/'):
+                self.may_remove(next((r for r in self.certs
+                                      if r['.id'] == path.rsplit('/', 1)[1]), None))
                 self.certs = [r for r in self.certs if r['.id'] != path.rsplit('/', 1)[1]]
                 return self.ans(204, b'')
             if method == 'GET' and path == '/file':
@@ -382,6 +391,8 @@ class FakeRouterOS(object):
                 self.revoke(self.find(need_id(a['.id']))['name'])
                 return [['!done']]
             if cmd == '/certificate/remove':
+                self.may_remove(next((r for r in self.certs if r['.id'] == need_id(a['.id'])),
+                                     None))
                 self.certs = [r for r in self.certs if r['.id'] != need_id(a['.id'])]
                 return [['!done']]
             if cmd == '/file/print':
@@ -445,6 +456,10 @@ class FakeRouterOS(object):
                 return 0, '', ''
             m = re.match(r'^/certificate remove \[find name=("(?:[^"\\]|\\.)*")\]$', cmd)
             if m:
+                try:
+                    self.may_remove(self.find(ros_unquote(m.group(1))))
+                except ValueError as e:
+                    return 0, '%s\n' % e, ''
                 self.certs = [r for r in self.certs if r['name'] != ros_unquote(m.group(1))]
                 return 0, '', ''
             if cmd.startswith('/certificate issued-revoke '):

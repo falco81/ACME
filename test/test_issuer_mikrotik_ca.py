@@ -177,6 +177,23 @@ class Both(object):
         self.assertIn('acme did not make has the same subject', str(e.exception))
         self.assertTrue([c for c in self.r.certs if c['name'].startswith('own-')])
 
+    def test_renewal_crl_in_use(self):
+        # 1.0.270: RouterOS keeps an issued certificate while its CA has a CRL ("crl in use,
+        # issued certificate can only be revoked") - the copy acme has is revoked as
+        # superseded, then the new one is signed
+        self.r.crl_in_use = True
+        s, ctx = self.src()
+        self.known(ctx)
+        first = s.issue(request())
+        self.known(ctx, first.cert_pem)
+        second = s.issue(request(previous=first.cert_pem))
+        self.assertNotEqual(pki.cert_info(first.cert_pem)['serial'],
+                            pki.cert_info(second.cert_pem)['serial'])
+        mine = sorted((c.get('revoked') == 'true') for c in self.r.certs
+                      if c['name'].startswith('acme-www.example.test-'))
+        self.assertEqual(mine, [False, True])           # the old one revoked, kept
+        self.assertTrue(any('revoked on the router as superseded' in w for _l, w in ctx.steps))
+
     def test_key_types_days_eku_keep_off(self):
         s, ctx = self.src(keep=False, days=90)
         got = s.issue(request(('vpn.example.test',), 'rsa-2048',

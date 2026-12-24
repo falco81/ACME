@@ -121,3 +121,13 @@ made by hand gets the address on signing: `/certificate sign myCA ca-crl-host=<a
 | *handshake failure* (REST) | `www-ssl` is on but has no certificate, or `reverse-proxy` answers on that port - step 3 above. |
 | *no CA on the router can sign* | Make one: **Make a CA on the router…** |
 | *its CRL ... answered HTTP ...* / *could not be fetched* | `/ip service enable www`, and its `address=` lets acme and the clients in. |
+
+### Renewals and the router's copies
+
+RouterOS keeps every certificate its CA issued while the CA has a CRL ("crl in use, issued
+certificate can only be revoked") and signs no two certificates of one subject. On a renewal
+acme therefore revokes its copy from the last time on the router (reason *superseded*) just
+before the new one is signed; a revoked certificate stays on the router, marked R, for the
+CRL. A certificate acme did not make is never touched - acme says so instead. A certificate
+the router signed but acme could not fetch (a key export refused, a connection cut) stays on
+the router and the next try fetches it.

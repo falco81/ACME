@@ -119,3 +119,13 @@ při podpisu: `/certificate sign myCA ca-crl-host=<adresa>`.
 | *handshake failure* (REST) | `www-ssl` je zapnuté, ale bez certifikátu, nebo na tom portu odpovídá `reverse-proxy` - krok 3 výše. |
 | *no CA on the router can sign* | Založte ji: **Založit CA na routeru…** |
 | *its CRL ... answered HTTP ...* / *could not be fetched* | `/ip service enable www` a jeho `address=` pustí acme i klienty. |
+
+### Obnovy a kopie na routeru
+
+RouterOS ponechává každý certifikát vydaný svou CA, dokud má CA CRL („crl in use, issued
+certificate can only be revoked“), a nepodepíše dva certifikáty se stejným subjektem. Při
+obnově proto acme svou kopii z minula na routeru těsně před podpisem nového revokuje (důvod
+*superseded*); revokovaný certifikát zůstává na routeru označený R kvůli CRL. Certifikátu,
+který acme nevytvořilo, se nedotkne - jen to oznámí. Certifikát, který router podepsal, ale
+acme ho nestáhlo (odmítnutý export klíče, přerušené spojení), zůstane na routeru a další
+pokus ho stáhne.

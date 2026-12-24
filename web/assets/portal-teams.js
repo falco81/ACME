@@ -1044,7 +1044,9 @@ function certCtx(said) {
     certMore: certMore,
     changed: function () { refresh(false); },
     drawn: function (d) {
-      if (!said || !said.isConnected) return;
+      /* the count shown now (1.0.270): a page drawn again left this one's element behind */
+      said = (said && said.isConnected) ? said : $('cp-said');
+      if (!said) return;
       clear(said);
       said.appendChild(noI18n(el('b', '', num(d.total || 0))));
       said.appendChild(document.createTextNode(' '));

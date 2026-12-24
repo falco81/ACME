@@ -119125,6 +119125,10 @@
   "pz_1847": {
    "source": "{0} - a certificate on the router that acme did not make has the same subject ({1}): remove or rename it there",
    "text": "{0} - certifikát na routeru, který nevytvořilo acme, má stejný subjekt ({1}): odstraňte ho tam nebo přejmenujte"
+  },
+  "pz_1848": {
+   "source": "{0} revoked on the router as superseded: {1}; the router keeps an issued certificate for its CRL",
+   "text": "{0} na routeru revokován jako nahrazený: {1}; router si vydaný certifikát ponechává kvůli své CRL"
   }
  },
  "rich": {

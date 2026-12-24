@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.270 - not released
 
+- MikroTik CA renewals: RouterOS removes no issued certificate while its CA has a CRL
+  ("crl in use, issued certificate can only be revoked") and signs no second certificate of
+  one subject - the copy kept from the last time (one acme has) is revoked as superseded,
+  then the new one is signed (a revoked one does not stop it). Copies acme does not hold
+  are never touched. 1.0.269 tried to remove it, and the renewal would have failed.
+- Team pages: the count over the certificates said 0 after the list was drawn again (a
+  certificate being issued, then issued) - until the page was reloaded.
+
 ## 1.0.269 - 2026-12-24
 
 - MikroTik CA: a certificate the router signed but acme could not fetch (the key export
