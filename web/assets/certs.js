@@ -5535,7 +5535,22 @@ function certWizard(cert, detail, opts) {
   var MOVE = editing && !!opts.move;
   var FROM = (cert && cert.issuer) || '';
   var HAND = '-';               /* W.d.issuer in MOVE: by hand */
-  var W = {step: 0, seen: {0: true}, sources: [], vals: [], targets: [], deploys: {}, tests: null, taken: []};
+  var W = {step: 0, seen: {0: true}, sources: [], vals: [], targets: [], deploys: {}, tests: null, taken: [], takenRows: []};
+  /* 1.0.273: a name taken by a certificate of another source - the new one is named after
+     what tells its source apart ("sw-poe.example.net staging" beside the one of
+     "LetsEncrypt" when the source is "LetsEncrypt staging"), else after its source's
+     name; a number only when that is taken too */
+  var freeName = function (base) {
+    base = certName(base || '');
+    if (editing || !base || W.taken.indexOf(base) < 0) return base;
+    var words = function (t) { return String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); };
+    var other = W.takenRows.filter(function (x) { return String(x.name || '') === base; })[0] || {};
+    var had = words(other.issuer);
+    var mine = String(W.d.issuer || '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+    var diff = mine.filter(function (w) { return had.indexOf(w.toLowerCase()) < 0; });
+    var tail = (diff.length ? diff : mine).join(' ').toLowerCase();
+    return certName(tail ? base + ' ' + tail : base, W.taken);
+  };
   var c = cert || {};
   var prof = obj(c.profile);
   var subj = obj(prof.subject);
@@ -6011,10 +6026,10 @@ function certWizard(cert, detail, opts) {
     noI18n(name);
     var autoName = !W.d.name || W.d.name === certName(names()[0] || '')
       || W.d.name === certAutoName(String(W.d.cn || '').trim(), names())
-      || W.d.name === certName(names()[0] || '', W.taken)
-      || W.d.name === certName(certAutoName(String(W.d.cn || '').trim(), names()), W.taken);
+      || W.d.name === freeName(names()[0] || '')
+      || W.d.name === freeName(certAutoName(String(W.d.cn || '').trim(), names()));
     if (autoName && !editing) {
-      name.value = certName(certAutoName(String(W.d.cn || '').trim(), names()) || names()[0] || '', W.taken);
+      name.value = freeName(certAutoName(String(W.d.cn || '').trim(), names()) || names()[0] || '');
     }
     guardName(name, false, W.taken);
     g.appendChild(formField('Name in acme', name, 'What it is called here. The first name, unless you say otherwise.'));
@@ -6103,7 +6118,7 @@ function certWizard(cert, detail, opts) {
       });
       var all = list.length + sanOther().length;
       if (all) chips.appendChild(el('span', 'muted small', all === 1 ? '1 name' : all + ' names'));
-      if (autoName) { name.value = certName(certAutoName(cnv, list), editing ? [] : W.taken); if (name._nameCheck) name._nameCheck(); }
+      if (autoName) { name.value = freeName(certAutoName(cnv, list)); if (name._nameCheck) name._nameCheck(); }
     };
     var soon = null;
     var tick = modalTicket();
@@ -6159,7 +6174,7 @@ function certWizard(cert, detail, opts) {
       if (!paste.hidden && String(pta.value || '').trim()) pasteGo.onclick();
       W.d.sans = W.d.sans.filter(function (x, i) { return String(x.value || '').trim() || (i === 0 && W.d.sans.length === 1); });
       W.d.names = names().join('\n');
-      W.d.name = name.value.trim() || (names()[0] ? certName(names()[0], editing ? [] : W.taken) : '');
+      W.d.name = name.value.trim() || (names()[0] ? freeName(names()[0]) : '');
       W.d.tags = tags.value; W.d.owner = owner.value; W.d.note = note.value;
     };
   }
@@ -6883,7 +6898,7 @@ function certWizard(cert, detail, opts) {
       /* its name as it is, its kind in the page's language (1.0.80: "Self-signed" translated
          as a name - "Podepsaný sám sebou · Podepsaný sám sebou") */
       ['Source', s ? data('span', '', ownName(s) + ' · ' + tr(plugTitle('issuer', s.kind))) : data('span', '', W.d.issuer || '')],
-      ['Name in acme', W.d.name || (list[0] ? certName(list[0], editing ? [] : W.taken) : '–')],
+      ['Name in acme', W.d.name || (list[0] ? freeName(list[0]) : '–')],
       ['Common name (CN)', data('span', 'mono', String(W.d.cn || '').trim() || list[0] || '–')],
       ['Names', namesChips(list.concat(sanOther()))],
       ['Key', W.d.csr_from ? data('span', '', tr(keyWords(W.d.key_type)) + ' · ' + tr('key made by') + ' ' + W.d.csr_from)
@@ -7211,7 +7226,7 @@ function certWizard(cert, detail, opts) {
     if (sanOther().length) profile.san_other = sanOther();
     var useChallenge = can().challenge;
     var tw = W.compat && W.compat.source && W.compat.source.name === d.issuer ? W.compat.twin.ok : (src() && src().dual);
-    return {id: c.id, name: d.name || certName(names()[0] || String(d.cn || '').trim(), editing ? [] : W.taken), names: names(), key_type: d.key_type,
+    return {id: c.id, name: d.name || freeName(names()[0] || String(d.cn || '').trim()), names: names(), key_type: d.key_type,
             key_type_alt: tw && !d.csr_from ? (d.key_type_alt || '') : '', issuer: d.issuer,
             csr_from: d.csr_from || '',
             challenge: useChallenge ? d.challenge : '', challenge_map: useChallenge ? d.challenge_map : {},
@@ -7349,7 +7364,8 @@ function certWizard(cert, detail, opts) {
                capi('certs' + qs({per: 1000})).then(function (x) { return rowsOf(x, 'certs'); }).catch(function () { return []; })])
     .then(function (got) {
       if (!modalStill(ticket)) return;
-      W.taken = arr(got[6]).filter(function (x) { return !c.id || x.id !== c.id; }).map(function (x) { return String(x.name || ''); });
+      W.takenRows = arr(got[6]).filter(function (x) { return !c.id || x.id !== c.id; });
+      W.taken = W.takenRows.map(function (x) { return String(x.name || ''); });
       W.sources = got[0];
       W.vals = got[1];
       /* The default target first, offered (ticked) for a new certificate. */
