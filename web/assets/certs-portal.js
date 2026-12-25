@@ -384,6 +384,20 @@ function pageBar(d) {
   }
   return bar;
 }
+/* the names' column as wide as the longest name (at most 360 px; a longer one keeps its whole
+   name and pushes its tags) - measured once the table is on the page */
+function alignNames(t) {
+  var go = function () {
+    if (!t.isConnected) return;
+    var w = 0;
+    t.querySelectorAll('.cp-cn-n').forEach(function (n) { w = Math.max(w, Math.ceil(n.scrollWidth)); });
+    if (w) t.style.setProperty('--cp-nw', Math.min(w, 360) + 'px');
+  };
+  var n = 0;
+  var wait = function () { if (t.isConnected) go(); else if (++n < 50) setTimeout(wait, 40); };
+  setTimeout(wait, 0);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
+}
 function certTable(rows) {
   {
     var t = el('table', 'rows cp-table');
@@ -395,6 +409,7 @@ function certTable(rows) {
     var tb = el('tbody');
     rows.forEach(function (c) { tb.appendChild(row(c)); });
     t.appendChild(tb);
+    alignNames(t);
     var sc = el('div', 'scroll rowsonly');
     sc.appendChild(t);
     return sc;
@@ -409,21 +424,25 @@ function row(c) {
   sc.appendChild(stateTag(c.state, c));
   tr.appendChild(sc);
   var nc = el('td', 'ct-cname');
-  nc.appendChild(data('b', '', c.cn || c.name));
+  /* 1.0.277: the name in a column of its own width (the longest of the table's), its tags
+     after it - lined up, whatever the name's length */
+  var top = el('div', 'cp-cn-top');
+  top.appendChild(data('b', 'cp-cn-n', c.cn || c.name));
+  var tg = el('span', 'cp-cn-tags');
   if (c.via && c.via !== 'me' && c.via !== '*') {
     var g = el('span', 'tag info cp-via', c.team ? 'team ' : 'group ');
     g.appendChild(data('span', '', c.via));
     explain(g, c.team ? 'Yours through your team (Settings → Owners and teams).' : 'Yours through the directory group ' + c.via + '.');
-    nc.appendChild(document.createTextNode(' '));
-    nc.appendChild(g);
+    tg.appendChild(g);
   }
   /* out of the waiting state with its approval never recorded (1.0.107) */
   if (c.stuck) {
     var am = el('span', 'tag warn', 'approval missing');
     explain(am, 'It left the waiting for approval, but its approval was never recorded - nothing is issued for it until it is approved.');
-    nc.appendChild(document.createTextNode(' '));
-    nc.appendChild(am);
+    tg.appendChild(am);
   }
+  if (tg.childNodes.length) top.appendChild(tg);
+  nc.appendChild(top);
   nc.appendChild(namesChips(c.names, 3));
   tr.appendChild(nc);
   tr.appendChild(data('td', 'muted', c.issuer || '–'));

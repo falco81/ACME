@@ -6,6 +6,9 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.277 - not released
 
+- Portal certificate lists: the tags beside a name (team Radius, approval missing) lined up
+  in one column, whatever the length of the names.
+
 ## 1.0.276 - 2026-12-25
 
 - A certificate given to the enrolment portal (Portal… or Import from a source) no longer

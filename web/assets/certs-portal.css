@@ -276,3 +276,8 @@ td.cp-changed{color:var(--warn);font-weight:600}
 .cp-rq-daysw{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
 .cp-rq-days{width:110px}
 .cp-rq-daysr{flex:1 1 220px;min-width:180px;accent-color:var(--accent)}
+/* 1.0.277: the names in one column, their tags lined up after it */
+.cp-cn-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.cp-cn-n{flex:0 0 auto;min-width:var(--cp-nw,0)}
+.cp-cn-tags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+@media (max-width:700px){.cp-cn-n{min-width:0}}
