@@ -85659,6 +85659,110 @@
   "z_5112": {
    "source": "Empty: they stay certificates of the administration. A person’s sign-in name: each one is theirs on the portal as if they had asked for it there - approved already (Portal… in its window takes it back).",
    "text": "Prázdné: zůstanou certifikáty administrace. Přihlašovací jméno osoby: každý bude na portálu její, jako by o něj požádala sama - už schválený (Portál… v jeho okně ho vezme zpět)."
+  },
+  "z_5113": {
+   "source": "no limit - the source decides",
+   "text": "bez omezení - rozhodne zdroj"
+  },
+  "z_5114": {
+   "source": "in a range",
+   "text": "v rozmezí"
+  },
+  "z_5115": {
+   "source": "some values",
+   "text": "výběr hodnot"
+  },
+  "z_5116": {
+   "source": "As long as the source makes it (its own setting) - the person chooses nothing.",
+   "text": "Tak dlouho, jak certifikát vystaví zdroj (jeho vlastní nastavení) - osoba nic nevybírá."
+  },
+  "z_5117": {
+   "source": "The person types the days within these. Offered first empty: the longest.",
+   "text": "Osoba zadá počet dní v tomto rozmezí. Prázdné „Nabídnuto jako první“: nejdelší."
+  },
+  "z_5118": {
+   "source": "Tick the values the person may choose from.",
+   "text": "Zaškrtněte hodnoty, ze kterých osoba může vybírat."
+  },
+  "z_5119": {
+   "source": "day",
+   "text": "den"
+  },
+  "z_5120": {
+   "source": "How long it is valid",
+   "text": "Jak dlouho bude platit"
+  },
+  "z_5121": {
+   "source": "Pick one.",
+   "text": "Vyberte jednu."
+  },
+  "z_5122": {
+   "source": "the validity is one of source, fixed, range, pick",
+   "text": "platnost je jedna z: source, fixed, range, pick"
+  },
+  "z_5123": {
+   "source": "a fixed validity needs its days",
+   "text": "pevná platnost potřebuje počet dní"
+  },
+  "z_5124": {
+   "source": "a validity in a range needs its shortest and its longest",
+   "text": "platnost v rozmezí potřebuje nejkratší a nejdelší hodnotu"
+  },
+  "z_5125": {
+   "source": "the shortest validity is longer than the longest",
+   "text": "nejkratší platnost je delší než nejdelší"
+  },
+  "z_5126": {
+   "source": "the validities offered are a list",
+   "text": "nabízené platnosti jsou seznam"
+  },
+  "z_5127": {
+   "source": "offer at least one validity",
+   "text": "nabídněte alespoň jednu platnost"
+  },
+  "z_5128": {
+   "source": "20 validities offered at most",
+   "text": "nabídnout lze nejvýše 20 platností"
+  },
+  "z_5129": {
+   "source": "the validity is a number of days",
+   "text": "platnost je počet dní"
+  },
+  "z_5130": {
+   "source": "this profile takes the validity the source gives",
+   "text": "tento profil bere platnost, kterou dá zdroj"
+  },
+  "z_5131": {
+   "source": "the shortest validity",
+   "text": "nejkratší platnost"
+  },
+  "z_5132": {
+   "source": "the longest validity",
+   "text": "nejdelší platnost"
+  },
+  "z_5133": {
+   "source": "a validity offered",
+   "text": "nabízená platnost"
+  },
+  "z_5134": {
+   "source": "A public certificate is valid for at most 200 days from 15 March 2026, 100 from 15 March 2027 and 47 from 15 March 2029 (CA/Browser Forum).",
+   "text": "Veřejný certifikát platí nejvýše 200 dní od 15. března 2026, 100 dní od 15. března 2027 a 47 dní od 15. března 2029 (CA/Browser Forum)."
+  },
+  "z_5135": {
+   "source": "Another value, in days",
+   "text": "Jiná hodnota ve dnech"
+  },
+  "z_5136": {
+   "source": "Another",
+   "text": "Jiná"
+  },
+  "z_5137": {
+   "source": "Other values, in days",
+   "text": "Další hodnoty ve dnech"
+  },
+  "z_5138": {
+   "source": "Other values",
+   "text": "Další hodnoty"
   }
  },
  "patterns": {
@@ -119229,6 +119333,34 @@
   "pz_1856": {
    "source": "{0} was asked for on the portal already",
    "text": "o {0} se už na portálu žádalo"
+  },
+  "pz_1857": {
+   "source": "From {0} to {1} days.",
+   "text": "Od {0} do {1} dní."
+  },
+  "pz_1858": {
+   "source": "about {0} year(s)",
+   "text": "asi {0} r."
+  },
+  "pz_1859": {
+   "source": "about {0} month(s)",
+   "text": "asi {0} měs."
+  },
+  "pz_1860": {
+   "source": "this profile gives {0} days",
+   "text": "tento profil dává {0} dní"
+  },
+  "pz_1861": {
+   "source": "the validity is {0} to {1} days",
+   "text": "platnost je {0} až {1} dní"
+  },
+  "pz_1862": {
+   "source": "the validity is one of {0} days",
+   "text": "platnost je jedna z: {0} dní"
+  },
+  "pz_1863": {
+   "source": "the validity is one of {0}",
+   "text": "platnost je jedna z: {0}"
   }
  },
  "rich": {

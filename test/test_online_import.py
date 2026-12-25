@@ -358,6 +358,7 @@ class TestSsls(unittest.TestCase):
         cid = STORE.db.value("SELECT id FROM certs WHERE created_by = 'portal:tom'")
         self.assertTrue(cid)
         self.assertEqual(P.asker(STORE, cid).get('who'), 'tom')
+        self.assertEqual(STORE.db.value('SELECT setup_due FROM certs WHERE id = ?', (cid,)), 0)
         self.assertEqual(A2.cert_origins(STORE)['portal'], 1)
         self.assertEqual(P.used(STORE, 'tom'), 0)
         with self.assertRaises(Exception):

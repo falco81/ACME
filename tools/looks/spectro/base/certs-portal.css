@@ -272,3 +272,7 @@ td.cp-changed{color:var(--warn);font-weight:600}
 
 /* 1.0.268: Try again on a certificate that failed or was never issued */
 .cp-again{color:var(--accent);border-color:var(--accent)}
+/* 1.0.276: how long a certificate asked for is valid */
+.cp-rq-daysw{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.cp-rq-days{width:110px}
+.cp-rq-daysr{flex:1 1 220px;min-width:180px;accent-color:var(--accent)}

@@ -33,6 +33,10 @@ from acmelib.certs import schema
 SUBJECT_FIELDS = (('O', 'Organisation'), ('OU', 'Unit'), ('L', 'City'), ('ST', 'Region'),
                   ('C', 'Country'), ('emailAddress', 'E-mail'))
 SUBJECT_MODES = ('off', 'fixed', 'person')
+# 1.0.276: how long a certificate of a profile is valid - what the source gives, fixed, the
+# person's pick in a range, or one of some values (a profile kept before: fixed when it had
+# days, else the source's)
+DAYS_MODES = ('source', 'fixed', 'range', 'pick')
 OWNER_MODES = ('person', 'team', 'fixed')
 EKUS = ('serverAuth', 'clientAuth', 'codeSigning', 'emailProtection', 'timeStamping',
         'OCSPSigning')
@@ -98,11 +102,84 @@ INHERIT_GROUPS = (('source', ('issuer', 'challenge')), ('suffixes', ('suffixes',
                   ('make_key', ('make_key',)), ('csr', ('csr',)),
                   ('key_types', ('key_types', 'key_default')),
                   ('auto_renew', ('auto_renew',)), ('renew_days', ('renew_days',)),
-                  ('days', ('days',)), ('eku', ('eku', 'eku_pick', 'eku_default')), ('approval', ('approval',)),
+                  ('days', ('days', 'days_mode', 'days_min', 'days_max', 'days_list')), ('eku', ('eku', 'eku_pick', 'eku_default')), ('approval', ('approval',)),
                   ('owner', ('owner', 'owner_team')), ('tags', ('tags',)), ('teams', ('teams',)),
                   ('pfx', ('pfx',)), ('cn_own', ('cn_own',)), ('san_more', ('san_more',)), ('san_upn', ('san_upn',))) + tuple(('subject.' + k, ()) for k, _w in SUBJECT_FIELDS)
 INHERIT_KEYS = dict(INHERIT_GROUPS)
 BASE_DEPTH = 8
+
+
+def clean_days(b, may=True):
+    """The validity of a profile's certificates (1.0.276): days_mode, days (fixed, or the
+    default of a range or a pick), days_min / days_max, days_list."""
+    out = {'days_mode': 'source', 'days': None, 'days_min': None, 'days_max': None,
+           'days_list': []}
+    if not may:
+        return out
+    mode = str(b.get('days_mode') or '').strip()
+    if not mode:
+        mode = 'fixed' if b.get('days') not in (None, '', 0, '0') else 'source'
+    if mode not in DAYS_MODES:
+        raise ValueError('the validity is one of %s' % ', '.join(DAYS_MODES))
+    out['days_mode'] = mode
+    d = _int(b.get('days'), 'the validity', 1, 36500)
+    if mode == 'fixed':
+        if not d:
+            raise ValueError('a fixed validity needs its days')
+        out['days'] = d
+    elif mode == 'range':
+        lo = _int(b.get('days_min'), 'the shortest validity', 1, 36500)
+        hi = _int(b.get('days_max'), 'the longest validity', 1, 36500)
+        if not lo or not hi:
+            raise ValueError('a validity in a range needs its shortest and its longest')
+        if lo > hi:
+            raise ValueError('the shortest validity is longer than the longest')
+        out.update(days_min=lo, days_max=hi, days=d if d and lo <= d <= hi else hi)
+    elif mode == 'pick':
+        vals = b.get('days_list') or []
+        if isinstance(vals, str):
+            vals = [x for x in re.split(r'[\s,;]+', vals) if x]
+        if not isinstance(vals, list):
+            raise ValueError('the validities offered are a list')
+        got = sorted({_int(x, 'a validity offered', 1, 36500) for x in vals} - {None})
+        if not got:
+            raise ValueError('offer at least one validity')
+        if len(got) > 20:
+            raise ValueError('20 validities offered at most')
+        out.update(days_list=got, days=d if d in got else got[0])
+    return out
+
+
+def days_for(cfg, asked):
+    """The days a request of a profile gets (1.0.276) - None: what the source gives."""
+    mode = cfg.get('days_mode') or ('fixed' if cfg.get('days') else 'source')
+    a = None if asked in (None, '', 0, '0') else asked
+    if a is not None:
+        try:
+            a = int(a)
+        except (TypeError, ValueError):
+            raise ValueError('the validity is a number of days')
+    if mode == 'source':
+        if a is not None:
+            raise ValueError('this profile takes the validity the source gives')
+        return None
+    if mode == 'fixed':
+        if a is not None and a != int(cfg.get('days') or 0):
+            raise ValueError('this profile gives %s days' % cfg.get('days'))
+        return int(cfg['days'])
+    if mode == 'range':
+        lo, hi = int(cfg.get('days_min') or 1), int(cfg.get('days_max') or 1)
+        if a is None:
+            return int(cfg.get('days') or hi)
+        if not lo <= a <= hi:
+            raise ValueError('the validity is %d to %d days' % (lo, hi))
+        return a
+    vals = [int(x) for x in cfg.get('days_list') or []]
+    if a is None:
+        return int(cfg.get('days') or (vals[0] if vals else 0)) or None
+    if a not in vals:
+        raise ValueError('the validity is one of %s days' % ', '.join(str(x) for x in vals))
+    return a
 
 
 def own_of(row):
@@ -484,8 +561,7 @@ def build_cfg(store, b):
     cfg['subject'] = clean_subject(b.get('subject'))
     cfg['auto_renew'] = _flag(b.get('auto_renew'), True)
     cfg['renew_days'] = _int(b.get('renew_days'), 'days before the end', 1, 3650)
-    cfg['days'] = _int(b.get('days'), 'the validity', 1, 36500) \
-        if getattr(icls, 'choose_days', False) else None
+    cfg.update(clean_days(b, getattr(icls, 'choose_days', False)))
     eku = b.get('eku') or []
     if isinstance(eku, str):
         eku = [w for w in re.split(r'[\s,;]+', eku) if w]
@@ -801,6 +877,9 @@ def portal_view(store, r, mine):
                         for k, _w in SUBJECT_FIELDS],
             'auto_renew': bool(cfg.get('auto_renew', True)), 'renew_days': cfg.get('renew_days'),
             'days': cfg.get('days'), 'eku': cfg.get('eku') or [],
+            'days_mode': cfg.get('days_mode') or ('fixed' if cfg.get('days') else 'source'),
+            'days_min': cfg.get('days_min'), 'days_max': cfg.get('days_max'),
+            'days_list': cfg.get('days_list') or [],
             'approval': bool(cfg.get('approval')),
             'owner': cfg.get('owner') or 'person',
             'owner_team': cfg.get('owner_team') or '',
@@ -1076,6 +1155,10 @@ def request(h, s, b):
         raise E.ApiError(403, 'you have asked for as many certificates as one person may (%d)'
                          % P.most())
     csr_pem = ''
+    try:
+        days = days_for(cfg, b.get('days'))          # 1.0.276: the validity asked for
+    except ValueError as e:
+        raise E.ApiError(400, str(e))
     if b.get('csr') or b.get('csr_b64'):
         if not cfg.get('csr'):
             raise E.ApiError(400, 'this profile takes no CSR')
@@ -1179,8 +1262,8 @@ def request(h, s, b):
         from acmelib.certs import teampolicy as TP
         TP.need_request(store, owner, who, profile=r['name'], issuer=cfg.get('issuer'),
                         validation=cfg.get('challenge') or None, names=names,
-                        days=cfg.get('days'), key_type=kt)
-        rule_waits = TP.request_waits(store, owner, waits, r['name'], names, cfg.get('days'),
+                        days=days, key_type=kt)
+        rule_waits = TP.request_waits(store, owner, waits, r['name'], names, days,
                                       kt)
         if rule_waits is not None:
             waits = rule_waits or P.held_by_others(store, names, owner)
@@ -1200,8 +1283,8 @@ def request(h, s, b):
         prof['eku'] = eku
     if san_other:
         prof['san_other'] = san_other
-    if cfg.get('days'):
-        prof['days'] = int(cfg['days'])
+    if days:
+        prof['days'] = int(days)
     t = time.time()
     note = str(b.get('note') or '').strip()[:500]
     tags = ['portal'] + [x for x in cfg.get('tags') or [] if x != 'portal']

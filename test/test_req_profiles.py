@@ -257,6 +257,42 @@ class Portal(unittest.TestCase):
         self.assertIn('pfx', one['formats'])
         self.assertEqual(one['req_profile'], 'Web servers')
 
+    def test_validity_modes(self):
+        # 1.0.276: no limit, fixed, a range, some values - as The subject
+        def save(**more):
+            old = {'old_name': 'V'} if R.profile_get(STORE, 'V') else {}
+            return call('POST', '/api/reqprofiles/save', dict(base_profile(name='V', **more),
+                                                              **old))['profile']
+        got = save(days=None)
+        self.assertEqual((got['days_mode'], got['days']), ('source', None))     # no limit, as before
+        got = save(days=90)
+        self.assertEqual((got['days_mode'], got['days']), ('fixed', 90))        # as before
+        got = save(days_mode='range', days_min=30, days_max=200, days=None)
+        self.assertEqual((got['days_min'], got['days_max'], got['days']), (30, 200, 200))
+        for bad, words in (({'days_mode': 'range', 'days_min': 300, 'days_max': 200}, 'shortest'),
+                           ({'days_mode': 'pick', 'days_list': []}, 'at least one'),
+                           ({'days_mode': 'fixed', 'days': None}, 'needs its days'),
+                           ({'days_mode': 'odd'}, 'one of')):
+            with self.assertRaises((ValueError, E.ApiError)) as e:
+                R.save_profile(STORE, base_profile(name='Bad', **bad), 'x')
+            self.assertIn(words, str(e.exception), bad)
+        r = {'profile': 'V', 'names': ['v.example.test'], 'team': 'Web', 'key_type': 'ec-256'}
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                       dict(r, days=365)), 400)
+        row = wait_cert(portal(EVA, 'POST', '/api/portal/cert_request', dict(r, days=45))['id'])
+        self.assertEqual(json.loads(row['profile'])['days'], 45)
+        save(days_mode='pick', days_list=[90, 30, 30], days=90)
+        seen = [p for p in portal(EVA, 'GET', '/api/portal/certs')['profiles'] if p['name'] == 'V'][0]
+        self.assertEqual((seen['days_mode'], seen['days_list'], seen['days']), ('pick', [30, 90], 90))
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                       dict(r, names=['w.example.test'], days=45)), 400)
+        row = wait_cert(portal(EVA, 'POST', '/api/portal/cert_request',
+                               dict(r, names=['x.example.test']))['id'])
+        self.assertEqual(json.loads(row['profile'])['days'], 90)               # its default
+        save(days=None)
+        self.assertEqual(portal_status(EVA, 'POST', '/api/portal/cert_request',
+                                       dict(r, names=['y.example.test'], days=30)), 400)
+
     def test_any_domain(self):
         # 1.0.166: a profile for any domain - no list kept, any name taken, wildcards as set
         got = call('POST', '/api/reqprofiles/save', base_profile(

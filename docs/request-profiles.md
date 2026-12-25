@@ -31,6 +31,7 @@ the domains.
 | Key types allowed, offered first | of a key made here, and of a CSR sent in; only those the source signs |
 | The subject: O, OU, L, ST, C, e-mail | each *not used*, *fixed by the profile* (its value, whatever a CSR says) or *filled by the person* (what they type or what their CSR says, the value as the default). The common name is the first name |
 | Renew by itself, days before the end, valid for, used for | renewal as a certificate's; the validity only where the source lets it be chosen; the extended key usages |
+| Valid for | (where the source lets the validity be chosen) **no limit - the source decides** (the default, and what a profile with no days was before); **fixed** - every certificate the days set; **in a range** - the person types the days between the shortest and the longest (a slider on the portal), *Offered first* the default (empty: the longest); **some values** - the person picks one of the values ticked (30, 90, 365, or any other added), *Offered first* the default. A request with other days is refused; a team's limits see the days chosen |
 | When asked for | issued at once, or waits for approval |
 | Whose it is | the person who asks; a team they pick among those where they hold *request*; or a team of the profile |
 | Tags | put on every certificate asked for from it, beside `portal` |

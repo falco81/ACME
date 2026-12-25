@@ -461,6 +461,171 @@
     if (note) s.appendChild(el('p', 'note rpx-sec-n', note));
     return s;
   }
+  /* 1.0.276: how long its certificates are valid - the mode (as The subject's), then what it
+     needs: the days; the shortest, the longest and the default; or the values offered */
+  var DAY_PRESETS = [30, 47, 90, 100, 180, 200, 365, 397, 730, 1095];
+  function daysEditor(p, onChange) {
+    var mode0 = p.days_mode || (p.days ? 'fixed' : 'source');
+    var right = el('div', 'rpx-days-r');
+    var mode = segmented([['source', 'no limit - the source decides', 'in'], ['fixed', 'fixed', 'lock'],
+                          ['range', 'in a range', 'clock'], ['pick', 'some values', 'list']], mode0, 'Valid for');
+    mode.classList.add('rpx-days-mode');
+    right.appendChild(mode);
+    var panel = el('div', 'rpx-days-p');
+    right.appendChild(panel);
+    var node = row('Valid for', right, 'A public certificate is valid for at most 200 days from 15 March 2026, 100 from 15 March 2027 and 47 from 15 March 2029 (CA/Browser Forum).', 'rpx-wide');
+    node.classList.add('rpx-days');
+    var days = numBox(p.days, '365', 1, 36500);
+    days.id = 'rp-f-days';
+    var lo = numBox(p.days_min, '30', 1, 36500);
+    var hi = numBox(p.days_max, '365', 1, 36500);
+    var dflt = numBox(p.days && mode0 === 'range' ? p.days : '', '', 1, 36500);
+    lo.id = 'rp-f-days-min';
+    hi.id = 'rp-f-days-max';
+    dflt.id = 'rp-f-days-def';
+    var chosen = (p.days_list || []).map(Number).filter(Boolean);
+    var pickDef = mode0 === 'pick' && p.days ? Number(p.days) : (chosen[0] || null);
+    var other = textBox('', '60, 120', 'rpx-num rpx-days-other');
+    noI18n(other);
+    other.setAttribute('aria-label', tr('Other values, in days'));
+    other.id = 'rp-f-days-other';
+    var dayWords = function (n) { return num(Number(n)) + ' ' + tr(Number(n) === 1 ? 'day' : 'days'); };
+    var unit = function (box) {
+      var w = el('span', 'rpx-days-u');
+      w.appendChild(box);
+      w.appendChild(el('span', 'muted small', 'days'));
+      return w;
+    };
+    var line = function (label, box) {
+      var w = el('label', 'rpx-days-l');
+      w.appendChild(el('span', 'rpx-days-lw', label));
+      w.appendChild(unit(box));
+      return w;
+    };
+    var paint = function () {
+      clear(panel);
+      var m = mode.value;
+      node.classList.toggle('on', m !== 'source');
+      if (m === 'source') {
+        panel.appendChild(el('div', 'muted small rpx-days-note', 'As long as the source makes it (its own setting) - the person chooses nothing.'));
+      } else if (m === 'fixed') {
+        var g = el('div', 'rpx-days-g');
+        g.appendChild(line('Every certificate', days));
+        var qs = el('div', 'rpx-days-q');
+        DAY_PRESETS.forEach(function (d) {
+          var b = el('button', 'rpx-days-qb' + (Number(days.value) === d ? ' on' : ''));
+          b.type = 'button';
+          b.appendChild(noI18n(el('span', '', num(d))));
+          b.onclick = function () { days.value = String(d); paint(); onChange(); };
+          qs.appendChild(b);
+        });
+        g.appendChild(qs);
+        panel.appendChild(g);
+      } else if (m === 'range') {
+        var r = el('div', 'rpx-days-g rpx-days-range');
+        r.appendChild(line('At least', lo));
+        r.appendChild(line('At most', hi));
+        r.appendChild(line('Offered first', dflt));
+        panel.appendChild(r);
+        panel.appendChild(el('div', 'muted small rpx-days-note', 'The person types the days within these. Offered first empty: the longest.'));
+      } else {
+        var pv = el('div', 'rpx-pills rpx-days-pick');
+        pv.setAttribute('role', 'group');
+        var all = DAY_PRESETS.concat(chosen.filter(function (d) { return DAY_PRESETS.indexOf(d) < 0; })).sort(function (a, b) { return a - b; });
+        all.forEach(function (d) {
+          var pl = pill(dayWords(d), chosen.indexOf(d) >= 0);
+          pl.classList.add('rpx-days-pill');
+          if (DAY_PRESETS.indexOf(d) < 0) {
+            /* one added by hand: taken off by its cross */
+            pl.classList.add('own');
+            var x = el('button', 'tmx-chip-x');
+            x.type = 'button';
+            x.innerHTML = iconMarkup('close', 11);
+            x.setAttribute('aria-label', tr('Take it off') + ': ' + dayWords(d));
+            x.onclick = function (e) {
+              e.preventDefault();
+              e.stopPropagation();
+              chosen = chosen.filter(function (y) { return y !== d; });
+              if (chosen.indexOf(pickDef) < 0) pickDef = chosen[0] || null;
+              paint();
+              onChange();
+            };
+            pl.appendChild(x);
+          }
+          pl._input.onchange = function () {
+            if (pl._input.checked) { if (chosen.indexOf(d) < 0) chosen.push(d); }
+            else chosen = chosen.filter(function (x) { return x !== d; });
+            chosen.sort(function (a, b) { return a - b; });
+            if (chosen.indexOf(pickDef) < 0) pickDef = chosen[0] || null;
+            paint();
+            onChange();
+          };
+          pv.appendChild(pl);
+        });
+        panel.appendChild(pv);
+        var add = el('div', 'rpx-days-add');
+        var ow = el('div', 'rpx-days-l');
+        ow.appendChild(el('span', 'rpx-days-lw', 'Other values'));
+        ow.appendChild(unit(other));
+        add.appendChild(ow);
+        var ab = el('button', 'btn small');
+        ab.type = 'button';
+        ab.appendChild(ic('add', 13));
+        ab.appendChild(el('span', '', 'Add'));
+        var take = function () {
+          /* several at once: 60, 120 450 */
+          var got = String(other.value || '').split(/[\s,;]+/).filter(Boolean).map(Number);
+          var bad = got.filter(function (d) { return !(d >= 1 && d <= 36500 && Math.floor(d) === d); });
+          if (!got.length || bad.length) { other.classList.add('bad'); other.focus(); return; }
+          got.forEach(function (d) { if (chosen.indexOf(d) < 0) chosen.push(d); });
+          chosen.sort(function (a, b) { return a - b; });
+          if (!pickDef) pickDef = chosen[0];
+          other.value = '';
+          paint();
+          onChange();
+          setTimeout(function () { var o = document.getElementById('rp-f-days-other'); if (o) o.focus(); }, 0);
+        };
+        other.oninput = function () { other.classList.remove('bad'); };
+        ab.onclick = take;
+        other.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); take(); } };
+        add.appendChild(ab);
+        if (chosen.length) {
+          var ds = el('select', 'rpx-days-def');
+          ds.id = 'rp-f-days-pickdef';
+          chosen.forEach(function (d) { var o = el('option'); o.value = String(d); o.textContent = dayWords(d); ds.appendChild(o); });
+          ds.value = String(pickDef || chosen[0]);
+          ds.onchange = function () { pickDef = Number(ds.value); onChange(); };
+          var dl = el('label', 'rpx-days-l');
+          dl.appendChild(el('span', 'rpx-days-lw', 'Offered first'));
+          dl.appendChild(ds);
+          add.appendChild(dl);
+        }
+        panel.appendChild(add);
+        if (!chosen.length) panel.appendChild(el('div', 'muted small rpx-days-note', 'Tick the values the person may choose from.'));
+      }
+    };
+    mode.addEventListener('change', function () { paint(); onChange(); });
+    [days, lo, hi, dflt].forEach(function (b) { b.addEventListener('input', function () { onChange(); }); });
+    days.addEventListener('change', paint);
+    paint();
+    return {
+      node: node, days: days,
+      value: function () {
+        var m = mode.value, n = function (b) { return b.value ? Number(b.value) : null; };
+        if (m === 'fixed') return {days_mode: m, days: n(days), days_min: null, days_max: null, days_list: []};
+        if (m === 'range') return {days_mode: m, days: n(dflt), days_min: n(lo), days_max: n(hi), days_list: []};
+        if (m === 'pick') return {days_mode: m, days: pickDef, days_min: null, days_max: null, days_list: chosen.slice()};
+        return {days_mode: 'source', days: null, days_min: null, days_max: null, days_list: []};
+      },
+      words: function () {
+        var v = this.value();
+        if (v.days_mode === 'fixed') return v.days ? dayWords(v.days) : '';
+        if (v.days_mode === 'range') return v.days_min && v.days_max ? num(v.days_min) + '–' + num(v.days_max) + ' ' + tr('days') : '';
+        if (v.days_mode === 'pick') return v.days_list.length ? v.days_list.map(num).join(' / ') + ' ' + tr('days') : '';
+        return '';
+      }
+    };
+  }
   /* a box ticked inside a pill */
   function pill(words, on, mono) {
     var lab = el('label', 'rpx-pill');
@@ -584,7 +749,7 @@
   var INHERIT = [['source', ['issuer', 'challenge']], ['suffixes', ['suffixes', 'any_domain']], ['wildcards', ['wildcards']],
                  ['max_names', ['max_names']], ['make_key', ['make_key']], ['csr', ['csr']],
                  ['key_types', ['key_types', 'key_default']], ['auto_renew', ['auto_renew']],
-                 ['renew_days', ['renew_days']], ['days', ['days']], ['eku', ['eku', 'eku_pick', 'eku_default']], ['approval', ['approval']],
+                 ['renew_days', ['renew_days']], ['days', ['days', 'days_mode', 'days_min', 'days_max', 'days_list']], ['eku', ['eku', 'eku_pick', 'eku_default']], ['approval', ['approval']],
                  ['owner', ['owner', 'owner_team']], ['tags', ['tags']], ['teams', ['teams']], ['pfx', ['pfx']],
                  ['cn_own', ['cn_own']], ['san_more', ['san_more']], ['san_upn', ['san_upn']]];
   var SUBJ_KEYS = ['O', 'OU', 'L', 'ST', 'C', 'emailAddress'];
@@ -904,8 +1069,11 @@
       sr.appendChild(reg('auto_renew', row('Renew by itself', f.auto, 'Off: only when somebody presses Renew now.')));
       f.rdays = numBox(p.renew_days, '30', 1, 3650);
       sr.appendChild(reg('renew_days', row('Days before the end', f.rdays, 'Empty: as Renewal and notices says.')));
-      f.days = numBox(p.days, '', 1, 36500);
-      f.daysField = reg('days', row('Valid for (days)', f.days, 'Empty: what the source gives. A public certificate is valid for at most 200 days from 15 March 2026, 100 from 15 March 2027 and 47 from 15 March 2029 (CA/Browser Forum).'));
+      /* 1.0.276: the validity, as The subject: left to the source, fixed, the person's pick in a
+         range, or one of some values */
+      f.dv = daysEditor(p, function () { });
+      f.days = f.dv.days;
+      f.daysField = reg('days', f.dv.node);
       sr.appendChild(f.daysField);
       f.eku = {};
       var ek = el('div', 'rpx-pills ct-ekus rp-ekus');
@@ -1012,7 +1180,7 @@
         var make = !!f.make._get();
         if (make) cs.appendChild(chip('key made for you', 'dim'));
         if (f.csr._get()) cs.appendChild(chip('your CSR', 'violet'));
-        if (!f.daysField.hidden && f.days.value) cs.appendChild(chip(num(Number(f.days.value)) + ' days', 'dim'));
+        if (!f.daysField.hidden && f.dv.words()) cs.appendChild(chip(f.dv.words(), 'dim'));
         Object.keys(f.eku).forEach(function (e) { if (f.eku[e].checked) cs.appendChild(chip(EKU_WORDS[e] || e, 'dim')); });
         if (make && f.pfx._get()) cs.appendChild(chip('PFX with the key', 'dim'));
         card.appendChild(cs);
@@ -1144,13 +1312,19 @@
                 key_types: Object.keys(f.kts).filter(function (k) { return f.kts[k].checked; }),
                 key_default: f.kdef.value, subject: subject, auto_renew: f.auto._get(),
                 renew_days: f.rdays.value ? Number(f.rdays.value) : null,
-                days: !f.daysField.hidden && f.days.value ? Number(f.days.value) : null,
                 eku: Object.keys(f.eku).filter(function (k) { return f.eku[k].checked; }),
                 eku_pick: f.ekuPick._get(),
                 eku_default: Object.keys(f.ekuFirst).filter(function (k) { return f.ekuFirst[k].checked && !f.ekuFirst[k].disabled; }), cn_own: f.cnOwn._get(), san_more: f.sanMore._get(), san_upn: f.sanUpn._get(),
                 approval: f.approval.value === '1', owner: f.owner.value, owner_team: f.oteam.value,
                 tags: f.tags ? f.tags._get() : [], pfx: f.make._get() ? f.pfx._get() : 0,
-                teams: f.teams._get(), base: st.base, inherit: st.base ? st.inherit.slice() : []};
+                teams: f.teams._get(), base: st.base, inherit: st.base ? st.inherit.slice() : [],
+                days_mode: 'source', days: null, days_min: null, days_max: null, days_list: []};
+      };
+      var collect0 = collect;
+      collect = function () {
+        var out = collect0();
+        if (!f.daysField.hidden) { var v = f.dv.value(); Object.keys(v).forEach(function (k) { out[k] = v[k]; }); }
+        return out;
       };
       if (again) {
         try { MODAL_TYPED = MODAL_GEN; } catch (e) { }   /* what was typed is still to be saved */

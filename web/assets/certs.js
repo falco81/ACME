@@ -781,6 +781,9 @@ function jobStarted(d, words, back) {
     show_if: {other_key: [values]}, advanced}
    type: text | secret | number | bool | select | textarea | pem | list | hostport
    ========================================================================== */
+/* 1.0.276: a certificate of the enrolment portal (asked for there, or given to it) - set up by
+   its request, never "to set up" */
+function onPortalOf(c) { return /^portal:/.test(String((c && c.created_by) || '')); }
 function truthy(v) { return v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'yes'; }
 function optionPairs(f) {
   return (f.options || []).map(function (o) {
@@ -4234,7 +4237,7 @@ function certRow(c) {
   var nc = el('td', 'ct-cname');
   nc.appendChild(data('b', '', c.name));
   if (arr(c.tags).length) nc.appendChild(tagChips(c.tags));
-  if (truthy(c.setup_due)) {
+  if (truthy(c.setup_due) && !onPortalOf(c)) {
     var su = el('span', 'tag info', 'to set up');
     su.style.marginLeft = '6px';
     explain(su, 'Imported from its source: its validation, profile, renewal and targets are not set up yet - open it and press Set it up.');
@@ -4482,7 +4485,7 @@ function certPeek(id) {
     /* ...and again for a twin whose revoke failed (1.0.80: no button, only the command line) */
     if (mayOn(c, 'cert.revoke') && c.issuer && c.not_after && (c.state !== 'revoked' || c.alt_state === 'revoke-failed') && !c.revoke_no)
       buttons.push({words: 'Revoke', cls: 'danger', icon: 'ban', once: true, go: function () { over(function () { revokeDialog(c); }, back); }});
-    if (mayOn(c, 'cert.edit') && c.issuer && truthy(c.setup_due)) buttons.push({words: 'Set it up', cls: 'primary', icon: 'edit',
+    if (mayOn(c, 'cert.edit') && c.issuer && truthy(c.setup_due) && !onPortalOf(c)) buttons.push({words: 'Set it up', cls: 'primary', icon: 'edit',
       says: 'Imported from its source: every step of Add a certificate - validation, key, renewal, profile, targets - read from the certificate, set as for a new one. The certificate in use stays as it is.',
       go: function () { over(function () { certWizard(c, d, {setup: true}); }, back); }});
     if (mayOn(c, 'cert.edit') && c.issuer) buttons.push({words: c.not_after ? 'Change names, key, source…' : 'Edit', icon: 'edit',

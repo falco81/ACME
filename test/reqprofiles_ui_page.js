@@ -165,7 +165,10 @@ async function tap(page, sel) {
       await page.click('#rpx-s-renewal .sw');                      // renew by itself: off
       await page.fill('#rpx-s-renewal input[type=number] >> nth=0', '20');
       const daysShown = await page.evaluate(() => { const r = document.querySelectorAll('#rpx-s-renewal .tmx-prow')[2]; return !r.hidden; });
-      if (daysShown) await page.fill('#rpx-s-renewal input[type=number] >> nth=1', '60');
+      if (daysShown) {                                             // 1.0.276: fixed, then its days
+        await page.click('#rpx-s-renewal .rpx-days .tmx-segb[data-v="fixed"]');
+        await page.fill('#rp-f-days', '60');
+      }
       await page.click('#rpx-s-renewal .rpx-pill:has-text("clientAuth")');
       // approval and owner
       await page.click('#rp-f-approval .tmx-segb[data-v="1"]');

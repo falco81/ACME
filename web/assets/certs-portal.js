@@ -92,6 +92,20 @@ function renewable(c) {
   return !!c.issuer && c.state !== 'pending-approval' && !c.stuck && c.state !== 'declined' && c.state !== 'revoked';
 }
 function daysLeftOf(ts) { return ts ? Math.floor((Number(ts) - now()) / 86400) : null; }
+/* a word in the page's language (i18n.js), the same when none is remembered */
+function cpTr(w) {
+  var t = null;
+  try { t = typeof i18nText === 'function' ? i18nText(w) : null; } catch (e) { t = null; }
+  return t === null || t === undefined ? w : t;
+}
+/* 1.0.276: a profile's validity in words - '' when the source gives it */
+function profDays(p) {
+  var m = p.days_mode || (p.days ? 'fixed' : 'source');
+  if (m === 'fixed' && p.days) return p.days + ' ' + cpTr('days');
+  if (m === 'range' && p.days_min && p.days_max) return p.days_min + '–' + p.days_max + ' ' + cpTr('days');
+  if (m === 'pick' && arr(p.days_list).length) return arr(p.days_list).join(' / ') + ' ' + cpTr('days');
+  return '';
+}
 function daysTone(d) {
   if (d === null) return 'dim';
   if (d < 7) return 'crit';
@@ -1401,7 +1415,7 @@ function profileChips(p) {
   arr(p.suffixes).slice(0, 3).forEach(function (sx) { add('dim', (p.wildcards ? '*.' : '') + sx, true); });
   if (p.make_key) add('dim', 'key made for you');
   if (p.csr) add('violet', 'your CSR');
-  if (p.days) add('dim', p.days + ' days');
+  if (profDays(p)) add('dim', profDays(p), true);
   arr(p.eku).forEach(function (e) { add('dim', EKU_WORDS[e] || e); });
   if (p.pfx && p.make_key) add('dim', 'PFX with the key');
   return w;
@@ -1435,7 +1449,7 @@ function profileFacts(p) {
     p.challenge ? ['Names proved by', data('span', '', p.challenge)] : null,
     ['Names under', names],
     ['In the subject', subj],
-    p.days ? ['Valid for', p.days + ' days'] : null,
+    profDays(p) ? ['Valid for', noI18n(el('span', '', profDays(p)))] : null,
     arr(p.eku).length ? ['Used for', ekuChips(p.eku)] : null,
     ['Renews', renew],
     ['Approval', profWaits(p) ? 'an approver of its team, or an administrator, approves it first' : 'issued at once'],
@@ -1551,6 +1565,8 @@ function profileDialog(p, fromPicker) {
     var uses = f.eku ? Object.keys(f.eku).filter(function (e) { return f.eku[e].checked; }) : arr(p.eku);
     if (uses.length) row('Used for', ekuChips(uses));
     if (f.key) row('Key', noI18n(el('span', '', KEY_WORDS[f.key.value] || f.key.value)));
+    var dv = f.days && f.days.value ? f.days.value + ' ' + cpTr('days') : profDays(p);
+    if (dv) row('Valid for', noI18n(el('span', '', dv)));
   };
   var decode = function (btn) {
     var got = f.csr._read();
@@ -1603,7 +1619,7 @@ function profileDialog(p, fromPicker) {
     hchip('in', data('span', '', p.issuer));
     hchip('globe', p.any_domain ? el('span', '', 'any domain') : data('span', 'mono', arr(p.suffixes).slice(0, 3).join(', ') + (arr(p.suffixes).length > 3 ? ' …' : '')));
     hchip('list', el('span', '', 'at most ' + p.max_names + ' name(s)'));
-    if (p.days) hchip('clock', el('span', '', p.days + ' days'));
+    if (profDays(p)) hchip('clock', noI18n(el('span', '', profDays(p))));
     hw.appendChild(hc);
     hero.appendChild(hw);
     body.appendChild(hero);
@@ -1832,6 +1848,56 @@ function profileDialog(p, fromPicker) {
     sCsr._b.appendChild(el('p', 'note small', 'Renewed with the same CSR - so the same key. To change the key later, send a new CSR from the certificate.'));
     csrHost.appendChild(sCsr);
     body.appendChild(csrHost);
+    /* -- how long it is valid (1.0.276): the person picks within the profile's range, or one
+          of its values; fixed or the source's: nothing to pick -- */
+    var dm = p.days_mode || (p.days ? 'fixed' : 'source');
+    if (dm === 'range' || (dm === 'pick' && arr(p.days_list).length > 1)) {
+      var sDays = section('clock', 'How long it is valid', dm === 'range'
+        ? cpTr('From {0} to {1} days.').replace('{0}', p.days_min).replace('{1}', p.days_max)
+        : 'Pick one.');
+      if (dm === 'range') {
+        f.days = el('input', 'cp-rq-days');
+        f.days.type = 'number';
+        f.days.min = String(p.days_min);
+        f.days.max = String(p.days_max);
+        f.days.value = String(p.days || p.days_max);
+        f.days.id = 'cp-rq-days';
+        var dw = el('div', 'cp-rq-daysw');
+        dw.appendChild(f.days);
+        dw.appendChild(el('span', 'muted', 'days'));
+        var rng = el('input', 'cp-rq-daysr');
+        rng.type = 'range';
+        rng.min = f.days.min;
+        rng.max = f.days.max;
+        rng.value = f.days.value;
+        rng.setAttribute('aria-label', cpTr('How long it is valid'));
+        rng.oninput = function () { f.days.value = rng.value; paintSum(); };
+        f.days.oninput = function () { rng.value = f.days.value; paintSum(); };
+        dw.appendChild(rng);
+        sDays._b.appendChild(dw);
+      } else {
+        f.days = {value: String(p.days || p.days_list[0])};
+        var dp = el('div', 'cp-rq-keys cp-rq-dayset');
+        dp.setAttribute('role', 'radiogroup');
+        arr(p.days_list).forEach(function (d) {
+          var b = el('button', 'cp-rq-keyb' + (String(d) === f.days.value ? ' on' : ''));
+          b.type = 'button';
+          b.dataset.days = String(d);
+          b.setAttribute('role', 'radio');
+          b.appendChild(noI18n(el('b', '', d + ' ' + cpTr('days'))));
+          b.appendChild(el('span', '', d >= 365 ? cpTr('about {0} year(s)').replace('{0}', String(Math.round(d / 365 * 10) / 10)) : cpTr('about {0} month(s)').replace('{0}', String(Math.max(1, Math.round(d / 30.4))))));
+          if (Number(d) === Number(p.days)) b.appendChild(el('i', 'cp-rq-keyrec', 'the profile\'s pick'));
+          b.onclick = function () {
+            f.days.value = String(d);
+            Array.prototype.forEach.call(dp.children, function (x) { x.classList.toggle('on', x === b); });
+            paintSum();
+          };
+          dp.appendChild(b);
+        });
+        sDays._b.appendChild(dp);
+      }
+      body.appendChild(sDays);
+    }
     /* -- what it is for (1.0.166): tiles of the profile's uses, those it ticks first ticked -- */
     if (p.eku_pick && arr(p.eku).length > 1) {
       var sEku = section('shield', 'What it is for', 'Tick what it is used for - at least one.');
@@ -1914,6 +1980,7 @@ function profileDialog(p, fromPicker) {
     said.className = 'said';
     said.textContent = '';
     var bodyOut = {profile: p.name, note: f.note.value, team: f.team ? f.team.value : ''};
+    if (f.days && f.days.value) bodyOut.days = Number(f.days.value);
     var go = function () {
       busy(b, true);
       api('cert-request', bodyOut).then(function (got) {

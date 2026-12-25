@@ -556,7 +556,7 @@ def give(store, cid, asked, by, was):
     """A certificate made in the administration made a request of `asked` on the portal
     (1.0.274): created_by portal:WHO, and its request meta approved already - `given_by`
     and `was` (what created_by was) kept, to take it back."""
-    store.db.update('certs', cid, {'created_by': asked_word(asked)})
+    store.db.update('certs', cid, {'created_by': asked_word(asked), 'setup_due': 0})
     store.set_meta(META + str(cid), json.dumps({
         'who': asked, 'display': '', 'mail': '', 'at': time.time(), 'note': '', 'held': [],
         'ids': [asked], 'waits': False, 'given_by': str(by or '')[:190],

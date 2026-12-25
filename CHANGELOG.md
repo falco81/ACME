@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.276 - not released
 
+- A certificate given to the enrolment portal (Portal… or Import from a source) no longer
+  shows "to set up": its request sets it up, as one asked for on the portal.
+
+- Request profiles: the validity as The subject - no limit (the source decides, as before
+  when nothing was filled in), fixed, in a range the person picks from (number and slider
+  on the portal), or some values the person picks one of. The days chosen are checked on
+  the server and go to the team's limits and to the certificate.
+
 ## 1.0.275 - 2026-12-24
 
 - Import from a source: "On the portal, asked for by" (a full administrator) - the
