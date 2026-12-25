@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.277 - not released
+## 1.0.277 - 2026-12-25
 
 - Portal certificate lists: the tags beside a name (team Radius, approval missing) lined up
   in one column, whatever the length of the names.
