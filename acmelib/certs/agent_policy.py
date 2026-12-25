@@ -378,7 +378,7 @@ def deploy_needs(store, row):
                           'allow': 'acme-agent allow file %s --owner %s --mode %04o' % (
                               shlex.quote(d), (uu or 'root') + ':' + (gg or uu or 'root'),
                               f['mode'])})
-
+        AT.merge_file_allows(items)
         def op_item(o, step):
             if 'unit' in o:
                 return {'kind': 'unit', 'unit': _unit(o['unit'], o.get('ha')), 'verb': o['verb'],

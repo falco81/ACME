@@ -166,7 +166,7 @@ const path = require('path');
       out.checks[tag + 'linux_card'] = await page.evaluate(() => {
         var s = document.querySelector('#card-host .ag-sys');
         return !!s && !!s.querySelector('.ag-sys-mark.d-green') && s.querySelector('.ag-sys-osn').textContent === 'Rocky Linux 9.4 (Blue Onyx)'
-          && s.querySelectorAll('.ag-sys-ip').length === 3 && s.querySelectorAll('.ag-sys-disk').length === 2
+          && s.querySelectorAll('.ag-sys-nic-r').length === 3 && s.querySelectorAll('.ag-sys-disk').length === 2
           && s.querySelectorAll('.ag-sys-bar').length === 3 && !!s.querySelector('.ag-sys-disk .ag-sys-bar.warn') && !!s.querySelector('.ag-sys-disk .ag-sys-bar.ok')
           && s.querySelectorAll('.ag-sys-svc.on').length === 3 && s.querySelectorAll('.ag-sys-svc.off').length === 1
           && !!s.querySelector('.ag-sys-pills .ag-sys-pill.ok') && !s.querySelector('.ag-sys-pill.bad') && !s.querySelector('.ag-sys-pill.warn')

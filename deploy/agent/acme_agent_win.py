@@ -2591,7 +2591,10 @@ def split_path(path):
     return d, name
 
 
-def file_rule(pol, path):
+def file_rule(pol, path, owner=None, group=None):
+    """The entry a file falls under: the deepest folder that holds it. owner / group: as the
+    Linux one is asked (1.0.212) - a Windows folder's entry has its readers, not an owner, so
+    they choose nothing here (1.0.278: asked with them, a deployment stopped with a TypeError)."""
     best = None
     p = str(path).lower()
     for f in pol['files']:

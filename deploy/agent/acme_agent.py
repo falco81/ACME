@@ -2176,6 +2176,24 @@ def policy_apply(text):
 
 
 # What acme is told to run on this machine, to allow something (docs/target-agent.md).
+_FILE_NEED = re.compile(r"^acme-agent allow file (\S+|'[^']*') --owner (\S+) --mode ([0-7]{3,4})$")
+
+
+def _merge_file_needs(needs):
+    """One folder and owner, one mode for all its lines (1.0.278): allowing a folder replaces
+    the entry of the same folder and owner - two lines (0644 and 0600) kept only the last."""
+    got = {}
+    for n in needs:
+        m = _FILE_NEED.match(str(n.get('allow') or ''))
+        if m:
+            got[m.group(1, 2)] = got.get(m.group(1, 2), 0) | int(m.group(3), 8)
+    for n in needs:
+        m = _FILE_NEED.match(str(n.get('allow') or ''))
+        if m:
+            n['allow'] = 'acme-agent allow file %s --owner %s --mode %04o' % (
+                m.group(1), m.group(2), got[m.group(1, 2)])
+
+
 def allow_file_words(d, owner, group, mode):
     return 'acme-agent allow file %s --owner %s:%s --mode %04o' % (shlex.quote(d), owner, group,
                                                                     mode)
@@ -2414,6 +2432,7 @@ def plan_check(pol, args):
     if 'win' in args:
         plan['win'] = _wincert().win_check(_Here(), pol, args, needs)
     if needs:
+        _merge_file_needs(needs)
         words = '; '.join(n['what'] for n in needs[:6]) + (' …' if len(needs) > 6 else '')
         raise Refused('not allowed by the policy of this machine: %s' % words, needs)
     return plan

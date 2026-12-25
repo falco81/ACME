@@ -1978,7 +1978,8 @@ function needs(d, recheck) {
     r.appendChild(w);
     box.appendChild(r);
   });
-  var lines = items.filter(function (i) { return i.ok !== true && i.allow; }).map(function (i) { return sudo + String(i.allow).split('\n').join('\n' + sudo); });
+  var lines = items.filter(function (i) { return i.ok !== true && i.allow; }).map(function (i) { return sudo + String(i.allow).split('\n').join('\n' + sudo); })
+    .filter(function (l, n, all) { return all.indexOf(l) === n; });   /* 1.0.278: one folder's line once */
   var br = el('div', 'btnrow ag-needs-all');
   if (lines.length > 1) {
     var all = cmdButton('Copy all the lines', 'copy', 'small');

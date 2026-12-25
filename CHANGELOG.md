@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.278 - not released
 
+- Windows agent: a deployment with files stopped with a TypeError since 1.0.212 (its own
+  file_rule did not take the owner the Linux one is asked with).
+
+- Agent policy lines: a certificate (0644) and its key (0600) in one folder gave two
+  "allow file" lines of the same folder and owner - the agent keeps one entry a folder and
+  owner, so the second replaced the first and the certificate was refused again after
+  "Copy all the lines". One line now carries both modes (--mode 0644 covers 0600 too), the
+  same line is copied once, and the agent says the same in what it needs.
+
 ## 1.0.277 - 2026-12-25
 
 - Portal certificate lists: the tags beside a name (team Radius, approval missing) lined up

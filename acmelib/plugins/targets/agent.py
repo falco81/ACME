@@ -631,6 +631,7 @@ class AgentTarget(Base):
         from acmelib.certs import agent_deployguard as DG
         out['items'] += DG.needs_items(pol, bundle, ak, getattr(self.ctx, 'store', None),
                                        getattr(self.ctx, 'target_name', '') or '')
+        merge_file_allows(out['items'])
         return out
 
     def _mod(self):
@@ -644,6 +645,36 @@ class AgentTarget(Base):
 def m_local():
     return ('127.0.0.1', '::1', 'localhost')
 
+
+_FILE_LINE = re.compile(r"^(acme-agent allow file )(\S+|'[^']*') --owner (\S+) --mode ([0-7]{3,4})$")
+
+
+def merge_file_allows(items):
+    """The lines allowing files, one a folder and owner (1.0.278): allowing a folder replaces
+    the entry of the same folder and owner, so two lines (a certificate 0644, its key 0600)
+    kept only the last one - each line of a folder and owner gets their modes together.
+    Items in place, nested `any` too."""
+    seen = {}
+
+    def walk(xs, f):
+        for it in xs or []:
+            if not isinstance(it, dict):
+                continue
+            walk(it.get('any'), f)
+            m = _FILE_LINE.match(str(it.get('allow') or ''))
+            if m:
+                f(it, m)
+
+    def take(it, m):
+        k = (m.group(2), m.group(3))
+        seen[k] = seen.get(k, 0) | int(m.group(4), 8)
+
+    def put(it, m):
+        it['allow'] = '%s%s --owner %s --mode %04o' % (m.group(1), m.group(2), m.group(3),
+                                                       seen[(m.group(2), m.group(3))])
+    walk(items, take)
+    walk(items, put)
+    return items
 
 def _allow_of(o):
     if 'any' in o:
