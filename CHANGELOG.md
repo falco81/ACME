@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.279 - not released
 
+- MikroTik: reverse-proxy chosen under "Also bind it to" / "Use it for" on a RouterOS older
+  than 7.22 failed the whole deployment ("there is no service reverse-proxy"); it is left out
+  with a warning naming the RouterOS version, the other services are bound. Over SSH it was
+  reported as bound though nothing was (the CLI's set on nothing is no error) - now checked.
+
 ## 1.0.278 - 2026-12-25
 
 - Windows agent: a deployment with files stopped with a TypeError since 1.0.212 (its own

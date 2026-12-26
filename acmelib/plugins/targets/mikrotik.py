@@ -36,6 +36,7 @@ from acmelib.plugins.targets._common import (
 from acmelib.plugins.issuers.mikrotik_ca import RosApiMixin, parse_terse, norm, api_job
 
 IP_SERVICES = ('www-ssl', 'api-ssl', 'reverse-proxy')     # reverse-proxy: RouterOS 7.22+
+NEWER_SERVICES = {'reverse-proxy': '7.22'}     # left out with a word on an older RouterOS
 SINGLETONS = {'sstp': '/interface/sstp-server/server', 'ovpn': '/interface/ovpn-server/server'}
 
 
@@ -414,6 +415,9 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
             try:
                 if svc in IP_SERVICES:
                     cur = ip_services.get(svc)
+                    if not cur and svc in NEWER_SERVICES:
+                        self.ctx.step(self._not_on_this_version(svc), 'warn')
+                        continue
                     if not cur:
                         raise PluginError('there is no service %s' % svc, retry=False)
                     if cur.get('certificate') != name:
@@ -549,9 +553,9 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                     self.ros(s, cmd, check=False)
                 self.ctx.step('the uses of the old one moved to %s' % stable, 'ok')
             for svc in services:
-                self._ssh_bind(s, svc, stable)
-                self.ctx.step('%s uses %s' % (svc, stable), 'ok')
-                did.append(svc)
+                if self._ssh_bind(s, svc, stable):
+                    self.ctx.step('%s uses %s' % (svc, stable), 'ok')
+                    did.append(svc)
             if old:
                 out = self.ros(s, '/certificate remove [find where name=%s]' % ros_str(old),
                                check=False)
@@ -721,7 +725,31 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                           what='binding %s %s' % (svc, r.get('name') or r['.id']))
 
     # -- RouterOS 6, CLI over SSH -------------------------------------------------
+    def _not_on_this_version(self, svc, s=None):
+        """A service a newer RouterOS has (reverse-proxy from 7.22, 1.0.279): on an older one
+        it is left out with a word, not a failed deployment - the rest is bound."""
+        ver = ''
+        try:
+            if s is not None:
+                ver = self.ros(s, ':put [/system resource get version]', check=False).strip()
+            else:
+                ver = str((self.rest('GET', '/system/resource', what='its version') or {})
+                          .get('version') or '')
+        except Exception:                               # noqa: BLE001
+            ver = ''
+        return '%s left out: RouterOS %s has no such service (it is there from %s)' % (
+            svc, (ver.split()[0] if ver else '?'), NEWER_SERVICES[svc])
+
     def _ssh_bind(self, s, svc, name):
+        """True when bound; False when the RouterOS is too old for the service."""
+        if svc in IP_SERVICES:      # the CLI's set on [find] of nothing is no error either
+            n = self.ros(s, ':put [:len [/ip service find where name=%s]]' % ros_str(svc),
+                         check=False)
+            if n.strip() == '0':        # an answer of nothing (an older CLI): bound as before
+                if svc in NEWER_SERVICES:
+                    self.ctx.step(self._not_on_this_version(svc, s), 'warn')
+                    return False
+                raise PluginError('there is no service %s' % svc, retry=False)
         hs = hotspot_of(svc)
         if hs is not None:          # the CLI's set on [find] of nothing is no error
             n = self.ros(s, ':put [:len [/ip hotspot profile find%s]]'
@@ -730,6 +758,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                 raise PluginError('there is no hotspot server profile %s' % hs if hs else
                                   'there is no hotspot server profile on the router', retry=False)
         self.ros(s, ssh_bind(svc, name))
+        return True
 
     def _names(self, s, prefix):
         out = self.ros(s, ':foreach c in=[/certificate find where name~%s] do={:put '
@@ -777,8 +806,8 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                     raise PluginError('the router did not take the certificate as %s' % name)
             self.ctx.step('imported as %s' % name, 'ok')
             for svc in services:
-                self._ssh_bind(s, svc, name)
-                self.ctx.step('%s uses %s' % (svc, name), 'ok')
+                if self._ssh_bind(s, svc, name):
+                    self.ctx.step('%s uses %s' % (svc, name), 'ok')
             keep = self.keep(options)
             if keep >= 0:
                 used = self._used_ssh(s)

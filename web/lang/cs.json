@@ -119361,6 +119361,10 @@
   "pz_1863": {
    "source": "the validity is one of {0}",
    "text": "platnost je jedna z: {0}"
+  },
+  "pz_1864": {
+   "source": "{0} left out: RouterOS {1} has no such service (it is there from {2})",
+   "text": "{0} vynecháno: RouterOS {1} takovou službu nemá (je až od {2})"
   }
  },
  "rich": {

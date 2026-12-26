@@ -52,6 +52,7 @@ class Router(object):
         self.hotspot = [{'.id': '*H', 'name': 'hsprof1', 'cert': None}]
         self.sstp = {'cert': None}
         self.locked = set()             # ids something acme does not know holds
+        self.version = '7.24.8'         # no reverse-proxy among the services either way
         self.log = []
 
     def nid(self):
@@ -79,7 +80,7 @@ class Router(object):
     # -- the records, as REST shows them -------------------------------------------------
     def view(self, path):
         if path == '/system/resource':
-            return {'version': '7.24.8', 'board-name': 'hEX'}
+            return {'version': self.version, 'board-name': 'hEX'}
         if path == '/certificate':
             return [dict(c) for c in self.certs]
         if path == '/ip/service':
@@ -286,6 +287,13 @@ class Router(object):
                     h['cert'] = r.by_name(q(m.group(2)))['.id']
             return 0, '', ''
 
+        def svc_len(c, i):
+            m = re.search(r'name=("[^"]*")', c)
+            return 0, '%d\n' % len([x for x in r.services if x['name'] == q(m.group(1))]), ''
+
+        def ver(c, i):
+            return 0, '%s\n' % r.version, ''
+
         def hs_len(c, i):
             m = re.search(r'name=("[^"]*")', c)
             return 0, '%d\n' % len([h for h in r.hotspot
@@ -305,6 +313,8 @@ class Router(object):
             (r'^/certificate set \[find where name=', setname),
             (r'^/ip service set \[find where name=', bind),
             (r'^:put \[:len \[/ip hotspot profile find', hs_len),
+            (r'^:put \[:len \[/ip service find', svc_len),
+            (r'^:put \[/system resource get version\]', ver),
             (r'^/ip hotspot profile set \[find(?: where name="[^"]*")?\] ssl-certificate=', bind_hs),
             (r'^/ip (service|hotspot profile|ipsec identity) set \[find where', repoint),
             (r'^/certificate remove', rm),
@@ -408,6 +418,23 @@ class Rest(unittest.TestCase):
         with self.assertRaises(PluginError) as e:
             t.deploy(FakeBundle('a'), {'cert_mode': 'keep', 'bind': 'hotspot:nope'})
         self.assertIn('nope', str(e.exception))
+
+    def test_reverse_proxy_on_an_older_routeros(self):
+        """1.0.279: RouterOS 7.20.8 has no reverse-proxy (7.22+) - left out with a word, the
+        rest bound; a service the router does not have otherwise still fails."""
+        self.r.version = '7.20.8 (stable)'
+        t = self.target()
+        t.deploy(FakeBundle('a'), {'cert_mode': 'keep', 'bind': 'api-ssl\nreverse-proxy'})
+        c = self.r.by_name('acme-www.example.test')
+        self.assertEqual(self.r.services[1]['cert'], c['.id'])
+        warn = [w for lv, w in self.ctx.steps if lv == 'warn' and 'reverse-proxy' in w]
+        self.assertEqual(warn, ['reverse-proxy left out: RouterOS 7.20.8 has no such service '
+                                '(it is there from 7.22)'])
+        self.assertFalse([w for lv, w in self.ctx.steps if w.startswith('reverse-proxy uses')])
+        del self.r.services[0]
+        with self.assertRaises(PluginError) as e:
+            t.deploy(FakeBundle('b'), {'cert_mode': 'keep', 'bind': 'www-ssl'})
+        self.assertIn('there is no service www-ssl', str(e.exception))
 
     def test_bad_name(self):
         with self.assertRaises(PluginError) as e:
