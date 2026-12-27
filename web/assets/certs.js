@@ -3674,7 +3674,10 @@ function deployEdit(o) {
         var cid0 = cSel ? cSel.value : certId;
         form = window.ACME_DEPLOY_UI.form(p, fields, opts, secretsOf(d), {
           target: t.name, targetRow: t, deploy_id: d.id, cert_id: cid0 ? (isNaN(Number(cid0)) ? cid0 : Number(cid0)) : null,
-          dual: dual, sudo: truthy((t.config || {}).sudo)});
+          dual: dual, sudo: truthy((t.config || {}).sudo),
+          /* 1.0.291: a list of the target's (the NAS's certificates) asks the target, as in
+             the plain form - not the sources */
+          plug: p, catNames: deployNames});
         formHost.appendChild(form.node);
         $('modal-box').classList.remove('medium');
         $('modal-box').classList.add('large');

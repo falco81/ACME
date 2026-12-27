@@ -1059,8 +1059,9 @@
     var changed = function () { if (preview) later(); };
     var restFields = fields.filter(function (f) { return OWNED.indexOf(f.key) < 0 && AROUND.indexOf(f.key) < 0; });
     var aroundFields = fields.filter(function (f) { return AROUND.indexOf(f.key) >= 0; }).map(function (f) { return Object.assign({}, f, {advanced: false}); });
-    var rest = CT.fieldForm(restFields, values, secrets, {none: false});
-    var around = aroundFields.length ? CT.fieldForm(aroundFields, values, secrets, {none: false}) : null;
+    var fo = {none: false, family: 'target', row: ctx.targetRow || null, plug: ctx.plug || p, names: ctx.catNames};
+    var rest = CT.fieldForm(restFields, values, secrets, fo);
+    var around = aroundFields.length ? CT.fieldForm(aroundFields, values, secrets, fo) : null;
 
     /* -- Files -- */
     var fsec = el('section', 'msect df-sect');

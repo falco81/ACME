@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.291 - not released
 
+- Deploying to an agent (the form with files and a preview): a list of the target's - the
+  NAS's certificates under **Find on the NAS** - was asked of the sources ("there is no issuer
+  module") and found nothing; it is asked of the target, as in the plain form.
+
 ## 1.0.290 - 2026-12-27
 
 - Agent updates (fleet Update, Update all agents, `acme --target-agent all update`): an agent
