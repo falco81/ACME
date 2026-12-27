@@ -1,5 +1,26 @@
 [
   {
+    "name": "acme-1.0.290.tar.gz",
+    "version": "1.0.290",
+    "size": 25051397,
+    "sha256": "604cbececd68ae5d1042e168b3fdbada3033a5e37bbfa1f8b1b25be47dd3a2b4",
+    "date": "2026-12-27T15:09:38Z",
+    "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.290.tar.gz",
+    "agent_windows": {
+      "name": "acme-agent-1.0.290-windows-x64.msi",
+      "size": 14246400,
+      "sha256": "d03ed9534e033dc05b2523722b69a88c1c97235a7f0738444fa99b1f3cfb20ee",
+      "product_code": "{EAA2CD36-8015-529D-B89D-63DC3567ADD8}",
+      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.290-windows-x64.msi"
+    },
+    "agent_synology": {
+      "name": "acme-agent-1.0.290-synology.spk",
+      "size": 450560,
+      "sha256": "790b816234038016c259776f1cbd4c4654f3762f93345643f599334a8d6763cd",
+      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.290-synology.spk"
+    }
+  },
+  {
     "name": "acme-1.0.289.tar.gz",
     "version": "1.0.289",
     "size": 25050006,
@@ -186,21 +207,6 @@
       "size": 450560,
       "sha256": "307caa668ecf15ff6dff32af5d479cec54a2ccd1a91aa63ec9e0a4b5236bd0ab",
       "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.281-synology.spk"
-    }
-  },
-  {
-    "name": "acme-1.0.280.tar.gz",
-    "version": "1.0.280",
-    "size": 24750497,
-    "sha256": "b2f4fe1ff0d41662a55f76ac5f0bec32383415de93d2d92ce9d4a843ac478a57",
-    "date": "2026-12-27T12:26:34Z",
-    "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.280.tar.gz",
-    "agent_windows": {
-      "name": "acme-agent-1.0.280-windows-x64.msi",
-      "size": 14206976,
-      "sha256": "933e4950627ef65ef3c72a1334f45338dfd7ccb2039ea7c966283e364ca42a9e",
-      "product_code": "{6779E137-E8C7-57E5-9332-C32DADE60143}",
-      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.280-windows-x64.msi"
     }
   }
 ]
