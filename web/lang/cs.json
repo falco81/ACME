@@ -85967,6 +85967,86 @@
   "z_5189": {
    "source": "Synology Storage Console",
    "text": "Synology Storage Console"
+  },
+  "z_5190": {
+   "source": "A deployment writes the certificate into the package’s folder; the agent imports it into DSM (replaced in place, its services keep it) and puts the previous one back when the import fails. Updates come from acme as on any server - the package’s signed MANIFEST is checked first.",
+   "text": "Nasazení zapíše certifikát do složky balíčku; agent ho naimportuje do DSM (nahradí na místě, jeho služby ho podrží) a když import selže, vrátí předchozí. Aktualizace přicházejí z acme jako na každém serveru - nejdřív se ověří podepsaný MANIFEST balíčku."
+  },
+  "z_5191": {
+   "source": "Allow it in DSM, on the NAS",
+   "text": "Povolte to v DSM na NAS"
+  },
+  "z_5192": {
+   "source": "Connection to acme: paste the code and Join acme. acme then asks you to confirm the agent as for any other.",
+   "text": "Připojení k acme: vložte kód a stiskněte Připojit k acme. acme pak požádá o potvrzení agenta jako u každého jiného."
+  },
+  "z_5193": {
+   "source": "DSM 7. Nothing to type on a console: the package runs the same agent as a Linux server - its policy, its jobs, its updates from acme - as its own account, never as root, and has its window in DSM’s main menu.",
+   "text": "DSM 7. Nic se nepíše do konzole: balíček spouští stejného agenta jako linuxový server - jeho politiku, úlohy, aktualizace z acme - pod vlastním účtem, nikdy jako root, a má své okno v hlavní nabídce DSM."
+  },
+  "z_5194": {
+   "source": "DSM main menu → acme agent → Connection to acme: paste the code and press Join acme. The agent makes its own key there (it never leaves the NAS) and shows its fingerprint - acme shows it next, to compare.",
+   "text": "Hlavní nabídka DSM → acme agent → Připojení k acme: vložte kód a stiskněte Připojit k acme. Agent si tam vytvoří vlastní klíč (nikdy NAS neopustí) a ukáže jeho otisk - acme ho ukáže hned potom k porovnání."
+  },
+  "z_5195": {
+   "source": "DSM main menu → acme agent. DSM account: an administrator account for the agent (a dedicated one is best; with 2-step verification its secret or a one-time code) - kept on the NAS, never in acme.",
+   "text": "Hlavní nabídka DSM → acme agent. Účet DSM: účet administrátora pro agenta (nejlépe vyhrazený; s dvoufázovým ověřením jeho tajný klíč nebo jednorázový kód) - uložený na NAS, nikdy v acme."
+  },
+  "z_5196": {
+   "source": "In DSM, on the NAS",
+   "text": "V DSM na NAS"
+  },
+  "z_5197": {
+   "source": "Package Center → Manual Install → choose the .spk above → Next → Done. DSM shows that it runs as its own account.",
+   "text": "Centrum balíčků → Ruční instalace → vyberte .spk výše → Další → Hotovo. DSM ukáže, že běží pod vlastním účtem."
+  },
+  "z_5198": {
+   "source": "Package Center → Settings → General → Trust level: Synology Inc. and trusted publishers or Any publisher (the package is acme’s, not Synology’s).",
+   "text": "Centrum balíčků → Nastavení → Obecné → Úroveň důvěryhodnosti: Synology Inc. a důvěryhodní vydavatelé, nebo Libovolný vydavatel (balíček je od acme, ne od Synology)."
+  },
+  "z_5199": {
+   "source": "Paste the lines in the acme agent window (DSM main menu → acme agent) - Policy, Commands - and press Send. A NAS has no console to type them on.",
+   "text": "Vložte řádky do okna acme agent (hlavní nabídka DSM → acme agent) - Politika, Příkazy - a stiskněte Odeslat. NAS nemá konzoli, kam by se daly napsat."
+  },
+  "z_5200": {
+   "source": "Policy → Commands: the lines for this NAS (or those acme shows) - paste and Send.",
+   "text": "Politika → Příkazy: řádky pro tento NAS (nebo ty, které ukazuje acme) - vložte a Odeslat."
+  },
+  "z_5201": {
+   "source": "The code to paste in the window",
+   "text": "Kód k vložení do okna"
+  },
+  "z_5202": {
+   "source": "The package acme agent - installed in DSM’s Package Center",
+   "text": "Balíček acme agent - instaluje se v Centru balíčků DSM"
+  },
+  "z_5203": {
+   "source": "Synology NAS with acme-agent",
+   "text": "Synology NAS s acme-agentem"
+  },
+  "z_5204": {
+   "source": "acme holds none of DSM's credentials: the package acme agent on the NAS writes the certificate into its own folder and imports it into DSM through DSM's API on the NAS - replaced in place, given to DSM's services - only what its own policy allows. Its window in DSM holds the DSM account, the join and the policy.",
+   "text": "acme nemá žádné přihlašovací údaje DSM: balíček acme agent na NAS zapíše certifikát do své složky a naimportuje ho do DSM přes API DSM přímo na NAS - nahradí na místě, přidělí službám DSM - jen to, co povoluje jeho vlastní politika. V jeho okně v DSM je účet DSM, připojení a politika."
+  },
+  "z_5205": {
+   "source": "its description in Control Panel → Security → Certificate - found on the NAS by its agent or typed by hand; empty: acme-<certificate name>, made by the first deployment and kept after it",
+   "text": "jeho popis v Ovládací panel → Zabezpečení → Certifikát - najde ho agent na NAS, nebo ho napište ručně; prázdné: acme-<název certifikátu>, vytvoří ho první nasazení a dál se drží"
+  },
+  "z_5206": {
+   "source": "The files on the NAS",
+   "text": "Soubory na NAS"
+  },
+  "z_5207": {
+   "source": "their name in /var/packages/acmeagent/var/certs (NAME.crt, NAME.key, NAME.chain.pem) - the agent imports them into DSM; only the package's folder is ever written",
+   "text": "jejich název v /var/packages/acmeagent/var/certs (NÁZEV.crt, NÁZEV.key, NÁZEV.chain.pem) - agent je naimportuje do DSM; zapisuje se vždy jen do složky balíčku"
+  },
+  "z_5208": {
+   "source": "the agent refused - its policy needs `acme-agent allow discover dsm`",
+   "text": "agent odmítl - jeho politika potřebuje `acme-agent allow discover dsm`"
+  },
+  "z_5209": {
+   "source": "Synology DSM",
+   "text": "Synology DSM"
   }
  },
  "patterns": {
@@ -119629,6 +119709,18 @@
   "pz_1879": {
    "source": "{0}: {1}:{2} answers with a web page, not DSM's API (/webapi/{3} is not there) - DSM sends that name elsewhere (its Customized domain in Control Panel → Login Portal, a reverse proxy rule or a Web Station site), or the port is another service's: use the NAS's IP address (or another name of it) and DSM's own port (HTTPS 5001 unless it was changed in Login Portal)",
    "text": "{0}: {1}:{2} odpovídá webovou stránkou, ne API DSM (/webapi/{3} tam není) - DSM toto jméno posílá jinam (jeho Vlastní doména v Ovládací panel → Přihlašovací portál, pravidlo reverzní proxy nebo web Web Station), nebo port patří jiné službě: použijte IP adresu NAS (nebo jiné jeho jméno) a vlastní port DSM (HTTPS 5001, pokud nebyl změněn v Přihlašovacím portálu)"
+  },
+  "pz_1880": {
+   "source": "the NAS: {0}",
+   "text": "NAS: {0}"
+  },
+  "pz_1881": {
+   "source": "the Synology package could not be made: {0}",
+   "text": "balíček pro Synology se nepodařilo vytvořit: {0}"
+  },
+  "pz_1882": {
+   "source": "the agent's package could not be made: {0}",
+   "text": "balíček agenta se nepodařilo vytvořit: {0}"
   }
  },
  "rich": {

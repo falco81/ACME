@@ -139,6 +139,7 @@ def _install(store, row=None):
                         'cd %s && sudo ./install.sh' % top,
                         'sudo acme-agent join CODE']}
     out['package']['windows'], out['package']['windows_why'] = _windows()
+    out['package']['synology'], out['package']['synology_why'] = _synology()
     win = out['package']['windows']
     out['windows_commands'] = G.windows_commands(win['name']) if win else []
     return out
@@ -154,6 +155,17 @@ def _windows():
         return None, why
     return {k: win.get(k) for k in ('name', 'version', 'sha256', 'size', 'signed',
                                     'product_code')}, None
+
+
+def _synology():
+    """The Synology DSM package's facts for the pages (1.0.281), or None and why."""
+    try:
+        pkg, why = G.package_synology()
+    except OSError as e:
+        return None, str(e)[:300]
+    if not pkg:
+        return None, why
+    return {k: pkg.get(k) for k in ('name', 'version', 'sha256', 'size', 'signed')}, None
 
 
 @A.api('GET', '/api/agents')
@@ -365,6 +377,17 @@ def _package(h, s):
                 'product_code': win['product_code'], 'platform': 'windows',
                 'mime': 'application/x-msi', 'filename': win['name'],
                 'data_b64': base64.b64encode(data).decode('ascii')}
+    if (h.arg('platform') or 'linux').lower() == 'synology':
+        # the Synology DSM package (1.0.281): Package Center → Manual Install
+        syn, why = G.package_synology()
+        if not syn:
+            raise E.ApiError(404, why)
+        with open(syn['path'], 'rb') as f:
+            data = f.read()
+        return {'name': syn['name'], 'version': syn['version'], 'sha256': syn['sha256'],
+                'size': syn['size'], 'signed': syn['signed'], 'platform': 'synology',
+                'mime': 'application/octet-stream', 'filename': syn['name'],
+                'data_b64': base64.b64encode(data).decode('ascii')}
     pkg = G.package(build=True)
     with open(pkg['path'], 'rb') as f:
         data = f.read()
@@ -526,7 +549,7 @@ del _op
 # being a public download. From GitHub: the release's file where the upgrades come from.
 DL_KEY = 'agentdl:key'
 DL_TTL = 3600
-DL_NAME_RE = r'^acme-agent-\d+\.\d+\.\d+(?:-windows-x64\.msi|\.tar\.gz)$'
+DL_NAME_RE = r'^acme-agent-\d+\.\d+\.\d+(?:-windows-x64\.msi|-synology\.spk|\.tar\.gz)$'
 
 
 def _dl_key(store):
@@ -565,6 +588,10 @@ def _package_link(h, s):
         pkg, why = G.package_windows()
         if not pkg:
             raise E.ApiError(404, why)
+    elif str(b.get('platform') or '').lower() == 'synology':
+        pkg, why = G.package_synology()
+        if not pkg:
+            raise E.ApiError(404, why)
     else:
         pkg = G.package(build=True)
     exp = int(time.time()) + DL_TTL
@@ -588,11 +615,13 @@ def _package_file(h):
     if exp < time.time() or exp > time.time() + DL_TTL + 60 or \
             not hmac.compare_digest(m.group(2), _dl_mac(h.store, name, exp)):
         raise E.ApiError(403, 'the link is not valid or has run out - copy a new one on acme\'s page')
-    pkg = G.package_windows()[0] if name.endswith('.msi') else G.package(build=True)
+    pkg = G.package_windows()[0] if name.endswith('.msi') else \
+        G.package_synology()[0] if name.endswith('.spk') else G.package(build=True)
     if not pkg or pkg['name'] != name:
         raise E.ApiError(404, 'this acme has another version now - copy a new link')
     with open(pkg['path'], 'rb') as f:
         data = f.read()
     return {'filename': name, 'sha256': pkg['sha256'],
-            'mime': 'application/x-msi' if name.endswith('.msi') else 'application/gzip',
+            'mime': 'application/x-msi' if name.endswith('.msi') else
+            'application/octet-stream' if name.endswith('.spk') else 'application/gzip',
             'data_b64': base64.b64encode(data).decode('ascii')}

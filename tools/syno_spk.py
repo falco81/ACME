@@ -99,7 +99,12 @@ def build(out, ver=None, agent=None, epoch=None):
     agent = agent or os.path.join(ROOT, 'release', 'acme-agent-%s.tar.gz' % ver)
     if not os.path.isfile(agent):
         raise SystemExit('syno_spk: %s is not there - build the release first' % agent)
-    epoch = int(epoch or os.environ.get('SOURCE_DATE_EPOCH') or os.path.getmtime(agent))
+    if not epoch:
+        # the time inside the agent's package (the release's): the same .spk wherever it is
+        # made - acme's pages and the release's copy have one SHA-256
+        with tarfile.open(agent, 'r:gz') as t:
+            epoch = max((m.mtime for m in t.getmembers()), default=0) or os.path.getmtime(agent)
+    epoch = int(epoch)
     pkg = package_tgz(agent, epoch)
     info = INFO.format(pkg=PKG, ver=ver, md5=hashlib.md5(pkg).hexdigest()).encode('utf-8')
     blobs = [('INFO', info, 0o644), ('package.tgz', pkg, 0o644)]

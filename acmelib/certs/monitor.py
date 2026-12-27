@@ -528,7 +528,7 @@ def _sys(a):
 def agent_rows(store):
     """Each target with acme-agent as the pages show it (agents.info) - [] without one."""
     if not store.db.value("SELECT COUNT(*) FROM cert_targets WHERE kind IN ('agent', "
-                          "'agent_windows', 'agent_homeassistant')", (), 0):
+                          "'agent_windows', 'agent_homeassistant', 'agent_synology')", (), 0):
         return []
     from acmelib.certs import agents
     out = []

@@ -1313,7 +1313,7 @@ function driftCard(r) {
   leg.appendChild(el('span', 'del', 'on the server besides the template'));
   c.appendChild(leg);
   /* 1.0.213: only what is missing, as commands to paste on the server as they are */
-  if (arr(d.missing).length) c.appendChild(cmdBlock(d.missing, a.platform === 'windows', 'missing on the server', haAg(a)));
+  if (arr(d.missing).length) c.appendChild(cmdBlock(d.missing, a.platform === 'windows', 'missing on the server', synoAg(a) ? 'syno' : haAg(a)));
   /* to make it match: the template written on the server (root) */
   var tb = el('div', 'fl-dcard-a');
   var cp = cmdButton('Copy the lines to make it match', 'copy', 'small');
@@ -1373,15 +1373,15 @@ function policyCmds(a, btn) {
       } else {
         if (miss.length) {
           w.appendChild(el('p', 'fl-pc-lead', 'What the server lacks is already on the clipboard - pasted there, its policy matches; then Ask and compare.'));
-          w.appendChild(cmdBlock(miss, win, 'missing on the server', haAg(a) || haAg(p)));
+          w.appendChild(cmdBlock(miss, win, 'missing on the server', synoAg(a) || synoAg(p) ? 'syno' : haAg(a) || haAg(p)));
           var all = el('details', 'fl-pc-all');
           all.appendChild(el('summary', '', tr('All of its policy') + ' (' + lines.length + ')'));
-          all.appendChild(cmdBlock(lines, win, 'its template and its add-on', haAg(a) || haAg(p)));
+          all.appendChild(cmdBlock(lines, win, 'its template and its add-on', synoAg(a) || synoAg(p) ? 'syno' : haAg(a) || haAg(p)));
           w.appendChild(all);
         } else {
           w.appendChild(el('p', 'fl-pc-lead', p.state === 'matches' ? 'The server has every line already. All of its policy is on the clipboard - for a new server, say.'
             : 'Already on the clipboard. Pasted on the server they give its policy every line it should have - a line it has already stays as it is.'));
-          w.appendChild(cmdBlock(lines, win, 'its template and its add-on', haAg(a) || haAg(p)));
+          w.appendChild(cmdBlock(lines, win, 'its template and its add-on', synoAg(a) || synoAg(p) ? 'syno' : haAg(a) || haAg(p)));
         }
       }
       body.appendChild(w);
@@ -1403,10 +1403,15 @@ function linesCommands(lines, win) { return arr(lines).map(function (x) { return
 /* 1.0.224: an agent in Home Assistant - its lines go in the app's panel or HA's terminal */
 function haAg(a) {
   a = a || {};
-  return a.ha === true || a.platform === 'homeassistant' || a.kind === 'homeassistant' || a.kind === 'agent_homeassistant';
+  return a.ha === true || a.platform === 'homeassistant' || a.kind === 'homeassistant' || a.kind === 'agent_homeassistant' || synoAg(a);
 }
-function haNote() {
-  if (window.ACME_AGENTS && window.ACME_AGENTS.haWhere) return window.ACME_AGENTS.haWhere('small');
+/* 1.0.281: a Synology NAS - its lines go in its window in DSM */
+function synoAg(a) {
+  a = a || {};
+  return a.syno === true || a.platform === 'synology' || a.kind === 'synology' || a.kind === 'agent_synology';
+}
+function haNote(a) {
+  if (window.ACME_AGENTS && window.ACME_AGENTS.haWhere) return window.ACME_AGENTS.haWhere('small', synoAg(a));
   return el('p', 'small muted', 'Paste the lines in the acme agent app’s panel - Policy, Commands - or run them in Home Assistant’s terminal (after /config/acme-agent setup there).');
 }
 /** The commands that add the lines - shown, copied all at once or one by one. */
@@ -1461,7 +1466,7 @@ function cmdBlock(lines, win, title, ha) {
   };
   paintCmds();
   box.appendChild(list);
-  if (ha && !win) box.appendChild(haNote());
+  if (ha && !win) box.appendChild(haNote({syno: ha === 'syno'}));
   return box;
 }
 
@@ -1646,7 +1651,7 @@ function tplCheckDialog(ref) {
       arr(x.gone).forEach(function (y) { arr(y.lacking).forEach(function (n) { (lack[n] = lack[n] || []).push(y.line); }); });
       Object.keys(lack).sort().forEach(function (n) {
         var ag = arr((V.d || {}).agents).filter(function (q) { return q.name === n; })[0] || {};
-        var cb = cmdBlock(lack[n], ag.platform === 'windows', 'missing on the server', haAg(ag));
+        var cb = cmdBlock(lack[n], ag.platform === 'windows', 'missing on the server', synoAg(ag) ? 'syno' : haAg(ag));
         var who = el('div', 'fl-cmds-who');
         who.appendChild(avatar(n, 'tiny h-warn'));
         who.appendChild(el('span', '', 'to put back on'));
@@ -2363,7 +2368,7 @@ function takeover(r) {
         cb.appendChild(cp);
         Rr.appendChild(cb);
         if (haAg(agentById(r.target_id)) || haAg(p)) {
-          Rr.appendChild(haNote());
+          Rr.appendChild(haNote(synoAg(agentById(r.target_id)) || synoAg(p) ? {syno: true} : {}));
           Rr.appendChild(el('p', 'small muted', 'Then Ask now on the agent’s card: the take-over can issue at once.'));
         } else Rr.appendChild(el('p', 'small muted', 'Run these on the server (as root), then Ask now on the agent’s card: the take-over can issue at once.'));
       } else if (p.allowed) Rr.appendChild(el('p', 'fl-note ok', 'The agent’s policy allows all of it.'));

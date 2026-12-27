@@ -78,8 +78,8 @@ SYS_ASKED = {}                  # active agents asked their server's facts: when
 M_CA, M_CMD, M_CTL = 'agents:ca', 'agents:cmd', 'agents:ctl'
 # the kinds of target with acme-agent (1.0.120): a Linux / Unix server, a Windows server - an
 # agent everywhere (cards, join, monitoring, connectors, tests through it)
-AGENT_KINDS = ('agent', 'agent_windows', 'agent_homeassistant')
-KINDS_SQL = "('agent', 'agent_windows', 'agent_homeassistant')"
+AGENT_KINDS = ('agent', 'agent_windows', 'agent_homeassistant', 'agent_synology')
+KINDS_SQL = "('agent', 'agent_windows', 'agent_homeassistant', 'agent_synology')"
 
 
 def is_agent_kind(k):
@@ -150,14 +150,36 @@ def platform_of(store, row):
     """'windows' or 'linux': the kind of the target, else what its agent said."""
     if (row or {}).get('kind') == 'agent_windows':
         return 'windows'
+    if (row or {}).get('kind') == 'agent_synology':
+        return 'synology'                   # 1.0.281: its own checks (unit dsm import)
     try:
         st = state(store, row['id'])
     except Exception:                                   # noqa: BLE001
         st = {}
-    return 'windows' if (st or {}).get('platform') == 'windows' else 'linux'
+    p = (st or {}).get('platform')
+    return p if p in ('windows', 'synology') else 'linux'
+
+
+def agent_mod_synology():
+    """acme_agent.py as it reasons on a Synology NAS (1.0.281: acme_agent_syno.install - its
+    unit dsm and the verb import): what a deployment to a NAS needs of its policy, with the very
+    code its agent runs. Only its pure checks are used here. The Linux one when it cannot be
+    had."""
+    if 's' not in _AGENT:
+        try:
+            m = _load_agent_file('acme_agent_program_syno', 'acme_agent.py')
+            s = _load_agent_file('acme_agent_syno_program', 'acme_agent_syno.py')
+            s.install(m.__dict__)
+            _AGENT['s'] = m
+        except Exception as e:                          # noqa: BLE001
+            E.log('agents: the Synology agent\'s checks cannot be loaded: %s' % e, 'warn')
+            _AGENT['s'] = None
+    return _AGENT['s'] or agent_mod()
 
 
 def agent_mod_for(platform):
+    if platform == 'synology':
+        return agent_mod_synology()
     return agent_mod_windows() if platform == 'windows' else agent_mod()
 
 
@@ -547,6 +569,7 @@ def info(store, row, full=False):
     # 1.0.120: a Windows server's agent (agent_windows), and the enrollment code it came with
     out['kind'] = row.get('kind') or 'agent'
     out['platform'] = st.get('platform') or ('windows' if out['kind'] == 'agent_windows'
+                                             else 'synology' if out['kind'] == 'agent_synology'
                                              else 'linux')
     en = st.get('enroll') if isinstance(st.get('enroll'), dict) else None
     out['enroll'] = {'id': en.get('e'), 'title': en.get('title') or '',
@@ -642,17 +665,20 @@ def shipped_codes():
             out.append(h.hexdigest())
         # 1.0.222: an agent before it updated itself with the files it knew - Home Assistant's
         # two (acme_agent_ha.py, its panel) not among them: the same program otherwise
-        h = hashlib.sha256()
-        for n in getattr(m, 'AGENT_FILES', ()):
-            try:
-                if n.startswith('acme_agent_ha'):
-                    raise OSError
-                with open(os.path.join(AGENT_DIR, n), 'rb') as f:
-                    h.update(hashlib.sha256(f.read()).digest())
-            except OSError:
-                h.update(b'\0' * 32)
-        if h.hexdigest() not in out:
-            out.append(h.hexdigest())
+        # 1.0.281: the same of the Synology NAS's two (acme_agent_syno.py, its window) - an agent
+        # that updated itself to 1.0.281 with the files its 1.0.280 program knew
+        for left in (('acme_agent_ha',), ('acme_agent_syno',), ('acme_agent_ha', 'acme_agent_syno')):
+            h = hashlib.sha256()
+            for n in getattr(m, 'AGENT_FILES', ()):
+                try:
+                    if n.startswith(left):
+                        raise OSError
+                    with open(os.path.join(AGENT_DIR, n), 'rb') as f:
+                        h.update(hashlib.sha256(f.read()).digest())
+                except OSError:
+                    h.update(b'\0' * 32)
+            if h.hexdigest() not in out:
+                out.append(h.hexdigest())
     except Exception:                                   # noqa: BLE001
         return out
     if code:
@@ -1043,8 +1069,9 @@ def enroll_kind_of(platform, kinds=None):
     a Linux / Unix server. A team that takes Linux agents and not yet Home Assistant's: its Home
     Assistant is a Linux agent's target, as before 1.0.222."""
     p = str(platform or '')
-    k = {'windows': 'agent_windows', 'homeassistant': 'agent_homeassistant'}.get(p, 'agent')
-    if k == 'agent_homeassistant' and kinds is not None:
+    k = {'windows': 'agent_windows', 'homeassistant': 'agent_homeassistant',
+         'synology': 'agent_synology'}.get(p, 'agent')
+    if k in ('agent_homeassistant', 'agent_synology') and kinds is not None:
         low = {str(x).strip().lower() for x in kinds}
         if k not in low and 'agent' in low:
             return 'agent'
@@ -1061,7 +1088,7 @@ def enroll_kind(eff):
     low = {str(k).strip().lower() for k in kinds}
     if 'agent' in low:
         return 'agent'
-    return next((k for k in ('agent_windows', 'agent_homeassistant') if k in low), 'agent')
+    return next((k for k in ('agent_windows', 'agent_homeassistant', 'agent_synology') if k in low), 'agent')
 
 
 def enroll_new(store, by, title='', mode='passive', port=PASSIVE_PORT, days=7, most=10,
@@ -1345,8 +1372,8 @@ def enroll_take(store, body, ip=''):
         osn = _txt(body.get('os'), 80)
         pend.update(enroll=eid, enroll_title=ec.get('title') or '', fqdn=fqdn, ip=_txt(ip, 45),
                     os=osn, platform='windows' if windows else (
-                        'homeassistant' if str(body.get('platform') or '') == 'homeassistant'
-                        else 'linux'))
+                        str(body.get('platform')) if str(body.get('platform') or '') in
+                        ('homeassistant', 'synology') else 'linux'))
         st['pending'] = pend
         st['enroll'] = {'e': eid, 'title': ec.get('title') or '', 'fqdn': fqdn, 'key_fp': fp,
                         'platform': pend['platform'], 'at': st['enroll'].get('at', now)
@@ -2782,6 +2809,40 @@ def package_windows():
     got = _pkg_facts(path, name, ver, True)
     got['product_code'] = windows_product_code(ver)
     return got, None
+
+
+def package_synology():
+    """The Synology DSM package (1.0.281, tools/syno_spk.py): the agent's package of this
+    acme (signed when a release brought it - then its MANIFEST checks every update on the NAS
+    as anywhere) with DSM's start script, its window and its icons, made here once a version
+    -> ({name, version, sha256, size, signed, path}, None), or (None, why)."""
+    import acmelib
+    ver = acmelib.__version__
+    try:
+        pkg = package(build=True)
+    except Exception as e:                              # noqa: BLE001
+        return None, 'the agent\'s package could not be made: %s' % str(e)[:200]
+    name = 'acme-agent-%s-synology.spk' % ver
+    with LOCK:
+        got = _PKG.get('syno')
+        if got and got.get('from') == pkg['sha256'] and os.path.exists(got['path']):
+            return dict(got), None
+        try:
+            spec = importlib.util.spec_from_file_location(
+                'acme_syno_spk', os.path.join(os.path.dirname(os.path.dirname(AGENT_DIR)),
+                                              'tools', 'syno_spk.py'))
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            folder = os.path.join(str(E.STATE_DIR), 'agent-package')
+            os.makedirs(folder, mode=0o750, exist_ok=True)
+            path = os.path.join(folder, name)
+            m.build(path, ver, pkg['path'])
+        except (Exception, SystemExit) as e:            # noqa: BLE001
+            return None, 'the Synology package could not be made: %s' % str(e)[:200]
+        got = _pkg_facts(path, name, ver, bool(pkg.get('signed')))
+        got['from'] = pkg['sha256']
+        _PKG['syno'] = dict(got)
+        return got, None
 
 
 def windows_product_code(ver):

@@ -139,11 +139,12 @@ def _rows_like(store, prefix):
 
 def _mod(platform):
     G = _G()
-    return G.agent_mod_windows() if platform == 'windows' else G.agent_mod()
+    return G.agent_mod_for(platform)
 
 
 def _platform(v):
-    return 'windows' if str(v or '') == 'windows' else 'linux'
+    v = str(v or '')
+    return v if v in ('windows', 'synology') else 'linux'
 
 
 # ---- templates ---------------------------------------------------------------------------------

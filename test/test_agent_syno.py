@@ -391,5 +391,126 @@ class Spk(unittest.TestCase):
             self.assertEqual(f.read(), g.read())
 
 
+
+class LibKept(unittest.TestCase):
+    def test_update_kept_newer_copied(self):
+        img = os.path.join(TMP, 'img')
+        os.makedirs(img, exist_ok=True)
+        for n, t in (('acme_agent.py', '#1'), ('release', '1.0.300\n')):
+            with open(os.path.join(img, n), 'w') as f:
+                f.write(t)
+        old = SY.__file__
+        try:
+            SY.__file__ = os.path.join(img, 'acme_agent_syno.py')
+            lib = SY._lib_ready()
+            self.assertEqual(lib, os.path.join(VAR, 'lib'))
+            with open(os.path.join(lib, 'release')) as f:
+                self.assertEqual(f.read().strip(), '1.0.300')
+            # an update from acme (newer) is kept; an older package does not overwrite it
+            with open(os.path.join(lib, 'release'), 'w') as f:
+                f.write('1.0.400\n')
+            SY._lib_ready()
+            with open(os.path.join(lib, 'release')) as f:
+                self.assertEqual(f.read().strip(), '1.0.400')
+        finally:
+            SY.__file__ = old
+            shutil.rmtree(os.path.join(VAR, 'lib'), ignore_errors=True)
+
+
+class Server(unittest.TestCase):
+    """acme's side: the kind agent_synology, its checks, its discovery cards, its package."""
+
+    @classmethod
+    def setUpClass(cls):
+        import acme  # noqa: F401
+        from acmelib.certs import agents, agent_discover
+        cls.G, cls.D = agents, agent_discover
+
+    def test_checks_are_the_nas_agents(self):
+        m = self.G.agent_mod_for('synology')
+        self.assertEqual(m.PLATFORM, 'synology')
+        part = {'files': [], 'stale': [], 'pre': [], 'test': [], 'post': [], 'script': None,
+                'reload': [{'unit': 'dsm', 'verb': 'import', 'syno': True}]}
+        with self.assertRaises(m.Refused) as e:
+            m.plan_check(m.parse_policy(''), part)
+        self.assertEqual([n['allow'] for n in e.exception.needs],
+                         ['acme-agent allow unit dsm import'])
+        m.plan_check(m.parse_policy('allow unit dsm import'), part)
+        self.assertEqual(self.G.enroll_kind_of('synology'), 'agent_synology')
+        self.assertEqual(self.G.enroll_kind_of('synology', ['agent']), 'agent')
+        self.assertEqual(self.G.enroll_kind_of('linux'), 'agent')
+
+    def test_target_plan(self):
+        sys.path.insert(0, HERE)
+        import test_targets as T
+        T.setUpModule()
+        try:
+            class Ctx(T.FakeCtx):
+                def agent_seal(self, label, data):
+                    return 'SEALED'
+
+                def agent_info(self, target=None):
+                    return {'system': {'account': 'acmeagent:users'}}
+            t = T.make('agent_synology', {}, Ctx([]))
+            b = T.FakeBundle()
+            for opts, env in (({}, {'ACME_DSM_NAME': 'acme-www.example.test', 'ACME_DSM_MODE':
+                                    'keep', 'ACME_DSM_SERVICES': ''}),
+                              ({'desc': 'NAS', 'bind': 'FTPS'}, {'ACME_DSM_NAME': 'NAS',
+                                                                  'ACME_DSM_SERVICES': 'FTPS'}),
+                              ({'cert_mode': 'new'}, {'ACME_DSM_MODE': 'new',
+                                                      'ACME_DSM_SERVICES': 'System default',
+                                                      'ACME_DSM_PREFIX':
+                                                      'acme-www.example.test-'})):
+                o = t._syno_options(b, opts)
+                r = t.resolved(b, o)
+                a = t.plan(b, opts, r, [b'x' for _ in r['files']])
+                self.assertEqual(a['reload'], [{'unit': 'dsm', 'verb': 'import', 'syno': True}])
+                self.assertEqual({f['owner'] for f in a['files']}, {'acmeagent:users'})
+                self.assertTrue(all(f['path'].startswith(
+                    '/var/packages/acmeagent/var/certs/') for f in a['files']))
+                self.assertEqual(sorted(f['format'] for f in a['files']),
+                                 ['cert-pem', 'chain-pem', 'key-pem'])
+                for k, v in env.items():
+                    self.assertEqual(a['env'][k], v, k)
+            from acmelib.plugins.targets import agent as AT
+            self.assertEqual(AT.op_words({'unit': 'dsm', 'verb': 'import', 'syno': True}),
+                             'dsm import')
+            self.assertEqual(AT._allow_of({'unit': 'dsm', 'verb': 'import', 'syno': True}),
+                             'acme-agent allow unit dsm import')
+            # the agentless target's defaults are kept: one certificate, its name automatic
+            f = {x['key']: x for x in t.deploy_fields}
+            self.assertEqual(f['cert_mode']['default'], 'keep')
+            self.assertEqual(f['desc']['empty_label'], 'automatic: acme-<certificate name>')
+        finally:
+            T.tearDownModule()
+
+    def test_discovery_cards(self):
+        FAKE['d'] = Dsm()
+        set_account()
+        raw = AG.discover_linux(AG.parse_policy('allow discover'), ['dsm'])
+        raw = dict(raw, platform='synology', kinds=['dsm'])
+        got = self.D.clean(raw)
+        self.assertEqual(got['platform'], 'synology')
+        c = next(f for f in got['found'] if f['kind'] == 'dsm')
+        self.assertEqual(c['dsm_desc'], 'synology default')
+        self.assertEqual(c['account'], ME)
+        self.assertEqual(self.D.prefill(c, 'synology'),
+                         {'cert_mode': 'keep', 'desc': 'synology default', 'bind': '',
+                          'default': False})
+        allows = [i['allow'] for i in self.D.items(c, 'synology')]
+        self.assertEqual(allows, ['acme-agent allow file /var/packages/acmeagent/var/certs '
+                                  '--owner %s --mode 0600' % ME,
+                                  'acme-agent allow unit dsm import'])
+        self.assertEqual(self.D.known_kinds('synology'), ('dsm', 'files'))
+        self.assertEqual(got['suite']['name'], 'Synology DSM')
+
+    def test_package(self):
+        got, why = self.G.package_synology()
+        self.assertIsNone(why)
+        self.assertTrue(got['name'].endswith('-synology.spk'))
+        import tarfile
+        with tarfile.open(got['path']) as t:
+            self.assertIn('package.tgz', t.getnames())
+
 if __name__ == '__main__':
     unittest.main()

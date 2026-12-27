@@ -613,13 +613,16 @@ def builder(store, row):
     G = _G()
     a = G.info(store, row)
     windows = G.platform_of(store, row) == 'windows'
-    m = G.agent_mod_windows() if windows else G.agent_mod()
+    m = G.agent_mod_for(G.platform_of(store, row))     # 1.0.281: a NAS's own (unit dsm import)
     facts = m.policy_facts()
     if windows:
         facts = dict(facts, platform='windows')
     # 1.0.224: Home Assistant's agent - its lines go in its panel or its terminal
     if row.get('kind') == 'agent_homeassistant' or (a or {}).get('platform') == 'homeassistant':
         facts = dict(facts, ha=True)
+    # 1.0.281: a Synology NAS's agent - its lines go in its window in DSM
+    if row.get('kind') == 'agent_synology' or (a or {}).get('platform') == 'synology':
+        facts = dict(facts, syno=True)
     needs = deploy_needs(store, row)
     if windows:
         needs += source_needs(store, row)

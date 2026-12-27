@@ -282,6 +282,7 @@ function drawPackage(box, d) {
   box.appendChild(osTabs('pkg', function (host, os) {
     if (os === 'windows') drawWindowsPackage(host, d);
     else if (os === 'homeassistant') host.appendChild(haLines(''));
+    else if (os === 'synology') host.appendChild(synoLines(d, ''));
     else drawLinuxPackage(host, d);
   }));
 }
@@ -485,7 +486,7 @@ function tile(a, d) {
   name.onclick = function () { if (H.openTarget) H.openTarget(a.name); };
   top.appendChild(name);
   top.appendChild(modeBadge(a.mode));
-  if (a.platform === 'windows' || a.platform === 'homeassistant') top.appendChild(platformBadge(a.platform, true));
+  if (a.platform === 'windows' || a.platform === 'homeassistant' || a.platform === 'synology') top.appendChild(platformBadge(a.platform, true));
   var sp = el('span', 'ag-tile-st');
   sp.appendChild(statePill(a));
   top.appendChild(sp);
@@ -566,6 +567,14 @@ function tile(a, d) {
 /** A Windows or a Linux server, as a badge. */
 function platformBadge(platform, small) {
   var win = platform === 'windows', ha = platform === 'homeassistant';
+  if (platform === 'synology') {
+    var sb = el('span', 'ag-os syno' + (small ? ' small' : ''));
+    var si = noI18n(el('span', 'ag-os-ic'));
+    si.innerHTML = synoIcon(small ? 12 : 13);
+    sb.appendChild(si);
+    sb.appendChild(noI18n(el('span', '', 'Synology')));
+    return sb;
+  }
   var b = el('span', 'ag-os ' + (win ? 'win' : (ha ? 'ha' : 'linux')) + (small ? ' small' : ''));
   b.appendChild(icon(win ? 'windows' : (ha ? 'home' : 'terminal'), small ? 12 : 13));
   b.appendChild(noI18n(el('span', '', win ? 'Windows' : (ha ? 'Home Assistant' : 'Linux'))));
@@ -610,6 +619,85 @@ function haLines(code) {
     box.appendChild(c);
   }
   box.appendChild(el('p', 'note small muted', 'Home Assistant builds the app on itself from the signed agent package of the release (its SHA-256 fixed in the app). A deployment of the preset Home Assistant writes /ssl/fullchain.pem and /ssl/privkey.pem, checks Home Assistant’s configuration and restarts it.'));
+  return box;
+}
+/* 1.0.281: the agent on a Synology NAS - a package installed in DSM's Package Center */
+var SYNO_ICON = '';
+function synoIcon(n) {
+  n = n || 18;
+  return '<svg width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h5"/><circle cx="16.5" cy="16" r=".6" fill="currentColor"/></svg>';
+}
+SYNO_ICON = synoIcon(18);
+function synoPackage(d) {
+  var p = (d && d.package) || {};
+  return p.synology && p.synology.name ? p.synology : null;
+}
+function downloadSpk(button) {
+  busy(button, true);
+  ask('agents/package?platform=synology').then(function (d) {
+    var raw = atob(d.data_b64), u8 = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([u8], {type: d.mime || 'application/octet-stream'}));
+    a.download = d.filename || 'acme-agent-synology.spk';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }).catch(oops).then(function () { busy(button, false); });
+}
+function synoLines(d, code) {
+  var box = el('div', 'ag-ha ag-syno');
+  var hero = el('div', 'ag-ha-hero');
+  var hi = noI18n(el('span', 'ag-ha-ic'));
+  hi.innerHTML = synoIcon(24);
+  hero.appendChild(hi);
+  var hw = el('div', 'ag-ha-hw');
+  hw.appendChild(el('b', '', 'The package acme agent - installed in DSM’s Package Center'));
+  hw.appendChild(el('span', 'note small', 'DSM 7. Nothing to type on a console: the package runs the same agent as a Linux server - its policy, its jobs, its updates from acme - as its own account, never as root, and has its window in DSM’s main menu.'));
+  hero.appendChild(hw);
+  box.appendChild(hero);
+  var p = synoPackage(d);
+  if (p) {
+    var t = el('div', 'ag-pkg ag-pkg-small');
+    var ic = noI18n(el('span', 'ag-pkg-ic'));
+    ic.innerHTML = iconMarkup('download', 22);
+    t.appendChild(ic);
+    var w = el('div', 'ag-pkg-w');
+    w.appendChild(data('b', 'ag-pkg-name', p.name));
+    var sha = el('div', 'ag-sha');
+    sha.appendChild(el('span', 'dbw-k', 'SHA-256'));
+    var sv = mono(String(p.sha256), 'ag-sha-v');
+    copyOnClick(sv, String(p.sha256), 'on the clipboard');
+    sha.appendChild(sv);
+    w.appendChild(sha);
+    t.appendChild(w);
+    var dl = cmdButton('Download', 'download', 'small');
+    dl.onclick = function () { downloadSpk(dl); };
+    t.appendChild(dl);
+    box.appendChild(t);
+  } else {
+    var why = ((d && d.package) || {}).synology_why;
+    box.appendChild(data('p', 'note warn small', 'The package could not be made: ' + String(why || '?')));
+  }
+  var ol = el('ol', 'dbs-steps ag-steps');
+  ['Package Center → Settings → General → Trust level: Synology Inc. and trusted publishers or Any publisher (the package is acme’s, not Synology’s).',
+   'Package Center → Manual Install → choose the .spk above → Next → Done. DSM shows that it runs as its own account.',
+   'DSM main menu → acme agent. DSM account: an administrator account for the agent (a dedicated one is best; with 2-step verification its secret or a one-time code) - kept on the NAS, never in acme.',
+   'Connection to acme: paste the code and Join acme. acme then asks you to confirm the agent as for any other.',
+   'Policy → Commands: the lines for this NAS (or those acme shows) - paste and Send.'
+  ].forEach(function (x) { ol.appendChild(el('li', '', x)); });
+  box.appendChild(ol);
+  if (code) {
+    var c = el('div', 'ag-ha-code');
+    c.appendChild(el('span', 'dbw-k', 'The code to paste in the window'));
+    c.appendChild(mono(code, 'ag-ha-url'));
+    var cc = cmdButton('Copy', 'copy', 'small');
+    cc.onclick = function () { copyText(code, cc, 'on the clipboard'); };
+    c.appendChild(cc);
+    box.appendChild(c);
+  }
+  box.appendChild(el('p', 'note small muted', 'A deployment writes the certificate into the package’s folder; the agent imports it into DSM (replaced in place, its services keep it) and puts the previous one back when the import fails. Updates come from acme as on any server - the package’s signed MANIFEST is checked first.'));
   return box;
 }
 function windowsPackage(d) {
@@ -671,12 +759,13 @@ function osTabs(which, draw) {
     draw(body, OS_TAB[which]);
   };
   [['linux', 'terminal', 'Linux'], ['windows', 'windows', 'Windows'],
-   ['homeassistant', 'home', 'Home Assistant']].forEach(function (x) {
+   ['homeassistant', 'home', 'Home Assistant'], ['synology', '', 'Synology']].forEach(function (x) {
     var b = el('button', '');
     b.type = 'button';
     b.setAttribute('role', 'tab');
     b.setAttribute('data-os', x[0]);
-    b.appendChild(icon(x[1], 14));
+    if (x[1]) b.appendChild(icon(x[1], 14));
+    else b.appendChild(noI18n(el('span', 'ag-os-ic'))).innerHTML = synoIcon(14);
     b.appendChild(noI18n(el('span', '', x[2])));
     b.onclick = function () { OS_TAB[which] = x[0]; show(); };
     seg.appendChild(b);
@@ -1094,6 +1183,7 @@ function enrollDialog(d) {
       body.appendChild(osTabs('code', function (host, os) {
         if (os === 'windows') host.appendChild(windowsLines(PANE.last || {}, made.code, false));
         else if (os === 'homeassistant') host.appendChild(haLines(made.code));
+        else if (os === 'synology') host.appendChild(synoLines(PANE.last || {}, made.code));
         else host.appendChild(linuxLines(made.code));
       }));
     }, [{words: 'Close', close: true}], 'medium');
@@ -1131,6 +1221,7 @@ function card(row, opts) {
     head.appendChild(modeBadge(a.mode));
     if (a.platform === 'windows' || row.kind === 'agent_windows') head.appendChild(platformBadge('windows', true));
     else if (a.platform === 'homeassistant' || row.kind === 'agent_homeassistant') head.appendChild(platformBadge('homeassistant', true));
+    else if (a.platform === 'synology' || row.kind === 'agent_synology') head.appendChild(platformBadge('synology', true));
     var sp = el('span', 'ag-card-st');
     sp.appendChild(statePill(a));
     head.appendChild(sp);
@@ -1275,6 +1366,7 @@ function updateBox(row, a, done) {
     w.appendChild(el('p', 'note small', 'Its policy does not let acme update it: install the package on the server (Settings → Target agents), or allow acme to send it - only a package signed by the release key, only a newer version:'));
     /* hunt R1: a Windows server has no sudo - the line in an elevated prompt there */
     w.appendChild(cmdBox(selfUpdateLine(a.platform === 'windows' || row.kind === 'agent_windows'), 'small'));
+    if (synoOf(a, row)) w.appendChild(synoWhere('small'));
   }
   if (u.last && u.last.ok === false) w.appendChild(data('div', 'note bad small', String(u.last.said || '')));
   box.appendChild(w);
@@ -1466,8 +1558,8 @@ function blockedBox(a) {
   var lines = arr(b.allow).filter(Boolean).map(function (x) { return (win ? '' : 'sudo ') + x; });
   if (lines.length) {
     var ha = !win && haOf(a);
-    box.appendChild(el('span', 'dbw-k', win ? 'Allow it on the server, in an elevated prompt' : (ha ? 'Allow it in Home Assistant' : 'Allow it on the server, as root')));
-    if (ha) box.appendChild(haWhere('small'));
+    box.appendChild(el('span', 'dbw-k', win ? 'Allow it on the server, in an elevated prompt' : (synoOf(a) ? 'Allow it in DSM, on the NAS' : (ha ? 'Allow it in Home Assistant' : 'Allow it on the server, as root'))));
+    if (ha) box.appendChild(haWhere('small', synoOf(a)));
     box.appendChild(cmdBox(lines.join('\n'), 'small'));
   }
   return box;
@@ -1781,8 +1873,14 @@ function wizard(row, a0, after) {
     var a = W.d || W.a || {};
     return a.kind === 'agent_homeassistant' || a.platform === 'homeassistant' || row.kind === 'agent_homeassistant';
   }
+  /* 1.0.281: a Synology NAS's agent (agent_synology) - its package, its window in DSM */
+  function isSyno() {
+    var a = W.d || W.a || {};
+    return a.kind === 'agent_synology' || a.platform === 'synology' || row.kind === 'agent_synology';
+  }
   function one(host) {
     if (isWin()) return oneWin(host);
+    if (isSyno()) { host.appendChild(synoLines(W.d || {}, '')); return; }
     if (isHa()) { host.appendChild(haLines('')); return; }
     var lead = el('div', 'ha-lead');
     lead.appendChild(noI18n(el('span', 'ha-lead-ico'))).innerHTML = iconMarkup('terminal', 22);
@@ -1853,7 +1951,10 @@ function wizard(row, a0, after) {
     left.appendChild(el('span', '', 'valid once, until'));
     left.appendChild(document.createTextNode(' ' + when(c.until)));
     host.appendChild(left);
-    if (isHa()) {
+    if (isSyno()) {
+      host.appendChild(el('h4', 'dbw-h', 'In DSM, on the NAS'));
+      host.appendChild(el('p', 'note small', 'DSM main menu → acme agent → Connection to acme: paste the code and press Join acme. The agent makes its own key there (it never leaves the NAS) and shows its fingerprint - acme shows it next, to compare.'));
+    } else if (isHa()) {
       host.appendChild(el('h4', 'dbw-h', 'In Home Assistant'));
       host.appendChild(el('p', 'note small', 'Side bar → acme agent → Connection to acme: paste the code and press Join acme. The agent makes its own key there (it never leaves Home Assistant) and shows its fingerprint - acme shows it next, to compare.'));
     } else if (isWin()) {
@@ -1961,7 +2062,7 @@ function needs(d, recheck) {
     kc.appendChild(el('span', '', 'The key is made on the server: the agent makes it and puts it into the files below - acme never holds it.'));
     box.appendChild(kc);
   }
-  if (d && d.ha && (bad.length || unk.length)) box.appendChild(haWhere('small'));
+  if (d && (d.ha || d.syno) && (bad.length || unk.length)) box.appendChild(haWhere('small', !!d.syno));
   if (unk.length && !bad.length) box.appendChild(el('p', 'note small', 'The agent has not said its policy yet (it has not joined, or was not asked): the lines below allow what this deployment does.'));
   items.forEach(function (i) {
     var r = el('div', 'ag-need ' + (i.ok === true ? 'ok' : (i.ok === false ? 'bad' : 'unk')));
@@ -3138,7 +3239,7 @@ function discoverBox(row, a, opts) {
       ? 'acme can list what this server runs that takes certificates - the IIS sites and their bindings, the Remote Desktop listener, the roles, the machine store - read-only, never a key. Its policy allows it with this line (an elevated prompt):'
       : 'acme can list what this server runs that takes certificates - nginx, Apache, HAProxy, Postfix, Dovecot, Tomcat, Proxmox… with their files and the certificate each serves - read-only, never a key. Its policy allows it with this line (as root):'));
     w.appendChild(cmdBox(discAllowLine(a, []), 'small ag-disc-line'));
-    if (dha) w.appendChild(haWhere('small'));
+    if (dha) w.appendChild(haWhere('small', synoOf(a, row)));
     var pb = cmdButton('Allow it in the policy designer…', 'shield', 'small');
     pb.onclick = function () { builder(row, {from: 'server', add: [{kind: 'discover', kinds: ['*']}], back: opts.reopen, done: opts.done}); };
     var br = el('div', 'btnrow');
@@ -3177,7 +3278,7 @@ function discoverBox(row, a, opts) {
       rw.appendChild(el('b', '', 'The agent refused the discovery'));
       rw.appendChild(data('p', 'note small', v.said || ''));
       if (v.allow) rw.appendChild(cmdBox((discWin(a) ? '' : 'sudo ') + v.allow, 'small ag-disc-line'));
-      if (v.allow && !discWin(a) && haOf(a, row)) rw.appendChild(haWhere('small'));
+      if (v.allow && !discWin(a) && haOf(a, row)) rw.appendChild(haWhere('small', synoOf(a, row)));
       r.appendChild(rw);
       body.appendChild(r);
       return;
@@ -3373,7 +3474,7 @@ function guardBox(row, a, reload) {
   var lead = el('p', 'note small ag-gd-lead', 'Each of these is chosen for this agent alone and is off until it is switched on - the agent and acme then talk as before. One its agents’ group sets is locked here: the group decides it, and this agent’s own choice counts again once the group lets go.');
   box.appendChild(lead);
   var win = gWin(row, a);
-  if (!win && haOf(a, row)) box.appendChild(haWhere('small'));
+  if (!win && haOf(a, row)) box.appendChild(haWhere('small', synoOf(a, row)));
   var body = el('div', 'ag-gd-body');
   body.appendChild(el('p', 'muted small', 'Asking…'));
   box.appendChild(body);
@@ -3963,7 +4064,8 @@ function init(h) { Object.keys(h || {}).forEach(function (k) { H[k] = h[k]; }); 
 if (window.ACME_AGENTS_HANDS) init(window.ACME_AGENTS_HANDS);
 /* 1.0.224: Home Assistant's agent - where its `sudo acme-agent …` lines go: the app's panel
    (Policy → Commands) or HA's terminal once /config/acme-agent setup made the command there */
-function haWhere(cls) {
+function haWhere(cls, syno) {
+  if (syno) return synoWhere(cls);
   var b = el('div', 'ag-ha-where' + (cls ? ' ' + cls : ''));
   b.appendChild(noI18n(el('span', 'ag-ha-where-ic'))).innerHTML = iconMarkup('home', 18);
   var w = el('div', 'ag-ha-where-w');
@@ -3974,10 +4076,24 @@ function haWhere(cls) {
 }
 function haOf(a, row) {
   a = a || {}; row = row || {};
-  return a.ha === true || a.platform === 'homeassistant' || a.kind === 'agent_homeassistant' || row.kind === 'agent_homeassistant';
+  return a.ha === true || a.platform === 'homeassistant' || a.kind === 'agent_homeassistant' || row.kind === 'agent_homeassistant' || synoOf(a, row);
+}
+/* 1.0.281: a Synology NAS's agent - its lines go in its window in DSM (Policy, Commands) */
+function synoOf(a, row) {
+  a = a || {}; row = row || {};
+  return a.syno === true || a.platform === 'synology' || a.kind === 'agent_synology' || row.kind === 'agent_synology';
+}
+function synoWhere(cls) {
+  var b = el('div', 'ag-ha-where ag-syno-where' + (cls ? ' ' + cls : ''));
+  b.appendChild(noI18n(el('span', 'ag-ha-where-ic'))).innerHTML = SYNO_ICON;
+  var w = el('div', 'ag-ha-where-w');
+  w.appendChild(el('b', '', 'In DSM, on the NAS'));
+  w.appendChild(el('span', 'small', 'Paste the lines in the acme agent window (DSM main menu → acme agent) - Policy, Commands - and press Send. A NAS has no console to type them on.'));
+  b.appendChild(w);
+  return b;
 }
 window.ACME_AGENTS = {
-  init: init, haWhere: haWhere, haOf: haOf, discCard: discCard, hands: function () { return H; }, designBox: designBox,
+  init: init, haWhere: haWhere, haOf: haOf, synoOf: synoOf, discCard: discCard, hands: function () { return H; }, designBox: designBox,
   pane: pane, settle: settle, card: card, wizard: wizard, needs: needs, policyView: policyView,
   statePill: statePill, chips: chips, updateBox: updateBox, blockedBox: blockedBox, keysBox: keysBox,
   sysPanel: sysPanel, sysLine: sysLine, serversTable: serversTable, discoverBox: discoverBox,

@@ -69,7 +69,7 @@ PREFIX = '/api/portal/'
 # modules never made by a team on the portal, whatever its limits say: `local` writes files
 # on acme's own server
 NEVER_KINDS = ('local',)
-AGENT_KINDS = ('agent', 'agent_windows', 'agent_homeassistant')
+AGENT_KINDS = ('agent', 'agent_windows', 'agent_homeassistant', 'agent_synology')
 DIR_MOST = 20
 ACTIVITY_PER = 50
 
@@ -659,7 +659,7 @@ def _choices_of_team(me, team, one, tests=False):
         got = set()
         for r in me.store.db.rows("SELECT name, owner FROM cert_targets WHERE COALESCE(owner, "
                                   "'') <> '' AND kind IN ('ssh_connector', 'agent', "
-                                  "'agent_windows', 'agent_homeassistant')"):
+                                  "'agent_windows', 'agent_homeassistant', 'agent_synology')"):
             o = _low(r.get('owner'))
             if o in near and 'target.view' in me.caps(o):
                 got.add(r['name'])
@@ -911,7 +911,7 @@ def _test_refs_ok(me, team, cfg, row=None):
         cap = 'test.view'
         if not got:
             got = me.store.db.row("SELECT owner FROM cert_targets WHERE name = ? AND kind IN "
-                                  "('agent', 'agent_windows', 'agent_homeassistant')", (via,))
+                                  "('agent', 'agent_windows', 'agent_homeassistant', 'agent_synology')", (via,))
             cap = 'target.view'
         if not got:
             got = me.store.db.row("SELECT owner FROM cert_targets WHERE name = ? AND kind = "

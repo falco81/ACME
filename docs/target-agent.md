@@ -487,6 +487,12 @@ An existing nginx configuration gets the `/agent-dl/` place on the upgrade (inst
 Home Assistant OS has its own app **acme agent** - installed from Home Assistant's pages, joined
 in its panel, the same agent otherwise: [agent-homeassistant.md](agent-homeassistant.md).
 
+## Install on a Synology NAS (1.0.281)
+
+DSM 7 has its own package **acme agent** (`acme-agent-X.Y.Z-synology.spk`) - installed in
+Package Center, joined and given its policy in its window in DSM, the same agent otherwise:
+[agent-synology.md](agent-synology.md).
+
 ## Install on Windows (1.0.120)
 
 Every release carries `acme-agent-X.Y.Z-windows-x64.msi` (in `release/` and inside acme's own

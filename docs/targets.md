@@ -61,6 +61,7 @@ Every module here works the same way:
 | `pfsense` | pfSense | Netgate |
 | `proxmox` | Proxmox VE (API) | Proxmox |
 | `synology` | Synology DSM | Synology |
+| `agent_synology` | Synology NAS with acme-agent ([agent-synology.md](agent-synology.md)) | Synology |
 | `kubernetes` | Kubernetes TLS secret | Kubernetes |
 | `webhook` | Webhook | Generic |
 | `vault` | HashiCorp Vault (KV v2) | HashiCorp |

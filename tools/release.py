@@ -58,6 +58,7 @@ import argparse
 import datetime
 import gzip
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -259,6 +260,7 @@ def manifest_of(files, extra=None):
 AGENT_PKG_RE = re.compile(r'^deploy/agent/acme-agent-[0-9.]+(\.tar\.gz|-windows-x64\.msi)\Z')
 AGENT_NAME_RE = re.compile(r'^acme-agent-(\d+)\.(\d+)\.(\d+)\.tar\.gz\Z')
 WIN_NAME_RE = re.compile(r'^acme-agent-(\d+)\.(\d+)\.(\d+)-windows-x64\.msi\Z')
+SYNO_NAME_RE = re.compile(r'^acme-agent-(\d+)\.(\d+)\.(\d+)-synology\.spk\Z')
 
 
 def build_agent(dest, version, key, epoch):
@@ -423,10 +425,23 @@ def build(version, key, force=False, epoch=None):
         shutil.copyfile(extra[agent_rel], os.path.join(RELEASE_DIR, 'acme-agent-%s.tar.gz'
                                                        % version))
         shutil.copyfile(extra[win_rel], os.path.join(RELEASE_DIR, os.path.basename(win_rel)))
+        # ...and the Synology DSM package made of that agent package (1.0.281, tools/syno_spk.py)
+        build_synology(extra[agent_rel], version, epoch)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return {'name': name, 'files': len(files), 'signed_by': signer[:-4], 'path': dest,
             'epoch': epoch}, None
+
+
+def build_synology(agent_tgz, version, epoch):
+    """release/acme-agent-X.Y.Z-synology.spk: the signed agent package with DSM's start script,
+    window and icons (tools/syno_spk.py) - what acme's pages offer for a NAS."""
+    spec = importlib.util.spec_from_file_location('syno_spk_release',
+                                                  os.path.join(ROOT, 'tools', 'syno_spk.py'))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.build(os.path.join(RELEASE_DIR, 'acme-agent-%s-synology.spk' % version), version,
+                   agent_tgz, epoch=epoch)
 
 
 def verify_like_a_server(path):
@@ -466,7 +481,7 @@ def prune(folder=None, keep=KEEP):
     for _v, name in packages_here(folder)[keep:]:
         os.unlink(os.path.join(folder, name))
         gone.append(name)
-    for rx in (AGENT_NAME_RE, WIN_NAME_RE):
+    for rx in (AGENT_NAME_RE, WIN_NAME_RE, SYNO_NAME_RE):
         agents = sorted((n for n in (os.listdir(folder) if os.path.isdir(folder) else [])
                          if rx.match(n)),
                         key=lambda n: vtuple('.'.join(rx.match(n).groups())), reverse=True)
@@ -514,6 +529,12 @@ def write_index(folder=None, base=None, built=None):
             row['agent_windows'] = {'name': win, 'size': os.path.getsize(wpath), 'sha256': wsha,
                                     'product_code': _product_code(version),
                                     'download_url': base + win}
+        # the Synology DSM package of that version, beside it (1.0.281)
+        syn = 'acme-agent-%s-synology.spk' % version
+        spath = os.path.join(folder, syn)
+        if os.path.isfile(spath):
+            row['agent_synology'] = {'name': syn, 'size': os.path.getsize(spath),
+                                     'sha256': sha256_file(spath), 'download_url': base + syn}
         rows.append(row)
     _write(os.path.join(folder, 'index.json'), json.dumps(rows, indent=2) + '\n')
     latest = os.path.join(folder, 'LATEST')

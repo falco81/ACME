@@ -112,6 +112,8 @@ function normUnit(name) {
   if (name === 'core' || /^addon:[a-z0-9_]{1,64}$/.test(name)) return name;
   /* 1.0.225: Home Assistant's "whatever serves /ssl" */
   if (name === 'ssl' && typeof HA === 'function' && HA()) return name;
+  /* 1.0.281: a Synology NAS's unit dsm (its verb import) */
+  if (name === 'dsm' && typeof SY === 'function' && SY()) return name;
   var tail = name.split('@').pop();
   if (tail.indexOf('.') < 0) name += '.service';
   return name;
@@ -130,7 +132,9 @@ function checkArgv(argv) {
 /* ---- a Windows server's agent (1.0.120: acme_agent_win.py): its paths, words, services --------- */
 function W() { return F.platform === 'windows'; }
 /* 1.0.224: Home Assistant's agent - the lines go in its panel or HA's terminal */
-function HA() { return !W() && F.ha === true; }
+function HA() { return !W() && (F.ha === true || F.syno === true); }
+/* 1.0.281: a Synology NAS's agent - its lines go in its window in DSM */
+function SY() { return !W() && F.syno === true; }
 /* acme_agent_win.wq: a word as typed in cmd.exe / PowerShell */
 function wq(w) {
   w = String(w);
@@ -2593,9 +2597,9 @@ function build(row, d, opts) {
     var card = el('div', 'pb-out-card');
     var h = el('div', 'pb-out-h');
     h.appendChild(icon('terminal', 16));
-    h.appendChild(el('b', '', W() ? 'On the server, as an administrator' : (HA() ? 'In Home Assistant' : 'On the server, as root')));
+    h.appendChild(el('b', '', W() ? 'On the server, as an administrator' : (SY() ? 'In DSM, on the NAS' : (HA() ? 'In Home Assistant' : 'On the server, as root'))));
     card.appendChild(h);
-    if (HA() && window.ACME_AGENTS && window.ACME_AGENTS.haWhere) card.appendChild(window.ACME_AGENTS.haWhere('small'));
+    if (HA() && window.ACME_AGENTS && window.ACME_AGENTS.haWhere) card.appendChild(window.ACME_AGENTS.haWhere('small', SY()));
     var tabs = el('div', 'pb-tabs');
     tabs.setAttribute('role', 'tablist');
     refs.tabs = {};

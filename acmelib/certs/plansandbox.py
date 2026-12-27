@@ -1739,6 +1739,15 @@ def _agent_program_for(platform):
                 _AGENT_PROGRAM['w'] = None
         if _AGENT_PROGRAM['w'] is not None:
             return _AGENT_PROGRAM['w']
+    if platform == 'synology':                          # 1.0.281: its unit dsm import
+        if 's' not in _AGENT_PROGRAM:
+            try:
+                from acmelib.certs import agents
+                _AGENT_PROGRAM['s'] = agents.agent_mod_synology()
+            except Exception:                           # noqa: BLE001
+                _AGENT_PROGRAM['s'] = None
+        if _AGENT_PROGRAM['s'] is not None:
+            return _AGENT_PROGRAM['s']
     return _agent_program()
 
 

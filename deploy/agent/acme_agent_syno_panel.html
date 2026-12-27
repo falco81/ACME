@@ -246,7 +246,7 @@ pre.code{margin:8px 0 0;font:12.5px/1.5 var(--mono);background:var(--panel);bord
     $('d-join').className = 'dot ' + (joined ? 'ok' : waiting ? '' : 'bad');
     $('d-dsm').className = 'dot ' + (acct.user ? 'ok' : 'bad');
     var tl = $('tiles'); clear(tl);
-    tl.appendChild(tile(t('acme'), t(joined ? 'connected' : waiting ? 'waiting for confirmation' : 'not connected'), joined ? (a.acme || []).join(', ') : '', joined ? 'ok' : waiting ? 'warn' : 'bad'));
+    tl.appendChild(tile(t('acme'), t(joined ? 'connected' : waiting ? 'waiting for confirmation' : 'not connected'), joined ? [].concat(a.acme || []).join(', ') : '', joined ? 'ok' : waiting ? 'warn' : 'bad'));
     tl.appendChild(tile(t('The agent'), 'acme-agent ' + (S.version || ''), t('runs as') + ' ' + (S.account || ''), 'ok'));
     tl.appendChild(tile(t('DSM account'), acct.user ? acct.user : t('not set up'), acct.user ? (acct.totp ? t('2-step secret') : acct.device ? t('device token') : t('Password')) : '', acct.user ? 'ok' : 'bad'));
     var pol = a.policy || {};
@@ -267,7 +267,7 @@ pre.code{margin:8px 0 0;font:12.5px/1.5 var(--mono);background:var(--panel);bord
     $('jpill').className = 'pill ml ' + (a.joined ? 'ok' : 'bad'); $('jpill').textContent = t(a.joined ? 'connected' : 'not connected');
     if (a.joined) {
       var kv = el('div', 'kv');
-      [['Agent', a.agent_id], ['acme address', (a.acme || []).join(', ')], ['Mode', a.mode ? t(a.mode) : ''], ['Fingerprint', a.fingerprint]].forEach(function (p) {
+      [['Agent', a.agent_id], ['acme address', [].concat(a.acme || []).join(', ')], ['Mode', a.mode ? t(a.mode) : ''], ['Fingerprint', a.fingerprint]].forEach(function (p) {
         kv.appendChild(el('b', '', t(p[0]))); kv.appendChild(el('span', '', p[1] || '–'));
       });
       b.appendChild(kv);

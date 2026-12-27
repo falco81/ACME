@@ -13,7 +13,8 @@ case "$1" in
         fi
         mkdir -p "$V"
         [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1048576 ] && mv -f "$LOG" "$LOG.1"
-        nohup "$PY" -I "$AGENT" syno run >> "$LOG" 2>&1 &
+        # the package's own program: it runs an update from acme kept in $V/lib when that is newer
+        nohup "$PY" -I "$T/lib/acme_agent.py" syno run >> "$LOG" 2>&1 &
         echo $! > "$PID"
         exit 0 ;;
     stop)

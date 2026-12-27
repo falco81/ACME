@@ -6,6 +6,26 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.281 - not released
 
+- Synology NAS with acme-agent: a new kind of agent target and a package for DSM 7
+  (`acme-agent-X.Y.Z-synology.spk`, Package Center → Manual Install; Settings → Target
+  agents → The agent to install → Synology). The package runs the same agent as a Linux
+  server - its policy, signed jobs, the join, updates from acme - as its own account, never as
+  root. A deployment writes the certificate into the package's folder and its command
+  `dsm import` (the policy line `allow unit dsm import`, as any unit) imports it into DSM
+  through DSM's API on the NAS: one certificate replaced in place with an automatic name
+  (the default - its services keep it) or a new one each time, services assigned, the
+  default certificate; the previous files put back and imported again when the import fails.
+  The DSM account stays on the NAS (2-step verification: its secret, or a one-time code and
+  then a device token). Its window in DSM (own icon): overview, connection to acme, DSM
+  account, DSM's certificates, and the policy - the `acme-agent allow …` lines acme shows
+  (templates, drift, add-ons) pasted and sent there, a NAS has no console. Discovery shows
+  DSM's certificates with their services, a deployment made from one replaces it. The pages
+  say "In DSM, on the NAS" wherever a Linux server's lines would say "as root".
+- Synology DSM without an agent: an address that DSM sends elsewhere (its Customized domain
+  in Login Portal, a reverse proxy rule, a Web Station site) answered with a web page - the
+  test said "not found (404)" with the page's HTML; it now says so in words and to use the
+  NAS's IP address and DSM's own port.
+
 ## 1.0.280 - 2026-12-27
 
 - Synology DSM (without an agent), checked against the DSM API notes: "Certificate on the

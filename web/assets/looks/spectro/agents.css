@@ -950,3 +950,10 @@
 .ag-dc-tile-b{display:flex;flex-direction:column;gap:7px;min-width:0;flex:1}
 .ag-dc-tile-b .ag-dc-where{overflow-wrap:anywhere}
 .ag-dc-tile-a{margin-top:auto;justify-content:flex-start}
+
+/* 1.0.281: a Synology NAS - its badge, its package, where its lines go */
+.ag-os.syno{color:var(--info);background:color-mix(in srgb,var(--info) 12%,transparent);border-color:color-mix(in srgb,var(--info) 35%,transparent)}
+.ag-os-ic{display:inline-flex;align-items:center}
+.ag-syno .ag-ha-ic{color:var(--info);background:color-mix(in srgb,var(--info) 12%,transparent)}
+.ag-syno-where .ag-ha-where-ic{color:var(--info)}
+.ag-osseg .ag-os-ic{margin-right:2px}

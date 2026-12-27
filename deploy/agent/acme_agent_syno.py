@@ -756,7 +756,8 @@ def _d_dsm(D):
         desc = _text(c.get('desc'), 120) or _text(c.get('id'), 60)
         D.add('dsm', 'DSM certificate "%s"' % desc, [n for n in names if n], [],
               svc or ['no service'],
-              {'unit': 'dsm', 'dsm_desc': desc, 'dsm_id': _text(c.get('id'), 60),
+              {'unit': 'dsm', 'reload': 'dsm import', 'account': account(),
+               'dsm_desc': desc, 'dsm_id': _text(c.get('id'), 60),
                'dsm_services': svc, 'dsm_default': bool(c.get('is_default')),
                'cert': {'subject': 'CN=%s' % _text(subj.get('common_name'), 253),
                         'issuer': 'CN=%s' % _text(iss.get('common_name'), 253),
@@ -1051,8 +1052,42 @@ def cgi_main():
 
 
 # ---- the package's one process ------------------------------------------------------------------
+def _lib_ready():
+    """The program in VAR/lib (an update from acme, kept across the package's restarts - the
+    package's own folder is DSM's): the package's copied there when it is newer (a newer .spk
+    installed in Package Center); -> the folder to run from."""
+    img = os.path.dirname(os.path.realpath(__file__))
+    lib = os.path.join(VAR, 'lib')
+    if os.path.realpath(img) == os.path.realpath(lib):
+        return lib
+
+    def ver(d):
+        try:
+            with open(os.path.join(d, 'release')) as f:
+                return A.vtuple(f.read().strip())
+        except OSError:
+            return ()
+    if ver(lib) < ver(img) or not os.path.isfile(os.path.join(lib, 'acme_agent.py')):
+        import shutil
+        tmp = lib + '.new'
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.copytree(img, tmp, ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.rmtree(lib + '.old', ignore_errors=True)
+        if os.path.isdir(lib):
+            os.replace(lib, lib + '.old')
+        os.replace(tmp, lib)
+        shutil.rmtree(lib + '.old', ignore_errors=True)
+    return lib
+
+
 def run_main():
     """`acme-agent syno run`: both sides kept running (as the package's account)."""
+    os.makedirs(VAR, exist_ok=True)
+    lib = _lib_ready()
+    here = os.path.dirname(os.path.realpath(__file__))
+    if os.path.realpath(here) != os.path.realpath(lib) and not os.environ.get('ACME_SYNO_NO_LIB'):
+        os.execv(sys.executable, [sys.executable, '-I', os.path.join(lib, 'acme_agent.py'),
+                                  'syno', 'run'])
     A.cmd_init()
     os.makedirs(CERTS, exist_ok=True)
     os.chmod(CERTS, 0o700)

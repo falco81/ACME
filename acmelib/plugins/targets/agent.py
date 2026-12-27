@@ -196,6 +196,8 @@ def op_words(op):
             return 'ha apps %s %s' % (op['verb'], u[len('addon:'):])
         if u == 'ssl' and op.get('ha'):
             return 'ha ssl %s' % op['verb']
+        if u == 'dsm' and op.get('syno'):
+            return 'dsm %s' % op['verb']                     # a Synology NAS (1.0.281)
         return 'systemctl %s %s' % (op['verb'], u)
     if 'argv' in op:
         return ' '.join(quote(a) for a in op['argv'])
@@ -555,6 +557,8 @@ class AgentTarget(Base):
                    self.ctx, 'target_name', '') or ''}}
         if self.kind == 'agent_homeassistant' or (info or {}).get('platform') == 'homeassistant':
             out['ha'] = True               # 1.0.224: its lines go in its panel or terminal
+        if self.kind == 'agent_synology' or (info or {}).get('platform') == 'synology':
+            out['syno'] = True             # 1.0.281: its lines go in its window in DSM
         try:
             r = self.resolved(bundle, options, partial=True)
         except PluginError as e:
@@ -577,6 +581,8 @@ class AgentTarget(Base):
                 out['items'].append({'kind': kind, 'label': label, 'what': what, 'ok': None,
                                      'allow': allow_guess})
                 return
+            if out.get('syno'):
+                part = dict(part, platform='synology')      # its own checks (unit dsm import)
             needs = check(ha_policy(pol) if out.get('ha') else pol, part)
             if out.get('ha'):
                 needs = [ha_need(n) for n in needs]     # 1.0.227: no '.service' in Home Assistant
@@ -680,8 +686,8 @@ def _allow_of(o):
     if 'any' in o:
         return '\n'.join(_allow_of(a) for a in o['any'][:1])
     if 'unit' in o:
-        u = o['unit'] if '.' in o['unit'] or ha_unit(o['unit']) or o.get('ha') else \
-            o['unit'] + '.service'
+        u = o['unit'] if '.' in o['unit'] or ha_unit(o['unit']) or o.get('ha') or \
+            o.get('syno') else o['unit'] + '.service'
         return 'acme-agent allow unit %s %s' % (quote(u), o['verb'])
     if 'argv' in o:
         return 'acme-agent allow test -- %s' % ' '.join(quote(a) for a in o['argv'])

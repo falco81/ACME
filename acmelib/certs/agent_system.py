@@ -31,10 +31,12 @@ ASK_EVERY_S = 120               # its hello asked for changed facts at most this
 _TEXT = {'os': 120, 'os_id': 30, 'os_version': 40, 'os_like': 60, 'edition': 60, 'build': 40,
          'kernel': 120, 'install': 30, 'arch': 20, 'machine': 120, 'cpu': 120, 'hostname': 120,
          'fqdn': 255, 'domain': 255, 'ad_domain': 80, 'workgroup': 80, 'tz': 80, 'init': 30,
-         'python': 30, 'openssl': 120, 'openssl_cli': 160, 'reboot_why': 300}
+         'python': 30, 'openssl': 120, 'openssl_cli': 160, 'reboot_why': 300,
+         # 1.0.281: a Synology NAS - its model, DSM's version, the package's account
+         'model': 60, 'dsm': 60, 'account': 70}
 _INT = {'cores': (0, 65536), 'mem_total': (0, 2 ** 56), 'mem_avail': (0, 2 ** 56),
         'boot': (0, 2 ** 33), 'uptime': (0, 2 ** 33), 'tz_offset': (-1080, 1080)}
-_ENUM = {'platform': ('linux', 'windows', 'homeassistant'), 'selinux': ('enforcing', 'permissive', 'disabled')}
+_ENUM = {'platform': ('linux', 'windows', 'homeassistant', 'synology'), 'selinux': ('enforcing', 'permissive', 'disabled')}
 _BOOL = ('reboot', 'apparmor')
 LISTS = {'addrs': 16, 'disks': 8, 'services': 40}
 

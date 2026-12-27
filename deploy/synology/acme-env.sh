@@ -10,4 +10,7 @@ for p in /usr/bin/python3 /usr/local/bin/python3 /var/packages/Python3.9/target/
          /var/packages/Python3.11/target/usr/bin/python3 /var/packages/py3k/target/usr/local/bin/python3; do
     if [ -x "$p" ]; then PY="$p"; break; fi
 done
+# an update from acme is kept in $V/lib (the package's own folder is DSM's) - newer than the
+# package's when it is there
 AGENT="$T/lib/acme_agent.py"
+if [ -f "$V/lib/acme_agent.py" ]; then AGENT="$V/lib/acme_agent.py"; fi

@@ -21,7 +21,7 @@ if (!in_array((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD'], t
     dl_say(405, 'only GET');
 }
 $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-if (!preg_match('#^/agent-dl/(acme-agent-\d+\.\d+\.\d+(?:-windows-x64\.msi|\.tar\.gz))$#', $path, $m)) {
+if (!preg_match('#^/agent-dl/(acme-agent-\d+\.\d+\.\d+(?:-windows-x64\.msi|-synology\.spk|\.tar\.gz))$#', $path, $m)) {
     dl_say(404, 'not found');
 }
 $t = (string) ($_GET['t'] ?? '');

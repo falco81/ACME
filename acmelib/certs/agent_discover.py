@@ -49,6 +49,8 @@ KINDS_LINUX = ('nginx', 'apache', 'haproxy', 'postfix', 'dovecot', 'exim', 'tomc
                'files')
 # 1.0.222: the app acme agent in Home Assistant
 KINDS_HA = ('homeassistant', 'nginxproxy', 'files')
+# 1.0.281: the package acme agent on a Synology NAS - DSM's certificates
+KINDS_SYNO = ('dsm', 'files')
 KINDS_WINDOWS = ('store', 'iis', 'rdp', 'sql', 'exchange', 'adfs', 'wap', 'winrm', 'ldaps',
                  'sstp', 'ftp', 'ccs', 'rdgw', 'rds', 'sharepoint', 'wac', 'lync', 'ocsp', 'ndes')
 KIND_TITLES = {
@@ -58,6 +60,7 @@ KIND_TITLES = {
     'cockpit': 'Cockpit', 'webmin': 'Webmin', 'vsftpd': 'vsftpd', 'pureftpd': 'Pure-FTPd', 'pihole': 'Pi-hole (FTL)', 'freeradius': 'FreeRADIUS',
     'mariadb': 'MySQL / MariaDB',
     'homeassistant': 'Home Assistant', 'nginxproxy': 'NGINX Home Assistant SSL proxy',
+    'dsm': 'Synology DSM',
     'files': 'Certificate files', 'store': 'Machine store', 'iis': 'IIS sites',
     'rdp': 'Remote Desktop', 'sql': 'SQL Server', 'exchange': 'Exchange', 'adfs': 'AD FS',
     'wap': 'Web Application Proxy', 'winrm': 'WinRM HTTPS', 'ldaps': 'LDAPS', 'sstp': 'SSTP VPN',
@@ -114,6 +117,8 @@ def _num(v, lo=0, hi=2 ** 40):
 def known_kinds(platform):
     if platform == 'homeassistant':
         return KINDS_HA
+    if platform == 'synology':
+        return KINDS_SYNO
     return KINDS_WINDOWS if platform == 'windows' else KINDS_LINUX
 
 
@@ -169,8 +174,9 @@ def clean(d):
     a text that holds a private key is never kept (no agent of acme sends one)."""
     if not isinstance(d, dict):
         return {}
-    kinds = set(KINDS_LINUX) | set(KINDS_WINDOWS) | set(KINDS_HA)
-    out = {'platform': 'windows' if d.get('platform') == 'windows' else 'linux',
+    kinds = set(KINDS_LINUX) | set(KINDS_WINDOWS) | set(KINDS_HA) | set(KINDS_SYNO)
+    out = {'platform': d.get('platform') if d.get('platform') in ('windows', 'synology')
+           else 'linux',
            'kinds': [k for k in _words(d.get('kinds')) if k in kinds],
            'at': _num(d.get('at')), 'ms': _num(d.get('ms'), 0, 86400000),
            'found': [], 'certs': [], 'skipped': [], 'truncated': bool(d.get('truncated'))}
@@ -223,6 +229,15 @@ def clean(d):
                                 for i in f['listeners'][:8] if isinstance(i, dict)]
         if f.get('default_cert'):
             one['default_cert'] = _clean_cert(f.get('default_cert'))
+        if f['kind'] == 'dsm':
+            # 1.0.281: a certificate in DSM - its description, its id, the services using it
+            one['dsm_desc'] = _txt(f.get('dsm_desc'), 120)
+            one['dsm_id'] = _txt(f.get('dsm_id'), 60)
+            one['dsm_services'] = _words(f.get('dsm_services'), 40, 80)
+            one['dsm_default'] = bool(f.get('dsm_default'))
+            if re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}:[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}',
+                            str(f.get('account') or '')):
+                one['account'] = f['account']
         out['found'].append(one)
     # 1.0.204: a certificate file a service already names (nginx's ssl_certificate) is not a
     # card of its own under "Certificate files" too - the folder allowed for a deployment
@@ -241,7 +256,7 @@ def clean(d):
         if isinstance(s, dict):
             out['skipped'].append({'kind': _txt(s.get('kind'), 40), 'why': _txt(s.get('why'))})
     su = d.get('suite')
-    if isinstance(su, dict) and su.get('name') in ('iRedMail', 'Home Assistant'):
+    if isinstance(su, dict) and su.get('name') in ('iRedMail', 'Home Assistant', 'Synology DSM'):
         out['suite'] = {'name': su['name'], 'version': _txt(su.get('version'), 40),
                         'edition': _txt(su.get('edition'), 80)}
     ha = d.get('ha')
@@ -332,6 +347,10 @@ def prefill(f, platform):
                 o['ccs_path'] = f['ccs_path']
             return o
         return {}
+    if f.get('kind') == 'dsm':
+        # 1.0.281: that certificate of DSM replaced in place, its services keep it
+        return {'cert_mode': 'keep', 'desc': f.get('dsm_desc') or '', 'bind': '',
+                'default': False}
     # an output line is "format path mode owner": a path with a space in it (Apache's quoted
     # "/etc/ssl/my cert.pem") or not absolute cannot be one - left out, not a broken line
     files = [x for x in f.get('files') or [] if x.get('path') and not x.get('dynamic') and
@@ -380,6 +399,15 @@ def items(f, platform):
                             'allow': wc.allow_role_words(k, extra)})
         return out
     from acmelib.plugins.targets import agent as AT
+    if f.get('kind') == 'dsm':
+        # 1.0.281: the package's folder (its account) and the unit dsm import
+        from acmelib.plugins.targets import agent_synology as SN
+        owner = f.get('account') or SN.OWNER
+        return [{'kind': 'file', 'path': SN.CERTS + '/', 'mode': 0o600,
+                 'owner': owner.split(':')[0], 'group': owner.split(':')[1],
+                 'allow': 'acme-agent allow file %s --owner %s --mode 0600' % (SN.CERTS, owner)},
+                {'kind': 'unit', 'unit': 'dsm', 'verb': 'import', 'step': 'reload',
+                 'allow': 'acme-agent allow unit dsm import'}]
     o = prefill(f, platform)
     for line in o.get('outputs') or []:
         fmt, path, mode, owner = line.split(' ', 3)
@@ -404,7 +432,7 @@ def items(f, platform):
             for op in ops:
                 a = op['any'][0] if 'any' in op and op['any'] else op
                 if 'unit' in a:
-                    u = a['unit'] if '.' in a['unit'] or AT.ha_unit(a['unit']) or a.get('ha') else \
+                    u = a['unit'] if '.' in a['unit'] or AT.ha_unit(a['unit']) or a.get('ha') or a.get('syno') else \
                         a['unit'] + '.service'
                     out.append({'kind': 'unit', 'unit': u, 'verb': a['verb'], 'step': step,
                                 'allow': AT._allow_of(a)})
