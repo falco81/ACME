@@ -126,6 +126,13 @@ package source - stays as the package was installed, so Package Center still off
 version; the window's Overview says *package in DSM: X - update it in Package Center* until
 then. Nothing breaks meanwhile: the agent runs the new program either way.
 
+Since 1.0.299 the agent, a minute after it starts in a version newer than the package in DSM,
+asks Package Center to read its catalogues again - as its refresh button does
+(`SYNO.Core.Package.Server` `list` with `blforcereload`), through its DSM account, once a
+version. Package Center then offers the package of the new version at once, not the one of a
+catalogue it read before acme was updated. With no DSM account, or when DSM refuses, nothing
+else happens: Package Center reads its catalogues itself later (or press its refresh button).
+
 ## Files on the NAS
 
 | Path | What |

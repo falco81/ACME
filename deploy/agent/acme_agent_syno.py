@@ -849,7 +849,7 @@ def package_version():
     """The version DSM has of the installed package (its INFO) - 1.0.288. acme's update
     replaces the agent's program, not the package: DSM keeps the package's version, name, icon
     and window until the package is updated in Package Center."""
-    for p in ('/var/packages/acmeagent/INFO',):
+    for p in (os.path.join(os.path.dirname(os.path.normpath(VAR)), 'INFO'),):
         try:
             with open(p) as f:
                 for ln in f:
@@ -859,6 +859,65 @@ def package_version():
         except OSError:
             pass
     return ''
+
+
+def refresh_catalogue(force=False):
+    """1.0.299: after acme updated this agent, Package Center asked to read its catalogues
+    again (as its own refresh button does: SYNO.Core.Package.Server list, blforcereload) - it
+    then offers the package of the new version at once, not the one of its older catalogue.
+    Once a version, only when the package in DSM is older than the agent; never an error (no
+    DSM account, DSM busy: Package Center reads its catalogues itself later).
+    -> words of what was done, or '' """
+    pv = package_version()
+    if not pv or pv.split('-')[0] == A.VERSION:
+        return ''
+    mark = os.path.join(VAR, 'catalogue-refreshed')
+    try:
+        with open(mark) as f:
+            if f.read().strip() == A.VERSION and not force:
+                return ''
+    except OSError:
+        pass
+    if not dsm_account().get('user'):
+        return ''
+    try:
+        with Dsm() as d:
+            last = None
+            for v in (2, 1):
+                try:
+                    d.api({'api': 'SYNO.Core.Package.Server', 'version': v, 'method': 'list',
+                           'blforcereload': 'true', 'blloadothers': 'true'},
+                          what='refreshing Package Center\'s catalogues')
+                    last = None
+                    break
+                except DsmError as e:
+                    last = e
+            if last is not None:
+                raise last
+    except DsmError as e:
+        return 'Package Center\'s catalogues not refreshed: %s' % e
+    try:
+        with open(mark, 'w') as f:
+            f.write(A.VERSION)
+    except OSError:
+        pass
+    return ('Package Center read its catalogues again: it offers the package %s (DSM has %s)'
+            % (A.VERSION, pv))
+
+
+def _refresh_later(delay=60.0):
+    """In the background, once DSM and acme's catalogue answer after a start."""
+    def go():
+        time.sleep(delay)
+        try:
+            words = refresh_catalogue()
+        except Exception as e:                          # noqa: BLE001
+            words = 'Package Center\'s catalogues not refreshed: %s' % _text(e, 160)
+        if words:
+            print('acme-agent: %s' % words, flush=True)
+    t = threading.Thread(target=go, name='catalogue', daemon=True)
+    t.start()
+    return t
 
 
 def panel_status():
@@ -1171,6 +1230,8 @@ def run_main():
         start(n)
     print('acme-agent %s: running on Synology DSM as %s (both sides)' % (A.VERSION, account()),
           flush=True)
+    if not os.environ.get('ACME_SYNO_NO_REFRESH'):
+        _refresh_later()
     last = {}
     while not flags['stop']:
         time.sleep(1)

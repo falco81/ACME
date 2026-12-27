@@ -6,6 +6,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.299 - not released
 
+- Synology NAS agent: after acme updated it, the agent asks Package Center to read its
+  catalogues again (SYNO.Core.Package.Server list, blforcereload - its refresh button) through
+  its DSM account, once a version and only when the package in DSM is older - Package Center
+  then offers the new version's package at once. No account or DSM refusing: nothing else
+  happens.
+
 ## 1.0.298 - 2026-12-27
 
 - Synology package source: Package Center's update failed with "Failed to download" when acme

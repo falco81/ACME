@@ -653,6 +653,64 @@ class Server(unittest.TestCase):
             self.assertIn('package.tgz', t.getnames())
 
 
+class CatalogueRefresh(unittest.TestCase):
+    """1.0.299: after acme updated the agent, Package Center asked to read its catalogues
+    again - once a version, only when DSM's package is older, never an error."""
+    class PkgDsm(Dsm):
+        def route(self, call):
+            body = (call['body'] or b'').decode()
+            if 'SYNO.Core.Package.Server' in body:
+                p = {k: v[0] for k, v in urllib.parse.parse_qs(body).items()}
+                self.log.append((p.get('api'), p.get('method'), call['path'], p, {}))
+                return self.ok({'packages': []})
+            return Dsm.route(self, call)
+
+    def setUp(self):
+        FAKE['d'] = self.PkgDsm()
+        set_account()
+        self.info = os.path.join(os.path.dirname(os.path.normpath(VAR)), 'INFO')
+        for p in (os.path.join(VAR, 'catalogue-refreshed'),):
+            if os.path.exists(p):
+                os.unlink(p)
+
+    def tearDown(self):
+        if os.path.exists(self.info):
+            os.unlink(self.info)
+
+    def calls(self):
+        return [x for x in FAKE['d'].log if x[0] == 'SYNO.Core.Package.Server']
+
+    def test_once_when_the_package_is_older(self):
+        with open(self.info, 'w') as f:
+            f.write('package="acmeagent"\nversion="0.0.1-0001"\n')
+        said = SY.refresh_catalogue()
+        self.assertIn('read its catalogues again', said)
+        c = self.calls()
+        self.assertEqual(len(c), 1)
+        self.assertEqual((c[0][1], c[0][3].get('blforcereload'), c[0][3].get('blloadothers')),
+                         ('list', 'true', 'true'))
+        self.assertEqual(SY.refresh_catalogue(), '')          # once a version
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_not_when_the_same_or_no_account(self):
+        with open(self.info, 'w') as f:
+            f.write('version="%s-0001"\n' % AG.VERSION)
+        self.assertEqual(SY.refresh_catalogue(), '')
+        with open(self.info, 'w') as f:
+            f.write('version="0.0.1-0001"\n')
+        os.unlink(os.path.join(AG.STATE, 'dsm.json'))
+        self.assertEqual(SY.refresh_catalogue(), '')
+        self.assertEqual(self.calls(), [])
+
+    def test_dsm_refusing_is_words_not_an_error(self):
+        with open(self.info, 'w') as f:
+            f.write('version="0.0.1-0001"\n')
+        set_account(password='wrong')
+        said = SY.refresh_catalogue()
+        self.assertIn('not refreshed', said)
+        self.assertFalse(os.path.exists(os.path.join(VAR, 'catalogue-refreshed')))
+
+
 class AllowFileWords(unittest.TestCase):
     """1.0.283: owner=/mode= as the policy writes them were dropped (root:root 0644 allowed)."""
 
