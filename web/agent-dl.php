@@ -16,11 +16,59 @@ function dl_say(int $code, string $words): void
     exit;
 }
 
+$path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+
+/* 1.0.283: acme as a package source of DSM's Package Center - /agent-dl/syno/KEY (the
+   catalogue DSM asks for, GET or POST) and /agent-dl/syno/KEY/FILE (the .spk, its icon). */
+if (preg_match('#^/agent-dl/syno/([0-9a-f]{32,64})(?:/(acme-agent-\d+\.\d+\.\d+-synology\.spk|icon_(?:72|256)\.png))?/?$#', $path, $sm)) {
+    $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if (!in_array($method, ['GET', 'HEAD', 'POST'], true)) {
+        header('Allow: GET, HEAD, POST');
+        dl_say(405, 'only GET or POST');
+    }
+    if (!isset($sm[2]) || $sm[2] === '') {
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9.\-]+(:\d{1,5})?$/', $host)) {
+            dl_say(400, 'no host');
+        }
+        [$status, $body] = acme_call('/api/agents/syno-source-index?k=' . rawurlencode($sm[1])
+                                     . '&base=' . rawurlencode('https://' . $host), 'GET', null, 60.0);
+        if ($status !== 200) {
+            dl_say($status === 404 ? 404 : 503, $status === 404 ? 'not found' : 'not available just now');
+        }
+        http_response_code(200);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo (string) $body;
+        exit;
+    }
+    [$status, $body] = acme_call('/api/agents/syno-source-file?k=' . rawurlencode($sm[1]) . '&name='
+                                 . rawurlencode($sm[2]), 'GET', null, 60.0);
+    $got = json_decode((string) $body, true);
+    if ($status !== 200 || !is_array($got) || !isset($got['data_b64'])) {
+        dl_say($status === 404 ? 404 : 503, $status === 404 ? 'not found' : 'not available just now');
+    }
+    $data = base64_decode((string) $got['data_b64'], true);
+    if ($data === false) {
+        dl_say(503, 'not available just now');
+    }
+    header('Content-Type: ' . ((string) ($got['mime'] ?? '') ?: 'application/octet-stream'));
+    if (str_ends_with($sm[2], '.spk')) {
+        header('Content-Disposition: attachment; filename="' . $sm[2] . '"');
+    }
+    header('Content-Length: ' . strlen($data));
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    if ($method !== 'HEAD') {
+        echo $data;
+    }
+    exit;
+}
+
 if (!in_array((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD'], true)) {
     header('Allow: GET, HEAD');
     dl_say(405, 'only GET');
 }
-$path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
 if (!preg_match('#^/agent-dl/(acme-agent-\d+\.\d+\.\d+(?:-windows-x64\.msi|-synology\.spk|\.tar\.gz))$#', $path, $m)) {
     dl_say(404, 'not found');
 }

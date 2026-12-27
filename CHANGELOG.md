@@ -6,6 +6,25 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.283 - not released
 
+- Synology NAS agent, DSM account → Set up automatically: DSM refused to make the account
+  (3103). In DSM's window the setup now goes through DSM's own request function, as Control
+  Panel does (the password sent encrypted), tries again with the fewest fields, and names
+  each refusal; the manual form stays as the fallback.
+- Agent policy: `acme-agent allow file DIR owner=U:G mode=0600`, the way a policy and acme's
+  lines for a NAS write it, lost its owner and mode (root:root 0644 was allowed in their
+  place). Both forms (`--owner`/`--mode` and `owner=`/`mode=`) are now read; a wrong owner or
+  mode is refused.
+
+- Synology NAS agent: the window still opened in a browser tab of its own - DSM 7 opens a page
+  of a package that is not Synology's (type url or legacy) in a tab. The package is now a DSM
+  window application (ui/acmeagent.js: a DSM window holding the package's page), so it opens
+  on DSM's desktop with DSM's title bar, like DSM's own applications. Needs the .spk of this
+  version installed in Package Center once (an update from acme does not change the window).
+- acme is a package source of Synology DSM's Package Center: the Synology tab shows its
+  address (`/agent-dl/syno/KEY`, made anew on demand). Added in Package Center → Settings →
+  Package Sources, DSM shows Update when acme has a newer acme agent and can install it by
+  itself (Auto-update) - the package and its window, not only the agent.
+
 ## 1.0.282 - 2026-12-27
 
 - Synology NAS agent: DSM opened the package's window as a page in a new browser tab, where

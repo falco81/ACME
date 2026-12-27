@@ -86051,6 +86051,30 @@
   "z_5210": {
    "source": "DSM main menu → acme agent. DSM account → Set up automatically: the window makes the account acme-agent with your sign-in (by hand as a fallback) - kept on the NAS, never in acme.",
    "text": "Hlavní nabídka DSM → acme agent. Účet DSM → Nastavit automaticky: okno s vaším přihlášením založí účet acme-agent (ručně jako záloha) - uložený na NAS, nikdy v acme."
+  },
+  "z_5211": {
+   "source": "Package source for DSM",
+   "text": "Zdroj balíčků pro DSM"
+  },
+  "z_5212": {
+   "source": "Make a new address",
+   "text": "Vytvořit novou adresu"
+  },
+  "z_5213": {
+   "source": "Make a new address?",
+   "text": "Vytvořit novou adresu?"
+  },
+  "z_5214": {
+   "source": "DSMs with the old address no longer see updates until it is changed in their Package Center too.",
+   "text": "DSM se starou adresou přestanou vidět aktualizace, dokud se adresa nezmění i v jejich Centru balíčků."
+  },
+  "z_5215": {
+   "source": "Package Center → Settings → Package Sources → Add: name acme, location the address above. Package Center then shows Update when acme has a newer acme agent (Settings → Auto-update can install it by itself).",
+   "text": "Centrum balíčků → Nastavení → Zdroje balíčků → Přidat: název acme, umístění adresa výše. Centrum balíčků pak ukáže Aktualizovat, když má acme novější acme agent (Nastavení → Automatické aktualizace ho mohou nainstalovat samy)."
+  },
+  "z_5216": {
+   "source": "this acme has another version now",
+   "text": "toto acme má teď jinou verzi"
   }
  },
  "patterns": {
@@ -119725,6 +119749,10 @@
   "pz_1882": {
    "source": "the agent's package could not be made: {0}",
    "text": "balíček agenta se nepodařilo vytvořit: {0}"
+  },
+  "pz_1883": {
+   "source": "the package source for Synology DSM was made anew by {0} - the old address no longer answers",
+   "text": "zdroj balíčků pro Synology DSM vytvořil znovu {0} - stará adresa už neodpovídá"
   }
  },
  "rich": {

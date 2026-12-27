@@ -7126,6 +7126,15 @@ def policy_words(words):
             owner = rest[rest.index('--owner') + 1]
         if '--mode' in rest:
             mode = rest[rest.index('--mode') + 1]
+        # 1.0.283: also as the policy file writes them (owner=U:G mode=0640) - pasted from a
+        # policy or a template, they were left out and root:root 0644 allowed in their place
+        for w in rest[1:]:
+            if w.startswith('owner=') and len(w) > 6:
+                owner = w[6:]
+            elif w.startswith('mode=') and len(w) > 5:
+                mode = w[5:]
+        if not re.match(r'^[A-Za-z0-9._-]+:[A-Za-z0-9._-]+$', owner) or not re.match(r'^0?[0-7]{3}$', mode):
+            raise SystemExit('acme-agent allow file DIR [--owner U:G] [--mode 0640]')
         if not os.path.isabs(d):
             raise SystemExit('acme-agent: the folder is an absolute path')
         real = os.path.realpath(d)

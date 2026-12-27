@@ -680,6 +680,32 @@ function synoLines(d, code) {
     var why = ((d && d.package) || {}).synology_why;
     box.appendChild(data('p', 'note warn small', 'The package could not be made: ' + String(why || '?')));
   }
+  // 1.0.283: acme as a package source of Package Center - DSM then offers the update itself
+  var src = el('div', 'ag-ha-repo ag-syno-src');
+  src.appendChild(el('span', 'dbw-k', 'Package source for DSM'));
+  var sv2 = mono('…', 'ag-ha-url');
+  src.appendChild(sv2);
+  var scp = cmdButton('Copy', 'copy', 'small');
+  var srn = cmdButton('Make a new address', 'refresh', 'small');
+  var srcUrl = '';
+  var loadSrc = function (renew) {
+    return ask('agents/syno-source', {renew: !!renew}).then(function (r) {
+      srcUrl = location.origin + r.path;
+      sv2.textContent = srcUrl;
+    });
+  };
+  scp.onclick = function () { if (srcUrl) copyText(srcUrl, scp, 'on the clipboard'); };
+  srn.onclick = function () {
+    sureOver('Make a new address?', 'DSMs with the old address no longer see updates until it is changed in their Package Center too.', 'Make a new address', function () {
+      busy(srn, true);
+      return loadSrc(true).catch(oops).then(function () { busy(srn, false); });
+    });
+  };
+  src.appendChild(scp);
+  src.appendChild(srn);
+  box.appendChild(src);
+  box.appendChild(el('p', 'note small', 'Package Center → Settings → Package Sources → Add: name acme, location the address above. Package Center then shows Update when acme has a newer acme agent (Settings → Auto-update can install it by itself).'));
+  loadSrc(false).catch(function (e) { sv2.textContent = String(e && e.message || e); });
   var ol = el('ol', 'dbs-steps ag-steps');
   ['Package Center → Settings → General → Trust level: Synology Inc. and trusted publishers or Any publisher (the package is acme’s, not Synology’s).',
    'Package Center → Manual Install → choose the .spk above → Next → Done. DSM shows that it runs as its own account.',

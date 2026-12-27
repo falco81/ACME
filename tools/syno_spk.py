@@ -23,7 +23,7 @@ SRC = os.path.join(ROOT, 'deploy', 'synology')
 PKG = 'acmeagent'
 SCRIPTS = ('start-stop-status', 'preinst', 'postinst', 'preuninst', 'postuninst', 'preupgrade',
            'postupgrade')
-UI = ('config', 'index.cgi') + tuple('images/icon_%d.png' % s for s in (16, 24, 32, 48, 64, 72,
+UI = ('config', 'acmeagent.js', 'index.cgi') + tuple('images/icon_%d.png' % s for s in (16, 24, 32, 48, 64, 72,
                                                                          128, 256))
 INFO = '''package="{pkg}"
 version="{ver}-0001"
@@ -142,10 +142,16 @@ def check():
         if os.path.isfile(p) and not _read(os.path.relpath(p, SRC)).startswith(b'#!/bin/sh'):
             bad.append('%s does not start with #!/bin/sh' % s)
     try:
+        # 1.0.283: a DSM 7 window application (its JS defines the window, the page in it):
+        # an entry of type url/legacy opens in a browser tab of its own
         cfg = json.loads(_read('ui/config'))
-        app = cfg['.url']['SYNO.SDS._ThirdParty.App.%s' % PKG]
-        if app['url'] != '/webman/3rdparty/%s/index.cgi' % PKG or app.get('allUsers'):
-            bad.append('ui/config: the URL or allUsers is not right')
+        app = cfg['acmeagent.js']['SYNO.SDS.AcmeAgent.Application']
+        js = _read('ui/acmeagent.js').decode('utf-8')
+        if app.get('type') != 'app' or app.get('allUsers') or \
+                app.get('appWindow') not in cfg['acmeagent.js'] or \
+                'webman/3rdparty/%s/index.cgi' % PKG not in js or \
+                'Ext.define("%s"' % app['appWindow'] not in js:
+            bad.append('ui/config: not a DSM window of the package\'s page')
     except (ValueError, KeyError, OSError) as e:
         bad.append('ui/config: %s' % e)
     if json.loads(_read('conf/privilege')).get('defaults', {}).get('run-as') != 'package':

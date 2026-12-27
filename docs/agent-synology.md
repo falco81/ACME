@@ -16,10 +16,24 @@ agentless kind **Synology DSM** (`synology`, acme signs in to DSM itself) stays 
    trusted publishers* or *Any publisher* (the package is acme's, not Synology's).
 3. **Package Center → Manual Install**, choose the `.spk`, then **Next → Done**. DSM shows
    that the package runs as its own account (`acmeagent`), not as root.
-4. Open **acme agent** from DSM's main menu. It has its own icon.
+4. Open **acme agent** from DSM's main menu. It has its own icon and opens as a window on
+   DSM's desktop, like DSM's own applications (1.0.283).
 
 DSM 7.0 or newer. Python 3 comes with DSM 7 (`/usr/bin/python3`). If it is missing, install
 *Python 3* from Package Center.
+
+## Updates in Package Center: acme as a package source (1.0.283)
+
+acme is also a package source of Package Center. Its address is on the Synology tab
+(*Package source for DSM*: `https://ACME/agent-dl/syno/KEY`). Add it in *Package Center →
+Settings → Package Sources → Add* (name `acme`). Package Center then shows **Update** at acme
+agent when acme has a newer one, and *Settings → Auto-update* can install it by itself. This
+is the way to update the package itself, its window included. An update pushed from acme's
+page changes the agent only (below). DSM must trust acme's HTTPS certificate.
+
+The key in the address keeps acme's download from being public (the package itself is no
+secret). **Make a new address** replaces it, and DSMs with the old one see no updates until it
+is changed there too.
 
 ## The window in DSM
 

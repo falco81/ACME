@@ -422,10 +422,15 @@ class WindowInDsm(unittest.TestCase):
 
     def test_config_opens_a_window(self):
         with open(os.path.join(ROOT, 'deploy', 'synology', 'ui', 'config')) as f:
-            cfg = json.load(f)['.url']
-        key, e = next(iter(cfg.items()))
-        self.assertEqual(e['type'], 'legacy')
-        self.assertEqual(e['appWindow'], key)
+            cfg = json.load(f)['acmeagent.js']
+        app = cfg['SYNO.SDS.AcmeAgent.Application']
+        self.assertEqual(app['type'], 'app')
+        self.assertFalse(app['allUsers'])
+        self.assertEqual(cfg[app['appWindow']]['type'], 'lib')
+        with open(os.path.join(ROOT, 'deploy', 'synology', 'ui', 'acmeagent.js')) as f:
+            js = f.read()
+        self.assertIn('extend: "SYNO.SDS.AppWindow"', js)
+        self.assertIn('webman/3rdparty/acmeagent/index.cgi', js)
 
     def test_refusal_says_why(self):
         env = dict(os.environ)
@@ -594,6 +599,27 @@ class Server(unittest.TestCase):
         import tarfile
         with tarfile.open(got['path']) as t:
             self.assertIn('package.tgz', t.getnames())
+
+
+class AllowFileWords(unittest.TestCase):
+    """1.0.283: owner=/mode= as the policy writes them were dropped (root:root 0644 allowed)."""
+
+    def test_owner_and_mode_words(self):
+        import importlib.util
+        sp = importlib.util.spec_from_file_location('acme_agent_words', os.path.join(
+            ROOT, 'deploy', 'agent', 'acme_agent.py'))
+        AG = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(AG)
+        d = tempfile.mkdtemp()
+        try:
+            got = AG.policy_words(['file', d, 'owner=acmeagent:acmeagent', 'mode=0600'])
+            self.assertIn('owner=acmeagent:acmeagent mode=0600', got)
+            got = AG.policy_words(['file', d, '--owner', 'a:b', '--mode', '0640'])
+            self.assertIn('owner=a:b mode=0640', got)
+            with self.assertRaises(SystemExit):
+                AG.policy_words(['file', d, 'mode=9999'])
+        finally:
+            os.rmdir(d)
 
 if __name__ == '__main__':
     unittest.main()

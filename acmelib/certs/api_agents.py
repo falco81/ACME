@@ -71,6 +71,7 @@ The routes of target agents (1.0.116, docs/target-agent.md) - imported at the en
 from __future__ import annotations
 
 import base64
+import os
 import time
 
 from acmelib import engine as E
@@ -599,6 +600,107 @@ def _package_link(h, s):
             'signed': bool(pkg['signed']), 'expires': exp,
             'path': '/agent-dl/%s?t=%d.%s' % (pkg['name'], exp, _dl_mac(h.store, pkg['name'], exp)),
             'github': _dl_github(pkg['name']) if pkg['signed'] else ''}
+
+
+# ---- acme as a package source of DSM's Package Center (1.0.283) --------------------------------
+# Package Center → Settings → Package Sources: https://ACME/agent-dl/syno/KEY. DSM asks it for its
+# packages (the spkrepo catalogue: JSON) and shows "Update" when acme has a newer acme agent; it
+# can then update it by itself. The key (random, kept by acme, made anew on demand - the old
+# one then stops) only keeps the place from being a public download: the package is no secret.
+SYNO_SRC = 'agentdl:syno_source'
+
+
+def _syno_key(store, renew=False):
+    import secrets
+    k = store.get_meta(SYNO_SRC) or ''
+    if renew or len(k) < 32:
+        k = secrets.token_hex(24)
+        store.set_meta(SYNO_SRC, k)
+    return k
+
+
+def _syno_key_ok(store, k):
+    import hmac
+    have = store.get_meta(SYNO_SRC) or ''
+    return len(have) >= 32 and bool(k) and hmac.compare_digest(str(k), have)
+
+
+@A.api('POST', '/api/agents/syno-source', 'certadmin')
+def _syno_source(h, s):
+    b = h.body()
+    k = _syno_key(h.store, renew=bool(b.get('renew')))
+    if b.get('renew'):
+        h.store.add_event('certificates', 'the package source for Synology DSM was made anew by '
+                          '%s - the old address no longer answers' % s.get('user', '?'),
+                          who=s.get('user'))
+    return {'path': '/agent-dl/syno/%s' % k}
+
+
+def _syno_md5(path):
+    import hashlib
+    m = hashlib.md5()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 16), b''):
+            m.update(chunk)
+    return m.hexdigest()
+
+
+@E.route('GET', '/api/agents/syno-source-index')
+def _syno_source_index(h):
+    """The catalogue DSM's Package Center reads (no sign-in: the key in the address)."""
+    import re
+    k = str(h.arg('k') or '')
+    base = str(h.arg('base') or '')
+    if not _syno_key_ok(h.store, k) or not re.match(r'^https://[A-Za-z0-9.\-]+(:\d{1,5})?$', base):
+        raise E.ApiError(404, 'not found')
+    pkg, why = G.package_synology()
+    if not pkg:
+        return {'packages': [], 'keyrings': []}
+    import acmelib
+    ver = pkg.get('version') or acmelib.__version__
+    at = '%s/agent-dl/syno/%s/' % (base, k)
+    return {'packages': [{
+        'package': 'acmeagent', 'version': '%s-0001' % ver, 'dname': 'acme agent',
+        'desc': 'The agent of acme on this NAS: certificates from acme imported into DSM and '
+                'given to its services - only what its own policy allows.',
+        'price': 0, 'download_count': 0, 'recent_download_count': 0,
+        'link': at + pkg['name'], 'size': int(pkg['size']), 'md5': _syno_md5(pkg['path']),
+        'thumbnail': [at + 'icon_72.png', at + 'icon_256.png'],
+        'thumbnail_retina': [at + 'icon_256.png'], 'snapshot': [],
+        'qinst': True, 'qstart': True, 'qupgrade': True, 'start': True,
+        'depsers': None, 'deppkgs': None, 'conflictpkgs': None,
+        'maintainer': 'acme', 'maintainer_url': '', 'distributor': 'acme', 'distributor_url': '',
+        'support_url': '', 'changelog': 'acme agent %s' % ver, 'beta': False, 'thirdparty': True,
+        'category': 0, 'subcategory': 0, 'type': 0, 'silent_install': False,
+        'silent_uninstall': False, 'silent_upgrade': True, 'auto_upgrade_from': None}],
+        'keyrings': []}
+
+
+@E.route('GET', '/api/agents/syno-source-file')
+def _syno_source_file(h):
+    import re
+    k = str(h.arg('k') or '')
+    name = str(h.arg('name') or '')
+    if not _syno_key_ok(h.store, k):
+        raise E.ApiError(404, 'not found')
+    m = re.match(r'^icon_(72|256)\.png$', name)
+    if m:
+        here = os.path.join(os.path.dirname(os.path.dirname(G.AGENT_DIR)), 'deploy', 'synology')
+        p = os.path.join(here, 'PACKAGE_ICON_256.PNG' if m.group(1) == '256' else
+                         'PACKAGE_ICON.PNG')
+        with open(p, 'rb') as f:
+            data = f.read()
+        return {'filename': name, 'mime': 'image/png',
+                'data_b64': base64.b64encode(data).decode('ascii')}
+    if not re.match(r'^acme-agent-\d+\.\d+\.\d+-synology\.spk$', name):
+        raise E.ApiError(404, 'not found')
+    pkg = G.package_synology()[0]
+    if not pkg or pkg['name'] != name:
+        raise E.ApiError(404, 'this acme has another version now')
+    with open(pkg['path'], 'rb') as f:
+        data = f.read()
+    return {'filename': name, 'mime': 'application/octet-stream', 'sha256': pkg['sha256'],
+            'data_b64': base64.b64encode(data).decode('ascii')}
 
 
 @E.route('GET', '/api/agents/package-file')

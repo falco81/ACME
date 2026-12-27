@@ -235,6 +235,7 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
     'Set it up by hand (an account of your own, 2-step verification)': 'Nastavit ručně (vlastní účet, dvoufázové ověření)',
     'Making the account in DSM…': 'Zakládám účet v DSM…',
     'DSM did not make the account': 'DSM účet nezaložil',
+    'set it up by hand below, with an administrator account made in Control Panel → User.': 'nastavte ho ručně níže, s účtem administrátora založeným v Ovládací panel → Uživatel.',
     'DSM did not put the account in the administrators group': 'DSM nepřidal účet do skupiny administrators',
     'the account acme-agent is made: finish it below (its one-time code or 2-step secret).': 'účet acme-agent je založen: dokončete ho níže (jednorázový kód nebo tajný klíč dvoufázového ověření).',
     'the policy is fine': 'politika je v pořádku', 'written': 'zapsáno', 'Nothing in the policy yet - nothing is allowed.': 'V politice zatím nic není - nic není povoleno.',
@@ -418,7 +419,24 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
   };
   // 1.0.281: the account made with the administrator's own sign-in (the window is in DSM:
   // the same calls as Control Panel -> User), a random password nobody sees
-  function webapi(params) {
+  // 1.0.283: in DSM's window, DSM's own request function (as Control Panel: it encrypts the
+  // password with SYNO.API.Encryption and adds the token); elsewhere a plain request
+  function dsmRequest() { try { return window.top.SYNO && window.top.SYNO.API && window.top.SYNO.API.Request; } catch (e) { return null; } }
+  function webapi(params, secret) {
+    var R = dsmRequest();
+    if (R) {
+      var api = params.api, method = params.method, version = params.version, rest = {};
+      Object.keys(params).forEach(function (k) { if (['api', 'method', 'version'].indexOf(k) < 0) rest[k] = params[k]; });
+      return new Promise(function (ok) {
+        try {
+          R({api: api, method: method, version: version, params: rest, encryption: secret ? ['password'] : undefined,
+             callback: function (success, resp) {
+               if (success) ok({success: true, data: resp});
+               else ok({success: false, error: {code: (resp && (resp.code || (resp.error && resp.error.code))) || '?'}});
+             }});
+        } catch (e) { ok({success: false, error: {code: String(e.message || e)}}); }
+      });
+    }
     var q = [];
     Object.keys(params).forEach(function (k) { q.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k])); });
     return token().then(function (tk) {
@@ -438,15 +456,26 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
     var b = $('a-go'), out = $('a-res'), name = 'acme-agent', pw = randomPassword();
     b.disabled = true; clear(out); var sp = el('div', 'msg'); sp.appendChild(el('span', 'spin')); sp.appendChild(document.createTextNode(' ' + t('Making the account in DSM…'))); out.appendChild(sp);
     var fail = function (w) { b.disabled = false; clear(out); out.appendChild(el('div', 'msg bad', w)); };
-    var user = {name: name, password: pw, description: 'acme agent - imports certificates', email: '', expired: 'never',
-                cannot_chg_passwd: 'true', passwd_never_expire: 'true', notify_by_email: 'false', send_password: 'false'};
-    webapi(Object.assign({api: 'SYNO.Core.User', method: 'create', version: 1}, user)).then(function (r) {
+    var user = {name: name, password: pw, description: 'acme agent - imports certificates', email: '', expired: 'normal',
+                cannot_chg_passwd: true, passwd_never_expire: true, notify_by_email: false, send_password: false};
+    var codes = [];
+    var code = function (r) { return (r && r.error && r.error.code) || '?'; };
+    webapi(Object.assign({api: 'SYNO.Core.User', method: 'create', version: 1}, user), true).then(function (r) {
       if (r && r.success) return r;
-      // there already (an earlier setup): its password set anew
-      return webapi({api: 'SYNO.Core.User', method: 'set', version: 1, name: name, password: pw, expired: 'never',
-                     cannot_chg_passwd: 'true', passwd_never_expire: 'true'}).then(function (s) {
-        if (s && s.success) return s;
-        throw new Error(t('DSM did not make the account') + ' (' + ((r && r.error && r.error.code) || (s && s.error && s.error.code) || '?') + ')');
+      codes.push('create ' + code(r));
+      // the fewest fields (an older or newer DSM)
+      return webapi({api: 'SYNO.Core.User', method: 'create', version: 1, name: name, password: pw,
+                     description: user.description}, true).then(function (r2) {
+        if (r2 && r2.success) return r2;
+        codes.push('create ' + code(r2));
+        // there already (an earlier setup): its password set anew
+        return webapi({api: 'SYNO.Core.User', method: 'set', version: 1, name: name, password: pw, expired: 'normal',
+                       cannot_chg_passwd: true, passwd_never_expire: true}, true).then(function (s) {
+          if (s && s.success) return s;
+          codes.push('set ' + code(s));
+          throw new Error(t('DSM did not make the account') + ' (' + codes.join(', ') + ') - ' +
+                          t('set it up by hand below, with an administrator account made in Control Panel → User.'));
+        });
       });
     }).then(function () {
       return webapi({api: 'SYNO.Core.User.Group', method: 'join', version: 1, name: name, join_group: '["administrators"]', leave_group: '[]'});

@@ -1,18 +1,21 @@
 {
-    ".url": {
-        "SYNO.SDS._ThirdParty.App.acmeagent": {
-            "type": "legacy",
-            "allUsers": false,
+    "acmeagent.js": {
+        "SYNO.SDS.AcmeAgent.Application": {
+            "type": "app",
             "title": "acme agent",
             "desc": "Certificates from acme for this NAS",
             "icon": "images/icon_{0}.png",
-            "url": "/webman/3rdparty/acmeagent/index.cgi",
-            "grantPrivilege": "local",
-            "advanceGrantPrivilege": true,
-            "appWindow": "SYNO.SDS._ThirdParty.App.acmeagent",
+            "appWindow": "SYNO.SDS.AcmeAgent.MainWindow",
             "allowMultiInstance": false,
-            "width": 1060,
-            "height": 760
+            "allowStandalone": true,
+            "allUsers": false,
+            "depend": ["SYNO.SDS.AcmeAgent.MainWindow"]
+        },
+        "SYNO.SDS.AcmeAgent.MainWindow": {
+            "type": "lib",
+            "title": "acme agent",
+            "icon": "images/icon_{0}.png",
+            "depend": []
         }
     }
 }
