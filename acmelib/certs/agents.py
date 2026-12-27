@@ -2522,6 +2522,22 @@ def update_agent(store, row, by):
     return got
 
 
+NO_SELF_UPDATE = 'its policy has no allow self-update'
+
+
+def fresh_candidate(store, c):
+    """1.0.290: an agent whose last said policy has no self-update is asked again before it is
+    skipped - the line may have been added on the server since (no F5, no wait for its next
+    answer); the candidate as it is then."""
+    if c.get('ok') or c.get('why') != NO_SELF_UPDATE:
+        return c
+    try:
+        hello(store, target_row(store, c['id']))
+    except Exception:                                   # noqa: BLE001
+        return c
+    return next((x for x in update_candidates(store) if x['id'] == c['id']), c)
+
+
 def update_candidates(store):
     """The agents a newer one is offered to (1.0.118, "Update all agents"): each with whether
     acme can update it now, and why not - its policy has no `allow self-update`, it does not
@@ -2550,7 +2566,7 @@ def update_candidates(store):
         elif st.get('refused'):
             why = 'it is refused'
         elif not f['allowed']:
-            why = 'its policy has no allow self-update'
+            why = NO_SELF_UPDATE
         elif now - seen > QUIET_S:
             why = ('acme cannot reach it' if mode == 'passive' else 'it does not ask acme') + \
                 (': %s' % _txt(st.get('last_error'), 200) if st.get('last_error') else

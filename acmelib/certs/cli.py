@@ -2169,6 +2169,7 @@ class Cli(object):
         rows = G.update_candidates(self.store)
         out, bad = [], 0
         for c in rows:
+            c = G.fresh_candidate(self.store, c)
             if not c['ok']:
                 out.append({'target': c['name'], 'updated': False, 'said': 'not updated: %s'
                             % c['why']})

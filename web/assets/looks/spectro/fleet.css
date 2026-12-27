@@ -589,3 +589,6 @@
 .fl-pc-all[open] > summary{color:inherit}
 .fl-pc-all > .fl-cmds{margin-bottom:12px}
 @media (max-width:900px){.fl-pc-hero{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 1.0.290: the commands under an anomaly - as wide as its diff, the note inside kept in it */
+.fl-wi-w > .fl-cmds{margin-top:6px}
+.fl-cmds > .ag-ha-where{margin:0;border-radius:0;border-width:1px 0 0;border-left:3px solid var(--accent)}

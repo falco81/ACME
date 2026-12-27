@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.290 - not released
 
+- Agent updates (fleet Update, Update all agents, `acme --target-agent all update`): an agent
+  whose last said policy had no `allow self-update` is asked again before it is skipped - a
+  line added on the server just before was not seen until its next answer (or F5).
+- Anomalies: the commands under one of a Synology NAS are titled for its window in DSM (not
+  "Commands for Home Assistant"), without sudo for a NAS or Home Assistant, and the policy's
+  line `audit chain` is given as the command `acme-agent audit on`; the box is as wide as the
+  diff above it and the note inside it no longer overlaps its edge.
+- Synology NAS window: the note about the package in DSM being older is a plain note
+  (Package Center offers the newer one once it reloads its sources), not a warning.
+
 ## 1.0.289 - 2026-12-27
 
 - Synology NAS agent window and Home Assistant panel: their questions (delete entries, remove

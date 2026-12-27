@@ -1357,6 +1357,8 @@ def act(store, action, ids, by):
         done = skipped = failed = 0
         for row in rows:
             c = cand.get(row['id'])
+            if c:
+                c = G.fresh_candidate(store, c)
             if not c:
                 skipped += 1
                 job.step('%s: runs the newest agent already (or has not joined)' % row['name'])

@@ -86083,6 +86083,10 @@
   "z_5218": {
    "source": "The policy has no line “audit chain”: paste the line below in the acme agent panel (Policy → Commands) and Send - acme never changes the policy.",
    "text": "Politika nemá řádek „audit chain“: vložte řádek níže do panelu acme agent (Politika → Příkazy) a Odeslat - acme politiku nikdy nemění."
+  },
+  "z_5219": {
+   "source": "Commands for the agent’s window in DSM",
+   "text": "Příkazy pro okno agenta v DSM"
   }
  },
  "patterns": {

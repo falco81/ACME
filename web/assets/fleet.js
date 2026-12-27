@@ -1127,7 +1127,7 @@ function watchCard(r, act) {
     var s3 = gtSection('So right now', r.live.length, 'info', 'eye', 'They go away by themselves once fixed on the server - approving does not hide them');
     var l3 = el('div', 'fl-wlist');
     var rwin = (agentById(r.id) || {}).platform === 'windows';
-    var rha = haAg(agentById(r.id));
+    var rha = synoAg(agentById(r.id)) ? 'syno' : haAg(agentById(r.id));
     r.live.forEach(function (i) { l3.appendChild(watchItem(i, 'live', rwin, rha)); });
     s3.appendChild(l3);
     c.appendChild(s3);
@@ -1346,7 +1346,7 @@ function policyCmds(a, btn) {
     var win = p.platform === 'windows' || a.platform === 'windows';
     /* 1.0.217: what the server lacks is copied when it lacks something - else all of it */
     var first = miss.length ? miss : lines;
-    if (first.length) copyText(linesCommands(first, win).join('\n') + '\n', btn, 'on the clipboard');
+    if (first.length) copyText(linesCommands(first, win, haAg(a) || haAg(p)).join('\n') + '\n', btn, 'on the clipboard');
     var nt = lines.filter(function (l) { return l.from !== 'addon'; }).length;
     modal(tr('The policy of') + ' ' + a.name, function (body) {
       var w = el('div', 'fl-pc');
@@ -1393,13 +1393,14 @@ function policyCmds(a, btn) {
 /** A policy line (as the agent writes it) made the command that adds it: `allow file DIR
     owner=U:G mode=M` → `acme-agent allow file DIR --owner U:G --mode M`; the rest as it is. */
 function sudoOn() { try { return localStorage.getItem('acme.pb.sudo') !== '0'; } catch (e) { return true; } }
-function lineCommand(line, win) {
+function lineCommand(line, win, bare) {
   var l = String(line || '').trim();
+  if (l === 'audit chain') l = 'audit on';   /* 1.0.290: the policy's line - the command is audit on */
   var m = /^allow file (.+?) owner=(\S+) mode=(\S+)$/.exec(l);
   if (m) l = 'allow file ' + m[1] + ' --owner ' + m[2] + ' --mode ' + m[3];
-  return (win || !sudoOn() ? '' : 'sudo ') + 'acme-agent ' + l;
+  return (win || bare || !sudoOn() ? '' : 'sudo ') + 'acme-agent ' + l;
 }
-function linesCommands(lines, win) { return arr(lines).map(function (x) { return lineCommand(typeof x === 'string' ? x : x.line, win); }); }
+function linesCommands(lines, win, bare) { return arr(lines).map(function (x) { return lineCommand(typeof x === 'string' ? x : x.line, win, bare); }); }
 /* 1.0.224: an agent in Home Assistant - its lines go in the app's panel or HA's terminal */
 function haAg(a) {
   a = a || {};
@@ -1423,10 +1424,11 @@ function cmdBlock(lines, win, title, ha) {
   hi.appendChild(icon('copy', 14));
   h.appendChild(hi);
   var hw = el('div', 'fl-cmds-w');
-  hw.appendChild(el('b', '', win ? 'Commands for an elevated prompt on the server' : (ha ? 'Commands for Home Assistant' : 'Commands for the server’s shell')));
+  /* 1.0.290: a NAS's window or HA's panel takes them as they are - no sudo there */
+  hw.appendChild(el('b', '', win ? 'Commands for an elevated prompt on the server' : (ha === 'syno' ? 'Commands for the agent’s window in DSM' : ha ? 'Commands for Home Assistant' : 'Commands for the server’s shell')));
   hw.appendChild(el('span', 'muted small', cnt(arr(lines).length, 'line', 'lines') + ' · ' + tr(title || 'missing on the server')));
   h.appendChild(hw);
-  if (!win) {
+  if (!win && !ha) {
     /* the same choice as the policy builder's: with sudo or as root */
     var su = el('label', 'fl-cmds-sudo');
     var sc = el('input', '');
@@ -1445,7 +1447,7 @@ function cmdBlock(lines, win, title, ha) {
   var list = el('div', 'fl-cmds-l');
   var paintCmds = function () {
   clear(list);
-  cmds = linesCommands(lines, win);
+  cmds = linesCommands(lines, win, !!ha);
   cmds.forEach(function (c, i) {
     var row = el('div', 'fl-cmds-r');
     var code = noI18n(el('code', ''));
