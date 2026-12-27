@@ -6,6 +6,21 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.297 - not released
 
+- Settings → Target agents: the Synology package and the Home Assistant app show the same
+  "signed by acme's release key" badge as the Linux and Windows packages (they were signed
+  and checked already: the .spk carries the agent's signed MANIFEST, Home Assistant builds
+  from the release's package with its SHA-256 fixed; only the badge was missing).
+
+- New target `glkvm`: GL.iNet KVM (Comet GL-RM1 / RM1PE / RM4PE, GLKVM firmware 1.8.0 or
+  later) - the HTTPS certificate set over POST /api/system/ssl_cert with the admin password
+  (and the TOTP code after it, made from the secret), then acme waits until the KVM serves the
+  new certificate (HTTP 200 is only "saved", the web server restarts after it). Every
+  certificate of the chain is read first (the KVM checks only the first, a damaged second one
+  stops its web server), never an empty certificate or key (that puts the self-signed one
+  back), never over 32 KiB, the root left out; the same certificate served: nothing sent.
+  Guide in English and Czech, docs/targets.md. Checked against the vendor's firmware 1.10.5
+  (in an emulation), not on a device.
+
 ## 1.0.296 - 2026-12-27
 
 - vCenter: root_cert now holds the intermediates and the root (the API's "root, or the

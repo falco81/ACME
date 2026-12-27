@@ -124,6 +124,7 @@ Every module here works the same way:
 | `cisco_imc` | Cisco IMC (UCS C-Series, standalone) | Cisco |
 | `huawei_ibmc` | Huawei / xFusion iBMC | Huawei / xFusion |
 | `jetkvm` | JetKVM | JetKVM |
+| `glkvm` | GL.iNet KVM (Comet GL-RM1 / RM1PE / RM4PE) | GL.iNet |
 | `fujitsu_ism` | Fujitsu Infrastructure Manager (ISM-VA) | Fujitsu / Fsas Technologies |
 | `eternus_dx` | Fujitsu ETERNUS DX / AF (Web GUI certificate) | Fujitsu / Fsas Technologies |
 | `nsx_manager` | VMware NSX Manager (its own certificate) | VMware |
@@ -3195,6 +3196,80 @@ a restart to use the new certificate.
 
 
 <!-- 2) the sections (after the `redfish` section): -->
+
+## `glkvm` - GL.iNet KVM (Comet GL-RM1 / RM1PE / RM4PE)
+
+Sets the certificate of the KVM's web interface (HTTPS) over its API: one
+`POST https://<kvm>/api/system/ssl_cert` with `X-KVMD-User: admin`,
+`X-KVMD-Passwd: <password>` and `{"ssl_cert": <the certificate first, then the
+intermediates, PEM>, "ssl_key": <PEM, no password>}`. The KVM saves it and
+**restarts its web server by itself** (about a second; the video and other open
+connections break, the sign-in stays). An HTTP 200 means only "saved", so acme then
+**waits until the KVM serves the new certificate** in a TLS handshake (up to a
+minute) - and says so when it does not. Before sending, acme compares what the KVM
+serves (the same certificate: nothing is sent). **Try** reads the model and the
+firmware (`GET /api/upgrade/version`) and what is served. The root is left out of
+the chain. RSA or ECDSA keys. GLKVM firmware **1.8.0 or later** (the certificate
+came in 1.8.0); checked against firmware RM4PE 1.10.5 (in an emulation, not on a
+device).
+
+What acme guards against, because the KVM does not:
+
+- the KVM checks only the **first** certificate of the chain - a damaged second
+  one is taken, and its web server then does not start (put right only over SSH):
+  acme parses every certificate and sends nothing when one cannot be read;
+- an empty request puts the KVM's self-signed certificate back and answers
+  success: acme never sends an empty certificate or key;
+- `GET /api/system/ssl_cert` answers the private key too: acme never reads it;
+- the request may have at most **32 KiB** (older firmware 8 KiB): over it acme
+  sends nothing and says to use an **ECDSA P-256** key (much smaller than RSA).
+
+### What to set on the KVM, step by step
+
+1. **Firmware**: in the KVM's web interface *Settings → Firmware* - 1.8.0 or
+   later (best the newest).
+2. **A name**: give the KVM a DNS name (e.g. `kvm.example.com`) pointing at its
+   address. The certificate must be for that name. acme gets it with **DNS-01**
+   (or from your own CA) - the KVM cannot answer HTTP-01.
+3. **The password** of the web interface (the account `admin`) - it is also the
+   root password of its SSH. Keep SSH reachable for the first deployment: it is
+   the way back when the web server would not start.
+4. **2-step verification** (optional): when it is on, acme needs its **secret**
+   (base32, shown as text when it was set up) and puts the current code after the
+   password in each request. A confirmation on the KVM's display concerns only the
+   sign-in page, not acme.
+5. **Time**: the KVM's time right (NTP).
+
+### The target in acme
+
+- **Address**: the KVM's name (the one in the certificate), **HTTPS port** 443.
+- **User** `admin`, **Password**, and with 2-step verification its **secret**.
+- **Check the device's certificate**: **off for the first deployment** - the KVM
+  still serves its self-signed certificate. After it, switch it **on** (for a
+  certificate from your own CA put that CA into *CA certificate*). Leave it off
+  only in a network you trust: the password goes in each request.
+- **Try** must say e.g. `GL-RM4PE 1.10.5 at kvm.example.com - serves ...`.
+- A certificate of **30-90 days** (a lapsed one needs the check off again).
+
+### Troubleshooting
+
+| acme says | What to do |
+|---|---|
+| *refused the account (401/403)* | the password; with 2-step verification the secret (and the KVM's time) |
+| *locked sign-ins ... (429)* | 10 wrong passwords in 10 minutes: wait 10 minutes, then fix the password |
+| *no such API (404)* | update the firmware to 1.8.0 or later |
+| *too large ... (413)* / *over 32 KiB* | an ECDSA P-256 key; older firmware takes only 8 KiB |
+| *the key does not belong to the first certificate* | the chain order or another key |
+| *did not take the key* | the key has a password - acme sends keys without one |
+| *saved the certificate, but its HTTPS does not answer* | over SSH: `/etc/init.d/S99kvmd-nginx restart`; the files are `/etc/kvmd/user/ssl/server.crt` and `server.key` |
+| *the TLS check fails (certificate not trusted)* | first deployment: *Check the device's certificate* off once; own CA: put it in *CA certificate* |
+
+Back to the KVM's own certificate: `{}` to `/api/system/ssl_cert` (e.g. `curl -k
+-H 'X-KVMD-User: admin' -H "X-KVMD-Passwd: $PASSWORD" -H 'Content-Type:
+application/json' -d '{}' https://<kvm>/api/system/ssl_cert`), or over SSH delete
+the two files and restart the web server - the KVM makes a new self-signed one.
+After a firmware update or a factory reset check the certificate (a deployment
+again changes nothing when it is right).
 
 ## `jetkvm` - JetKVM
 

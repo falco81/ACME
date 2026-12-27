@@ -281,7 +281,7 @@ function drawPackage(box, d) {
   /* 1.0.120: the Linux package and the Windows installer, a tab each */
   box.appendChild(osTabs('pkg', function (host, os) {
     if (os === 'windows') drawWindowsPackage(host, d);
-    else if (os === 'homeassistant') host.appendChild(haLines(''));
+    else if (os === 'homeassistant') host.appendChild(haLines('', d));
     else if (os === 'synology') host.appendChild(synoLines(d, ''));
     else drawLinuxPackage(host, d);
   }));
@@ -582,7 +582,15 @@ function platformBadge(platform, small) {
 }
 /* 1.0.222: the agent in Home Assistant - an app installed from Home Assistant's own pages */
 var HA_REPO = 'https://github.com/falco81/ACME#ha-addon';
-function haLines(code) {
+/* 1.0.297: the same badge as the Linux and Windows packages - whether the package is the
+   release's, signed by acme's release key */
+function signedBadge(signed, words) {
+  var sig = el('span', 'ag-badge ' + (signed ? 'ok' : 'warn'));
+  sig.appendChild(icon(signed ? 'shield' : 'flag', 13));
+  sig.appendChild(el('span', '', words || (signed ? 'signed by acme’s release key' : 'not signed - made from this source tree')));
+  return sig;
+}
+function haLines(code, d) {
   var box = el('div', 'ag-ha');
   var hero = el('div', 'ag-ha-hero');
   var hi = noI18n(el('span', 'ag-ha-ic'));
@@ -591,6 +599,15 @@ function haLines(code) {
   var hw = el('div', 'ag-ha-hw');
   hw.appendChild(el('b', '', 'The app acme agent - installed from Home Assistant’s own pages'));
   hw.appendChild(el('span', 'note small', 'Home Assistant OS or Supervised. Nothing to type on a console: the app runs the same agent as a Linux server - its policy, its jobs, its updates - and has a panel in Home Assistant’s side bar.'));
+  var lp = (d && d.package) || null;
+  if (lp && lp.name) {
+    var hb = el('div', 'ag-pkg-top');
+    hb.appendChild(signedBadge(!!lp.signed));
+    hb.appendChild(el('span', 'note small', lp.signed
+      ? 'Home Assistant builds the app from this release’s agent package; its SHA-256 is fixed in the app and checked at the build, updates from acme check the signature.'
+      : 'This acme runs from a source tree: Home Assistant builds the app from the last release on GitHub.'));
+    hw.appendChild(hb);
+  }
   hero.appendChild(hw);
   box.appendChild(hero);
   var repo = el('div', 'ag-ha-repo');
@@ -664,7 +681,10 @@ function synoLines(d, code) {
     ic.innerHTML = iconMarkup('download', 22);
     t.appendChild(ic);
     var w = el('div', 'ag-pkg-w');
-    w.appendChild(data('b', 'ag-pkg-name', p.name));
+    var top = el('div', 'ag-pkg-top');
+    top.appendChild(data('b', 'ag-pkg-name', p.name));
+    top.appendChild(signedBadge(!!p.signed));
+    w.appendChild(top);
     var sha = el('div', 'ag-sha');
     sha.appendChild(el('span', 'dbw-k', 'SHA-256'));
     var sv = mono(String(p.sha256), 'ag-sha-v');
@@ -1208,7 +1228,7 @@ function enrollDialog(d) {
       body.appendChild(el('h4', 'dbw-h', 'On each server'));
       body.appendChild(osTabs('code', function (host, os) {
         if (os === 'windows') host.appendChild(windowsLines(PANE.last || {}, made.code, false));
-        else if (os === 'homeassistant') host.appendChild(haLines(made.code));
+        else if (os === 'homeassistant') host.appendChild(haLines(made.code, PANE.last || {}));
         else if (os === 'synology') host.appendChild(synoLines(PANE.last || {}, made.code));
         else host.appendChild(linuxLines(made.code));
       }));
@@ -1907,7 +1927,7 @@ function wizard(row, a0, after) {
   function one(host) {
     if (isWin()) return oneWin(host);
     if (isSyno()) { host.appendChild(synoLines(W.d || {}, '')); return; }
-    if (isHa()) { host.appendChild(haLines('')); return; }
+    if (isHa()) { host.appendChild(haLines('', W.d || {})); return; }
     var lead = el('div', 'ha-lead');
     lead.appendChild(noI18n(el('span', 'ha-lead-ico'))).innerHTML = iconMarkup('terminal', 22);
     var lw = el('div', '');

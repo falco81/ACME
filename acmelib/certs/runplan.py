@@ -2512,6 +2512,16 @@ ANSWERS['irmc'] = [
      'body': ''}]
 # JetKVM (JSON-RPC over /api/rpc): firmware 0.5.12; an earlier certificate set in the custom
 # mode before the deployment, the one sent after it
+# 1.0.297: GL.iNet KVM - the version, then the certificate saved (the sandbox's handshake
+# serves the earlier certificate before it is sent, the new one after)
+ANSWERS['glkvm'] = [
+    {'method': 'GET', 'url': r'/api/upgrade/version$',
+     'body': {'ok': True, 'result': {'version': '1.10.5', 'model': 'GL-RM4PE'}}},
+    {'method': 'POST', 'url': r'/api/system/ssl_cert$', 'sent': r'"ssl_cert"',
+     'body': {'ok': True, 'result': {
+         'message': 'SSL certificate and key saved successfully, Nginx will be restarted',
+         'success': True}}}]
+
 ANSWERS['jetkvm'] = [
     {'method': 'POST', 'url': r'/api/rpc$', 'sent': r'"method": "getLocalVersion"',
      'body': {'jsonrpc': '2.0', 'id': 1, 'result': {'appVersion': '0.5.12',

@@ -86187,6 +86187,106 @@
   "z_5244": {
    "source": "its top certificate",
    "text": "jeho nejvyššího certifikátu"
+  },
+  "z_5245": {
+   "source": "GL.iNet KVM (Comet GL-RM1 / RM1PE / RM4PE)",
+   "text": "GL.iNet KVM (Comet GL-RM1 / RM1PE / RM4PE)"
+  },
+  "z_5246": {
+   "source": "Sets the HTTPS certificate of a GL.iNet Comet KVM (GLKVM firmware 1.8.0 or later) over its API (POST /api/system/ssl_cert) with the admin password; the device restarts its web server by itself and acme waits until it serves the new certificate.",
+   "text": "Nastaví HTTPS certifikát GL.iNet Comet KVM (firmware GLKVM 1.8.0 nebo novější) přes jeho API (POST /api/system/ssl_cert) s heslem účtu admin; zařízení samo restartuje webový server a acme počká, až začne posílat nový certifikát."
+  },
+  "z_5247": {
+   "source": "the KVM's account - admin",
+   "text": "účet KVM - admin"
+  },
+  "z_5248": {
+   "source": "the password of the KVM's web interface (also the root password of its SSH)",
+   "text": "heslo webového rozhraní KVM (zároveň heslo uživatele root pro SSH)"
+  },
+  "z_5249": {
+   "source": "only with 2-step verification (TOTP) on the KVM: its secret (base32) - acme puts the current code after the password in each request",
+   "text": "jen při zapnutém dvoufázovém ověření (TOTP) na KVM: jeho tajný klíč (base32) - acme v každém požadavku připojí aktuální kód za heslo"
+  },
+  "z_5250": {
+   "source": "the KVM's password is needed",
+   "text": "je potřeba heslo KVM"
+  },
+  "z_5251": {
+   "source": "the key does not belong to the first certificate - the chain must start with the certificate itself",
+   "text": "klíč nepatří k prvnímu certifikátu - řetězec musí začínat samotným certifikátem"
+  },
+  "z_5252": {
+   "source": "the device did not take the certificate as PEM",
+   "text": "zařízení certifikát jako PEM nepřijalo"
+  },
+  "z_5253": {
+   "source": "the device did not take the key (not PEM, or with a password)",
+   "text": "zařízení klíč nepřijalo (není PEM, nebo má heslo)"
+  },
+  "z_5254": {
+   "source": "the certificate was missing in the request",
+   "text": "v požadavku chyběl certifikát"
+  },
+  "z_5255": {
+   "source": "the key was missing in the request",
+   "text": "v požadavku chyběl klíč"
+  },
+  "z_5256": {
+   "source": "the device did not read the request as JSON",
+   "text": "zařízení požadavek nepřečetlo jako JSON"
+  },
+  "z_5257": {
+   "source": "there is no certificate to send",
+   "text": "není žádný certifikát k odeslání"
+  },
+  "z_5258": {
+   "source": "served by the KVM",
+   "text": "posílá ho KVM"
+  },
+  "z_5259": {
+   "source": "the chain does not start with the certificate itself - not sent",
+   "text": "řetězec nezačíná samotným certifikátem - neodesláno"
+  },
+  "z_5260": {
+   "source": "there is no private key without a password to send - not sent (an empty one would put the KVM's own certificate back)",
+   "text": "není soukromý klíč bez hesla k odeslání - neodesláno (prázdný by vrátil vlastní certifikát KVM)"
+  },
+  "z_5261": {
+   "source": "the certificate, chain and key are over the KVM's 32 KiB - use an ECDSA P-256 key (much smaller than RSA)",
+   "text": "certifikát, řetězec a klíč přesahují 32 KiB, které KVM bere - použijte klíč ECDSA P-256 (mnohem menší než RSA)"
+  },
+  "z_5262": {
+   "source": "setting the certificate (/api/system/ssl_cert)",
+   "text": "nastavení certifikátu (/api/system/ssl_cert)"
+  },
+  "z_5263": {
+   "source": "the KVM saved the certificate and restarts its web server",
+   "text": "KVM certifikát uložilo a restartuje svůj webový server"
+  },
+  "z_5264": {
+   "source": "it still serves another one",
+   "text": "stále posílá jiný"
+  },
+  "z_5265": {
+   "source": "its HTTPS does not answer",
+   "text": "jeho HTTPS neodpovídá"
+  },
+  "z_5266": {
+   "source": "the KVM serves the new certificate",
+   "text": "KVM posílá nový certifikát"
+  },
+  "z_5267": {
+   "source": "set the HTTPS certificate (the web server restarted)",
+   "text": "nastaven certifikát HTTPS (webový server restartován)"
+  },
+  "z_5268": {
+   "source": "Home Assistant builds the app from this release’s agent package; its SHA-256 is fixed in the app and checked at the build, updates from acme check the signature.",
+   "text": "Home Assistant sestaví aplikaci z balíčku agenta tohoto vydání; jeho SHA-256 je v aplikaci pevně dané a kontroluje se při sestavení, aktualizace z acme kontrolují podpis."
+  },
+  "z_5269": {
+   "source": "This acme runs from a source tree: Home Assistant builds the app from the last release on GitHub.",
+   "text": "Toto acme běží ze zdrojového stromu: Home Assistant sestaví aplikaci z posledního vydání na GitHubu."
   }
  },
  "patterns": {
@@ -119937,6 +120037,50 @@
   "pz_1901": {
    "source": "vCenter cannot build the certificate's path to a root it trusts (\"No issuer certificate ... found\") - check that \"Root CA certificate\" is the root the chain ends in (the issuer of {0}) and that the chain has every intermediate",
    "text": "vCenter nedokáže sestavit cestu certifikátu ke kořeni, kterému věří („No issuer certificate ... found“) – ověřte, že „Kořenový certifikát CA“ je kořen, kterým řetězec končí (vydavatel {0}), a že řetězec obsahuje všechny mezilehlé"
+  },
+  "pz_1902": {
+   "source": "the 2-step verification secret is not base32: {0}",
+   "text": "tajný klíč dvoufázového ověření není base32: {0}"
+  },
+  "pz_1903": {
+   "source": "{0}: the KVM answered without success: {1}",
+   "text": "{0}: KVM odpovědělo neúspěchem: {1}"
+  },
+  "pz_1904": {
+   "source": "{0}: the KVM refused the account ({1}) - the user, the password, or with 2-step verification on the secret",
+   "text": "{0}: KVM odmítlo účet ({1}) - uživatel, heslo, nebo při dvoufázovém ověření tajný klíč"
+  },
+  "pz_1905": {
+   "source": "{0}: the KVM has no such API (404) - GLKVM firmware 1.8.0 or later is needed",
+   "text": "{0}: KVM takové API nemá (404) - je potřeba firmware GLKVM 1.8.0 nebo novější"
+  },
+  "pz_1906": {
+   "source": "{0}: the KVM is busy (409) - tried again later",
+   "text": "{0}: KVM je zaneprázdněné (409) - zkusí se znovu později"
+  },
+  "pz_1907": {
+   "source": "{0}: the request is too large for the KVM (413) - use an ECDSA P-256 key (much smaller than RSA) or a shorter chain; older firmware takes only 8 KiB",
+   "text": "{0}: požadavek je pro KVM příliš velký (413) - použijte klíč ECDSA P-256 (mnohem menší než RSA) nebo kratší řetězec; starší firmware bere jen 8 KiB"
+  },
+  "pz_1908": {
+   "source": "{0}: the KVM locked sign-ins from acme's address for a while (429, 10 wrong passwords in 10 minutes)",
+   "text": "{0}: KVM na chvíli zablokovalo přihlášení z adresy acme (429, 10 chybných hesel za 10 minut)"
+  },
+  "pz_1909": {
+   "source": "{0}: the KVM said {1}{2}",
+   "text": "{0}: KVM odpovědělo {1}{2}"
+  },
+  "pz_1910": {
+   "source": "certificate {0} of the chain cannot be read ({1}) - not sent: the KVM would take it and its web server would not start",
+   "text": "certifikát {0} v řetězci nejde přečíst ({1}) - neodesláno: KVM by ho přijalo a jeho webový server by se nespustil"
+  },
+  "pz_1911": {
+   "source": "the KVM takes an RSA or ECDSA key, not {0}",
+   "text": "KVM bere klíč RSA nebo ECDSA, ne {0}"
+  },
+  "pz_1912": {
+   "source": "the KVM saved the certificate, but {0} - its web server may not have started: over SSH (root, the same password) look at /etc/kvmd/user/ssl/server.crt and /etc/init.d/S99kvmd-nginx restart",
+   "text": "KVM certifikát uložilo, ale {0} - jeho webový server se možná nespustil: přes SSH (root, stejné heslo) zkontrolujte /etc/kvmd/user/ssl/server.crt a spusťte /etc/init.d/S99kvmd-nginx restart"
   }
  },
  "rich": {
