@@ -6,6 +6,9 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.284 - not released
 
+- Synology NAS agent window: the green or red dot by a section in the side bar was squeezed
+  flat next to a long name; it keeps its round size now.
+
 ## 1.0.283 - 2026-12-27
 
 - Synology NAS agent, DSM account → Set up automatically: DSM refused to make the account
