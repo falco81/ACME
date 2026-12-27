@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.300 - not released
+## 1.0.300 - 2026-12-27
 
 - Lists keep where they were scrolled: after a switch, an edit opened and closed, a refresh, a
   list (Targets, Tests and every other) jumped back to its start - its own scrolled table was
