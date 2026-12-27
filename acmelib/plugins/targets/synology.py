@@ -174,7 +174,22 @@ class SynologyTarget(HttpTarget):
                 q['SynoToken'] = self.syno_token
             url = '/webapi/%s?%s' % (path, urllib.parse.urlencode(q))
         h['Content-Type'] = ctype
-        st, hd, d = self.req('POST', url, body, h, what=what)
+        try:
+            st, hd, d = self.req('POST', url, body, h, what=what)
+        except PluginError as e:
+            if '(404)' in str(e):
+                # 1.0.281: a web page of DSM's web server (its "not found" page, HTML in the
+                # words) - the address answers, but it is not DSM's own: a reverse proxy rule or
+                # a Web Station site on that name, or the port of another service
+                raise PluginError(
+                    '%s: %s:%s answers with a web page, not DSM\'s API (/webapi/%s is not there) '
+                    '- DSM sends that name elsewhere (its Customized domain in Control Panel → '
+                    'Login Portal, a reverse proxy rule or a Web Station site), or the port is '
+                    'another service\'s: use the NAS\'s IP address (or another name of it) and '
+                    'DSM\'s own port (HTTPS 5001 unless it was changed in Login Portal)' % (
+                        what or params.get('api'), self.c('host'), self.c('port'), path),
+                    retry=False)
+            raise
         if not isinstance(d, dict) or not d.get('success'):
             code = (d.get('error') or {}).get('code') if isinstance(d, dict) else None
             api = params.get('api')

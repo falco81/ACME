@@ -1,0 +1,14 @@
+{
+    ".url": {
+        "SYNO.SDS._ThirdParty.App.acmeagent": {
+            "type": "legacy",
+            "allUsers": false,
+            "title": "acme agent",
+            "desc": "Certificates from acme for this NAS",
+            "icon": "images/icon_{0}.png",
+            "url": "/webman/3rdparty/acmeagent/index.cgi",
+            "grantPrivilege": "local",
+            "advanceGrantPrivilege": true
+        }
+    }
+}

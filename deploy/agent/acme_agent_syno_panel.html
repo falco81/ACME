@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acme agent</title>
+<style>
+:root{--bg:#f3f5f9;--panel:#fff;--tx:#1b2330;--dim:#5d6b7e;--line:#e1e6ee;--accent:#2f6fde;--accent-bg:#e8f0fd;--vio:#6a4ee0;
+  --ok:#14804a;--ok-bg:#e5f5ec;--warn:#a15c00;--warn-bg:#fdf1de;--bad:#c4312b;--bad-bg:#fbe9e8;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--panel:#1a1f26;--tx:#e6ebf2;--dim:#98a4b5;--line:#2a313b;--accent:#5b9bff;--accent-bg:#15253d;--vio:#9a85ff;
+  --ok:#3ccf83;--ok-bg:#12291d;--warn:#f0b35a;--warn-bg:#2d2312;--bad:#ff7a73;--bad-bg:#2f1816;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 18px 48px}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.logo{width:46px;height:46px;flex:none}
+.top h1{font-size:21px;margin:0;font-weight:650}
+.top .sub{color:var(--dim);font-size:13px}
+.ml{margin-left:auto}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--accent-bg);color:var(--accent);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.lang{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px;flex:none}
+.lang button{border:0;background:transparent;padding:4px 9px;font-size:12px;border-radius:6px;color:var(--dim)}
+.lang button.on{background:var(--accent-bg);color:var(--accent)}
+.nav{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:16px;box-shadow:var(--shadow);flex-wrap:wrap}
+.nav button{border:0;background:transparent;border-radius:8px;padding:8px 14px;font-weight:600;color:var(--dim);flex:1 1 0;justify-content:center;min-width:120px}
+.nav button.on{background:var(--accent-bg);color:var(--accent)}
+.nav button .dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.nav button .dot.ok{background:var(--ok)}.nav button .dot.bad{background:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);min-width:0;min-height:96px;display:flex;flex-direction:column}
+.tile .k{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;font-weight:600;display:flex;align-items:center;gap:6px}
+.tile .k i{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.tile.ok .k i{background:var(--ok)}.tile.warn .k i{background:var(--warn)}.tile.bad .k i{background:var(--bad)}
+.tile .v{font-size:16px;font-weight:650;margin-top:4px;overflow-wrap:anywhere}
+.tile .s{font-size:13px;color:var(--dim);margin-top:2px;overflow-wrap:anywhere}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+.card .hd{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.card h2{font-size:16px;margin:0;font-weight:650}
+.card .bd{padding:16px 18px}
+.muted{color:var(--dim)}.small{font-size:13px}
+p{margin:0 0 10px}
+textarea,input[type=text],input[type=password]{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--tx);border-radius:8px;padding:9px 12px;font:13px/1.5 var(--mono)}
+input[type=text],input[type=password]{font-family:system-ui,sans-serif;font-size:14px}
+textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+textarea.cmds{min-height:150px;resize:vertical}textarea.pol{min-height:260px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--tx);border-radius:8px;padding:8px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.55;cursor:default}
+.fp{font:600 16px/1.6 var(--mono);letter-spacing:.04em;background:var(--accent-bg);color:var(--accent);border-radius:8px;padding:12px 14px;overflow-wrap:anywhere;margin-top:6px}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 18px;font-size:13px}
+.kv b{font-weight:600;color:var(--dim)}.kv span{overflow-wrap:anywhere}
+.msgs{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.msg{border-radius:8px;padding:8px 12px;font-size:13px;background:var(--accent-bg);color:var(--accent);overflow-wrap:anywhere}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}.msg.warn{background:var(--warn-bg);color:var(--warn)}.msg.bad{background:var(--bad-bg);color:var(--bad)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--dim);font-weight:600}
+.fld small{font-weight:400}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:2px 0 12px}
+.flow span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 11px}
+.flow em{font-style:normal;color:var(--dim)}
+.certs{display:flex;flex-direction:column;gap:10px}
+.cert{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:start;background:var(--bg)}
+.cert .ic{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--vio));color:#fff;display:flex;align-items:center;justify-content:center}
+.cert .nm{font-weight:650;overflow-wrap:anywhere}
+.cert .sb{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+.cert .svc{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cert .svc span{font-size:12px;border-radius:999px;padding:2px 10px;background:var(--accent-bg);color:var(--accent);font-weight:600}
+.cert .svc span.none{background:var(--panel);color:var(--dim);border:1px solid var(--line);font-weight:400}
+.cert .tags{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.res{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.res div{border-radius:8px;padding:8px 12px;font-size:13px;background:var(--ok-bg);color:var(--ok)}
+.res div.bad{background:var(--bad-bg);color:var(--bad)}
+.res code{font:12px/1.4 var(--mono);display:block;color:var(--tx);opacity:.85;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ents{display:flex;flex-direction:column;gap:6px}
+.ent{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg)}
+.ent .ic{flex:none;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--accent-bg);color:var(--accent);font:700 11px system-ui,sans-serif}
+.ent code{font:13px/1.4 var(--mono);flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:16px;text-align:center;color:var(--dim);font-size:13px}
+.sub-tabs{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--bg);margin-bottom:14px}
+.sub-tabs button{border:0;background:transparent;border-radius:999px;padding:6px 14px;color:var(--dim)}
+.sub-tabs button.on{background:var(--panel);color:var(--accent);box-shadow:var(--shadow)}
+.hint{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:linear-gradient(135deg,var(--accent-bg),transparent 75%);margin-top:14px}
+.hint b{display:block;margin-bottom:4px}
+pre.code{margin:8px 0 0;font:12.5px/1.5 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (max-width:860px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
+@media (max-width:560px){.tiles{grid-template-columns:1fr}.kv{grid-template-columns:1fr}.cert{grid-template-columns:40px minmax(0,1fr)}.cert .tags{grid-column:2;align-items:flex-start;flex-direction:row}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <svg class="logo" viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6fde"/><stop offset="1" stop-color="#6a4ee0"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#g)"/><rect x="58" y="52" width="140" height="152" rx="18" fill="#fff"/><rect x="76" y="74" width="104" height="30" rx="8" fill="#dfe7fb"/><rect x="76" y="114" width="104" height="30" rx="8" fill="#dfe7fb"/><circle cx="92" cy="176" r="7" fill="#2f6fde"/><circle cx="114" cy="176" r="7" fill="#9fb4e8"/><path d="M168 132l34 13v24c0 22-15 37-34 44-19-7-34-22-34-44v-24z" fill="#16a35a" stroke="#fff" stroke-width="7"/><rect x="156" y="164" width="24" height="20" rx="4" fill="#fff"/><path d="M161 164v-6a7 7 0 0 1 14 0v6" fill="none" stroke="#fff" stroke-width="5"/></svg>
+    <div><h1>acme agent</h1><div class="sub" id="sub">Synology DSM</div></div>
+    <span class="pill ml" id="pill">…</span>
+    <div class="lang" role="group" aria-label="Language"><button data-l="en">EN</button><button data-l="cs">CS</button></div>
+  </div>
+  <div class="nav" id="nav">
+    <button data-v="over" class="on" data-t>Overview</button>
+    <button data-v="join"><i class="dot" id="d-join"></i><span data-t>Connection to acme</span></button>
+    <button data-v="dsm"><i class="dot" id="d-dsm"></i><span data-t>DSM account</span></button>
+    <button data-v="certs" data-t>Certificates</button>
+    <button data-v="pol" data-t>Policy</button>
+  </div>
+  <div id="msg-top" class="msgs" style="margin:0 0 12px"></div>
+
+  <section id="v-over">
+    <div class="tiles" id="tiles"></div>
+    <div class="card"><div class="hd"><h2 data-t>How a certificate gets here</h2></div><div class="bd">
+      <div class="flow"><span>acme</span><em>→</em><span data-t>this agent (signed jobs)</span><em>→</em><span data-t>its folder on the NAS</span><em>→</em><span data-t>DSM's certificates</span><em>→</em><span data-t>the services</span></div>
+      <p class="muted small" data-t>acme sends the certificate only as a job this agent checks against its own policy. The agent writes it into its own folder and imports it into DSM through DSM's API on this NAS - replaced in place (its services stay with it) or a new one each time - and gives it the services the deployment names. DSM restarts its web server by itself.</p>
+      <div class="kv" id="facts"></div>
+    </div></div>
+  </section>
+
+  <section id="v-join" hidden>
+    <div class="card"><div class="hd"><h2 data-t>Connection to acme</h2><span class="pill ml" id="jpill"></span></div><div class="bd" id="join"></div></div>
+  </section>
+
+  <section id="v-dsm" hidden>
+    <div class="card"><div class="hd"><h2 data-t>DSM account</h2><span class="pill ml" id="apill"></span></div><div class="bd">
+      <p class="muted small" data-t>DSM imports certificates only for an account in its administrators group. The agent signs in with it on this NAS only (127.0.0.1) - it is kept here, never sent to acme. A separate account made for it is best.</p>
+      <div class="grid2">
+        <label class="fld"><span data-t>Account</span><input type="text" id="a-user" autocomplete="off" spellcheck="false"></label>
+        <label class="fld"><span data-t>Password</span><input type="password" id="a-pass" autocomplete="new-password"><small id="a-pass-h"></small></label>
+        <label class="fld"><span data-t>2-step verification secret (optional)</span><input type="password" id="a-totp" autocomplete="off" spellcheck="false"><small data-t>The base32 secret of the account's authenticator: a code is made at each sign-in.</small></label>
+        <label class="fld"><span data-t>Or a one-time code (once)</span><input type="text" id="a-otp" autocomplete="one-time-code" inputmode="numeric" maxlength="8"><small data-t>DSM then gives the agent a device token: later sign-ins need no code.</small></label>
+      </div>
+      <div class="row"><button class="primary" id="a-save" data-t>Sign in and keep it</button><button id="a-del" class="danger" data-t>Remove the account</button></div>
+      <div class="msgs" id="a-res"></div>
+    </div></div>
+  </section>
+
+  <section id="v-certs" hidden>
+    <div class="card"><div class="hd"><h2 data-t>Certificates on this NAS</h2><button class="ml" id="c-ref" data-t>Refresh</button></div><div class="bd">
+      <p class="muted small" data-t>As Control Panel → Security → Certificate shows them, with the services each serves. A deployment in acme names which one it replaces (or a new one each time) and which services use it.</p>
+      <div class="certs" id="certs"><div class="empty" data-t>Loading…</div></div>
+    </div></div>
+  </section>
+
+  <section id="v-pol" hidden>
+    <div class="card"><div class="hd"><h2 data-t>Policy - what acme may do here</h2></div><div class="bd">
+      <p class="muted small" data-t>Nothing is allowed that is not written here, and acme can never change it. The commands acme shows (acme-agent allow …) are pasted here as they are and sent - as on a console of another server.</p>
+      <div class="sub-tabs"><button id="t-cmd" class="on" data-t>Commands</button><button id="t-ent" data-t>Entries</button><button id="t-txt" data-t>Text</button></div>
+      <div id="p-cmd">
+        <textarea class="cmds" id="cmds" spellcheck="false" placeholder="sudo acme-agent allow unit dsm import"></textarea>
+        <div class="row"><button class="primary" id="c-run" data-t>Send</button><button id="c-rec" data-t>The lines for this NAS</button></div>
+        <div class="res" id="c-res"></div>
+        <div class="hint"><b data-t>What is pasted here</b><span class="small muted" data-t>acme-agent allow …, deny …, limit …, require key local|any, audit on|off|verify - one a line, with or without sudo - or acme's whole block policy apply - <<'EOF' … EOF. Lines acme writes for templates and groups are the same as on any other agent.</span></div>
+      </div>
+      <div id="p-ent" hidden><div class="ents" id="ents"></div></div>
+      <div id="p-txt" hidden>
+        <textarea class="pol" id="pol" spellcheck="false"></textarea>
+        <div class="row"><button id="p-chk" data-t>Check</button><button class="primary" id="p-save" data-t>Write the policy</button></div>
+        <div class="msgs" id="p-res"></div>
+      </div>
+    </div></div>
+  </section>
+</div>
+<script>
+(function () {
+  'use strict';
+  var CS = {
+    'Overview': 'Přehled', 'Connection to acme': 'Připojení k acme', 'DSM account': 'Účet DSM', 'Certificates': 'Certifikáty', 'Policy': 'Politika',
+    'How a certificate gets here': 'Jak se sem certifikát dostane', 'this agent (signed jobs)': 'tento agent (podepsané úlohy)',
+    'its folder on the NAS': 'jeho složka na NAS', "DSM's certificates": 'certifikáty DSM', 'the services': 'služby',
+    "acme sends the certificate only as a job this agent checks against its own policy. The agent writes it into its own folder and imports it into DSM through DSM's API on this NAS - replaced in place (its services stay with it) or a new one each time - and gives it the services the deployment names. DSM restarts its web server by itself.":
+      'acme posílá certifikát jen jako úlohu, kterou tento agent ověří proti vlastní politice. Agent ho zapíše do své složky a přes API DSM na tomto NAS ho naimportuje do DSM - nahradí ho na místě (služby mu zůstanou), nebo pokaždé jako nový - a přidělí mu služby, které nasazení uvádí. DSM si webový server restartuje sám.',
+    'Account': 'Účet', 'Password': 'Heslo', '2-step verification secret (optional)': 'Tajný klíč dvoufázového ověření (nepovinné)',
+    "The base32 secret of the account's authenticator: a code is made at each sign-in.": 'Tajný klíč base32 z autentizační aplikace účtu: kód se vytvoří při každém přihlášení.',
+    'Or a one-time code (once)': 'Nebo jednorázový kód (jednou)', 'DSM then gives the agent a device token: later sign-ins need no code.': 'DSM pak agentovi vydá token zařízení: další přihlášení už kód nepotřebují.',
+    'Sign in and keep it': 'Přihlásit a uložit', 'Remove the account': 'Odebrat účet',
+    "DSM imports certificates only for an account in its administrators group. The agent signs in with it on this NAS only (127.0.0.1) - it is kept here, never sent to acme. A separate account made for it is best.":
+      'DSM importuje certifikáty jen účtu ve skupině administrators. Agent se jím přihlašuje jen na tomto NAS (127.0.0.1) - účet je uložen zde a nikdy se neposílá do acme. Nejlepší je samostatný účet jen pro něj.',
+    'Certificates on this NAS': 'Certifikáty na tomto NAS', 'Refresh': 'Obnovit', 'Loading…': 'Načítá se…',
+    'As Control Panel → Security → Certificate shows them, with the services each serves. A deployment in acme names which one it replaces (or a new one each time) and which services use it.':
+      'Tak, jak je ukazuje Ovládací panel → Zabezpečení → Certifikát, se službami, kterým každý slouží. Nasazení v acme určuje, který nahradí (nebo pokaždé nový) a které služby ho používají.',
+    'Policy - what acme may do here': 'Politika - co tu acme smí dělat', 'Commands': 'Příkazy', 'Entries': 'Položky', 'Text': 'Text',
+    'Nothing is allowed that is not written here, and acme can never change it. The commands acme shows (acme-agent allow …) are pasted here as they are and sent - as on a console of another server.':
+      'Povoleno je jen to, co je tu napsáno, a acme to nikdy nezmění. Příkazy, které acme ukazuje (acme-agent allow …), se sem vloží tak, jak jsou, a odešlou - jako na konzoli jiného serveru.',
+    'Send': 'Odeslat', 'The lines for this NAS': 'Řádky pro tento NAS', 'What is pasted here': 'Co se sem vkládá',
+    "acme-agent allow …, deny …, limit …, require key local|any, audit on|off|verify - one a line, with or without sudo - or acme's whole block policy apply - <<'EOF' … EOF. Lines acme writes for templates and groups are the same as on any other agent.":
+      "acme-agent allow …, deny …, limit …, require key local|any, audit on|off|verify - jeden na řádek, se sudo i bez - nebo celý blok policy apply - <<'EOF' … EOF z acme. Řádky, které acme píše pro šablony a skupiny, jsou stejné jako u každého jiného agenta.",
+    'Check': 'Zkontrolovat', 'Write the policy': 'Zapsat politiku',
+    'connected': 'připojeno', 'not connected': 'nepřipojeno', 'waiting for confirmation': 'čeká na potvrzení',
+    'Agent': 'Agent', 'acme address': 'Adresa acme', 'Mode': 'Režim', 'Fingerprint': 'Otisk', 'active': 'aktivní', 'passive': 'pasivní',
+    'Leave acme': 'Odpojit od acme', 'Leave acme? Its keys and pins are taken away here; the policy stays.': 'Odpojit od acme? Klíče a připnutí se tu odeberou, politika zůstane.',
+    "The join code from acme (Agents → Add an agent → Synology, or a target's card)": 'Kód pro připojení z acme (Agenti → Přidat agenta → Synology, nebo karta cíle)',
+    'Join acme': 'Připojit k acme', 'The fingerprint of this agent - confirm the same in acme:': 'Otisk tohoto agenta - potvrďte v acme stejný:',
+    'acme': 'acme', 'Version': 'Verze', 'runs as': 'běží jako', 'entries': 'položek', 'NAS': 'NAS', 'DSM': 'DSM', 'Model': 'Model',
+    'The agent': 'Agent', 'The policy': 'Politika', 'set up': 'nastaven', 'not set up': 'nenastaven', 'device token': 'token zařízení',
+    '2-step secret': 'tajný klíč 2FA', 'kept - leave empty to keep it': 'uloženo - prázdné ponechá uložené', 'its folder': 'jeho složka',
+    'the default': 'výchozí', 'broken': 'poškozený', 'no service': 'žádná služba', 'until': 'do', 'issued by': 'vydal',
+    'No DSM account is set up yet - DSM account.': 'Účet DSM zatím není nastaven - Účet DSM.', 'Remove the DSM account?': 'Odebrat účet DSM?',
+    'the policy is fine': 'politika je v pořádku', 'written': 'zapsáno', 'Nothing in the policy yet - nothing is allowed.': 'V politice zatím nic není - nic není povoleno.',
+    'Everything sent.': 'Vše odesláno.', 'Some were not taken - see each line.': 'Některé nebyly přijaty - viz jednotlivé řádky.',
+    'Not every service': 'Ne každá služba', 'every service': 'každá služba', 'line': 'řádek', 'problems': 'problémy',
+    'Certificates on the NAS': 'Certifikáty na NAS', 'the account': 'účet', 'DSM signs in': 'přihlášení do DSM'
+  };
+  var lang = (function () { try { var s = localStorage.getItem('acme-agent-lang'); if (s) return s; } catch (e) {} return (navigator.language || 'en').toLowerCase().indexOf('cs') === 0 ? 'cs' : 'en'; })();
+  function t(s) { return lang === 'cs' && CS[s] ? CS[s] : s; }
+  var EN = new WeakMap();
+  function retext() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-t]').forEach(function (n) { if (!EN.has(n)) EN.set(n, n.textContent); n.textContent = t(EN.get(n)); });
+    document.querySelectorAll('.lang button').forEach(function (b) { b.classList.toggle('on', b.dataset.l === lang); });
+  }
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function token() { try { return (window.top.SYNO && window.top.SYNO.SDS && window.top.SYNO.SDS.Session && window.top.SYNO.SDS.Session.SynoToken) || ''; } catch (e) { return ''; } }
+  function call(a, body) {
+    var tk = token(), url = 'index.cgi?a=' + encodeURIComponent(a) + (tk ? '&SynoToken=' + encodeURIComponent(tk) : '');
+    var o = {method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: {'X-SYNO-TOKEN': tk}};
+    if (body) { o.headers['Content-Type'] = 'application/json'; o.headers['X-Acme'] = '1'; o.body = JSON.stringify(body); }
+    return fetch(url, o).then(function (r) {
+      if (r.status === 403) throw new Error(t('Only an administrator signed in to DSM can use the acme agent.'));
+      return r.json();
+    });
+  }
+  CS['Only an administrator signed in to DSM can use the acme agent.'] = 'acme agent může používat jen administrátor přihlášený do DSM.';
+  var S = null, view = 'over', ptab = 'cmd';
+  function show(v) {
+    view = v;
+    document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
+    ['over', 'join', 'dsm', 'certs', 'pol'].forEach(function (x) { $('v-' + x).hidden = x !== v; });
+    if (v === 'certs') loadCerts();
+  }
+  function tile(k, v, s, cls) {
+    var n = el('div', 'tile ' + (cls || '')); var kk = el('div', 'k'); kk.appendChild(el('i')); kk.appendChild(el('span', '', k));
+    n.appendChild(kk); n.appendChild(el('div', 'v', v)); if (s) n.appendChild(el('div', 's', s)); return n;
+  }
+  function draw() {
+    if (!S) return;
+    var a = S.agent || {}, joined = a.joined, waiting = !joined && a.fingerprint && a.last, d = S.dsm || {}, acct = S.dsm_account || {};
+    $('sub').textContent = 'Synology DSM' + (d.dsm ? ' ' + d.dsm : '') + (d.model ? ' · ' + d.model : '');
+    $('pill').className = 'pill ml ' + (joined ? 'ok' : waiting ? 'warn' : 'bad');
+    $('pill').textContent = t(joined ? 'connected' : waiting ? 'waiting for confirmation' : 'not connected');
+    $('d-join').className = 'dot ' + (joined ? 'ok' : waiting ? '' : 'bad');
+    $('d-dsm').className = 'dot ' + (acct.user ? 'ok' : 'bad');
+    var tl = $('tiles'); clear(tl);
+    tl.appendChild(tile(t('acme'), t(joined ? 'connected' : waiting ? 'waiting for confirmation' : 'not connected'), joined ? (a.acme || []).join(', ') : '', joined ? 'ok' : waiting ? 'warn' : 'bad'));
+    tl.appendChild(tile(t('The agent'), 'acme-agent ' + (S.version || ''), t('runs as') + ' ' + (S.account || ''), 'ok'));
+    tl.appendChild(tile(t('DSM account'), acct.user ? acct.user : t('not set up'), acct.user ? (acct.totp ? t('2-step secret') : acct.device ? t('device token') : t('Password')) : '', acct.user ? 'ok' : 'bad'));
+    var pol = a.policy || {};
+    tl.appendChild(tile(t('The policy'), (pol.entries || 0) + ' ' + t('entries'), (pol.problems || []).length ? t('problems') + ': ' + pol.problems.length : '', (pol.problems || []).length ? 'warn' : pol.entries ? 'ok' : 'warn'));
+    var kv = $('facts'); clear(kv);
+    [['DSM', d.dsm], ['Model', d.model], ['runs as', S.account], ['its folder', S.folder], ['Fingerprint', a.fingerprint]].forEach(function (p) {
+      if (!p[1]) return; kv.appendChild(el('b', '', t(p[0]))); kv.appendChild(el('span', '', p[1]));
+    });
+    drawJoin(a);
+    $('apill').className = 'pill ml ' + (acct.user ? 'ok' : 'bad'); $('apill').textContent = t(acct.user ? 'set up' : 'not set up');
+    if (document.activeElement !== $('a-user') && !$('a-user').value) $('a-user').value = acct.user || '';
+    $('a-pass-h').textContent = acct.password ? t('kept - leave empty to keep it') : '';
+    if (document.activeElement !== $('pol')) $('pol').value = S.policy || '';
+    drawEnts();
+  }
+  function drawJoin(a) {
+    var b = $('join'); clear(b);
+    $('jpill').className = 'pill ml ' + (a.joined ? 'ok' : 'bad'); $('jpill').textContent = t(a.joined ? 'connected' : 'not connected');
+    if (a.joined) {
+      var kv = el('div', 'kv');
+      [['Agent', a.agent_id], ['acme address', (a.acme || []).join(', ')], ['Mode', a.mode ? t(a.mode) : ''], ['Fingerprint', a.fingerprint]].forEach(function (p) {
+        kv.appendChild(el('b', '', t(p[0]))); kv.appendChild(el('span', '', p[1] || '–'));
+      });
+      b.appendChild(kv);
+      var r = el('div', 'row'), f = el('button', 'danger', t('Leave acme'));
+      f.onclick = function () { if (!confirm(t('Leave acme? Its keys and pins are taken away here; the policy stays.'))) return; f.disabled = true; call('forget', {}).then(function () { setTimeout(load, 2500); }); };
+      r.appendChild(f); b.appendChild(r); return;
+    }
+    b.appendChild(el('p', 'muted small', t("The join code from acme (Agents → Add an agent → Synology, or a target's card)")));
+    var ta = el('textarea'); ta.rows = 3; ta.spellcheck = false; ta.id = 'code'; b.appendChild(ta);
+    var r2 = el('div', 'row'), go = el('button', 'primary', t('Join acme')); r2.appendChild(go); b.appendChild(r2);
+    var out = el('div', 'msgs'); b.appendChild(out);
+    if (a.fingerprint && a.last) { out.appendChild(el('div', 'small', t('The fingerprint of this agent - confirm the same in acme:'))); out.appendChild(el('div', 'fp', a.fingerprint)); }
+    go.onclick = function () {
+      go.disabled = true; clear(out);
+      call('join', {code: ta.value.trim()}).then(function (j) {
+        go.disabled = false;
+        if (j.fingerprint) { out.appendChild(el('div', 'small', t('The fingerprint of this agent - confirm the same in acme:'))); out.appendChild(el('div', 'fp', j.fingerprint)); }
+        else out.appendChild(el('div', 'msg bad', j.said || j.error || '?'));
+        setTimeout(load, 2500);
+      }).catch(function (e) { go.disabled = false; out.appendChild(el('div', 'msg bad', String(e.message || e))); });
+    };
+  }
+  function drawEnts() {
+    var box = $('ents'); clear(box);
+    var lines = String(S.policy || '').split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x && x[0] !== '#'; });
+    if (!lines.length) { box.appendChild(el('div', 'empty', t('Nothing in the policy yet - nothing is allowed.'))); return; }
+    lines.forEach(function (ln) {
+      var w = ln.split(/\s+/), k = w[0] === 'allow' ? w[1] : w[0];
+      var n = el('div', 'ent'); n.appendChild(el('div', 'ic', String(k || '?').slice(0, 4).toUpperCase())); n.appendChild(el('code', '', ln)); box.appendChild(n);
+    });
+  }
+  function loadCerts() {
+    var box = $('certs'); clear(box); box.appendChild(el('div', 'empty', t('Loading…')));
+    call('certs').then(function (r) {
+      clear(box);
+      if (!r.ok) { box.appendChild(el('div', 'msg warn', r.error === 'no DSM account is set up yet' ? t('No DSM account is set up yet - DSM account.') : r.error)); return; }
+      if (!(r.certs || []).length) { box.appendChild(el('div', 'empty', '–')); return; }
+      r.certs.forEach(function (c) {
+        var n = el('div', 'cert'), ic = el('div', 'ic');
+        ic.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+        n.appendChild(ic);
+        var mid = el('div'); mid.appendChild(el('div', 'nm', c.desc || c.cn || c.id));
+        var until = c.until ? new Date(c.until * 1000).toLocaleDateString(lang === 'cs' ? 'cs-CZ' : 'en-GB') : '?';
+        mid.appendChild(el('div', 'sb', (c.cn || '') + ' · ' + t('until') + ' ' + until + (c.issuer ? ' · ' + t('issued by') + ' ' + c.issuer : '')));
+        if ((c.sans || []).length > 1) mid.appendChild(el('div', 'sb', c.sans.join(', ')));
+        var sv = el('div', 'svc');
+        if ((c.services || []).length) c.services.forEach(function (s) { sv.appendChild(el('span', '', s)); });
+        else sv.appendChild(el('span', 'none', t('no service')));
+        mid.appendChild(sv); n.appendChild(mid);
+        var tg = el('div', 'tags');
+        if (c.default) tg.appendChild(el('span', 'pill ok', t('the default')));
+        if (c.broken) tg.appendChild(el('span', 'pill bad', t('broken')));
+        n.appendChild(tg); box.appendChild(n);
+      });
+    }).catch(function (e) { clear(box); box.appendChild(el('div', 'msg bad', String(e.message || e))); });
+  }
+  function load() {
+    return call('state').then(function (s) { S = s; draw(); retext(); }).catch(function (e) {
+      var m = $('msg-top'); clear(m); m.appendChild(el('div', 'msg bad', String(e.message || e)));
+    });
+  }
+  document.querySelectorAll('#nav button').forEach(function (b) { b.onclick = function () { show(b.dataset.v); }; });
+  document.querySelectorAll('.lang button').forEach(function (b) {
+    b.onclick = function () { lang = b.dataset.l; try { localStorage.setItem('acme-agent-lang', lang); } catch (e) {} retext(); draw(); retext(); if (view === 'certs') loadCerts(); };
+  });
+  function ptabs(x) { ptab = x; ['cmd', 'ent', 'txt'].forEach(function (k) { $('t-' + k).classList.toggle('on', k === x); $('p-' + k).hidden = k !== x; }); }
+  ['cmd', 'ent', 'txt'].forEach(function (k) { $('t-' + k).onclick = function () { ptabs(k); }; });
+  $('c-rec').onclick = function () { $('cmds').value = String(S && S.recommended || '').split('\n').filter(function (l) { return l && l[0] !== '#'; }).map(function (l) { return 'acme-agent ' + l; }).join('\n'); $('cmds').focus(); };
+  $('c-run').onclick = function () {
+    var b = $('c-run'), out = $('c-res'); b.disabled = true; clear(out);
+    call('commands', {text: $('cmds').value}).then(function (r) {
+      b.disabled = false;
+      if (r.error) { out.appendChild(el('div', 'bad', r.error)); return; }
+      out.appendChild(el('div', r.ok ? '' : 'bad', t(r.ok ? 'Everything sent.' : 'Some were not taken - see each line.')));
+      (r.results || []).forEach(function (x) { var d = el('div', x.ok ? '' : 'bad', x.line); d.appendChild(el('code', '', x.said || '')); out.appendChild(d); });
+      if (r.ok) $('cmds').value = '';
+      load();
+    }).catch(function (e) { b.disabled = false; out.appendChild(el('div', 'bad', String(e.message || e))); });
+  };
+  function polSaid(r, out, wrote) {
+    clear(out);
+    (r.errors || []).forEach(function (e) { out.appendChild(el('div', 'msg bad', t('line') + ' ' + e.line + ': ' + e.words)); });
+    (r.warnings || []).forEach(function (e) { out.appendChild(el('div', 'msg warn', (e.line ? t('line') + ' ' + e.line + ': ' : '') + (e.words || e))); });
+    if (!(r.errors || []).length) out.appendChild(el('div', 'msg ok', t(wrote ? 'written' : 'the policy is fine') + ' (' + (r.entries || 0) + ' ' + t('entries') + ')'));
+    if (wrote && r.said && !r.written) out.appendChild(el('div', 'msg bad', r.said));
+  }
+  $('p-chk').onclick = function () { call('policy-check', {text: $('pol').value}).then(function (r) { polSaid(r, $('p-res'), false); }); };
+  $('p-save').onclick = function () { call('policy-apply', {text: $('pol').value}).then(function (r) { polSaid(r, $('p-res'), !!r.written); load(); }); };
+  $('a-save').onclick = function () {
+    var b = $('a-save'), out = $('a-res'); b.disabled = true; clear(out); var sp = el('div', 'msg'); sp.appendChild(el('span', 'spin')); out.appendChild(sp);
+    call('account', {user: $('a-user').value.trim(), password: $('a-pass').value, totp: $('a-totp').value.trim(), otp: $('a-otp').value.trim()}).then(function (r) {
+      b.disabled = false; clear(out); out.appendChild(el('div', 'msg ' + (r.ok ? 'ok' : 'bad'), r.said || r.error || '?'));
+      if (r.ok) { $('a-pass').value = ''; $('a-totp').value = ''; $('a-otp').value = ''; }
+      load();
+    }).catch(function (e) { b.disabled = false; clear(out); out.appendChild(el('div', 'msg bad', String(e.message || e))); });
+  };
+  $('a-del').onclick = function () { if (!confirm(t('Remove the DSM account?'))) return; call('account', {user: '', remove: true}).then(function () { $('a-user').value = ''; load(); }); };
+  retext(); load(); setInterval(function () { if (view === 'over' || view === 'join') load(); }, 8000);
+})();
+</script>
+</body>
+</html>

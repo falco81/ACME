@@ -134,7 +134,8 @@ NET_OPS = ('csr', 'cert', 'probe', 'connect')
 # (on Linux they are never loaded - see the platform hook at the end)
 AGENT_FILES = ('acme_agent.py', 'acme_agent_win.py', 'acme_agent_wincert.py',
                'acme_agent_winroles.py',
-               'acme_agent_ha.py', 'acme_agent_ha_panel.html')  # 1.0.222: Home Assistant's app
+               'acme_agent_ha.py', 'acme_agent_ha_panel.html',  # 1.0.222: Home Assistant's app
+               'acme_agent_syno.py', 'acme_agent_syno_panel.html')  # 1.0.281: Synology DSM
 PLATFORM = 'linux'              # 'windows': acme_agent_win.install() (the platform hook)
 WINDOWS = False
 UNIT_WORD = 'unit'              # allow unit NAME ... (Windows: allow service NAME ...)
@@ -7238,7 +7239,8 @@ PKG_FILES = ('acme_agent.py', 'install.sh', 'acme-agent.service', 'acme-agent-ro
              'README.md')
 PKG_MORE = ('acme_agent_win.py', 'acme_agent_wincert.py',      # the Windows parts, when there
             'acme_agent_winroles.py',
-            'acme_agent_ha.py', 'acme_agent_ha_panel.html')     # 1.0.222: Home Assistant's app
+            'acme_agent_ha.py', 'acme_agent_ha_panel.html',     # 1.0.222: Home Assistant's app
+            'acme_agent_syno.py', 'acme_agent_syno_panel.html')  # 1.0.281: Synology DSM
 
 
 def build_package(dest, version, key=None, keys_dir=None, epoch=None):
@@ -7389,6 +7391,17 @@ elif os.environ.get('ACME_AGENT_HA'):
         sys.modules.setdefault('acme_agent_ha', m)
         m.install(g)
     _ha_hook(globals())
+elif os.environ.get('ACME_AGENT_SYNO'):
+    # 1.0.281: a Synology DSM package (docs/agent-synology.md) - acme_agent_syno.py beside
+    def _syno_hook(g):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('acme_agent_syno', os.path.join(
+            os.path.dirname(os.path.realpath(__file__)), 'acme_agent_syno.py'))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        sys.modules.setdefault('acme_agent_syno', m)
+        m.install(g)
+    _syno_hook(globals())
 
 
 if __name__ == '__main__':

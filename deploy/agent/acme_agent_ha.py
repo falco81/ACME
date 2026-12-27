@@ -428,8 +428,10 @@ def os_name():
     return words[:80]
 
 
-def system_facts(fresh=False):
-    out = ORIG['system_info'](fresh)
+def system_facts(pol=None):
+    # 1.0.281: the collector wrapped (system_info gives (facts, hash) - wrapping it changed
+    # nothing before)
+    out = ORIG['system_facts'](pol)
     try:
         out = dict(out)
         f = ha_facts()
@@ -2290,7 +2292,7 @@ def ha_main(argv):
 
 # ---- the hook --------------------------------------------------------------------------------------
 REPLACED = ('norm_unit', 'op_words', 'restart_later', 'restart_services', 'discover_kinds',
-            '_os_name', 'system_info', 'cmd_check')
+            '_os_name', 'system_facts', 'cmd_check')
 
 
 def install(g):
@@ -2307,7 +2309,7 @@ def install(g):
     g.update(PLATFORM='homeassistant', VERBS=HA_VERBS, norm_unit=here['norm_unit'],
              op_words=here['op_words'], restart_later=here['restart_later'],
              restart_services=here['restart_services'], discover_kinds=here['discover_kinds'],
-             discover_linux=discover_ha, _os_name=os_name, system_info=system_facts,
+             discover_linux=discover_ha, _os_name=os_name, system_facts=system_facts,
              cmd_check=here['cmd_check'], HA=sys.modules.get(__name__))
     g['Deploy'].unit_verb = deploy_unit_verb
 

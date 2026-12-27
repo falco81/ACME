@@ -263,6 +263,20 @@ class SynologyTest(unittest.TestCase):
         self.assertIn('wrong account or password', str(e.exception))
         self.assertFalse(e.exception.retry)
 
+    def test_a_web_page_instead_of_the_api(self):
+        """1.0.281: the name of a reverse proxy rule (DSM's "not found" page): said plainly,
+        without the page's HTML, and not tried again by itself."""
+        self.d.route = lambda call: (404, '<!DOCTYPE html><html><head><style>body{font-family:'
+                                          'Arial}</style></head><body>&copy; 2026 Synology Inc.'
+                                          '</body></html>')
+        with self.assertRaises(PluginError) as e:
+            self.target(port=443).test()
+        w = str(e.exception)
+        self.assertIn('nas.example.test:443 answers with a web page, not DSM\'s API', w)
+        self.assertIn('HTTPS 5001', w)
+        self.assertNotIn('font-family', w)
+        self.assertFalse(e.exception.retry)
+
     def test_catalog(self):
         got = self.target().catalog('nas_certs')['options']
         self.assertEqual([o[0] for o in got], ['synology default', 'old one'])

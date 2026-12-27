@@ -119625,6 +119625,10 @@
   "pz_1878": {
    "source": "{0}, removed {1} older",
    "text": "{0}, odebráno starších: {1}"
+  },
+  "pz_1879": {
+   "source": "{0}: {1}:{2} answers with a web page, not DSM's API (/webapi/{3} is not there) - DSM sends that name elsewhere (its Customized domain in Control Panel → Login Portal, a reverse proxy rule or a Web Station site), or the port is another service's: use the NAS's IP address (or another name of it) and DSM's own port (HTTPS 5001 unless it was changed in Login Portal)",
+   "text": "{0}: {1}:{2} odpovídá webovou stránkou, ne API DSM (/webapi/{3} tam není) - DSM toto jméno posílá jinam (jeho Vlastní doména v Ovládací panel → Přihlašovací portál, pravidlo reverzní proxy nebo web Web Station), nebo port patří jiné službě: použijte IP adresu NAS (nebo jiné jeho jméno) a vlastní port DSM (HTTPS 5001, pokud nebyl změněn v Přihlašovacím portálu)"
   }
  },
  "rich": {
