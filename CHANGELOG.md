@@ -6,6 +6,13 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.286 - not released
 
+- Synology NAS agent, DSM account → Set up automatically: the account was made but not put in
+  the administrators group (DSM said success), so signing in gave "permission denied" (402).
+  The group list was sent as text and encoded twice by DSM's request function; it goes as a
+  list now. The window then checks the account is in administrators, adds it the group's own
+  way (Control Panel → Group → Members) if not, and otherwise says what to tick in Control
+  Panel with the manual form filled in. The agent's words for 402 name both causes.
+
 ## 1.0.285 - 2026-12-27
 
 - Synology NAS agent window, Policy → Entries: **Delete** at each entry and **Delete all**

@@ -244,6 +244,7 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
     'All entries deleted.': 'Všechny položky smazány.', 'Entry deleted.': 'Položka smazána.', 'Not written.': 'Nezapsáno.',
     'set it up by hand below, with an administrator account made in Control Panel → User.': 'nastavte ho ručně níže, s účtem administrátora založeným v Ovládací panel → Uživatel.',
     'DSM did not put the account in the administrators group': 'DSM nepřidal účet do skupiny administrators',
+    'Control Panel → User & Group → acme-agent → Edit → User Groups: administrators, then Sign in and keep it below.': 'Ovládací panel → Uživatel a skupina → acme-agent → Upravit → Skupiny uživatelů: administrators, pak níže Přihlásit a uložit.',
     'the account acme-agent is made: finish it below (its one-time code or 2-step secret).': 'účet acme-agent je založen: dokončete ho níže (jednorázový kód nebo tajný klíč dvoufázového ověření).',
     'the policy is fine': 'politika je v pořádku', 'written': 'zapsáno', 'Nothing in the policy yet - nothing is allowed.': 'V politice zatím nic není - nic není povoleno.',
     'Everything sent.': 'Vše odesláno.', 'Some were not taken - see each line.': 'Některé nebyly přijaty - viz jednotlivé řádky.',
@@ -459,6 +460,8 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
     if (R) {
       var api = params.api, method = params.method, version = params.version, rest = {};
       Object.keys(params).forEach(function (k) { if (['api', 'method', 'version'].indexOf(k) < 0) rest[k] = params[k]; });
+      // 1.0.286: DSM's function JSON-encodes each value itself - a list as text was encoded
+      // twice and DSM put the account in no group (it said success)
       return new Promise(function (ok) {
         try {
           R({api: api, method: method, version: version, params: rest, encryption: secret ? ['password'] : undefined,
@@ -470,7 +473,10 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
       });
     }
     var q = [];
-    Object.keys(params).forEach(function (k) { q.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k])); });
+    Object.keys(params).forEach(function (k) {
+      var v = params[k];
+      q.push(encodeURIComponent(k) + '=' + encodeURIComponent(typeof v === 'string' || typeof v === 'number' ? v : JSON.stringify(v)));
+    });
     return token().then(function (tk) {
       return fetch('/webapi/entry.cgi' + (tk ? '?SynoToken=' + encodeURIComponent(tk) : ''), {method: 'POST', credentials: 'same-origin',
         headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-SYNO-TOKEN': tk}, body: q.join('&')});
@@ -510,7 +516,7 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
         });
       });
     }).then(function () {
-      return webapi({api: 'SYNO.Core.User.Group', method: 'join', version: 1, name: name, join_group: '["administrators"]', leave_group: '[]'});
+      return webapi({api: 'SYNO.Core.User.Group', method: 'join', version: 1, name: name, join_group: ['administrators'], leave_group: []});
     }).then(function (j) {
       if (!j || !j.success) throw new Error(t('DSM did not put the account in the administrators group') + ' (' + ((j && j.error && j.error.code) || '?') + ')');
       var id = j.data && j.data.task_id, n = 0;
@@ -521,6 +527,25 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
       };
       return poll();
     }).then(function () {
+      // 1.0.286: in the group for certain? (DSM said success and did not put it there) - if
+      // not, the group's own way (Control Panel → Group → Members), then asked again
+      var inAdmins = function () {
+        return webapi({api: 'SYNO.Core.Group.Member', method: 'list', version: 1, group: 'administrators', offset: 0, limit: -1}).then(function (m) {
+          if (!m || !m.success) return null;
+          var users = (m.data && (m.data.users || m.data.members)) || [];
+          return users.map(function (u) { return typeof u === 'string' ? u : (u && u.name) || ''; }).indexOf(name) >= 0;
+        });
+      };
+      var nope = function () {
+        throw new Error(t('DSM did not put the account in the administrators group') + ' - ' +
+                        t('Control Panel → User & Group → acme-agent → Edit → User Groups: administrators, then Sign in and keep it below.'));
+      };
+      return inAdmins().then(function (yes) {
+        if (yes !== false) return;
+        return webapi({api: 'SYNO.Core.Group.Member', method: 'add', version: 1, group: 'administrators', name: [name]})
+          .then(function () { return wait(800); }).then(inAdmins).then(function (y2) { if (y2 === false) nope(); });
+      });
+    }).then(function () {
       return call('account', {user: name, password: pw, auto: true});
     }).then(function (r) {
       b.disabled = false; clear(out);
@@ -528,7 +553,10 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
       // 2-step verification enforced for administrators: the rest by hand, the account filled in
       out.appendChild(el('div', 'msg bad', (r.error || '?') + ' - ' + t('the account acme-agent is made: finish it below (its one-time code or 2-step secret).')));
       $('a-user').value = name; $('a-pass').value = pw; $('a-man').open = true;
-    }).catch(function (e) { fail(String(e.message || e)); });
+    }).catch(function (e) {
+      fail(String(e.message || e));
+      if (pw && $('a-user')) { $('a-user').value = name; $('a-pass').value = pw; $('a-man').open = true; }
+    });
   };
   $('a-del').onclick = function () { if (!confirm(t('Remove the DSM account?'))) return; call('account', {user: '', remove: true}).then(function () { $('a-user').value = ''; load(); }); };
   retext(); load(); setInterval(function () { if (view === 'over' || view === 'join') load(); }, 8000);

@@ -68,7 +68,7 @@ ERRORS = {100: 'an unknown error', 101: 'a parameter is missing', 102: 'no such 
           106: 'the session timed out', 107: 'the session was ended by another sign-in',
           119: 'the session is not valid'}
 SIGN_IN_ERRORS = {400: 'wrong account or password', 401: 'the account is disabled',
-                  402: 'permission denied', 403: '2-step verification: a code is needed',
+                  402: 'permission denied - the account is not in the administrators group (Control Panel → User & Group → the account → Edit → User Groups), or DSM is denied to it under Applications', 403: '2-step verification: a code is needed',
                   404: 'the 2-step verification code is wrong',
                   406: '2-step verification is enforced for this account',
                   407: 'this IP address is blocked', 408: 'the password has expired',
