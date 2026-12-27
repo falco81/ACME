@@ -86087,6 +86087,94 @@
   "z_5219": {
    "source": "Commands for the agent’s window in DSM",
    "text": "Příkazy pro okno agenta v DSM"
+  },
+  "z_5220": {
+   "source": "Replaces the machine SSL certificate of vCenter 7.x, 8.x and 9.x through its REST API: finds vCenter's version itself (/api or 7.0's older /rest, a restart of its services or none), adds each CA of the chain vCenter does not trust yet to its trusted roots, then checks that vCenter serves and says the new certificate. RSA keys only.",
+   "text": "Vymění certifikát machine SSL vCenteru 7.x, 8.x a 9.x přes jeho REST API: verzi vCenteru zjistí sám (/api, nebo starší /rest u 7.0, restart služeb, nebo žádný), každou CA řetězce, které vCenter ještě nevěří, přidá mezi důvěryhodné kořeny a pak ověří, že vCenter nový certifikát posílá i hlásí. Jen klíče RSA."
+  },
+  "z_5221": {
+   "source": "vCenter takes a certificate only when it trusts its issuers: each CA of the chain it does not have yet is added (never one removed); off: the root is sent with the certificate instead",
+   "text": "vCenter přijme certifikát, jen když důvěřuje jeho vydavatelům: každá CA řetězce, kterou ještě nemá, se přidá (žádná se neodebere); vypnuto: kořen se místo toho pošle s certifikátem"
+  },
+  "z_5222": {
+   "source": "going on with /api and a restart waited for",
+   "text": "pokračuje se s /api a čeká se na restart"
+  },
+  "z_5223": {
+   "source": "the older /rest API",
+   "text": "starší API /rest"
+  },
+  "z_5224": {
+   "source": "its services restart after the change",
+   "text": "po výměně restartuje služby"
+  },
+  "z_5225": {
+   "source": "replaced without a restart",
+   "text": "vymění se bez restartu"
+  },
+  "z_5226": {
+   "source": "vCenter cannot be signed in to",
+   "text": "do vCenteru se nejde přihlásit"
+  },
+  "z_5227": {
+   "source": " already",
+   "text": " už předtím"
+  },
+  "z_5228": {
+   "source": " and restarts its services (minutes)",
+   "text": " a restartuje služby (minuty)"
+  },
+  "z_5229": {
+   "source": " - no restart, new connections get it",
+   "text": " – bez restartu, nová spojení ho dostanou"
+  },
+  "z_5230": {
+   "source": "vCenter says the new certificate (asked again)",
+   "text": "vCenter hlásí nový certifikát (ověřeno znovu)"
+  },
+  "z_5231": {
+   "source": "it still says the one before",
+   "text": "stále hlásí předchozí"
+  },
+  "z_5232": {
+   "source": "the certificate has a wildcard name - vCenter does not support one for its machine SSL certificate",
+   "text": "certifikát má jméno s hvězdičkou – vCenter ho pro certifikát machine SSL nepodporuje"
+  },
+  "z_5233": {
+   "source": "; its services restarted",
+   "text": "; služby byly restartovány"
+  },
+  "z_5234": {
+   "source": " (no restart)",
+   "text": " (bez restartu)"
+  },
+  "z_5235": {
+   "source": "vCenter 7.x: replaces the machine SSL certificate through the REST API - /rest on 7.0 GA and U1, /api from 7.0 U2 -, each CA vCenter does not trust yet added to its trusted roots first; vCenter restarts its services, acme asks its API until it says the new certificate. RSA keys only. Refused on a vCenter that says another version.",
+   "text": "vCenter 7.x: vymění certifikát machine SSL přes REST API – /rest na 7.0 GA a U1, /api od 7.0 U2 –, nejdřív přidá mezi důvěryhodné kořeny každou CA, které vCenter ještě nevěří; vCenter restartuje služby, acme se jeho API ptá, dokud nehlásí nový certifikát. Jen klíče RSA. Na vCenteru, který hlásí jinou verzi, odmítnuto."
+  },
+  "z_5236": {
+   "source": "vCenter 8.x: replaces the machine SSL certificate through the REST API (/api), each CA vCenter does not trust yet added to its trusted roots first; 8.0 GA and U1 restart their services, 8.0 U2 and later do not - acme asks the API until it says the new certificate. RSA keys only. Refused on a vCenter that says another version.",
+   "text": "vCenter 8.x: vymění certifikát machine SSL přes REST API (/api), nejdřív přidá mezi důvěryhodné kořeny každou CA, které vCenter ještě nevěří; 8.0 GA a U1 restartují služby, 8.0 U2 a novější ne – acme se API ptá, dokud nehlásí nový certifikát. Jen klíče RSA. Na vCenteru, který hlásí jinou verzi, odmítnuto."
+  },
+  "z_5237": {
+   "source": "vCenter 9.x (VCF 9): replaces the machine SSL certificate through the REST API (/api), each CA vCenter does not trust yet added to its trusted roots first - no restart, new connections get it; acme asks the API until it says the new certificate. RSA keys only. Refused on a vCenter that says another version.",
+   "text": "vCenter 9.x (VCF 9): vymění certifikát machine SSL přes REST API (/api), nejdřív přidá mezi důvěryhodné kořeny každou CA, které vCenter ještě nevěří – bez restartu, nová spojení ho dostanou; acme se API ptá, dokud nehlásí nový certifikát. Jen klíče RSA. Na vCenteru, který hlásí jinou verzi, odmítnuto."
+  },
+  "z_5238": {
+   "source": "vCenter 8.0 U2 - 9.1: replaces the machine SSL certificate through the REST API (the CAs of the chain added to the trusted roots first) - vCenter keeps its services and sessions running, the certificate is checked at once. RSA keys only. Refused on a vCenter that says another version.",
+   "text": "vCenter 8.0 U2–9.1: vymění certifikát machine SSL přes REST API (nejdřív přidá CA řetězce mezi důvěryhodné kořeny) – vCenter nechá služby i relace běžet, certifikát se ověří hned. Jen klíče RSA. Na vCenteru, který hlásí jinou verzi, odmítnuto."
+  },
+  "z_5239": {
+   "source": "vCenter 7.x",
+   "text": "vCenter 7.x"
+  },
+  "z_5240": {
+   "source": "vCenter 8.x",
+   "text": "vCenter 8.x"
+  },
+  "z_5241": {
+   "source": "vCenter 9.x",
+   "text": "vCenter 9.x"
   }
  },
  "patterns": {
@@ -119769,6 +119857,70 @@
   "pz_1884": {
    "source": "the audit chain is switched on for the agent of target {0} but its policy has no line \"audit chain\" - the server keeps no chain",
    "text": "auditní řetěz je pro agenta cíle {0} zapnutý, ale jeho politika nemá řádek „audit chain“ - server žádný řetěz nevede"
+  },
+  "pz_1885": {
+   "source": "the vCenter version cannot be read - {0}",
+   "text": "verzi vCenteru nejde přečíst – {0}"
+  },
+  "pz_1886": {
+   "source": "going on as for vCenter {0}",
+   "text": "pokračuje se jako pro vCenter {0}"
+  },
+  "pz_1887": {
+   "source": "this vCenter runs {0} - the module version \"{1}\" is for vCenter {2}.x; choose the version for {3}.x or the plain one (\"VMware vCenter Server\"), which finds the version itself",
+   "text": "na tomto vCenteru běží {0} – verze modulu „{1}“ je pro vCenter {2}.x; zvolte verzi pro {3}.x, nebo základní („VMware vCenter Server“), která verzi zjistí sama"
+  },
+  "pz_1888": {
+   "source": "this vCenter runs {0} - the module version \"{1}\" is for vCenter 8.0 U2 - 9.1 (no restart); choose the plain version of the target (\"VMware vCenter Server\"), which finds the version itself",
+   "text": "na tomto vCenteru běží {0} – verze modulu „{1}“ je pro vCenter 8.0 U2–9.1 (bez restartu); zvolte základní verzi cíle („VMware vCenter Server“), která verzi zjistí sama"
+  },
+  "pz_1889": {
+   "source": "vCenter {0} is newer than the documents this module was checked against (9.1) - going on as for 9.x",
+   "text": "vCenter {0} je novější než dokumentace, podle které byl modul ověřen (9.1) – pokračuje se jako pro 9.x"
+  },
+  "pz_1890": {
+   "source": "vCenter {0}{1} - {2}, {3}",
+   "text": "vCenter {0}{1} – {2}, {3}"
+  },
+  "pz_1891": {
+   "source": "the trusted roots cannot be listed ({0}) - each CA is added, one there already is taken as there",
+   "text": "důvěryhodné kořeny nejde vypsat ({0}) – přidá se každá CA, ta, která tam už je, se bere jako přítomná"
+  },
+  "pz_1892": {
+   "source": "a CA was not added (there already?): {0}",
+   "text": "CA nebyla přidána (už tam je?): {0}"
+  },
+  "pz_1893": {
+   "source": "the CAs of the chain are among the trusted roots{0}",
+   "text": "CA řetězce jsou mezi důvěryhodnými kořeny{0}"
+  },
+  "pz_1894": {
+   "source": " ({0} added)",
+   "text": " (přidáno {0})"
+  },
+  "pz_1895": {
+   "source": "vCenter took the certificate{0}",
+   "text": "vCenter certifikát přijal{0}"
+  },
+  "pz_1896": {
+   "source": "the answer to the change did not come ({0}) - vCenter may be restarting; what it took is checked, nothing sent again",
+   "text": "odpověď na změnu nepřišla ({0}) – vCenter možná restartuje; ověří se, co přijal, nic se neposílá znovu"
+  },
+  "pz_1897": {
+   "source": "vCenter does not say the new certificate after {0} s ({1}) - check its services and /var/log/vmware/vmcad/certificate-manager.log",
+   "text": "vCenter ani po {0} s nehlásí nový certifikát ({1}) – zkontrolujte jeho služby a /var/log/vmware/vmcad/certificate-manager.log"
+  },
+  "pz_1898": {
+   "source": "{0} is not among the certificate's names - vCenter needs its FQDN (PNID) in it",
+   "text": "{0} není mezi jmény certifikátu – vCenter v něm potřebuje své FQDN (PNID)"
+  },
+  "pz_1899": {
+   "source": "machine SSL certificate of {0} replaced{1}",
+   "text": "certifikát machine SSL na {0} vyměněn{1}"
+  },
+  "pz_1900": {
+   "source": "signed in to {0} ({1}); its certificate: {2}, valid to {3}{4}",
+   "text": "přihlášeno do {0} ({1}); jeho certifikát: {2}, platný do {3}{4}"
   }
  },
  "rich": {

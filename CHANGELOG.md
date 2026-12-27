@@ -6,6 +6,21 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.292 - not released
 
+- vCenter target rewritten: the plain module finds vCenter's version itself (no sign-in: the
+  VI JSON API, else SOAP) - `/rest` for 7.0 GA/U1 (`{"spec"}` / `{"value"}`), `/api` from 7.0
+  U2; a restart waited for up to 8.0 U1, none from 8.0 U2. New module versions 7.x, 8.x and
+  9.x refuse a vCenter of another line before anything changes; 8.0.2 kept.
+- vCenter: each CA of the chain it does not trust yet added to the trusted roots on its own
+  (compared by the certificate; none removed); `cert` = the leaf with its intermediates; a PUT
+  cut by a restart (or 502 - 504) is not sent again but checked; after the change acme signs in
+  again until vCenter says the new certificate; never `/rest` after a 401.
+- Agent fleet: a Synology NAS in a group of Linux servers is checked against the group's
+  template (it was "other platform", so its drift never showed); what only the NAS needs goes
+  to its add-on.
+- Synology (with and without the agent) and MikroTik: a certificate chosen with "Find on the
+  NAS / router" fills "Also use it for / Also bind it to" with what uses it now, and (DSM)
+  "Make it the default certificate" with whether it is the default - change them if you like.
+
 ## 1.0.291 - 2026-12-27
 
 - Deploying to an agent (the form with files and a preview): a list of the target's - the

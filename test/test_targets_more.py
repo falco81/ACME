@@ -337,6 +337,12 @@ class CloudflareSslTest(unittest.TestCase):
 # VMware, server controllers
 # ---------------------------------------------------------------------------
 class VCenterTest(unittest.TestCase):
+    def put(self, c):
+        # vCenter says the certificate it took (1.0.292: acme asks it again after the PUT)
+        der = C.pem_to_der(json.loads(c['body'])['cert'])
+        self.thumb = ':'.join(re.findall('..', hashlib.sha1(der).hexdigest().upper()))
+        return 204, b''
+
     def setUp(self):
         self.thumb = 'AA:BB'
         self.ctx = FakeCtx([
@@ -345,7 +351,7 @@ class VCenterTest(unittest.TestCase):
             ('GET', r'/certificate-management/vcenter/tls$',
              lambda c: (200, {'thumbprint': self.thumb, 'subject_dn': 'CN=vc'})),
             ('POST', r'/certificate-management/vcenter/trusted-root-chains$', (201, '"chain-1"')),
-            ('PUT', r'/certificate-management/vcenter/tls$', (204, b'')),
+            ('PUT', r'/certificate-management/vcenter/tls$', self.put),
         ])
         self.t = make('vcenter', {'host': 'vc.example.test', 'user': 'administrator@vsphere.local',
                                   'password': 'pw'}, self.ctx)
@@ -353,7 +359,7 @@ class VCenterTest(unittest.TestCase):
     def test_replace_then_noop(self):
         a = FakeBundle()
         self.t.deploy(a, {})
-        login = self.ctx.calls[0]
+        login = self.ctx.find('POST', r'/api/session$')[0]    # after the version is read
         self.assertEqual(login['headers']['Authorization'], 'Basic ' + base64.b64encode(
             b'administrator@vsphere.local:pw').decode())
         put = self.ctx.find('PUT', r'/tls$')[0]
@@ -364,7 +370,6 @@ class VCenterTest(unittest.TestCase):
         roots = json.loads(self.ctx.find('POST', r'trusted-root-chains')[0]['body'])
         self.assertEqual(roots, {'cert_chain': {'cert_chain': [a.chain_pems[0]]}})
         self.assertEqual(self.ctx.calls[-1]['method'], 'DELETE')
-        self.thumb = ':'.join(re.findall('..', C.sha1_thumb(a)))
         self.assertTrue(self.t.deploy(a, {}).startswith('unchanged'))
         self.assertEqual(len(self.ctx.find('PUT', r'/tls$')), 1)
 
@@ -1299,6 +1304,7 @@ class CloudflareNewIdTest(unittest.TestCase):
 class VCenterAlreadyTest(unittest.TestCase):
     """PUT tls: 400 AlreadyExists for the certificate there now."""
     setUp = VCenterTest.setUp
+    put = VCenterTest.put
 
     def test_already_exists_is_served(self):
         self.ctx.routes.insert(0, ('PUT', r'/certificate-management/vcenter/tls$', (400, {

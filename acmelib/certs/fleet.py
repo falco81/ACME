@@ -142,6 +142,13 @@ def _mod(platform):
     return G.agent_mod_for(platform)
 
 
+def _fits(tpl_plat, agent_plat):
+    """1.0.292: whether a template of one platform is checked on an agent of another - the same
+    one, or a Linux template on a Synology NAS (its agent is the Linux agent; what only the NAS
+    needs - dsm import, its folder - is its add-on)."""
+    return tpl_plat == agent_plat or {tpl_plat, agent_plat} == {'linux', 'synology'}
+
+
 def _platform(v):
     v = str(v or '')
     return v if v in ('windows', 'synology') else 'linux'
@@ -706,11 +713,12 @@ def agent_template(store, agent_id, gs=None, addon=True):
         out['lines'] = _ha(out['lines'])
     # 1.0.210: the lines only this agent needs, on top of its template
     ad = addon_get(store, row['id']) if addon else None
-    if ad and ad['lines'] and ad['platform'] == t['platform']:
+    if ad and ad['lines'] and _fits(t['platform'], ad['platform']):
         text = t['text'].rstrip('\n') + '\n# only on %s (acme fleet add-on %d)\n' % (
             row['name'], ad['n']) + '\n'.join(ad['lines']) + '\n'
         try:
-            out['lines'] = _canon(t['platform'], text)
+            out['lines'] = _canon(ad['platform'] if ad['platform'] == 'synology'
+                                  else t['platform'], text)
             if ha:
                 out['lines'] = _ha(out['lines'])
             out['text'] = text
@@ -791,7 +799,7 @@ def drift(store, row, policy=None, tpl=None):
     plat = G.platform_of(store, row)
     head = {'ref': t['ref'], 'title': t['title'], 'via': t['via'], 'group': t['group'],
             'platform': t['platform']}
-    if t['platform'] != plat:
+    if not _fits(t['platform'], plat):
         return {'state': 'other', 'missing': [], 'extra': [], 'template': head,
                 'said': 'the template is for %s, the agent runs on %s' % (
                     'Windows' if t['platform'] == 'windows' else 'Linux',
@@ -843,8 +851,10 @@ def group_common(store, gid):
                     'known': lines is not None, 'lines': lines or []})
     known = [m for m in mem if m['known']]
     plats = [m['platform'] for m in known]
-    plat = max(set(plats), key=plats.count) if plats else 'linux'
-    use = [m for m in known if m['platform'] == plat]
+    # 1.0.292: a Synology NAS counted with the Linux servers (the same agent)
+    lin = ['linux' if x == 'synology' else x for x in plats]
+    plat = max(set(lin), key=lin.count) if lin else 'linux'
+    use = [m for m in known if _fits(plat, m['platform'])]
     lines = []
     if use:
         lines = [x for x in use[0]['lines'] if all(x in m['lines'] for m in use[1:])]
@@ -853,7 +863,7 @@ def group_common(store, gid):
             'members': [{k: m[k] for k in ('id', 'name', 'known', 'platform')} for m in mem],
             'used': [m['name'] for m in use],
             'unknown': [m['name'] for m in mem if not m['known']],
-            'other': [m['name'] for m in known if m['platform'] != plat],
+            'other': [m['name'] for m in known if not _fits(plat, m['platform'])],
             '_mem': use}
 
 

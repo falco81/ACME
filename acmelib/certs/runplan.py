@@ -3293,8 +3293,17 @@ _VC_TLS = {'method': 'GET', 'url': r'/certificate-management/vcenter/tls$', 'bod
     'valid_from': '2026-05-15T09:00:00.000Z', 'valid_to': '2026-08-13T09:00:00.000Z',
     'version': 3, 'is_CA': False, 'key_usage': ['digitalSignature', 'keyEncipherment'],
     'extended_key_usage': ['serverAuth'], 'subject_alternative_name': ['{CERTNAME}']}}
+# 1.0.292: the trusted roots listed (none of the chain there); after the PUT vCenter says the
+# certificate it took (acme signs in again and asks)
+_VC_TLS_AFTER = {'method': 'GET', 'url': r'/certificate-management/vcenter/tls$', 'body': {
+    'subject_dn': 'CN={CERTNAME}', 'thumbprint': '{FP1}', 'valid_to': '2026-11-01T00:00:00Z',
+    'subject_alternative_name': ['{CERTNAME}']}}
 ANSWERS['vcenter'] = [
-    _VS_SESSION, _VC_ABOUT, _VC_TLS,
+    _VS_SESSION, _VC_ABOUT, dict(_VC_TLS, times=1), _VC_TLS_AFTER,
+    {'method': 'GET', 'url': r'/certificate-management/vcenter/trusted-root-chains$',
+     'body': [{'chain': 'vmca-root'}]},
+    {'method': 'GET', 'url': r'/trusted-root-chains/vmca-root$', 'body': {'cert_chain': {
+        'cert_chain': []}}},
     {'method': 'POST', 'url': r'/certificate-management/vcenter/trusted-root-chains$',
      'status': 201, 'body': '"‹chain id›"'},
     {'method': 'PUT', 'url': r'/certificate-management/vcenter/tls$', 'status': 204, 'body': ''},

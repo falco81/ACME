@@ -331,6 +331,29 @@ class HomeAssistantUnits(unittest.TestCase):
                          ['allow unit ssl.service restart'])
 
 
+# ---- 1.0.292: a Synology NAS in a group of Linux servers --------------------------------------------
+class SynologyInLinuxGroup(unittest.TestCase):
+    def test_checked_against_the_group_its_own_lines_an_add_on(self):
+        own = 'allow file /var/packages/acmeagent/var/certs owner=acmeagent:acmeagent mode=0600\n'
+        nas = target('nas-fleet', kind='agent_synology', text=NGINX + own, platform='synology')
+        web = target('nas-fleet-web', text=NGINX)
+        g = FL.group_save(STORE, {'name': 'NAS fleet', 'members': [nas['id'], web['id']]},
+                          'tester')
+        common = FL.group_common(STORE, g['id'])
+        self.assertEqual(common['other'], [])                 # counted with the Linux servers
+        self.assertIn('nas-fleet', common['used'])
+        FL.group_template(STORE, g['id'], 'tester')
+        d = FL.drift(STORE, nas)
+        self.assertEqual(d['state'], 'differs')               # was "other platform"
+        self.assertEqual(d['missing'], [])
+        self.assertTrue(any('/var/packages/acmeagent' in x for x in d['extra']), d)
+        FL.addon_save(STORE, nas['id'], own, 'tester')
+        self.assertEqual(FL.drift(STORE, nas)['state'], 'matches')
+        self.assertEqual(FL.policy_of(STORE, nas['id'])['missing'], [])
+        # a Windows server stays another platform
+        self.assertTrue(FL._fits('linux', 'synology') and not FL._fits('linux', 'windows'))
+
+
 # ---- B3: update rings ------------------------------------------------------------------------------
 class GroupTemplates(unittest.TestCase):
     """1.0.210: a group's template made of what its members allow alike, checked and brought up

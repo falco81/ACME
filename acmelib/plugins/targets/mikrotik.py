@@ -67,6 +67,20 @@ USES = (('/ip/service', 'certificate', False, '/ip service'),
         ('/ip/ipsec/identity', 'certificate', False, '/ip ipsec identity'),
         ('/interface/sstp-server/server', 'certificate', True, '/interface sstp-server server'),
         ('/interface/ovpn-server/server', 'certificate', True, '/interface ovpn-server server'))
+def bind_word(path, name):
+    """1.0.292: how "Also bind it to" names a use of a certificate found on the router - None
+    for one it cannot bind (an IPsec identity)."""
+    if path == '/ip/service':
+        return name or None
+    if path == '/ip/hotspot/profile':
+        return 'hotspot:%s' % name if name else None
+    if path == '/interface/sstp-server/server':
+        return 'sstp'
+    if path == '/interface/ovpn-server/server':
+        return 'ovpn'
+    return None
+
+
 def configured(rows):
     """1.0.263: the records of a menu without the dynamic ones - RouterOS 7.2x lists in
     /ip/service a row of each open connection (the api-ssl acme speaks through among them),
@@ -594,7 +608,7 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
     def catalog(self, key):
         if key != 'router_certs':
             raise PluginError('there is no list called %s here' % key, retry=False)
-        uses = {}
+        uses, binds = {}, {}
         if self.rest_mode():
             certs = [norm(x) for x in self.rest('GET', '/certificate') or []
                      if isinstance(x, dict)]
@@ -603,10 +617,15 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                     got = self.rest('GET', path, ok=range(0, 600)) or []
                 except PluginError:
                     continue
-                for rec in (got if isinstance(got, list) else [got]):
+                rows = configured(got) if path == '/ip/service' else \
+                    (got if isinstance(got, list) else [got])
+                for rec in rows:
                     if isinstance(rec, dict) and text(rec.get(prop)) not in ('', 'none'):
                         uses.setdefault(text(rec.get(prop)), []).append(
                             text(rec.get('name')) or path.rsplit('/', 2)[-2])
+                        b = bind_word(path, text(rec.get('name')))
+                        if b:
+                            binds.setdefault(text(rec.get(prop)), []).append(b)
         else:
             with self.ssh() as s:
                 certs = [norm(x) for x in parse_terse(self.ros(
@@ -615,6 +634,8 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
                                                    'without-paging', check=False)):
                     if row.get('certificate') not in (None, '', 'none'):
                         uses.setdefault(row['certificate'], []).append(row.get('name') or '?')
+                        if row.get('name'):
+                            binds.setdefault(row['certificate'], []).append(row['name'])
         opts, picks = [], []
         want = [n for n in (getattr(self, 'hint_names', None) or []) if n]
         for c in certs:
@@ -635,7 +656,11 @@ class MikroTikTarget(RosApiMixin, SshMixin, HttpTarget):
         if not opts:
             said = ('no certificate with its key on the router yet - leave the name empty '
                     '(acme-<certificate name>) or type one: the first deployment makes it')
-        return {'options': opts, 'said': said, 'pick': picks[0] if len(picks) == 1 else ''}
+        # 1.0.292: chosen, "Also bind it to" shows what is bound to it now
+        sets = {c['name']: {'bind': '\n'.join(dict.fromkeys(binds.get(c['name'], [])))}
+                for c in certs if c['key'] and not c['template']}
+        return {'options': opts, 'said': said, 'pick': picks[0] if len(picks) == 1 else '',
+                'sets': sets}
 
     # -- RouterOS 7, REST ---------------------------------------------------------
     def _find(self, want_fp):

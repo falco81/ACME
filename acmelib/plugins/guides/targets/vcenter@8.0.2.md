@@ -4,8 +4,8 @@ acme replaces vCenter's **machine SSL certificate** (rhttpproxy on 443 - the vSp
 
 1. reads vCenter's version (`GET /sdk/vim25/8.0.1.0/ServiceInstance/ServiceInstance/content`, no sign-in) - **another version than 8.0 U2 - 9.1 is refused before anything changes**;
 2. `POST /api/session` (basic auth), `GET /api/vcenter/certificate-management/vcenter/tls` - the same certificate there already: nothing done;
-3. adds the intermediates and the root to the **trusted root chains** (`POST .../vcenter/trusted-root-chains`);
-4. `PUT /api/vcenter/certificate-management/vcenter/tls` with `cert` (the leaf), `key` and `root_cert`.
+3. lists the **trusted root chains** and adds each CA of the chain vCenter does not trust yet, one by one (`POST .../vcenter/trusted-root-chains`; none removed);
+4. `PUT /api/vcenter/certificate-management/vcenter/tls` with `cert` (the leaf and its intermediates), `key` and `root_cert`, then signs in again until vCenter says the new certificate.
 
 **From vCenter 8.0 U2 the services are not restarted** and open sessions stay (KB 403973, VCF 9.1 Programming Guide) - a refresh of the browser is enough; acme checks the served certificate at once. On vCenter 7.0 - 8.0 U1 use the plain version (*VMware vCenter Server*), which waits for the restart of the services.
 
@@ -13,7 +13,8 @@ acme replaces vCenter's **machine SSL certificate** (rhttpproxy on 443 - the vSp
 
 | Module version | vCenter | After the change |
 |---|---|---|
-| plain - *VMware vCenter Server* | 7.0 - 9.1 | waits as for a restart (20 tries, 15 s apart) |
+| plain - *VMware vCenter Server* | 7.x - 9.x | finds the version itself: a restart waited for up to 8.0 U1, none from 8.0 U2 |
+| `7` / `8` / `9` | that line only | as the plain one, another line refused |
 | **vCenter 8.0 U2 - 9.1** (`8.0.2`) | 8.0 U2, 8.0 U3, 9.0, 9.1 | no restart, checked at once (6 tries, 10 s apart); RSA keys only, refused before sending |
 
 The calls are the same in both; a vCenter newer than 9.1 is used with a warning. In **VCF 9** vCenter's certificates are managed by VCF Operations (*Fleet management → Certificates*): replacing it here makes VCF show it as *externally managed* - add the root to SDDC Manager's trust store too (the `sddc_manager` target).

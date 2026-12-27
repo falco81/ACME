@@ -1523,32 +1523,44 @@ Changed: only this text (it said "same id"). **Less certain**: whether a
 
 ## `vcenter` - VMware vCenter Server
 
-vCenter 7.0 and later, vSphere Automation REST API: signs in (`POST
-/api/session`, basic auth → `vmware-api-session-id`), adds the intermediates
-and the root to the **trusted root chains**, then **replaces the machine SSL
-certificate** (`PUT /api/vcenter/certificate-management/vcenter/tls` with
-`cert`, `key`, `root_cert`). vCenter restarts its services - the vSphere
-Client is away for several minutes; the check of what is served waits for it
-(20 tries, 15 s apart). Unchanged: the TLS info's thumbprint is this
-certificate's.
+vCenter 7.x - 9.x, vSphere Automation REST API. 1.0.292: **the plain module finds vCenter's
+version itself** without signing in (the VI JSON API's *about* from 8.0 U1, else SOAP
+`RetrieveServiceContent`) and uses what that version needs; the versions `7`, `8` and `9` do
+the same for one line and refuse a vCenter of another one before anything changes (`8.0.2`,
+vCenter 8.0 U2 - 9.1, stays for the deployments made with it).
 
-**Rights**: a user with *CertificateManagement.Administer* (Administrators of
-vsphere.local). Let's Encrypt's chain has no root: give *Root CA certificate*
-(ISRG Root X1).
+| vCenter | API | After `PUT .../tls` |
+|---|---|---|
+| 7.0 GA, U1 | `/rest` - body in `{"spec"}`, answer in `{"value"}`, session `POST /rest/com/vmware/cis/session` | services restart |
+| 7.0 U2, U3 | `/api` | services restart |
+| 8.0 GA, U1 | `/api` | services restart (taken as yes) |
+| 8.0 U2 - 9.x | `/api` | no restart |
 
-Source: <https://developer.broadcom.com/xapis/vsphere-automation-api/latest/vcenter/certificate_management-vcenter/tls>.
-**Uncertain**: whether `cert` should hold the leaf alone (sent so, as the
-SDK sample does) or the leaf with its intermediates.
+Steps: sign in (`POST /api/session`, basic auth → `vmware-api-session-id`; `/rest` only when
+`/api` answers **404**, never after a 401 - an account lockout); `GET .../tls` (the same
+thumbprint: unchanged); `GET .../trusted-root-chains` and each chain's certificates, then
+**each CA of the chain not trusted yet added on its own** (`POST`
+`{"cert_chain": {"cert_chain": [PEM]}}`, the root first; compared by the certificate, never
+by an id; none removed); `PUT .../tls` with `cert` = the leaf and its intermediates, `key`
+(PEM) and `root_cert`, a 900 s timeout; **400 AlreadyExists** = served already; a cut
+connection or 502 - 504 = unknown - **not sent again**, checked; then signed in again and
+`GET .../tls` asked until it says the new certificate (with a restart 40 × 30 s, without
+12 × 5 s); then the served check.
 
-**Checked** against `api-docs/vcenter/notes.md` (vSphere Automation API 9.1.1,
-the SDK sample): confirmed - session, trusted root chains, `PUT .../tls`
-with `cert`, `key`, `root_cert`, services restarted by vCenter. Changed: the
-PUT answers **400 AlreadyExists** "if the specified certificate thumbprint is
-the same as the existing TLS certificate thumbprint" - taken as "served
-already" (with *Force* too), not as a failure. **Less certain**: whether
-`root_cert` may hold the intermediates (the reference says "Root CA", the
-SDK "the root certificate and the intermediate root certificates"); the
-"base64" of `cert_chain` (PEM text is sent).
+Before sending: an RSA key only (2048 - 8192); a warning for a wildcard name or a host not
+among the certificate's names (vCenter needs its PNID in the SAN).
+
+**Rights**: System.Read, CertificateManagement.Manage, CertificateManagement.Administer
+(Administrators of vsphere.local). Let's Encrypt's chain has no root: give *Root CA
+certificate* (ISRG Root X1).
+
+Sources: vSphere Automation API reference (latest 9.1: `.../tls`, `trusted-root-chains`);
+VCF 9.0/9.1 Programming Guide "Change the Machine SSL Certificate of vCenter"; vSphere 8.0 U2
+release notes (no restart); PowerCLI VMware.Sdk.vSphere.vCenter.CertManagement (`/api` from
+7.0 U2) and VMware.Sdk.vSphereRuntime translation-scheme.json (`/rest` envelopes); vSphere 8.0
+certificate requirements; KB 376867 (keyCertSign from 8.0 U1). **Less certain** (only a
+simulator): that 7.0 GA/U1 answer 404 on `/api/session`; the `/rest` error names; a restart on
+8.0 GA/U1.
 
 ## `esxi` - VMware ESXi host
 

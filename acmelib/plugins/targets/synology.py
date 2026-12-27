@@ -345,17 +345,20 @@ class SynologyTarget(HttpTarget):
             got = self.certs()
         finally:
             self.logout()
-        opts = []
+        opts, sets = [], {}
         for c in got:
             subj = c.get('subject') or {}
             svc = [s.get('display_name') for s in c.get('services') or [] if s.get('display_name')]
+            # 1.0.292: chosen, the form shows what uses it now and whether it is the default
+            sets[c.get('desc') or c.get('id')] = {'bind': '\n'.join(svc),
+                                                  'default': bool(c.get('is_default'))}
             label = '%s - %s, until %s%s%s' % (
                 c.get('desc') or '(no description)', subj.get('common_name') or '?',
                 c.get('valid_till') or '?', ', the default' if c.get('is_default') else '',
                 (', used by ' + ', '.join(svc[:4]) + (' …' if len(svc) > 4 else '')) if svc
                 else '')
             opts.append([c.get('desc') or c.get('id'), label])
-        return {'options': opts}
+        return {'options': opts, 'sets': sets}
 
     # -- deploying ---------------------------------------------------------------------
     def _bind(self, cid, names, certs):

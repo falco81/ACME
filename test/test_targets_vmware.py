@@ -37,7 +37,7 @@ from acmelib.plugins.targets import _vmware as V  # noqa: E402
 from acmelib.plugins.targets import vsphere_supervisor as SUP  # noqa: E402
 
 GUIDES = os.path.join(os.path.dirname(HERE), 'acmelib', 'plugins', 'guides', 'targets')
-NEW = {'esxi': ['8.0.3'], 'vcenter': ['8.0.2'], 'nsx_manager': [''], 'horizon_cs': [''],
+NEW = {'esxi': ['8.0.3'], 'vcenter': ['8.0.2', '7', '8', '9'], 'nsx_manager': [''], 'horizon_cs': [''],
        'sddc_manager': [''], 'aria_lifecycle': [''], 'aria_automation': [''], 'vcd': [''],
        'vmware_dr': [''], 'vsphere_supervisor': ['', '9.0', '9.1']}
 
@@ -241,16 +241,36 @@ class EsxiApiTest(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+def vc_thumb(pem):
+    """The SHA-1 thumbprint vCenter says of the first certificate of a PEM."""
+    import hashlib
+    return ':'.join(re.findall('..', hashlib.sha1(C.pem_to_der(pem)).hexdigest().upper()))
+
+
+def vc_fake(put=(204, '')):
+    """GET .../tls says what a PUT that vCenter took sent - as vCenter does (1.0.292)."""
+    now = {'thumbprint': 'AA:BB', 'subject_dn': 'CN=vc'}
+
+    def do_put(c):
+        st, body = put(c) if callable(put) else put
+        if 200 <= st < 300:
+            sent = json.loads(c['body'])
+            now['thumbprint'] = vc_thumb(sent.get('spec', sent)['cert'])   # /rest: {"spec"}
+        return st, body
+    return (lambda c: (200, dict(now))), do_put
+
+
 def vc_routes(ver='8.0.3', put=(204, '')):
+    get, do_put = vc_fake(put)
     return [
         ('GET', r'/sdk/vim25/8\.0\.1\.0/ServiceInstance/ServiceInstance/content$',
          (200, {'about': {'version': ver}}) if ver else (404, {})),
         ('POST', r'/api/session$', (201, '"S"')),
         ('DELETE', r'/api/session$', (204, '')),
-        ('GET', r'/certificate-management/vcenter/tls$', (200, {'thumbprint': 'AA:BB',
-                                                                 'subject_dn': 'CN=vc'})),
+        ('GET', r'/certificate-management/vcenter/tls$', get),
+        ('GET', r'/trusted-root-chains$', (200, [])),
         ('POST', r'/trusted-root-chains$', (201, '"c"')),
-        ('PUT', r'/certificate-management/vcenter/tls$', put),
+        ('PUT', r'/certificate-management/vcenter/tls$', do_put),
     ]
 
 
@@ -293,6 +313,120 @@ class VCenter802Test(unittest.TestCase):
     def test_try_says_the_version(self):
         self.assertIn('vCenter 9.1.0', make('vcenter', '8.0.2', FakeCtx(vc_routes('9.1.0')),
                                             host='vc1', user='u', password='p').test())
+
+
+class VCenterAutoTest(unittest.TestCase):
+    """1.0.292: the plain module finds the version; 7.x / 8.x / 9.x; /rest; CAs one by one;
+    a PUT cut by a restart checked, not sent again."""
+
+    def rest_routes(self, put=(200, {'value': None})):
+        get, do_put = vc_fake(put)
+
+        def rget(c):
+            st, b = get(c)
+            return st, {'value': b}
+        soap = ('<soapenv:Envelope><soapenv:Body><RetrieveServiceContentResponse><returnval>'
+                '<about><name>VMware vCenter Server</name><version>7.0.1</version>'
+                '<build>17327517</build></about></returnval></RetrieveServiceContentResponse>'
+                '</soapenv:Body></soapenv:Envelope>')
+        return [
+            ('GET', r'/ServiceInstance/content$', (404, {})),
+            ('POST', r'/sdk$', (200, soap)),
+            ('POST', r'/api/session$', (404, {})),
+            ('POST', r'/rest/com/vmware/cis/session$', (200, {'value': 'R'})),
+            ('DELETE', r'/rest/com/vmware/cis/session$', (200, '')),
+            ('GET', r'/rest/vcenter/certificate-management/vcenter/tls$', rget),
+            ('GET', r'/rest/.*/trusted-root-chains$', (200, {'value': []})),
+            ('POST', r'/rest/.*/trusted-root-chains$', (200, {'value': 'c1'})),
+            ('PUT', r'/rest/vcenter/certificate-management/vcenter/tls$', do_put),
+        ]
+
+    def test_seven_oh_one_over_rest_found_by_soap(self):
+        b = bundle('rsa')
+        ctx = FakeCtx(self.rest_routes())
+        t = make('vcenter', '', ctx, host='vc1', user='u', password='p')
+        words = t.deploy(b, {})
+        self.assertIn('its services restarted', words)
+        put = ctx.json(ctx.find('PUT', 'vcenter/tls')[0])
+        self.assertEqual(put['spec']['cert'], b.cert_pem)          # the /rest envelope
+        self.assertEqual(put['spec']['key'], b.key_pem)
+        roots = ctx.json(ctx.find('POST', 'trusted-root-chains')[0])
+        self.assertEqual(roots, {'spec': {'cert_chain': {'cert_chain': [b.chain_pems[0]]}}})
+        self.assertTrue(ctx.find('GET', 'vcenter/tls'))
+        self.assertTrue([w for lv, w in ctx.steps if 'vCenter 7.0.1' in w and '/rest' in w])
+        self.assertEqual(changed(ctx)[-1][0], 'DELETE')
+
+    def test_version_seven_takes_it_nine_refused(self):
+        ctx = FakeCtx(self.rest_routes())
+        make('vcenter', '7', ctx, host='vc1', user='u', password='p').deploy(bundle('rsa'), {})
+        for v, ver in (('9', '8.0.3'), ('8', '9.0.0'), ('7', '8.0.2')):
+            ctx = FakeCtx(vc_routes(ver))
+            with self.assertRaises(PluginError) as e:
+                make('vcenter', v, ctx, host='vc1', user='u', password='p').deploy(
+                    bundle('rsa'), {})
+            self.assertIn('runs %s' % ver, str(e.exception))
+            self.assertEqual(changed(ctx), [])
+
+    def test_wrong_password_never_tried_on_rest(self):
+        ctx = FakeCtx([('GET', r'/ServiceInstance/content$', (404, {})),
+                       ('POST', r'/sdk$', (404, '')),
+                       ('POST', r'/api/session$', (401, {'error_type': 'UNAUTHENTICATED'}))])
+        with self.assertRaises(PluginError) as e:
+            make('vcenter', '', ctx, host='vc1', user='u', password='p').test()
+        self.assertFalse(e.exception.retry)
+        self.assertEqual(ctx.find('POST', 'cis/session'), [])
+
+    def test_only_the_missing_ca_added(self):
+        b = bundle('rsa')
+        have = [('GET', r'/trusted-root-chains$', (200, [{'chain': 'x1'}])),
+                ('GET', r'/trusted-root-chains/x1$', (200, {'cert_chain': {
+                    'cert_chain': [b.chain_pems[0]]}}))]
+        ctx = FakeCtx(have + vc_routes('9.0.0'))
+        make('vcenter', '9', ctx, host='vc1', user='u', password='p').deploy(b, {})
+        self.assertEqual(ctx.find('POST', 'trusted-root-chains'), [])  # trusted already
+        self.assertTrue(ctx.find('PUT', 'vcenter/tls'))
+
+    def test_put_cut_by_a_restart_checked_not_sent_again(self):
+        b = bundle('rsa')
+        get, _ = vc_fake()
+        now = {}
+
+        def cut(c):
+            now['sent'] = vc_thumb(json.loads(c['body'])['cert'])
+            return 503, 'Service Unavailable'
+        n = {'get': 0}
+
+        def after(c):
+            n['get'] += 1
+            st, d = get(c)
+            if n['get'] > 2 and now.get('sent'):          # vCenter back, with the new one
+                d['thumbprint'] = now['sent']
+            return st, d
+        routes = vc_routes('8.0.1')
+        routes = [(m, u, after if (m, u) == ('GET', r'/certificate-management/vcenter/tls$')
+                   else cut if m == 'PUT' else a) for m, u, a in routes]
+        ctx = FakeCtx(routes)
+        t = make('vcenter', '8', ctx, host='vc1', user='u', password='p')
+        words = t.deploy(b, {})
+        self.assertIn('restarted', words)
+        self.assertEqual(len(ctx.find('PUT', 'vcenter/tls')), 1)
+        self.assertTrue([w for lv, w in ctx.steps if 'nothing sent again' in w])
+
+    def test_never_says_it_refused(self):
+        ctx = FakeCtx(vc_routes('9.1.0', put=(204, '')))
+        ctx.routes = [(m, u, (200, {'thumbprint': 'AA:BB'}) if m == 'GET' and u.endswith(
+            'vcenter/tls$') else a) for m, u, a in ctx.routes]
+        t = make('vcenter', '', ctx, host='vc1', user='u', password='p')
+        with self.assertRaises(PluginError) as e:
+            t.deploy(bundle('rsa'), {})
+        self.assertIn('does not say the new certificate', str(e.exception))
+
+    def test_restart_by_version(self):
+        for ver, restarts in (('7.0.3', True), ('8.0.1', True), ('8.0.2', False),
+                              ('9.1.0', False)):
+            t = make('vcenter', '', FakeCtx(vc_routes(ver)), host='vc1', user='u',
+                     password='p')
+            self.assertEqual(t.restarts(), restarts, ver)
 
 
 # ---------------------------------------------------------------------------

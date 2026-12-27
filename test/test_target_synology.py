@@ -281,6 +281,11 @@ class SynologyTest(unittest.TestCase):
         got = self.target().catalog('nas_certs')['options']
         self.assertEqual([o[0] for o in got], ['synology default', 'old one'])
         self.assertIn('the default, used by DSM Desktop Service, FTPS', got[0][1])
+        # 1.0.292: chosen, the form shows what uses it now and whether it is the default
+        sets = self.target().catalog('nas_certs')['sets']
+        self.assertEqual(sets['synology default'], {'bind': 'DSM Desktop Service\nFTPS',
+                                                    'default': True})
+        self.assertEqual(sets['old one']['default'], False)
 
     def test_old_dsm_without_info(self):
         """No SYNO.API.Info answer: entry.cgi version 6, as before 1.0.280."""

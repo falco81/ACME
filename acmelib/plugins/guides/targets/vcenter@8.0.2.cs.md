@@ -4,8 +4,8 @@ acme vymění **certifikát machine SSL vCenteru** (rhttpproxy na 443 - vSphere 
 
 1. přečte verzi vCenteru (`GET /sdk/vim25/8.0.1.0/ServiceInstance/ServiceInstance/content`, bez přihlášení) - **jinou verzi než 8.0 U2 - 9.1 odmítne dřív, než cokoli změní**;
 2. `POST /api/session` (základní autentizace), `GET /api/vcenter/certificate-management/vcenter/tls` - je-li tam už stejný certifikát, nic nedělá;
-3. přidá mezilehlé certifikáty a kořen mezi **důvěryhodné kořenové řetězce** (`POST .../vcenter/trusted-root-chains`);
-4. `PUT /api/vcenter/certificate-management/vcenter/tls` s `cert` (koncový certifikát), `key` a `root_cert`.
+3. vypíše **důvěryhodné kořenové řetězce** a každou CA řetězce, které vCenter ještě nevěří, přidá zvlášť (`POST .../vcenter/trusted-root-chains`; žádnou neodebere);
+4. `PUT /api/vcenter/certificate-management/vcenter/tls` s `cert` (koncový certifikát a mezilehlé), `key` a `root_cert`, pak se přihlásí znovu a ptá se, dokud vCenter neřekne nový certifikát.
 
 **Od vCenteru 8.0 U2 se služby nerestartují** a otevřené relace zůstávají (KB 403973, VCF 9.1 Programming Guide) - stačí obnovit stránku v prohlížeči; acme kontroluje servírovaný certifikát hned. Na vCenteru 7.0 - 8.0 U1 použijte základní verzi (*VMware vCenter Server*), která na restart služeb počká.
 
@@ -13,7 +13,8 @@ acme vymění **certifikát machine SSL vCenteru** (rhttpproxy na 443 - vSphere 
 
 | Verze modulu | vCenter | Po změně |
 |---|---|---|
-| základní - *VMware vCenter Server* | 7.0 - 9.1 | čeká jako na restart (20 pokusů po 15 s) |
+| základní - *VMware vCenter Server* | 7.x - 9.x | verzi zjistí sám: do 8.0 U1 počká na restart, od 8.0 U2 bez restartu |
+| `7` / `8` / `9` | jen ta řada | jako základní, jinou řadu odmítne |
 | **vCenter 8.0 U2 - 9.1** (`8.0.2`) | 8.0 U2, 8.0 U3, 9.0, 9.1 | bez restartu, kontrola hned (6 pokusů po 10 s); jen klíče RSA, jiné odmítne před odesláním |
 
 Volání jsou v obou stejná; vCenter novější než 9.1 se použije s varováním. Ve **VCF 9** spravuje certifikáty vCenteru VCF Operations (*Fleet management → Certificates*): výměnou zde ho VCF ukáže jako *externally managed* - přidejte kořen i do úložiště důvěry SDDC Manageru (cíl `sddc_manager`).

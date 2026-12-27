@@ -170,7 +170,7 @@ class AgentSynologyTarget(AG.AgentTarget):
         for s in d.get('skipped') or []:
             if s.get('kind') == 'dsm':
                 raise PluginError('the NAS: %s' % text(s.get('why')), retry=False)
-        opts = []
+        opts, sets = [], {}
         for f in d.get('found') or []:
             if f.get('kind') != 'dsm':
                 continue
@@ -183,7 +183,9 @@ class AgentSynologyTarget(AG.AgentTarget):
                                      (', used by ' + ', '.join(svc[:4]) + (' …' if len(svc) > 4
                                                                           else '')) if svc else '')
             opts.append([desc, label])
-        return {'options': opts}
+            # 1.0.292: chosen, the form shows what uses it now and whether it is the default
+            sets[desc] = {'bind': '\n'.join(svc), 'default': bool(f.get('dsm_default'))}
+        return {'options': opts, 'sets': sets}
 
 
 def _stamp(bundle):

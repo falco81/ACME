@@ -453,6 +453,8 @@ class Rest(unittest.TestCase):
         self.assertEqual([o[0] for o in got['options']], ['router-https'])
         self.assertIn('used by www-ssl', got['options'][0][1])
         self.assertEqual(got['pick'], 'router-https')
+        # 1.0.292: chosen, "Also bind it to" shows what is bound to it now
+        self.assertEqual(got['sets']['router-https'], {'bind': 'www-ssl'})
 
     def test_new_each_time_is_as_before(self):
         # a deployment saved without the choice: a new one each time, as before
@@ -507,6 +509,7 @@ class Ssh(Rest):
         got = self.target().catalog('router_certs')
         self.assertEqual([o[0] for o in got['options']], ['router-https'])
         self.assertIn('used by www-ssl', got['options'][0][1])
+        self.assertEqual(got['sets']['router-https'], {'bind': 'www-ssl'})
 
     def test_first_then_renewal_keeps_the_name(self):
         t = self.target()
