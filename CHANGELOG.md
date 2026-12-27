@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.288 - not released
+## 1.0.288 - 2026-12-27
 
 - Synology NAS agent window (and the Home Assistant panel): "The lines for this NAS" gave
   `acme-agent audit chain`, which the window refused ("not one the window runs"). The button
