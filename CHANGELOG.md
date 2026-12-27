@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.288 - not released
+
 ## 1.0.287 - 2026-12-27
 
 - Deploying to an agent of a Synology NAS: the agent writes its folder's real place in its
