@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.285 - not released
 
+- Synology NAS agent window, Policy → Entries: **Delete** at each entry and **Delete all**
+  (asked first). The rest of the policy is written as it is, its comments kept, checked by the
+  agent as from the Text tab; the policy before is kept as policy.DATE as with every apply.
+
 ## 1.0.284 - 2026-12-27
 
 - Synology NAS agent window: the green or red dot by a section in the side bar was squeezed
