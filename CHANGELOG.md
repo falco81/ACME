@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.296 - not released
 
+- vCenter: root_cert now holds the intermediates and the root (the API's "root, or the
+  intermediate too"), not the root alone - vCenter builds the path from it and takes only the
+  leaf of cert, so a Let's Encrypt chain (YR1, Root YR cross-signed by ISRG Root X1) still
+  failed with "No issuer certificate ... found" after the roots were added.
+
 ## 1.0.295 - 2026-12-27
 
 - vCenter: a chain that ends without its root (Let's Encrypt, Sectigo and most public CAs) failed

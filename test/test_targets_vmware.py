@@ -440,7 +440,7 @@ class VCenterAutoTest(unittest.TestCase):
         ctx = FakeCtx(vc_routes('8.0.3'))
         make('vcenter', '', ctx, host='vc1', user='u', password='p').deploy(nb, {})
         put = ctx.json(ctx.find('PUT', 'vcenter/tls')[0])
-        self.assertEqual(put['root_cert'].strip(), root.strip())
+        self.assertEqual(put['root_cert'].strip(), root.strip())   # no intermediates here
         added = [ctx.json(c)['cert_chain']['cert_chain'][0].strip()
                  for c in ctx.find('POST', 'trusted-root-chains')]
         self.assertEqual(added, [root.strip()])
@@ -451,6 +451,18 @@ class VCenterAutoTest(unittest.TestCase):
         self.assertIn('Root CA certificate', str(e.exception))
         self.assertEqual([m for m, _p in changed(ctx) if m != 'DELETE' and _p != '/api/session'],
                          [])
+
+    def test_root_cert_holds_the_intermediates_and_the_root(self):
+        """1.0.296: root_cert = intermediates + root (vCenter builds the path from it)."""
+        from acmelib.certs import pki
+        b = bundle('rsa')
+        ctx = FakeCtx(vc_routes('8.0.3'))
+        make('vcenter', '', ctx, host='vc1', user='u', password='p').deploy(b, {})
+        put = ctx.json(ctx.find('PUT', 'vcenter/tls')[0])
+        got = [p.strip() for _l, p in pki.split_pem(put['root_cert'])]
+        want = [p.strip() for _l, p in pki.split_pem(''.join(b.chain_pems))]
+        self.assertEqual(got, want)
+        self.assertTrue(got)
 
     def test_no_issuer_said_in_words(self):
         put = (500, {'error_type': 'ERROR', 'messages': [{

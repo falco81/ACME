@@ -377,8 +377,12 @@ class VCenterTarget(HttpTarget):
             body = {'cert': leaf + ''.join(('' if leaf.endswith('\n') else '\n') +
                                            text(c).strip() + '\n' for c in chain),
                     'key': text(bundle.as_format('key-pem'))}
-            if root:
-                body['root_cert'] = root            # vCenter checks the chain against it
+            if root or chain:
+                # 1.0.296: the intermediates and the root (the API's "root, or the intermediate
+                # too") - vCenter builds the path from root_cert and takes only the leaf of
+                # cert: with the root alone it answers "No issuer certificate ... found"
+                body['root_cert'] = ''.join(text(c).strip() + '\n'
+                                            for c in list(chain) + ([root] if root else []))
             try:
                 self.call('PUT', '/tls', body, what='replacing the machine SSL certificate',
                           timeout=900)
