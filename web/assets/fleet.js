@@ -1076,7 +1076,7 @@ function watchItem(i, tone, win, ha) {
     w.appendChild(diff);
     /* 1.0.217: the lines the server lacks (a drift from its template or its design) as the
        commands that add them - as in Compare */
-    if (arr(i.added).length && (i.kind === 'template' || i.kind === 'drift')) w.appendChild(cmdBlock(i.added, !!win, 'missing on the server', ha));
+    if (arr(i.added).length && (i.kind === 'template' || i.kind === 'drift' || i.kind === 'audit')) w.appendChild(cmdBlock(i.added, !!win, 'missing on the server', ha));
   }
   x.appendChild(w);
   return x;

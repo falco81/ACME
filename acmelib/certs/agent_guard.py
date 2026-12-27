@@ -889,6 +889,17 @@ def anomalies(store, row, st, now=None):
                         'words': 'the policy of the agent of target %s differs from its template '
                                  '%s' % (row['name'], t['name']),
                         'added': t['added'], 'removed': t['removed']})
+    # 1.0.287: the audit chain switched on (by the agent or its group) and the policy on the
+    # server keeps none - it was shown on the card only, no anomaly and no alert
+    try:
+        if opts(store, row['id'])['audit'] and \
+                _obj(store, M_AUDIT % int(row['id'])).get('agent_off'):
+            out.append({'kind': 'audit', 'level': 'warn', 'live': True,
+                        'words': 'the audit chain is switched on for the agent of target %s but '
+                                 'its policy has no line "audit chain" - the server keeps no chain'
+                                 % row['name'], 'added': ['audit chain'], 'removed': []})
+    except Exception:                                   # noqa: BLE001
+        pass
     unknown = unknown_cmd_key(store, st)
     if unknown:
         out.append({'kind': 'cmdkey', 'level': 'bad', 'live': True,

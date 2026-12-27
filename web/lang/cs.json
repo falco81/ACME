@@ -86075,6 +86075,14 @@
   "z_5216": {
    "source": "this acme has another version now",
    "text": "toto acme má teď jinou verzi"
+  },
+  "z_5217": {
+   "source": "The policy on the NAS has no line “audit chain”: paste the line below in the acme agent window (Policy → Commands) and Send - acme never changes the policy.",
+   "text": "Politika na NAS nemá řádek „audit chain“: vložte řádek níže do okna acme agent (Politika → Příkazy) a Odeslat - acme politiku nikdy nemění."
+  },
+  "z_5218": {
+   "source": "The policy has no line “audit chain”: paste the line below in the acme agent panel (Policy → Commands) and Send - acme never changes the policy.",
+   "text": "Politika nemá řádek „audit chain“: vložte řádek níže do panelu acme agent (Politika → Příkazy) a Odeslat - acme politiku nikdy nemění."
   }
  },
  "patterns": {
@@ -119753,6 +119761,10 @@
   "pz_1883": {
    "source": "the package source for Synology DSM was made anew by {0} - the old address no longer answers",
    "text": "zdroj balíčků pro Synology DSM vytvořil znovu {0} - stará adresa už neodpovídá"
+  },
+  "pz_1884": {
+   "source": "the audit chain is switched on for the agent of target {0} but its policy has no line \"audit chain\" - the server keeps no chain",
+   "text": "auditní řetěz je pro agenta cíle {0} zapnutý, ale jeho politika nemá řádek „audit chain“ - server žádný řetěz nevede"
   }
  },
  "rich": {

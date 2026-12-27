@@ -185,6 +185,28 @@ def ha_policy(pol):
     return pol
 
 
+def syno_policy(pol):
+    """A NAS's policy as acme's check reads it (1.0.287): the package's folder is a link,
+    /var/packages/acmeagent/var -> /volumeN/@appdata/acmeagent, and the agent writes the real
+    folder in its policy - the deployment names the link, so each such folder is also read
+    under it (on the NAS the agent itself resolves the link, as before)."""
+    files = (pol or {}).get('files')
+    if not isinstance(files, list):
+        return pol
+    import re as _re
+    more = []
+    for f in files:
+        d = str((f or {}).get('dir') or '')
+        m = _re.match(r'^/volume\d+/@appdata/acmeagent(/.*)?$', d)
+        if m:
+            more.append(dict(f, dir='/var/packages/acmeagent/var' + (m.group(1) or '')))
+    if not more:
+        return pol
+    pol = dict(pol)
+    pol['files'] = list(files) + more
+    return pol
+
+
 def op_words(op):
     if 'any' in op:
         return ' || '.join(op_words(a) for a in op['any'])
@@ -583,7 +605,8 @@ class AgentTarget(Base):
                 return
             if out.get('syno'):
                 part = dict(part, platform='synology')      # its own checks (unit dsm import)
-            needs = check(ha_policy(pol) if out.get('ha') else pol, part)
+            p2 = syno_policy(pol) if out.get('syno') else pol
+            needs = check(ha_policy(p2) if out.get('ha') else p2, part)
             if out.get('ha'):
                 needs = [ha_need(n) for n in needs]     # 1.0.227: no '.service' in Home Assistant
             it = {'kind': kind, 'label': label, 'what': what, 'ok': not needs,

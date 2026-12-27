@@ -2067,7 +2067,7 @@ function needs(d, recheck) {
   var box = el('div', 'ag-needs');
   var items = arr(d && d.items);
   /* a Windows server's agent (1.0.120): its lines are typed in an elevated prompt - no sudo */
-  var sudo = d && d.platform === 'windows' ? '' : 'sudo ';
+  var sudo = d && (d.platform === 'windows' || d.ha || d.syno) ? '' : 'sudo ';   /* 1.0.287: no sudo in HA / on a NAS */
   var bad = items.filter(function (i) { return i.ok === false; });
   var unk = items.filter(function (i) { return i.ok === null || i.ok === undefined; });
   var h = el('div', 'ag-needs-h');
@@ -2108,7 +2108,7 @@ function needs(d, recheck) {
   var lines = items.filter(function (i) { return i.ok !== true && i.allow; }).map(function (i) { return sudo + String(i.allow).split('\n').join('\n' + sudo); })
     .filter(function (l, n, all) { return all.indexOf(l) === n; });   /* 1.0.278: one folder's line once */
   var br = el('div', 'btnrow ag-needs-all');
-  if (lines.length > 1) {
+  if (lines.length) {   /* 1.0.287: also when the lines came down to one (one folder for three files) */
     var all = cmdButton('Copy all the lines', 'copy', 'small');
     all.onclick = function () { copyText(lines.join('\n'), all, 'on the clipboard'); };
     br.appendChild(all);
@@ -3501,6 +3501,8 @@ function guardBox(row, a, reload) {
   box.appendChild(lead);
   var win = gWin(row, a);
   if (!win && haOf(a, row)) box.appendChild(haWhere('small', synoOf(a, row)));
+  // 1.0.287: Home Assistant and a NAS have no sudo - the line as pasted in their panel
+  if (!win && haOf(a, row)) win = true;
   var body = el('div', 'ag-gd-body');
   body.appendChild(el('p', 'muted small', 'Asking…'));
   box.appendChild(body);
@@ -3574,7 +3576,7 @@ function guardBox(row, a, reload) {
     if (au.state === 'unsupported') {
       c.appendChild(el('p', 'note small warn', 'This agent is too old to keep the chain - update it (1.0.138 or later).'));
     } else if (au.state === 'agent_off') {
-      c.appendChild(el('p', 'note small', 'The server’s policy has no line “audit chain”: root adds it on the server (acme never changes the policy).'));
+      c.appendChild(el('p', 'note small', haOf(a, row) ? (synoOf(a, row) ? 'The policy on the NAS has no line “audit chain”: paste the line below in the acme agent window (Policy → Commands) and Send - acme never changes the policy.' : 'The policy has no line “audit chain”: paste the line below in the acme agent panel (Policy → Commands) and Send - acme never changes the policy.') : 'The server’s policy has no line “audit chain”: root adds it on the server (acme never changes the policy).'));
       c.appendChild(cmdBox(gLine(win, 'acme-agent audit on'), 'small'));
     } else if (au.read_said) {
       c.appendChild(data('p', 'note small warn', String(au.read_said)));

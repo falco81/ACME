@@ -660,7 +660,7 @@ def _syno_source_index(h):
     ver = pkg.get('version') or acmelib.__version__
     at = '%s/agent-dl/syno/%s/' % (base, k)
     return {'packages': [{
-        'package': 'acmeagent', 'version': '%s-0001' % ver, 'dname': 'acme agent',
+        'package': 'acmeagent', 'version': '%s-0001' % ver, 'dname': 'Acme Agent',
         'desc': 'The agent of acme on this NAS: certificates from acme imported into DSM and '
                 'given to its services - only what its own policy allows.',
         'price': 0, 'download_count': 0, 'recent_download_count': 0,

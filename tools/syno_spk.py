@@ -28,7 +28,7 @@ UI = ('config', 'acmeagent.js', 'index.cgi') + tuple('images/icon_%d.png' % s fo
 INFO = '''package="{pkg}"
 version="{ver}-0001"
 os_min_ver="7.0-40000"
-displayname="acme agent"
+displayname="Acme Agent"
 description="The agent of acme on this NAS: certificates from acme imported into DSM and given to its services - only what its own policy allows. acme holds none of DSM's credentials."
 description_csy="Agent acme na tomto NAS: certifikáty z acme naimportované do DSM a přidělené jeho službám - jen to, co povoluje jeho vlastní politika. acme nemá žádné přihlašovací údaje DSM."
 maintainer="acme"

@@ -6,6 +6,25 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.287 - not released
 
+- Deploying to an agent of a Synology NAS: the agent writes its folder's real place in its
+  policy (/volumeN/@appdata/acmeagent/...; /var/packages/acmeagent/var is a link to it), and
+  acme's check of a deployment read the link's name only - every file was "not allowed"
+  although the line was there. A NAS's folder is now read under both names.
+- The agent's policy card of a deployment: **Copy all the lines** also when the lines come
+  down to one (a folder for three files); no `sudo` for Home Assistant and a NAS.
+- Synology NAS agent: its name in DSM (main menu, Package Center, the window, the firewall)
+  is **Acme Agent**, as DSM's own applications are written; in passive mode the window shows
+  the port it listens on instead of a dash for acme's address.
+
+- Agent watching: the audit chain switched on (for the agent or by its group) while the policy
+  on the server has no line `audit chain` is now an anomaly (and its alert), with the command
+  that adds it - it was shown on the agent's card only, the group said "all usual".
+- Synology NAS agent: "The lines for this NAS" include `audit chain`.
+
+- Agent watching, Audit chain, on a Synology NAS or Home Assistant: the line to add was shown
+  with `sudo` and "root adds it on the server"; it is shown as pasted in the agent's window
+  (Policy → Commands → Send), without sudo.
+
 ## 1.0.286 - 2026-12-27
 
 - Synology NAS agent, DSM account → Set up automatically: the account was made but not put in

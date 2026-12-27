@@ -88,6 +88,8 @@ def recommended():
         'allow discover',
         'allow probe local',
         'allow self-update',
+        # 1.0.287: the audit chain of every job (acme's watching checks it, as on a server)
+        'audit chain',
     ]
 
 

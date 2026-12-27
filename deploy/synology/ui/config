@@ -2,7 +2,7 @@
     "acmeagent.js": {
         "SYNO.SDS.AcmeAgent.Application": {
             "type": "app",
-            "title": "acme agent",
+            "title": "Acme Agent",
             "desc": "Certificates from acme for this NAS",
             "icon": "images/icon_{0}.png",
             "appWindow": "SYNO.SDS.AcmeAgent.MainWindow",
@@ -13,7 +13,7 @@
         },
         "SYNO.SDS.AcmeAgent.MainWindow": {
             "type": "lib",
-            "title": "acme agent",
+            "title": "Acme Agent",
             "icon": "images/icon_{0}.png",
             "depend": []
         }

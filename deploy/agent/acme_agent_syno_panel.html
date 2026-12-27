@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>acme agent</title>
+<title>Acme Agent</title>
 <style>
 /* 1.0.282: the look of DSM 7's own applications (Control Panel, Storage Manager, DNS Server) */
 :root{--bg:#f4f6f8;--panel:#fff;--tx:#3a4552;--hd:#1f2933;--dim:#6b7785;--line:#e2e6ea;--field:#d3d9df;
@@ -119,7 +119,7 @@ pre.code{margin:8px 0 0;font:12px/1.5 var(--mono);background:#f7f9fb;border:1px 
  <aside class="side">
   <div class="top">
     <svg class="logo" viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6fde"/><stop offset="1" stop-color="#6a4ee0"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#g)"/><rect x="58" y="52" width="140" height="152" rx="18" fill="#fff"/><rect x="76" y="74" width="104" height="30" rx="8" fill="#dfe7fb"/><rect x="76" y="114" width="104" height="30" rx="8" fill="#dfe7fb"/><circle cx="92" cy="176" r="7" fill="#2f6fde"/><circle cx="114" cy="176" r="7" fill="#9fb4e8"/><path d="M168 132l34 13v24c0 22-15 37-34 44-19-7-34-22-34-44v-24z" fill="#16a35a" stroke="#fff" stroke-width="7"/><rect x="156" y="164" width="24" height="20" rx="4" fill="#fff"/><path d="M161 164v-6a7 7 0 0 1 14 0v6" fill="none" stroke="#fff" stroke-width="5"/></svg>
-    <div><h1>acme agent</h1><div class="sub" id="sub">Synology DSM</div></div>
+    <div><h1>Acme Agent</h1><div class="sub" id="sub">Synology DSM</div></div>
   </div>
   <div class="nav" id="nav">
     <button data-v="over" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 10h16M10 10v9"/></svg><span data-t>Overview</span></button>
@@ -224,6 +224,7 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
       "acme-agent allow …, deny …, limit …, require key local|any, audit on|off|verify - jeden na řádek, se sudo i bez - nebo celý blok policy apply - <<'EOF' … EOF z acme. Řádky, které acme píše pro šablony a skupiny, jsou stejné jako u každého jiného agenta.",
     'Check': 'Zkontrolovat', 'Write the policy': 'Zapsat politiku',
     'connected': 'připojeno', 'not connected': 'nepřipojeno', 'waiting for confirmation': 'čeká na potvrzení',
+    'Listens on': 'Naslouchá na', 'port {0} - acme connects to this NAS': 'portu {0} - acme se připojuje k tomuto NAS', 'acme connects to this NAS': 'acme se připojuje k tomuto NAS',
     'Agent': 'Agent', 'acme address': 'Adresa acme', 'Mode': 'Režim', 'Fingerprint': 'Otisk', 'active': 'aktivní', 'passive': 'pasivní',
     'Leave acme': 'Odpojit od acme', 'Leave acme? Its keys and pins are taken away here; the policy stays.': 'Odpojit od acme? Klíče a připnutí se tu odeberou, politika zůstane.',
     "The join code from acme (Agents → Add an agent → Synology, or a target's card)": 'Kód pro připojení z acme (Agenti → Přidat agenta → Synology, nebo karta cíle)',
@@ -328,7 +329,13 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
     $('jpill').className = 'pill ml ' + (a.joined ? 'ok' : 'bad'); $('jpill').textContent = t(a.joined ? 'connected' : 'not connected');
     if (a.joined) {
       var kv = el('div', 'kv');
-      [['Agent', a.agent_id], ['acme address', [].concat(a.acme || []).join(', ')], ['Mode', a.mode ? t(a.mode) : ''], ['Fingerprint', a.fingerprint]].forEach(function (p) {
+      // 1.0.287: a passive agent knows no address of acme (acme connects to it) - its port said
+      var addr = [].concat(a.acme || []).join(', ');
+      var rows = [['Agent', a.agent_id], ['Mode', a.mode ? t(a.mode) : '']];
+      if (a.mode !== 'active' && !addr) rows.push(['Listens on', a.port ? t('port {0} - acme connects to this NAS').replace('{0}', a.port) : t('acme connects to this NAS')]);
+      else rows.push(['acme address', addr]);
+      rows.push(['Fingerprint', a.fingerprint]);
+      rows.forEach(function (p) {
         kv.appendChild(el('b', '', t(p[0]))); kv.appendChild(el('span', '', p[1] || '–'));
       });
       b.appendChild(kv);

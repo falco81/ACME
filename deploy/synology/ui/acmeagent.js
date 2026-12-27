@@ -23,7 +23,7 @@ Ext.define("SYNO.SDS.AcmeAgent.MainWindow", {
             width: 1060,
             height: 760,
             html: '<iframe src="webman/3rdparty/acmeagent/index.cgi?t=' + new Date().getTime() +
-                  '" title="acme agent" style="width:100%;height:100%;border:0;margin:0;display:block"></iframe>'
+                  '" title="Acme Agent" style="width:100%;height:100%;border:0;margin:0;display:block"></iframe>'
         }, a));
     },
     onClose: function () {
