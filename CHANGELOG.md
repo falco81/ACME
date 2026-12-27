@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.298 - not released
+## 1.0.298 - 2026-12-27
 
 - Synology package source: Package Center's update failed with "Failed to download" when acme
   was updated after DSM read the catalogue - DSM asked for the version it was offered then, and
