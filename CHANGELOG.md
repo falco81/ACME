@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.293 - not released
+
 ## 1.0.292 - 2026-12-27
 
 - vCenter target rewritten: the plain module finds vCenter's version itself (no sign-in: the
