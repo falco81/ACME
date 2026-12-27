@@ -1,5 +1,26 @@
 [
   {
+    "name": "acme-1.0.284.tar.gz",
+    "version": "1.0.284",
+    "size": 25036187,
+    "sha256": "e48c5bf0e82e65367f69dcfb8a22dc36a04966941228e9277cc1e8118718adad",
+    "date": "2026-12-27T14:05:06Z",
+    "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.284.tar.gz",
+    "agent_windows": {
+      "name": "acme-agent-1.0.284-windows-x64.msi",
+      "size": 14239232,
+      "sha256": "770b645ce8f701970299369cae0c6f59b4447197d9f52b5424587237b10fb98b",
+      "product_code": "{216654E9-847B-5740-85C1-F8AA16F2CFF8}",
+      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.284-windows-x64.msi"
+    },
+    "agent_synology": {
+      "name": "acme-agent-1.0.284-synology.spk",
+      "size": 450560,
+      "sha256": "0de6867dba3cff613c0af395ce00981890b6ceec7b98ab74013ed7ed05965a99",
+      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.284-synology.spk"
+    }
+  },
+  {
     "name": "acme-1.0.283.tar.gz",
     "version": "1.0.283",
     "size": 25035860,
@@ -150,21 +171,6 @@
       "sha256": "56bc6a672182d92b4fa3c1ed55ded852604f026ef0c223ef48e92e83134487ca",
       "product_code": "{1DA16811-28FB-5F2C-B4EF-B84D75CE7AAC}",
       "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.275-windows-x64.msi"
-    }
-  },
-  {
-    "name": "acme-1.0.274.tar.gz",
-    "version": "1.0.274",
-    "size": 24728646,
-    "sha256": "e35cb95e92ecc8a55e1de2b0a7210f0da11a7e580820727305eb2fb95bcad547",
-    "date": "2026-12-24T13:11:04Z",
-    "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.274.tar.gz",
-    "agent_windows": {
-      "name": "acme-agent-1.0.274-windows-x64.msi",
-      "size": 14209536,
-      "sha256": "09639cdb3970f32812241fba30b0cebafd210965ce8b8d0e1c5fad23f467f133",
-      "product_code": "{C0D591A7-4CCB-5BBE-92CE-82C1DC2A104B}",
-      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.274-windows-x64.msi"
     }
   }
 ]
