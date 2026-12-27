@@ -683,7 +683,7 @@ function synoLines(d, code) {
   var ol = el('ol', 'dbs-steps ag-steps');
   ['Package Center → Settings → General → Trust level: Synology Inc. and trusted publishers or Any publisher (the package is acme’s, not Synology’s).',
    'Package Center → Manual Install → choose the .spk above → Next → Done. DSM shows that it runs as its own account.',
-   'DSM main menu → acme agent. DSM account: an administrator account for the agent (a dedicated one is best; with 2-step verification its secret or a one-time code) - kept on the NAS, never in acme.',
+   'DSM main menu → acme agent. DSM account → Set up automatically: the window makes the account acme-agent with your sign-in (by hand as a fallback) - kept on the NAS, never in acme.',
    'Connection to acme: paste the code and Join acme. acme then asks you to confirm the agent as for any other.',
    'Policy → Commands: the lines for this NAS (or those acme shows) - paste and Send.'
   ].forEach(function (x) { ol.appendChild(el('li', '', x)); });

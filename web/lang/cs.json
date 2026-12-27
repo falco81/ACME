@@ -86047,6 +86047,10 @@
   "z_5209": {
    "source": "Synology DSM",
    "text": "Synology DSM"
+  },
+  "z_5210": {
+   "source": "DSM main menu → acme agent. DSM account → Set up automatically: the window makes the account acme-agent with your sign-in (by hand as a fallback) - kept on the NAS, never in acme.",
+   "text": "Hlavní nabídka DSM → acme agent. Účet DSM → Nastavit automaticky: okno s vaším přihlášením založí účet acme-agent (ručně jako záloha) - uložený na NAS, nikdy v acme."
   }
  },
  "patterns": {

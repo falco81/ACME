@@ -30,16 +30,34 @@ Only an administrator signed in to DSM can use it.
 - **Connection to acme**: paste the join code from acme and press **Join acme**. The agent
   makes its own key on the NAS and shows the fingerprint, and acme shows it to compare. Then
   confirm the agent in acme as for any other.
-- **DSM account**: the account the agent uses for DSM's API on the NAS. It must be an
-  administrator, ideally one made only for this. With 2-step verification, enter its secret
-  (TOTP), or a one-time code once (the agent keeps the device token DSM gives it). The
-  password is kept on the NAS only (0600, the package's account), never in acme.
+- **DSM account**: the account the agent uses for DSM's API on the NAS. **Set up
+  automatically** (the default) makes the account `acme-agent` with your own DSM sign-in, the
+  same calls as *Control Panel → User*: a 32-character random password nobody sees, the group
+  administrators, kept for the agent. Pressed again later, it sets a new password for it.
+  **Set it up by hand** is the fallback: an account of your own, its 2-step verification
+  secret (TOTP), or a one-time code once (the agent then keeps the device token DSM gives
+  it). When DSM enforces 2-step verification for administrators, the automatic setup makes
+  the account and asks for that code in the form. The password is kept on the NAS only (0600,
+  the package's account), never in acme.
+
+  An account is needed: DSM 7 runs a package that is not Synology's as its own account,
+  never as root, and DSM imports a certificate only for a signed-in administrator.
 - **Certificates**: DSM's certificates, with what uses each one and which is the default.
 - **Policy**: the agent's policy. **Commands** takes the `sudo acme-agent allow …` lines acme
   shows (the deployment's needs, a fleet template, drift, an add-on), the same lines as on any
   server, `sudo` or not, and also a whole `acme-agent policy apply - <<'EOF'` block. Paste them
   and press **Send**: a NAS has no console to type them on. **The lines for this NAS** fills in
   what a certificate deployment needs.
+
+## Active or passive
+
+Both work as on a Linux server, chosen when joining:
+
+- **active** (recommended for a NAS): the agent connects to acme. Nothing is opened on the NAS.
+- **passive**: acme connects to the agent on **8446/tcp**. The package names the port to DSM.
+  With DSM's firewall on, allow it in *Control Panel → Security → Firewall → Edit rules →
+  Create → Select from a list of built-in applications → acme agent*, ideally from acme's
+  address only. DSM opens no port by itself. With the firewall off there is nothing to do.
 
 ## The policy
 
@@ -81,10 +99,11 @@ deployment** on one of them gives a deployment that replaces that certificate in
 
 ## Updates
 
-They come from acme as on any server (`allow self-update`), and the package's signed
-MANIFEST is checked first. An update is kept in `/var/packages/acmeagent/var/lib`, because the
-package's own folder belongs to DSM. A newer `.spk` installed in Package Center replaces an
-older update.
+They come from acme as on any server (`allow self-update`): **Update** at the agent, or
+**Update all agents**. The package's signed MANIFEST is checked first. The update is written
+to `/var/packages/acmeagent/var/lib`, because the package's own folder belongs to DSM, and
+both sides and the package's own process start again in it, with no restart of the package
+and no Package Center. A newer `.spk` installed in Package Center replaces an older update.
 
 ## Files on the NAS
 

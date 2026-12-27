@@ -15,8 +15,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
   through DSM's API on the NAS: one certificate replaced in place with an automatic name
   (the default - its services keep it) or a new one each time, services assigned, the
   default certificate; the previous files put back and imported again when the import fails.
-  The DSM account stays on the NAS (2-step verification: its secret, or a one-time code and
-  then a device token). Its window in DSM (own icon): overview, connection to acme, DSM
+  The DSM account is made by the window itself with the administrator's own sign-in
+  (**Set up automatically**: the account acme-agent, a random password nobody sees, the group
+  administrators); by hand as a fallback (an account of one's own, 2-step verification: its
+  secret, or a one-time code and then a device token). It stays on the NAS. Updates pushed
+  from acme are written to the package's var/lib, and the package's process starts again in
+  them. Passive mode: the package names 8446/tcp to DSM's firewall (application "acme agent"). Its window in DSM (own icon): overview, connection to acme, DSM
   account, DSM's certificates, and the policy - the `acme-agent allow …` lines acme shows
   (templates, drift, add-ons) pasted and sent there, a NAS has no console. Discovery shows
   DSM's certificates with their services, a deployment made from one replaces it. The pages

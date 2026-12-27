@@ -82,6 +82,9 @@ def package_tgz(agent_tgz, epoch):
     for rel in UI:
         blobs.append(('ui/' + rel, _read('ui/' + rel), 0o755 if rel.endswith('.cgi') else 0o644))
     blobs.append(('acme-env.sh', _read('acme-env.sh'), 0o644))
+    # 1.0.281: the passive port named to DSM (Control Panel -> Security -> Firewall lists the
+    # application "acme agent"; DSM opens nothing by itself)
+    blobs.append(('port_conf/acmeagent.sc', _read('port_conf/acmeagent.sc'), 0o644))
     dirs = sorted({'/'.join(n.split('/')[:k]) for n, _d, _m in blobs
                    for k in range(1, len(n.split('/')))})
     raw = io.BytesIO()
@@ -111,6 +114,7 @@ def build(out, ver=None, agent=None, epoch=None):
     for s in SCRIPTS:
         blobs.append(('scripts/' + s, _read('scripts/' + s), 0o755))
     blobs.append(('conf/privilege', _read('conf/privilege'), 0o644))
+    blobs.append(('conf/resource', _read('conf/resource'), 0o644))
     blobs.append(('PACKAGE_ICON.PNG', _read('PACKAGE_ICON.PNG'), 0o644))
     blobs.append(('PACKAGE_ICON_256.PNG', _read('PACKAGE_ICON_256.PNG'), 0o644))
     part = out + '.part'
@@ -130,7 +134,7 @@ def check():
     import json
     bad = []
     for rel in ['scripts/' + s for s in SCRIPTS] + ['ui/' + u for u in UI] + [
-            'conf/privilege', 'acme-env.sh', 'PACKAGE_ICON.PNG', 'PACKAGE_ICON_256.PNG']:
+            'conf/privilege', 'conf/resource', 'port_conf/acmeagent.sc', 'acme-env.sh', 'PACKAGE_ICON.PNG', 'PACKAGE_ICON_256.PNG']:
         if not os.path.isfile(os.path.join(SRC, rel)):
             bad.append('%s is missing' % rel)
     for s in SCRIPTS + ('../ui/index.cgi',):

@@ -2558,8 +2558,7 @@ def update_candidates(store):
         elif mode == 'active' and not active_on():
             why = 'the agents\' port is off'
         out.append({'id': row['id'], 'name': row['name'], 'mode': mode,
-                    'platform': st.get('platform') or ('windows' if row.get('kind') ==
-                                                       'agent_windows' else 'linux'),
+                    'platform': st.get('platform') or platform_of(store, row),
                     'version': st.get('version') or '', 'offered': f['offered'],
                     'ok': not why, 'why': why})
     return out

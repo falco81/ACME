@@ -1080,6 +1080,14 @@ def _lib_ready():
     return lib
 
 
+def _lib_version(lib):
+    try:
+        with open(os.path.join(lib, 'release')) as f:
+            return f.read().strip()[:20]
+    except OSError:
+        return ''
+
+
 def run_main():
     """`acme-agent syno run`: both sides kept running (as the package's account)."""
     os.makedirs(VAR, exist_ok=True)
@@ -1129,6 +1137,14 @@ def run_main():
                         p.wait(15)
                     except subprocess.TimeoutExpired:
                         p.kill()
+            # 1.0.281: an update from acme (op update wrote VAR/lib): this process starts again
+            # in the new version too - not only both sides
+            if _lib_version(lib) not in ('', A.VERSION) and \
+                    not os.environ.get('ACME_SYNO_NO_LIB'):
+                print('acme-agent: %s installed - starting again in it' % _lib_version(lib),
+                      flush=True)
+                os.execv(sys.executable, [sys.executable, '-I',
+                                          os.path.join(lib, 'acme_agent.py'), 'syno', 'run'])
             for n in ('root', 'serve'):
                 start(n)
             continue

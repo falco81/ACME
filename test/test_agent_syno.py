@@ -417,6 +417,61 @@ class LibKept(unittest.TestCase):
             shutil.rmtree(os.path.join(VAR, 'lib'), ignore_errors=True)
 
 
+class UpdateFromAcme(unittest.TestCase):
+    """acme's push (op update): the signed package checked, written to VAR/lib, both sides and
+    the package's own process started again in it."""
+
+    def test_signed_update_lands_in_var_lib(self):
+        import base64, subprocess
+        from unittest import mock
+        d = os.path.join(TMP, 'upd')
+        os.makedirs(os.path.join(d, 'keys'), exist_ok=True)
+        k = os.path.join(d, 'r.key')
+        subprocess.run(['openssl', 'genpkey', '-algorithm', 'ed25519', '-out', k], check=True,
+                       capture_output=True)
+        subprocess.run(['openssl', 'pkey', '-in', k, '-pubout', '-out',
+                        os.path.join(d, 'keys', 'acme-release-t.pub')], check=True,
+                       capture_output=True)
+        with open(os.path.join(d, 'keys', 'acme-release-t.pub')) as fh:
+            der = base64.b64decode(''.join(fh.read().split('-----')[2].split()))
+        dest = os.path.join(d, 'agent.tar.gz')
+        AG.build_package(dest, '99.0.0', key=k, keys_dir=os.path.join(d, 'keys'))
+        with open(dest, 'rb') as fh:
+            raw = fh.read()
+        lib = os.path.join(VAR, 'lib')
+        os.makedirs(lib, exist_ok=True)
+        T = AG
+        with mock.patch.object(T, 'release_keys', return_value={'acme-release-t': der[12:]}), \
+                mock.patch.object(T, 'lib_dir', return_value=lib), \
+                mock.patch.object(T, 'policy_load',
+                                  return_value=({'self_update': True}, '', 0)):
+            top, files = T.read_package(raw)
+            self.assertEqual(T.verify_package(top, dict(files))[0], '99.0.0')
+            for n in ('acme_agent_syno.py', 'acme_agent_syno_panel.html'):
+                self.assertIn(n, files)
+            T.install_files(lib, files, T.AGENT_FILES + ('release',))
+        self.assertEqual(SY._lib_version(lib), '99.0.0')
+        self.assertTrue(os.path.isfile(os.path.join(lib, 'acme_agent_syno.py')))
+        shutil.rmtree(lib, ignore_errors=True)
+
+    def test_spk_names_the_passive_port(self):
+        import importlib.util as iu, tarfile, io
+        sp = iu.spec_from_file_location('syno_spk_t', os.path.join(ROOT, 'tools', 'syno_spk.py'))
+        m = iu.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        agent = os.path.join(TMP, 'agent2.tar.gz')
+        AG.build_package(agent, '1.0.281')
+        out = m.build(os.path.join(TMP, 't.spk'), '1.0.281', agent, epoch=1700000000)
+        with tarfile.open(out) as t:
+            names = t.getnames()
+            self.assertIn('conf/resource', names)
+            res = json.loads(t.extractfile('conf/resource').read())
+            self.assertEqual(res['port-config']['protocol-file'], 'port_conf/acmeagent.sc')
+            inner = tarfile.open(fileobj=io.BytesIO(t.extractfile('package.tgz').read()))
+            sc = inner.extractfile('port_conf/acmeagent.sc').read().decode()
+            self.assertIn('dst.ports="8446/tcp"', sc)
+
+
 class Server(unittest.TestCase):
     """acme's side: the kind agent_synology, its checks, its discovery cards, its package."""
 
