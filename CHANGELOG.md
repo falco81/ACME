@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.293 - not released
 
+- Synology NAS with acme-agent: a new deployment was refused with "no file is written - pick a
+  layout or add a file" - the NAS writes its own files (the package's folder) and imports them,
+  so the deployment form shows neither the files nor what runs after them, and does not ask for
+  them.
+
 ## 1.0.292 - 2026-12-27
 
 - vCenter target rewritten: the plain module finds vCenter's version itself (no sign-in: the

@@ -65,6 +65,10 @@ def _deploy_fields():
 class AgentSynologyTarget(AG.AgentTarget):
     kind = 'agent_synology'
     discovery = False
+    # 1.0.293: the files (NAME.crt / .key / .chain.pem in the package's folder) and what runs
+    # after them (dsm import) are the agent's own - the form's files part is not shown, and
+    # a deployment without rows is not refused ("no file is written")
+    files_ui = dict(AG.AgentTarget.files_ui, fixed_files=True)
     title = 'Synology NAS with acme-agent'
     vendor = 'Synology'
     description = ('acme holds none of DSM\'s credentials: the package acme agent on the NAS '

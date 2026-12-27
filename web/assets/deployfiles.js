@@ -652,7 +652,7 @@
         rows.forEach(function (r) { var b = r.check(); if (b && !bad && r.path.value.trim()) bad = b; });
         /* none at all (1.0.80): saved, its deployment failed "no files to write" */
         /* Windows (1.0.173): the certificate goes into the machine store - the files are optional */
-        if (!bad && !win && !rows.some(function (r) { return r.path.value.trim(); })) bad = tr('no file is written - pick a layout or add a file');
+        if (!bad && !win && !ui.fixed_files && !rows.some(function (r) { return r.path.value.trim(); })) bad = tr('no file is written - pick a layout or add a file');
         return bad;
       },
       dual: function (on) { rows.forEach(function (r) { r.vsel.hidden = !on && !r.vsel.value; }); }
@@ -1164,8 +1164,12 @@
       rsec.appendChild(rest.node);
     }
     if (win && rsec) main.appendChild(rsec);
-    main.appendChild(fsec);
-    main.appendChild(ssec);
+    /* 1.0.293: a target that writes its own files (a Synology NAS: the package's folder, then
+       dsm import) - neither the files nor what runs after them is chosen here */
+    if (!ui.fixed_files) {
+      main.appendChild(fsec);
+      main.appendChild(ssec);
+    }
     if (!win && rsec) main.appendChild(rsec);
     /* read-only: the module's other options shown, none of them changed or clicked */
     if (!MANAGE) [rest.node, around && around.node].forEach(function (n) {
