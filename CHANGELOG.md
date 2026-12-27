@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.300 - not released
 
+- Lists keep where they were scrolled: after a switch, an edit opened and closed, a refresh, a
+  list (Targets, Tests and every other) jumped back to its start - its own scrolled table was
+  drawn anew. Kept twice: by the list's redraw itself (liveFill), and on every page by a keeper
+  that puts a scrolled box drawn in the same place back where the old one was (not in popups,
+  not after a pager's page was turned).
+- Certificates: the Deployed column wraps its tags ("1 target(s) off" ran over Last job).
+- A certificate put aside - renewed by hand, all its deployments on targets switched off - is
+  no alert, warning or mail when it ends or has expired; one target on, and it is told again.
+- A target switched on again wakes the renewer: what it missed while off is deployed at once.
+
 ## 1.0.299 - 2026-12-27
 
 - Synology NAS agent: after acme updated it, the agent asks Package Center to read its

@@ -2797,6 +2797,12 @@ def family_save(store, family, b, by):
                            secrets_, by)
         if served_before:
             _served_moved(store, name, served_before, by)
+        if family == 'target' and row is not None and 'enabled' in b and \
+                fields.get('enabled') and not int(row.get('enabled') if row.get('enabled')
+                                                  is not None else 1):
+            # 1.0.300: a target switched on again - what was not put on it while it was off is
+            # put there now, not at the next look of the renewer (up to certs_check_min)
+            _wake()
         return got
     except BaseException:
         if made is not None:

@@ -120085,6 +120085,10 @@
   "pz_1912": {
    "source": "the KVM saved the certificate, but {0} - its web server may not have started: over SSH (root, the same password) look at /etc/kvmd/user/ssl/server.crt and /etc/init.d/S99kvmd-nginx restart",
    "text": "KVM certifikát uložilo, ale {0} - jeho webový server se možná nespustil: přes SSH (root, stejné heslo) zkontrolujte /etc/kvmd/user/ssl/server.crt a spusťte /etc/init.d/S99kvmd-nginx restart"
+  },
+  "pz_1913": {
+   "source": "{0} has expired (put aside: renewed by hand, its targets switched off)",
+   "text": "{0} vypršel (odstavený: obnovuje se ručně, jeho cíle jsou vypnuté)"
   }
  },
  "rich": {

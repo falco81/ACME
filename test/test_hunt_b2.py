@@ -66,6 +66,31 @@ class Certificates(unittest.TestCase):
         self.assertIn("if reason == 'keyCompromise':", src)
         self.assertIn("'revoke-failed'", src)
 
+    def test_put_aside_certificates_are_not_alerted(self):
+        # 1.0.300: renewed by hand, every deployment on a target switched off - its end is no
+        # alert; one of its targets on (or renewing by itself) and it is said again
+        st = E.Storage(E.open_db())
+        from acmelib.certs import renewer as R
+        t = time.time()
+
+        def cert(name, auto=0, ends=86400 * 3):
+            return st.db.insert('certs', {'name': name, 'cn': name, 'names': '[]', 'state': 'ok',
+                                          'auto_renew': auto, 'not_after': t + ends})
+        st.db.insert('cert_targets', {'name': 'off1', 'kind': 'ssh', 'config': '{}', 'enabled': 0})
+        st.db.insert('cert_targets', {'name': 'off2', 'kind': 'ssh', 'config': '{}', 'enabled': 0})
+        st.db.insert('cert_targets', {'name': 'on1', 'kind': 'ssh', 'config': '{}', 'enabled': 1})
+        aside, mixed, nowhere, gone = cert('aside'), cert('mixed'), cert('nowhere'), cert('gone', ends=-60)
+        for c, tg in ((aside, 'off1'), (aside, 'off2'), (mixed, 'off1'), (mixed, 'on1'), (gone, 'off1')):
+            st.db.insert('cert_deploys', {'cert_id': c, 'target': tg, 'enabled': 1, 'options': '{}'})
+        self.assertEqual(R.parked_ids(st), {aside, gone})
+        keys = [a['key'] for a in R.alerts(st)]
+        self.assertNotIn('cert-expiring:%s' % aside, keys)
+        self.assertNotIn('cert-expired:%s' % gone, keys)
+        self.assertIn('cert-expiring:%s' % mixed, keys)      # one of its targets is on
+        self.assertIn('cert-expiring:%s' % nowhere, keys)    # deployed nowhere: as before
+        st.db.run("UPDATE cert_targets SET enabled = 1 WHERE name = 'off2'")
+        self.assertIn('cert-expiring:%s' % aside, [a['key'] for a in R.alerts(st)])
+
     def test_the_twins_in_the_alerts(self):
         st = E.Storage(E.open_db())
         st.db.insert('certs', {'name': 'tw', 'cn': 'tw', 'names': '[]', 'state': 'ok',

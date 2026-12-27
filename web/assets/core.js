@@ -1670,6 +1670,110 @@ function viewKeep() {
   if (document.documentElement) go();
 }());
 
+/* ---- a scrolled box drawn anew stays where it was (1.0.300) -------------------------------
+   Every list and card of the pages is drawn again after something done in it - a switch, an
+   edit saved or closed, a refresh, the live update. A scrolled box inside what was drawn again
+   (a list's own table, a log, a pane) was a new box, which began at the top: the list jumped
+   to its start. Where each box was scrolled to is noted while it is on the page; a box drawn in
+   the same place (the same kind, under the same named part of the page) within a while of the
+   old one going is put back there - once, and not over what the reader then did. Popups keep
+   their own (modal). A page of a list turned by its pager begins at its top, as asked. */
+var SCROLL_KEEP = {at: new WeakMap(), gone: [], pager: 0, busy: false};
+function scrollSig(n) {
+  var parts = [], c = n;
+  while (c && c.nodeType === 1 && c !== document.body) {
+    if (c.id) { parts.unshift('#' + c.id); break; }
+    var p = c.parentNode, i = 0;
+    if (p && p.children) {
+      for (var k = 0; k < p.children.length; k++) {
+        var o = p.children[k];
+        if (o === c) break;
+        if (o.tagName === c.tagName && o.className === c.className) i++;
+      }
+    }
+    parts.unshift(c.tagName + '.' + String(c.className || '').replace(/\s+/g, '.') + ':' + i);
+    c = p;
+  }
+  return parts.join('>');
+}
+function scrollKeepOff(n) {
+  return !n || n === document.documentElement || n === document.body ||
+    !!(n.closest && n.closest('#modal, .modal, [role="dialog"], .ctx-menu, .palette'));
+}
+(function scrollKeepWatch() {
+  if (typeof document === 'undefined' || !window.MutationObserver || !VIEW_ST) return;
+  document.addEventListener('scroll', function (e) {
+    var n = e.target;
+    if (!n || n.nodeType !== 1 || SCROLL_KEEP.busy || scrollKeepOff(n)) return;
+    SCROLL_KEEP.at.set(n, {sig: scrollSig(n), top: VIEW_ST.get.call(n), left: n.scrollLeft});
+  }, true);
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.pager, .lt-pager')) SCROLL_KEEP.pager = Date.now();
+  }, true);
+  var held = function (root, out) {
+    var one = SCROLL_KEEP.at.get(root);
+    if (one && (one.top >= 1 || one.left >= 1)) out.push(one);
+    if (root.querySelectorAll) {
+      Array.prototype.forEach.call(root.querySelectorAll('.scroll, [class*="scroll"], div, section, pre, ul, tbody'), function (n) {
+        var x = SCROLL_KEEP.at.get(n);
+        if (x && (x.top >= 1 || x.left >= 1)) out.push(x);
+      });
+    }
+  };
+  var back = function (root) {
+    if (!SCROLL_KEEP.gone.length) return;
+    var now = Date.now();
+    SCROLL_KEEP.gone = SCROLL_KEEP.gone.filter(function (g) { return now - g.when < 20000; });
+    if (!SCROLL_KEEP.gone.length || now - SCROLL_KEEP.pager < 1500) return;
+    var cand = [root];
+    if (root.querySelectorAll) Array.prototype.push.apply(cand, root.querySelectorAll('div, section, pre, ul, tbody, table'));
+    cand.forEach(function (n) {
+      if (n.nodeType !== 1 || scrollKeepOff(n) || !n.isConnected) return;
+      var sig = null;
+      for (var i = 0; i < SCROLL_KEEP.gone.length; i++) {
+        var g = SCROLL_KEEP.gone[i];
+        sig = sig || scrollSig(n);
+        if (g.sig !== sig) continue;
+        SCROLL_KEEP.gone.splice(i, 1);
+        var tries = 0;
+        var put = function () {
+          if (!n.isConnected) return;
+          SCROLL_KEEP.busy = true;
+          try {
+            if (g.top >= 1 && VIEW_ST.get.call(n) < 1) {
+              VIEW_ST.set.call(n, g.top);
+              if (VIEWKEEP.tops) VIEWKEEP.tops.set(n, VIEW_ST.get.call(n));
+            }
+            if (g.left >= 1 && n.scrollLeft < 1) n.scrollLeft = g.left;
+          } finally { SCROLL_KEEP.busy = false; }
+          SCROLL_KEEP.at.set(n, {sig: sig, top: VIEW_ST.get.call(n), left: n.scrollLeft});
+          /* rows still coming in (a list loaded after its frame): again until it is there */
+          if (g.top >= 1 && Math.abs(VIEW_ST.get.call(n) - g.top) > 2 && ++tries < 20)
+            setTimeout(put, 100);
+        };
+        put();
+        break;
+      }
+    });
+  };
+  var mo = new MutationObserver(function (list) {
+    var now = Date.now();
+    list.forEach(function (m) {
+      Array.prototype.forEach.call(m.removedNodes, function (r) {
+        if (r.nodeType !== 1) return;
+        var out = [];
+        held(r, out);
+        out.forEach(function (x) { SCROLL_KEEP.gone.push({sig: x.sig, top: x.top, left: x.left, when: now}); });
+      });
+    });
+    list.forEach(function (m) {
+      Array.prototype.forEach.call(m.addedNodes, function (a) { if (a.nodeType === 1) back(a); });
+    });
+  });
+  var start = function () { mo.observe(document.documentElement, {childList: true, subtree: true}); };
+  if (document.documentElement) start();
+}());
+
 /** Whether an answer is the one already on the page.
 
     The live update asks every few seconds and most of the time nothing has
@@ -3758,6 +3862,36 @@ function liveMerge(host, fresh, path, depth) {
   }
 }
 /* The scrolled boxes around `host` (and the page), with where each was. */
+/* 1.0.300: the scrolled boxes INSIDE `host` (a list's own scrolled table), where each was -
+   a redraw puts new ones in their place, which began at the top: after a switch, an edit
+   closed, a refresh, the list jumped to its start. Found again by their place and kind. */
+function liveScrolls(host) {
+  var out = [];
+  if (!host || !host.querySelectorAll) return out;
+  Array.prototype.forEach.call(host.querySelectorAll('*'), function (n) {
+    var t = VIEW_ST ? VIEW_ST.get.call(n) : n.scrollTop, l = n.scrollLeft;
+    if (t < 1 && l < 1) return;
+    var path = [], c = n;
+    while (c && c !== host) {
+      path.unshift(Array.prototype.indexOf.call(c.parentNode.children, c));
+      c = c.parentNode;
+    }
+    if (c === host) out.push({path: path, tag: n.tagName, cls: String(n.className || ''), top: t, left: l});
+  });
+  return out;
+}
+function liveScrollsBack(host, held) {
+  (held || []).forEach(function (h) {
+    var n = host;
+    for (var i = 0; n && i < h.path.length; i++) n = n.children[h.path[i]];
+    if (!n || n.tagName !== h.tag || String(n.className || '') !== h.cls) return;
+    if (h.top >= 1) {
+      if (VIEW_ST) VIEW_ST.set.call(n, h.top); else n.scrollTop = h.top;
+      if (VIEWKEEP.tops) VIEWKEEP.tops.set(n, n.scrollTop);
+    }
+    if (h.left >= 1) n.scrollLeft = h.left;
+  });
+}
 function scrollHeld(host) {
   var out = [];
   for (var n = host.parentNode; n && n.nodeType === 1; n = n.parentNode) {
@@ -3805,8 +3939,10 @@ function liveFill(host, build, live, after) {
     /* Where the page was scrolled to is kept by the page itself (1.0.105, viewKeep): the
        scroll put back here after the swap came too late - the browser had already cut it
        to the shorter page, and a switch near the end still pulled the page up. */
+    var inner = liveScrolls(host);
     clear(host);
     while (box.firstChild) host.appendChild(box.firstChild);
+    liveScrollsBack(host, inner);
   } else {
     var path = livePath(host, keep);
     var twin = path && liveAt(box, path);

@@ -999,6 +999,17 @@ text; the placeholders are `{cert}` `{names}` `{left}` `{not_after}`
 `{issuer}` `{serial}` `{version}` `{error}` `{retry}` `{target}` `{node}`
 `{site}`:
 
+A certificate **put aside** (1.0.300) is not told: renewed by hand (*Renew automatically* off)
+and every deployment of it (switched on) on a target switched off. Its end, and its expiry,
+are no alert, no warning and no mail - an event says it expired. One of its targets switched
+on, a deployment to a target that is on, or renewing by itself switched on, and it is told as
+before. A certificate with no deployment at all is not put aside: told as before.
+
+Switching a target on again wakes the renewer at once (1.0.300): what was not put on it while
+it was off (a certificate renewed meanwhile) is deployed then, not at the next look. Switching
+*Renew automatically* on does the same: a certificate inside its renewal window, or expired, is
+renewed at once - also while its targets are off; it is put on them when they are on again.
+
 | message | sent when |
 |---|---|
 | `cert_expiring` (+ `_sms`) | it ends within `certs_notify_days` and nothing renews it |

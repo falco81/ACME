@@ -1327,15 +1327,37 @@ def notify(store, key, subject, words, force=False):
     return notices.notify(store, key, subject, words, force=force)
 
 
+def parked_ids(store):
+    """1.0.300: certificates put aside - renewed by hand only, and every deployment of theirs
+    (switched on) is on a target switched off: their end is no alert, no warning, no mail. One
+    of their targets on again (or a deployment to a target that is on, or renewing by itself
+    switched on) and they are said as before. A certificate deployed nowhere is not one."""
+    try:
+        return set(int(r['id']) for r in store.db.rows(
+            "SELECT c.id FROM certs c WHERE COALESCE(c.auto_renew, 0) = 0 AND "
+            "EXISTS (SELECT 1 FROM cert_deploys d WHERE d.cert_id = c.id AND "
+            "COALESCE(d.enabled, 1) <> 0) AND "
+            "NOT EXISTS (SELECT 1 FROM cert_deploys d LEFT JOIN cert_targets t ON "
+            "t.name = d.target WHERE d.cert_id = c.id AND COALESCE(d.enabled, 1) <> 0 AND "
+            "COALESCE(t.enabled, 1) <> 0)"))
+    except Exception:                                   # noqa: BLE001
+        return set()
+
+
 # ---------------------------------------------------------------------------
 # One look at everything (the leader, every certs_check_min minutes)
 # ---------------------------------------------------------------------------
 def tidy(store):
     t = time.time()
+    parked = parked_ids(store)
     # Run out: said once.
     for r in store.db.rows("SELECT id, name, not_after FROM certs WHERE not_after < ? AND "
                            "state IN ('ok', 'due')", (t,)):
         store.db.update('certs', r['id'], {'state': 'expired', 'state_at': t})
+        if int(r['id']) in parked:
+            store.add_event('certificates', '%s has expired (put aside: renewed by hand, its '
+                            'targets switched off)' % r['name'])
+            continue
         store.add_event('certificates', '%s has expired' % r['name'], 'bad')
         notify(store, 'expired:%s' % r['id'], '%s has expired' % r['name'],
                'It ended %s.' % time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(r['not_after'])))
@@ -1347,6 +1369,8 @@ def tidy(store):
                                "not_after > ? AND not_after < ? AND state NOT IN "
                                "('revoked', 'disabled')", (t, t + days * 86400)):
             if r['auto_renew'] and r['state'] != 'failed':
+                continue
+            if int(r['id']) in parked and r['state'] != 'failed':
                 continue
             mk = 'certs:warned:%s' % r['id']
             if store.get_meta(mk) == today:
@@ -1771,10 +1795,13 @@ def alerts(store):
         E.log_sparing('certs-agents-alerts', 'the target agents\' alerts: %s' % e, 'warn',
                       every=3600)
     days = int(E.CONFIG.get('certs_notify_days') or 14)
+    parked = parked_ids(store)
     for r in store.db.rows("SELECT id, name, state, not_after, auto_renew, last_error FROM certs "
                            "WHERE COALESCE(enabled, 1) <> 0 AND state NOT IN ('revoked', "
                            "'disabled', 'new')"):
         na = float(r.get('not_after') or 0)
+        if int(r['id']) in parked and r['state'] != 'failed':
+            continue
         if na and na < t:
             out.append({'key': 'cert-expired:%s' % r['id'], 'level': 'bad',
                         'words': 'the certificate %s has expired' % r['name']})
@@ -1793,7 +1820,7 @@ def alerts(store):
                            "AND COALESCE(key_type_alt, '') <> '' AND state NOT IN ('revoked', "
                            "'disabled')"):
         na = float(r.get('alt_not_after') or 0)
-        if r.get('alt_state') == 'revoked':
+        if r.get('alt_state') == 'revoked' or int(r['id']) in parked:
             continue
         if na and na < t:
             out.append({'key': 'cert-alt-expired:%s' % r['id'], 'level': 'bad',

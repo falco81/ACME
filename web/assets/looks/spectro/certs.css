@@ -67,7 +67,10 @@ p.ct-bad{margin:8px 0;font-size:13px}
 table.ct-certs td{vertical-align:middle}
 table.ct-certs td.ct-cname b{font-weight:650}
 table.rows tbody tr.ct-hot td:first-child,table.plain tbody tr.ct-hot td:first-child{box-shadow:inset 3px 0 0 var(--crit)}
-.ct-depcell{white-space:nowrap}
+.ct-depcell{white-space:normal;min-width:0}
+.ct-dep-in{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
+.ct-dep-in .ct-depn{margin-right:0}
+.ct-dep-in .tag{white-space:normal;max-width:100%;overflow-wrap:anywhere;line-height:1.35}
 .ct-depn{font:650 12px/1 var(--mono);margin-right:6px}
 .ct-depn.ok{color:var(--ok)} .ct-depn.warn{color:var(--warn)} .ct-depn.crit{color:var(--crit)}
 .ct-lastjob{white-space:nowrap}

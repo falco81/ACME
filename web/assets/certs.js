@@ -4354,15 +4354,19 @@ function deployCell(c) {
   if (Array.isArray(c.deploys)) n = c.deploys.length;
   var bad = Number(first(c.deploys_failed, c.deploys_bad, 0)) || 0;
   if (!n) { cell.appendChild(el('span', 'muted', '–')); return cell; }
+  /* 1.0.300: the count and its tags wrap inside the column - "1 target(s) off" ran over the
+     next column (Last job) */
+  var inn = el('div', 'ct-dep-in');
+  cell.appendChild(inn);
   var t = el('span', 'ct-depn ' + (bad ? 'crit' : 'ok'), num(n));
   explain(t, n === 1 ? 'Deployed on 1 target.' : 'Deployed on ' + n + ' targets.');
-  cell.appendChild(t);
-  if (bad) cell.appendChild(el('span', 'tag crit', num(bad) + ' failed'));
+  inn.appendChild(t);
+  if (bad) inn.appendChild(el('span', 'tag crit', num(bad) + ' failed'));
   var off = Number(c.deploys_target_off || 0);
   if (off) {
     var o = el('span', 'tag warn', num(off) + ' target(s) off');
     explain(o, 'A target it is deployed on is switched off (Targets): it is not put there until the target is on again.');
-    cell.appendChild(o);
+    inn.appendChild(o);
   }
   return cell;
 }
