@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.287 - not released
+
 ## 1.0.286 - 2026-12-27
 
 - Synology NAS agent, DSM account → Set up automatically: the account was made but not put in
