@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.282 - not released
+
 ## 1.0.281 - 2026-12-27
 
 - Synology NAS with acme-agent: a new kind of agent target and a package for DSM 7
