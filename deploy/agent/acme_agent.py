@@ -206,6 +206,21 @@ CONF = os.path.join(ETC, 'agent.json')
 CA_FILE = os.path.join(ETC, 'ca.pem')
 SOCK = os.path.join(RUN, 'root.sock')
 OPENSSL = _env('ACME_AGENT_OPENSSL', 'openssl')
+# 1.0.281: one account for both sides (a Synology NAS: DSM runs a package only as its own user,
+# never as root - acme_agent_syno.py sets it). Root's side and its files are then that account's;
+# everywhere else (False) nothing changes.
+SOLO = False
+
+
+def root_uid():
+    """The owner root's files must have: root's uid, or the one account (SOLO)."""
+    return os.getuid() if SOLO else 0
+
+
+def _chown(path, uid, gid):
+    """os.chown - not in SOLO (the one account owns everything it makes)."""
+    if not SOLO:
+        os.chown(path, uid, gid)
 
 
 def _agent_version():
@@ -250,7 +265,7 @@ def _write(path, data, mode=0o600, owner=None):
     fd, tmp = tempfile.mkstemp(prefix='.acme-', dir=d)
     try:
         os.fchmod(fd, mode)
-        if owner is not None:
+        if owner is not None and not SOLO:
             os.fchown(fd, owner[0], owner[1])
         with os.fdopen(fd, 'wb') as f:
             f.write(data)
@@ -1098,14 +1113,14 @@ def trusted_text(path, what):
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             return None, '%s is not a plain file - %s' % (path, what)
-        if st.st_uid != 0 or st.st_mode & 0o022:
+        if st.st_uid != root_uid() or st.st_mode & 0o022:
             return None, '%s may be written by somebody else than root (it must be root\'s, ' \
                          'not writable by group or others) - %s' % (path, what)
         try:
             dst = os.stat(os.path.dirname(path) or '/')
         except OSError:
             dst = None
-        if dst is None or dst.st_uid != 0 or dst.st_mode & 0o022:
+        if dst is None or dst.st_uid != root_uid() or dst.st_mode & 0o022:
             return None, 'the folder of %s may be written by somebody else than root (it must ' \
                          'be root\'s, not writable by group or others) - %s' % (path, what)
         if st.st_size > POLICY_MOST:
@@ -5678,6 +5693,8 @@ def _recv(sock, most=BODY_MOST + 65536):
 
 def agent_ids():
     """(uid, gid) of the account the network side runs as."""
+    if SOLO:
+        return os.getuid(), os.getgid()
     import pwd
     try:
         pw = pwd.getpwnam(USER)
@@ -5692,14 +5709,14 @@ ROOT_THREADS = 8
 def serve_root():
     """The root side: a Unix socket only the network side (and root) may use - never the
     network."""
-    if os.geteuid() != 0:
+    if os.geteuid() != 0 and not SOLO:
         raise SystemExit('acme-agent root runs as root')
     ids = agent_ids()
     if ids is None:
         raise SystemExit('acme-agent: the account %s is not there (install.sh makes it)' % USER)
     root = Root()
     os.makedirs(RUN, exist_ok=True)
-    os.chown(RUN, 0, ids[1])
+    _chown(RUN, 0, ids[1])
     os.chmod(RUN, 0o750)
     try:
         os.unlink(SOCK)
@@ -5711,7 +5728,7 @@ def serve_root():
         srv.bind(SOCK)
     finally:
         os.umask(old)
-    os.chown(SOCK, 0, ids[1])
+    _chown(SOCK, 0, ids[1])
     os.chmod(SOCK, 0o660)
     srv.listen(16)
     room = threading.BoundedSemaphore(ROOT_THREADS)
@@ -6765,13 +6782,13 @@ def read_code(code):
 
 
 def _owned(path, ids, mode):
-    os.chown(path, ids[0], ids[1])
+    _chown(path, ids[0], ids[1])
     os.chmod(path, mode)
 
 
 def need_root(words):
     """The command line's check that it runs as root (Windows: in an elevated prompt)."""
-    if os.geteuid() != 0:
+    if os.geteuid() != 0 and not SOLO:
         raise SystemExit(words)
 
 
@@ -6780,7 +6797,7 @@ def make_places(ids):
     for d, owner, mode in ((ETC, (0, 0), 0o755), (STATE, ids, 0o700),
                            (ROOT_STATE, (0, 0), 0o700)):
         os.makedirs(d, exist_ok=True)
-        os.chown(d, owner[0], owner[1])
+        _chown(d, owner[0], owner[1])
         os.chmod(d, mode)
 
 
@@ -6880,7 +6897,7 @@ def wait_joined(fp, most=1800):
 
 def cmd_init():
     """The folders and an empty policy (install.sh): nothing allowed."""
-    if os.geteuid() != 0:
+    if os.geteuid() != 0 and not SOLO:
         raise SystemExit('acme-agent init runs as root')
     ids = agent_ids()
     if ids is None:
@@ -6888,14 +6905,14 @@ def cmd_init():
     for d, owner, mode in ((ETC, (0, 0), 0o755), (STATE, ids, 0o700),
                            (ROOT_STATE, (0, 0), 0o700)):
         os.makedirs(d, exist_ok=True)
-        os.chown(d, owner[0], owner[1])
+        _chown(d, owner[0], owner[1])
         os.chmod(d, mode)
     if not os.path.exists(POLICY):
         _write(POLICY, POLICY_HEAD, 0o644)
     else:
         st = os.lstat(POLICY)
-        if st.st_uid != 0 or st.st_mode & 0o022:
-            os.chown(POLICY, 0, 0)
+        if st.st_uid != root_uid() or st.st_mode & 0o022:
+            _chown(POLICY, 0, 0)
             os.chmod(POLICY, 0o644)
     return 0
 

@@ -85763,6 +85763,210 @@
   "z_5138": {
    "source": "Other values",
    "text": "Další hodnoty"
+  },
+  "z_5139": {
+   "source": "a member of the administrators group (best one made only for acme)",
+   "text": "člen skupiny administrators (nejlépe účet založený jen pro acme)"
+  },
+  "z_5140": {
+   "source": "2-step verification secret",
+   "text": "Tajemství dvoufázového ověření"
+  },
+  "z_5141": {
+   "source": "only for an account with 2-step verification: the secret (base32) shown as text when it was set up - acme makes the code at each sign-in. Or leave it empty and use the one-time code below once",
+   "text": "jen pro účet s dvoufázovým ověřením: tajemství (base32), které se při jeho nastavení ukázalo jako text – acme si kód vytvoří při každém přihlášení. Nebo ho nechte prázdné a jednou použijte jednorázový kód níže"
+  },
+  "z_5142": {
+   "source": "One-time code (once)",
+   "text": "Jednorázový kód (jednou)"
+  },
+  "z_5143": {
+   "source": "only for an account with 2-step verification and no secret above: type the current code from the authenticator app and press Try it - DSM gives acme a device token, kept, and later sign-ins need no code",
+   "text": "jen pro účet s dvoufázovým ověřením bez tajemství výše: napište aktuální kód z ověřovací aplikace a stiskněte Zkusit – DSM dá acme token zařízení, ten se uloží a další přihlášení už kód nepotřebují"
+  },
+  "z_5144": {
+   "source": "The certificate on the NAS",
+   "text": "Certifikát na NAS"
+  },
+  "z_5145": {
+   "source": "one picked here is replaced in place (its services stay with it); empty: the one with the description below, made by the first deployment",
+   "text": "zde vybraný se nahradí na místě (jeho služby mu zůstanou); prázdné: ten s popisem níže, vytvořený prvním nasazením"
+  },
+  "z_5146": {
+   "source": "Find on the NAS",
+   "text": "Najít na NAS"
+  },
+  "z_5147": {
+   "source": "by the description below",
+   "text": "podle popisu níže"
+  },
+  "z_5148": {
+   "source": "empty: nothing is moved - the services the certificate has keep it; else one a line, the name as Control Panel → Security → Certificate → Settings shows it (a reverse proxy entry by its host name), or * for every service",
+   "text": "prázdné: nic se nepřesouvá – služby, které certifikát má, ho mají dál; jinak jedna na řádek, název tak, jak ho ukazuje Ovládací panel → Zabezpečení → Certifikát → Nastavení (položka reverzní proxy podle názvu hostitele), nebo * pro všechny služby"
+  },
+  "z_5149": {
+   "source": "empty: what uses it now keeps using it",
+   "text": "prázdné: co ho používá teď, ho používá dál"
+  },
+  "z_5150": {
+   "source": "DSM (the web pages, 5001)",
+   "text": "DSM (webové stránky, 5001)"
+  },
+  "z_5151": {
+   "source": "FTPS",
+   "text": "FTPS"
+  },
+  "z_5152": {
+   "source": "WebDAV",
+   "text": "WebDAV"
+  },
+  "z_5153": {
+   "source": "Synology Drive",
+   "text": "Synology Drive"
+  },
+  "z_5154": {
+   "source": "VPN Server",
+   "text": "VPN Server"
+  },
+  "z_5155": {
+   "source": "every service",
+   "text": "všechny služby"
+  },
+  "z_5156": {
+   "source": "Imports the certificate through the DSM web API, replacing the one acme put there before, can make it the default certificate and assign it to services.",
+   "text": "Nahraje certifikát přes webové API DSM, nahradí ten, který tam acme dalo dříve, umí ho nastavit jako výchozí a přiřadit službám."
+  },
+  "z_5157": {
+   "source": "signing in: the account has 2-step verification - put its secret in \"2-step verification secret\", or type the current code in \"One-time code (once)\" and press Try it",
+   "text": "přihlášení: účet má dvoufázové ověření – vložte jeho tajemství do „Tajemství dvoufázového ověření“, nebo napište aktuální kód do „Jednorázový kód (jednou)“ a stiskněte Zkusit"
+  },
+  "z_5158": {
+   "source": "DSM gave acme a device token: later sign-ins need no code (the one-time code can be emptied)",
+   "text": "DSM dalo acme token zařízení: další přihlášení kód nepotřebují (jednorázový kód lze smazat)"
+  },
+  "z_5159": {
+   "source": "the connection was cut (DSM restarts its web server) - checking",
+   "text": "spojení se přerušilo (DSM restartuje webový server) – ověřuji"
+  },
+  "z_5160": {
+   "source": "the 2-step verification secret is not base32 text",
+   "text": "tajemství dvoufázového ověření není text v base32"
+  },
+  "z_5161": {
+   "source": "wrong account or password",
+   "text": "špatný účet nebo heslo"
+  },
+  "z_5162": {
+   "source": "not allowed - the account must be in the administrators group",
+   "text": "nepovoleno – účet musí být ve skupině administrators"
+  },
+  "z_5163": {
+   "source": "2-step verification: a code is needed",
+   "text": "dvoufázové ověření: je potřeba kód"
+  },
+  "z_5164": {
+   "source": "the 2-step verification code is wrong",
+   "text": "kód dvoufázového ověření je špatný"
+  },
+  "z_5165": {
+   "source": "2-step verification is enforced for this account",
+   "text": "dvoufázové ověření je pro tento účet vynucené"
+  },
+  "z_5166": {
+   "source": "this IP address is blocked",
+   "text": "tato IP adresa je blokovaná"
+  },
+  "z_5167": {
+   "source": "the password has expired",
+   "text": "heslo vypršelo"
+  },
+  "z_5168": {
+   "source": "the password must be changed",
+   "text": "heslo je nutné změnit"
+  },
+  "z_5169": {
+   "source": "the session timed out",
+   "text": "relace vypršela"
+  },
+  "z_5170": {
+   "source": "the session is not valid",
+   "text": "relace není platná"
+  },
+  "z_5171": {
+   "source": "the session was ended by another sign-in",
+   "text": "relaci ukončilo jiné přihlášení"
+  },
+  "z_5172": {
+   "source": "asking DSM its sign-in",
+   "text": "dotaz na přihlášení DSM"
+  },
+  "z_5173": {
+   "source": "assigning the services",
+   "text": "přiřazení služeb"
+  },
+  "z_5174": {
+   "source": "Certificate on the NAS",
+   "text": "Certifikát na NAS"
+  },
+  "z_5175": {
+   "source": "One certificate: it is replaced in place at every renewal, so whatever uses it on the NAS (DSM, FTPS, WebDAV, a reverse proxy entry …) keeps it - assign it to services once, by hand if you like",
+   "text": "Jeden certifikát: při každé obnově se nahradí na místě, takže vše, co ho na NAS používá (DSM, FTPS, WebDAV, položka reverzní proxy …), ho má dál – přiřaďte ho službám jednou, klidně ručně"
+  },
+  "z_5176": {
+   "source": "One certificate kept across renewals (replaced in place)",
+   "text": "Jeden certifikát držený napříč obnovami (nahrazovaný na místě)"
+  },
+  "z_5177": {
+   "source": "a new one each time (acme-<name>-<date>), the services below moved to it",
+   "text": "pokaždé nový (acme-<název>-<datum>), služby níže se na něj přesunou"
+  },
+  "z_5178": {
+   "source": "its description in Control Panel → Security → Certificate - found on the NAS or typed by hand; empty: acme-<certificate name>, made by the first deployment and kept after it",
+   "text": "jeho popis v Ovládací panel → Zabezpečení → Certifikát – nalezený na NAS nebo napsaný ručně; prázdné: acme-<název certifikátu>, vytvořený prvním nasazením a držený i potom"
+  },
+  "z_5179": {
+   "source": "Also use it for",
+   "text": "Použít ho také pro"
+  },
+  "z_5180": {
+   "source": "empty: nothing is moved - the services the certificate has keep it after every renewal; else one a line, the name as Control Panel → Security → Certificate → Settings shows it (a reverse proxy entry by its host name), or * for every service",
+   "text": "prázdné: nic se nepřesouvá – služby, které certifikát má, ho mají i po každé obnově; jinak jedna na řádek, název tak, jak ho ukazuje Ovládací panel → Zabezpečení → Certifikát → Nastavení (položka reverzní proxy podle názvu hostitele), nebo * pro všechny služby"
+  },
+  "z_5181": {
+   "source": "one a line, the name as Control Panel → Security → Certificate → Settings shows it (a reverse proxy entry by its host name), or * for every service; what used the previous one acme made moves too",
+   "text": "jedna na řádek, název tak, jak ho ukazuje Ovládací panel → Zabezpečení → Certifikát → Nastavení (položka reverzní proxy podle názvu hostitele), nebo * pro všechny služby; přesune se i to, co používalo předchozí certifikát od acme"
+  },
+  "z_5182": {
+   "source": "Certificates on the NAS",
+   "text": "Certifikáty na NAS"
+  },
+  "z_5183": {
+   "source": "Which certificate a deployment replaces is picked in the deployment: The certificate on the NAS → Find on the NAS",
+   "text": "Který certifikát nasazení nahrazuje, se vybírá v nasazení: Certifikát na NAS → Najít na NAS"
+  },
+  "z_5184": {
+   "source": "asking DSM about itself",
+   "text": "dotaz na údaje DSM"
+  },
+  "z_5185": {
+   "source": "removing the older ones",
+   "text": "odebrání starších"
+  },
+  "z_5186": {
+   "source": "DSM itself (System default / DSM Desktop Service)",
+   "text": "samotné DSM (System default / DSM Desktop Service)"
+  },
+  "z_5187": {
+   "source": "Log Receiving",
+   "text": "Log Receiving"
+  },
+  "z_5188": {
+   "source": "KMIP",
+   "text": "KMIP"
+  },
+  "z_5189": {
+   "source": "Synology Storage Console",
+   "text": "Synology Storage Console"
   }
  },
  "patterns": {
@@ -119365,6 +119569,62 @@
   "pz_1864": {
    "source": "{0} left out: RouterOS {1} has no such service (it is there from {2})",
    "text": "{0} vynecháno: RouterOS {1} takovou službu nemá (je až od {2})"
+  },
+  "pz_1865": {
+   "source": "the same certificate, {0}",
+   "text": "stejný certifikát, {0}"
+  },
+  "pz_1866": {
+   "source": "{0}: DSM does not let it change - left",
+   "text": "{0}: DSM nedovolí změnu – ponecháno"
+  },
+  "pz_1867": {
+   "source": "services the certificate had lost it: {0}",
+   "text": "služby, které certifikát měl, o něj přišly: {0}"
+  },
+  "pz_1868": {
+   "source": "the certificate was not assigned to {0}",
+   "text": "certifikát se nepřiřadil službám: {0}"
+  },
+  "pz_1869": {
+   "source": "DSM did not answer after the change: {0}",
+   "text": "DSM po změně neodpovídá: {0}"
+  },
+  "pz_1870": {
+   "source": "DSM did not show the certificate \"{0}\" after the import",
+   "text": "DSM po importu certifikát „{0}“ neukazuje"
+  },
+  "pz_1871": {
+   "source": "{0}: DSM said {1}",
+   "text": "{0}: DSM odpovědělo {1}"
+  },
+  "pz_1872": {
+   "source": "no service called {0} on the NAS (the names as Control Panel → Security → Certificate → Settings shows them)",
+   "text": "na NAS není služba {0} (názvy tak, jak je ukazuje Ovládací panel → Zabezpečení → Certifikát → Nastavení)"
+  },
+  "pz_1873": {
+   "source": "the certificate picked ({0}) is not on the NAS any more - pick it again with Find on the NAS",
+   "text": "vybraný certifikát ({0}) už na NAS není – vyberte ho znovu tlačítkem Najít na NAS"
+  },
+  "pz_1874": {
+   "source": "the old \"{0}\" is still used: kept",
+   "text": "starý „{0}“ se stále používá: ponechán"
+  },
+  "pz_1875": {
+   "source": "removed the old \"{0}\"",
+   "text": "odebrán starý „{0}“"
+  },
+  "pz_1876": {
+   "source": "the older ones stay: {0}",
+   "text": "starší zůstávají: {0}"
+  },
+  "pz_1877": {
+   "source": "\"{0}\" is there already",
+   "text": "„{0}“ tam už je"
+  },
+  "pz_1878": {
+   "source": "{0}, removed {1} older",
+   "text": "{0}, odebráno starších: {1}"
   }
  },
  "rich": {

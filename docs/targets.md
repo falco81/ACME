@@ -1267,23 +1267,59 @@ Proxmox Backup Server (`PBSAPIToken`, port 8007) is not this target.
 
 ## `synology` - Synology DSM
 
-Signs in through `SYNO.API.Auth` (session `Certificate`), imports with
-`SYNO.Core.Certificate` `import` (key, certificate, intermediates) - replacing
-the certificate with the same description, so the services assigned to it
-keep it - and can make it the default. A certificate that is the default
-stays the default.
+Signs in through `SYNO.API.Auth` (session `Certificate`; the path and version
+asked of `SYNO.API.Info`, at most 7 - an older DSM without it: `entry.cgi`
+version 6) and imports with `SYNO.Core.Certificate` `import` (key,
+certificate, intermediates as `inter_cert`).
 
-**Rights**: a user in the *administrators* group without 2-step verification
-(make one only for acme).
+**Certificate on the NAS** (as on MikroTik and FortiGate; a new deployment gets
+the first):
 
-**Checked** against `api-docs/synology/notes.md`: only the sign-in is
-documented by Synology (DSM Login Web API Guide: `SYNO.API.Auth` version 6,
-`format=sid`, `enable_syno_token`) - confirmed. The certificate calls
-(`SYNO.Core.Certificate.CRT list`, `SYNO.Core.Certificate import` with `id`,
-`desc`, `as_default`) are known only from acme.sh's hook (**unofficial**) -
-nothing changed, as they work. **Less certain**: acme.sh also sends the
-SynoToken as a `SynoToken=` parameter (acme sends the `X-SYNO-TOKEN` header
-only); 2-step verification (`device_id`) is not supported.
+- *One certificate kept across renewals (replaced in place)* - **The
+  certificate on the NAS** is picked with **Find on the NAS** (the description,
+  common name, until when, whether it is the default and which services use it),
+  typed by hand, or left empty: `acme-<certificate name>`, made by the first
+  deployment. It is imported with its own `id`, so DSM replaces its content and
+  every service assigned to it keeps it - nothing has to be re-assigned.
+  **Also use it for** (empty by default) moves services to it.
+- *A new one each time* - `acme-<name>-<date>-<serial>`; the services in **Use
+  it for** (default `System default`, DSM itself) and those the previous one
+  acme made had move to it; older ones without a service and not the default are
+  removed (`SYNO.Core.Certificate.CRT delete`) beyond **Previous versions to
+  keep** (1).
+- A deployment saved before 1.0.280 (without the choice) works as before: the
+  certificate described `acme <name>` (or the description typed) replaced.
+
+Services are named as **Control Panel → Security → Certificate → Settings**
+shows them (FTPS, KMIP, Log Receiving, a reverse proxy entry by its host name
+…) or `*` for every service. DSM itself is *System default* on DSM 7.2 and *DSM
+Desktop Service* before - either name finds it (`system/default`). They are
+moved with `SYNO.Core.Certificate.Service set` (`old_id` → `id`; one that has
+the certificate already is not sent - DSM 6 would drop it; one DSM marks not
+`user_setable` is left with a warning). **Make it the default certificate**:
+`as_default`; a certificate that is the default stays the default.
+
+After an import or a change of services DSM restarts its web server: a
+connection cut then is no failure - acme waits (up to 90 s), lists the
+certificates again and checks the result (the certificate there, the services
+it had still on it, the services asked moved).
+
+**Discovery** signs in and shows the model and DSM version (`SYNO.DSM.Info
+getinfo`) and every certificate with the services it serves.
+
+**Rights**: a user in the *administrators* group (make one only for acme).
+**2-step verification**: put the account's TOTP secret (base32) in *2-step
+verification secret* - acme makes the code at each sign-in - or type the
+current code once in *One-time code (once)* and press **Try it**: DSM gives a
+device token (`enable_device_token`, `device_name=acme`), kept, and later
+sign-ins use it (`device_id`). DSM's error numbers are said in words (105: not
+an administrator; 400-410: the sign-in).
+
+**Checked** against the DSM API notes (`SYNO.Core.Certificate*` is not
+documented by Synology; the calls and parameters are those of acme.sh, N4S4 and
+the terraform provider; the sign-in is documented in the DSM Login Web API
+Guide). The SynoToken goes as the `X-SYNO-TOKEN` header and, for the import,
+also as the `SynoToken=` parameter.
 
 ## `kubernetes` - Kubernetes TLS secret
 

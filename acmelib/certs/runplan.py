@@ -2768,6 +2768,8 @@ SSH_ANSWERS['mikrotik'] = [
     {'command': r'^/certificate import ', 'stdout':
         '     certificates-imported: 1\n     private-keys-imported: 0\n            '
         'files-imported: 1\n       decryption-failures: 0\n  keys-with-no-certificate: 0\n'},
+    # 1.0.279: whether the service is there before it is bound
+    {'command': r'^:put \[:len \[/ip service find where name=', 'stdout': '1\n'},
     {'command': r'^:foreach i in=\[/ip service find\]', 'stdout':
         'USED none\nUSED none\nUSED none\nUSED none\nUSED none\nUSED {CURRENT}\n'
         'USED {CURRENT}\n'},
@@ -2817,6 +2819,10 @@ ANSWERS['sophos'] = [
 # DSM: the sign-in (sid, synotoken), the certificates - the one acme put there before under
 # its description, the default one - the import (its id), the sign-out
 ANSWERS['synology'] = [
+    # 1.0.280: the sign-in's path and version asked first
+    {'method': 'POST', 'url': r'/webapi/query\.cgi', 'sent': r'api=SYNO\.API\.Info&',
+     'body': {'data': {'SYNO.API.Auth': {'path': 'entry.cgi', 'minVersion': 1,
+                                         'maxVersion': 7}}, 'success': True}},
     {'method': 'POST', 'url': r'/webapi/entry\.cgi', 'sent': r'api=SYNO\.API\.Auth&.*method=login',
      'body': {'data': {'did': '‹device id›', 'is_portal_port': False,
                        'sid': '{SESSION}', 'synotoken': '{SESSION}'}, 'success': True}},

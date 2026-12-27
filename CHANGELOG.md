@@ -6,6 +6,17 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.280 - not released
 
+- Synology DSM (without an agent), checked against the DSM API notes: "Certificate on the
+  NAS" as on MikroTik - one certificate kept across renewals (picked with Find on the NAS,
+  typed, or automatic acme-<certificate name>; replaced in place so its services keep it;
+  the default for new deployments) or a new one each time with the services moved and the
+  older ones removed; "Also use it for" / "Use it for" assign services (System default and
+  DSM Desktop Service are the same); discovery (model, DSM version, certificates and their
+  services); 2-step verification (TOTP secret, or a one-time code and then a device
+  token); the sign-in path and version from SYNO.API.Info; a connection cut after the
+  import (DSM restarts its web server) waited out and the result checked; DSM's error
+  numbers in words. Deployments saved before keep working as before.
+
 ## 1.0.279 - 2026-12-26
 
 - MikroTik: reverse-proxy chosen under "Also bind it to" / "Use it for" on a RouterOS older
