@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.289 - not released
+## 1.0.289 - 2026-12-27
 
 - Synology NAS agent window and Home Assistant panel: their questions (delete entries, remove
   the DSM account, leave acme, switch to https) are asked in the window's own dialog, in its
