@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.291 - not released
+
 ## 1.0.290 - 2026-12-27
 
 - Agent updates (fleet Update, Update all agents, `acme --target-agent all update`): an agent
