@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.289 - not released
 
+- Synology NAS agent window and Home Assistant panel: their questions (delete entries, remove
+  the DSM account, leave acme, switch to https) are asked in the window's own dialog, in its
+  look and language, instead of the browser's "synology... says" box.
+
 ## 1.0.288 - 2026-12-27
 
 - Synology NAS agent window (and the Home Assistant panel): "The lines for this NAS" gave

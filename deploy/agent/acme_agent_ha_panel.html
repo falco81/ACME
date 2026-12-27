@@ -116,6 +116,16 @@ textarea.cmds{min-height:120px;resize:vertical}
 .res div.bad{background:var(--bad-bg);color:var(--bad)}
 .res code{font:12px/1.4 var(--mono);display:block;color:var(--tx);opacity:.85;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:720px){.tiles{grid-template-columns:1fr}.modes{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
+
+/* 1.0.289: questions asked in the window's own dialog, not the browser's */
+.ask-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;animation:askIn .12s ease-out}
+.ask{background:var(--panel);color:var(--tx);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.25);width:min(440px,100%);padding:20px 22px 16px}
+.ask h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.ask p{margin:0;color:var(--dim);font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.ask pre{margin:10px 0 0;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12px var(--mono);white-space:pre-wrap;word-break:break-all;color:var(--tx)}
+.ask .ask-b{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.ask button.ask-danger{background:var(--bad);border-color:var(--bad);color:#fff}
+@keyframes askIn{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
@@ -187,6 +197,19 @@ textarea.cmds{min-height:120px;resize:vertical}
 (function () {
   'use strict';
   var CS = {
+    'Cancel': 'Zrušit',
+    'OK': 'OK',
+    'Leave acme?': 'Odpojit od acme?',
+    'Its keys and pins are taken away here; the policy stays.': 'Jeho klíče a připnutí se tu odstraní; politika zůstane.',
+    'Delete all entries?': 'Smazat všechny položky?',
+    'Then nothing is allowed until lines are added again.': 'Pak nebude povoleno nic, dokud se řádky znovu nepřidají.',
+    'Delete this entry?': 'Smazat tuto položku?',
+    'Remove the DSM account?': 'Odebrat účet DSM?',
+    'Remove': 'Odebrat',
+    'Put Home Assistant back on http?': 'Vrátit Home Assistant na http?',
+    'Switch Home Assistant to https?': 'Přepnout Home Assistant na https?',
+    'Back to http': 'Zpět na http',
+    'Switch': 'Přepnout',
     'Connection to acme': 'Připojení k acme', 'HTTPS for Home Assistant': 'HTTPS pro Home Assistant',
     'Policy - what acme may do here': 'Politika - co tu acme smí',
     'Nothing is allowed that is not written here, and acme can never change it. The lines acme asks for (acme-agent allow …) can be pasted as they are.': 'Nic není povoleno, co tu není napsané, a acme to nikdy nezmění. Řádky, o které acme žádá (acme-agent allow …), sem vložte tak, jak jsou.',
@@ -255,6 +278,23 @@ textarea.cmds{min-height:120px;resize:vertical}
   function t(s) { return cs && CS[s] ? CS[s] : s; }
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  // 1.0.289: the window's own dialog (a browser's confirm() is not of DSM / Home Assistant)
+  function ask(title, words, ok, danger, code) {
+    return new Promise(function (done) {
+      var bg = el('div', 'ask-bg'), box = el('div', 'ask'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+      box.appendChild(el('h3', '', title));
+      if (words) box.appendChild(el('p', '', words));
+      if (code) box.appendChild(el('pre', '', code));
+      var b = el('div', 'ask-b'), no = el('button', '', t('Cancel')), yes = el('button', danger ? 'ask-danger' : 'primary', ok || t('OK'));
+      function end(v) { document.removeEventListener('keydown', key, true); bg.remove(); done(v); }
+      function key(e) { if (e.key === 'Escape') { e.preventDefault(); end(false); } else if (e.key === 'Enter') { e.preventDefault(); end(true); } }
+      no.onclick = function () { end(false); }; yes.onclick = function () { end(true); };
+      bg.onclick = function (e) { if (e.target === bg) end(false); };
+      b.appendChild(no); b.appendChild(yes); box.appendChild(b); bg.appendChild(box);
+      document.body.appendChild(bg); document.addEventListener('keydown', key, true); yes.focus();
+    });
+  }
   function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
   [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.setAttribute('data-en', e.textContent); e.textContent = t(e.textContent); });
   function setLang(v) {
@@ -305,7 +345,7 @@ textarea.cmds{min-height:120px;resize:vertical}
       });
       b.appendChild(kv);
       var r = el('div', 'row'); var f = el('button', 'danger', t('Leave acme'));
-      f.onclick = function () { if (!confirm(t('Leave acme? Its keys and pins are taken away here; the policy stays.'))) return; f.disabled = true; api('api/forget', {}).then(load); };
+      f.onclick = function () { ask(t('Leave acme?'), t('Its keys and pins are taken away here; the policy stays.'), t('Leave acme'), true).then(function (y) { if (!y) return; f.disabled = true; api('api/forget', {}).then(load); }); };
       r.appendChild(f); b.appendChild(r); return;
     }
     b.appendChild(el('p', 'muted small', t('The join code from acme (Agents → Add an agent, or a target\'s card)')));
@@ -414,8 +454,9 @@ textarea.cmds{min-height:120px;resize:vertical}
     if (dom) dom.oninput = function () { var s2 = mode === h.mode && dom.value.trim() === ((h.switched || {}).domain || ''); go1.disabled = running || s2 || !!c.problem; go1.textContent = t(s2 ? 'This is how it runs now' : mode === 'nginx' ? 'Switch to https through NGINX' : 'Switch to https by Home Assistant itself'); };
     go1.onclick = function () {
       var q = mode === 'http' ? 'Put Home Assistant back on http, port 8123? It restarts (about half a minute).' : 'Switch Home Assistant to https now? It restarts (about half a minute).';
-      if (!confirm(t(q))) return;
-      go(mode === 'http' ? {mode: 'http'} : {mode: mode, domain: dom.value.trim(), close: mode === 'native' || (cb ? cb.checked : false)});
+      ask(t(mode === 'http' ? 'Put Home Assistant back on http?' : 'Switch Home Assistant to https?'), t(q), t(mode === 'http' ? 'Back to http' : 'Switch'), false).then(function (y) {
+        if (y) go(mode === 'http' ? {mode: 'http'} : {mode: mode, domain: dom.value.trim(), close: mode === 'native' || (cb ? cb.checked : false)});
+      });
     };
     r.appendChild(go1);
     if (running) { var sp = el('span', 'pill'); sp.appendChild(el('span', 'spin')); sp.appendChild(document.createTextNode(t('switching…'))); r.appendChild(sp); }

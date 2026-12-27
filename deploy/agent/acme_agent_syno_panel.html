@@ -112,6 +112,16 @@ pre.code{margin:8px 0 0;font:12px/1.5 var(--mono);background:#f7f9fb;border:1px 
 @media (max-width:1000px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){.grid2{grid-template-columns:1fr}.side{flex-basis:190px}}
 @media (max-width:640px){.wrap{flex-direction:column;height:auto}.side{flex:none;border-right:0;border-bottom:1px solid var(--line)}.nav{flex-direction:row;flex-wrap:wrap}.nav button{width:auto}.tiles{grid-template-columns:1fr}.kv{grid-template-columns:1fr}.auto{flex-wrap:wrap}.auto button{width:100%}.cert{grid-template-columns:40px minmax(0,1fr)}.cert .tags{grid-column:2;align-items:flex-start;flex-direction:row}}
+
+/* 1.0.289: questions asked in the window's own dialog, not the browser's */
+.ask-bg{position:fixed;inset:0;background:rgba(20,28,38,.38);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;animation:askIn .12s ease-out}
+.ask{background:var(--panel);color:var(--tx);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.25);width:min(440px,100%);padding:20px 22px 16px}
+.ask h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.ask p{margin:0;color:var(--dim);font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.ask pre{margin:10px 0 0;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12px var(--mono);white-space:pre-wrap;word-break:break-all;color:var(--tx)}
+.ask .ask-b{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.ask button.ask-danger{background:var(--bad);border-color:var(--bad);color:#fff}
+@keyframes askIn{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
@@ -202,6 +212,17 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
 (function () {
   'use strict';
   var CS = {
+    'Cancel': 'Zrušit',
+    'OK': 'OK',
+    'Leave acme?': 'Odpojit od acme?',
+    'Its keys and pins are taken away here; the policy stays.': 'Jeho klíče a připnutí se tu odstraní; politika zůstane.',
+    'Delete all entries?': 'Smazat všechny položky?',
+    'Then nothing is allowed until lines are added again.': 'Pak nebude povoleno nic, dokud se řádky znovu nepřidají.',
+    'Remove': 'Odebrat',
+    'Put Home Assistant back on http?': 'Vrátit Home Assistant na http?',
+    'Switch Home Assistant to https?': 'Přepnout Home Assistant na https?',
+    'Back to http': 'Zpět na http',
+    'Switch': 'Přepnout',
     'Overview': 'Přehled', 'Connection to acme': 'Připojení k acme', 'DSM account': 'Účet DSM', 'Certificates': 'Certifikáty', 'Policy': 'Politika',
     'package in DSM: {0} - update it in Package Center': 'balíček v DSM: {0} - aktualizujte ho v Centru balíčků',
     'How a certificate gets here': 'Jak se sem certifikát dostane', 'this agent (signed jobs)': 'tento agent (podepsané úlohy)',
@@ -263,6 +284,23 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
   }
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  // 1.0.289: the window's own dialog (a browser's confirm() is not of DSM / Home Assistant)
+  function ask(title, words, ok, danger, code) {
+    return new Promise(function (done) {
+      var bg = el('div', 'ask-bg'), box = el('div', 'ask'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+      box.appendChild(el('h3', '', title));
+      if (words) box.appendChild(el('p', '', words));
+      if (code) box.appendChild(el('pre', '', code));
+      var b = el('div', 'ask-b'), no = el('button', '', t('Cancel')), yes = el('button', danger ? 'ask-danger' : 'primary', ok || t('OK'));
+      function end(v) { document.removeEventListener('keydown', key, true); bg.remove(); done(v); }
+      function key(e) { if (e.key === 'Escape') { e.preventDefault(); end(false); } else if (e.key === 'Enter') { e.preventDefault(); end(true); } }
+      no.onclick = function () { end(false); }; yes.onclick = function () { end(true); };
+      bg.onclick = function (e) { if (e.target === bg) end(false); };
+      b.appendChild(no); b.appendChild(yes); box.appendChild(b); bg.appendChild(box);
+      document.body.appendChild(bg); document.addEventListener('keydown', key, true); yes.focus();
+    });
+  }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
   function topToken() { try { return (window.top.SYNO && window.top.SYNO.SDS && window.top.SYNO.SDS.Session && window.top.SYNO.SDS.Session.SynoToken) || ''; } catch (e) { return ''; } }
   var TOKEN = null;
@@ -344,7 +382,7 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
       });
       b.appendChild(kv);
       var r = el('div', 'row'), f = el('button', 'danger', t('Leave acme'));
-      f.onclick = function () { if (!confirm(t('Leave acme? Its keys and pins are taken away here; the policy stays.'))) return; f.disabled = true; call('forget', {}).then(function () { setTimeout(load, 2500); }); };
+      f.onclick = function () { ask(t('Leave acme?'), t('Its keys and pins are taken away here; the policy stays.'), t('Leave acme'), true).then(function (y) { if (!y) return; f.disabled = true; call('forget', {}).then(function () { setTimeout(load, 2500); }); }); };
       r.appendChild(f); b.appendChild(r); return;
     }
     b.appendChild(el('p', 'muted small', t("The join code from acme (Agents → Add an agent → Synology, or a target's card)")));
@@ -379,7 +417,9 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
   // its comments kept; the agent checks and writes it as for the Text tab
   function dropEntries(gone, btn) {
     var all = gone === null;
-    if (!confirm(all ? t('Delete all entries? Then nothing is allowed until lines are added again.') : t('Delete this entry?') + '\n\n' + gone[0])) return;
+    ask(all ? t('Delete all entries?') : t('Delete this entry?'), all ? t('Then nothing is allowed until lines are added again.') : '', all ? t('Delete all') : t('Delete'), true, all ? '' : gone[0]).then(function (y) { if (y) dropNow(gone, btn, all); });
+  }
+  function dropNow(gone, btn, all) {
     var left = String(S.policy || '').split('\n').filter(function (x) {
       var y = x.trim();
       if (!y || y[0] === '#') return !all || !y;
@@ -569,7 +609,7 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
       if (pw && $('a-user')) { $('a-user').value = name; $('a-pass').value = pw; $('a-man').open = true; }
     });
   };
-  $('a-del').onclick = function () { if (!confirm(t('Remove the DSM account?'))) return; call('account', {user: '', remove: true}).then(function () { $('a-user').value = ''; load(); }); };
+  $('a-del').onclick = function () { ask(t('Remove the DSM account?'), '', t('Remove'), true).then(function (y) { if (!y) return; call('account', {user: '', remove: true}).then(function () { $('a-user').value = ''; load(); }); }); };
   retext(); load(); setInterval(function () { if (view === 'over' || view === 'join') load(); }, 8000);
 })();
 </script>
