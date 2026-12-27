@@ -12,6 +12,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
   layout or add a file" - the NAS writes its own files (the package's folder) and imports them,
   so the deployment form shows neither the files nor what runs after them, and does not ask for
   them.
+- Agent: a file named through a link to a folder its policy allows (a Synology NAS:
+  /var/packages/acmeagent/var is a link to /volumeN/@appdata/acmeagent, and "allow file" keeps
+  the real folder) was refused as "not allowed by the policy" - now it is written in the real
+  folder (the writer still never walks a link), and judged there. The NAS's agent needs this
+  version (update it from acme).
 
 ## 1.0.292 - 2026-12-27
 

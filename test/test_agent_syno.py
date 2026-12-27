@@ -207,6 +207,39 @@ class Deploy(unittest.TestCase):
         imp = [x for x in d.log if x[0] == 'SYNO.Core.Certificate' and x[1] == 'import'][-1]
         self.assertEqual(imp[3]['id'], new[0]['id'])
 
+    def test_written_through_the_package_folder_link(self):
+        """1.0.293: /var/packages/acmeagent/var is a link to /volumeN/@appdata/acmeagent and
+        the policy holds the real folder: the deployment names the link, the agent writes the
+        real folder (never walking the link) and imports."""
+        real = os.path.join(TMP, 'volume1-appdata')
+        os.makedirs(os.path.join(real, 'certs'), exist_ok=True)
+        link = os.path.join(TMP, 'pkg-var-link')
+        if not os.path.islink(link):
+            os.symlink(real, link)
+        policy(['allow file %s owner=%s mode=0600' % (os.path.join(real, 'certs'), ME),
+                'allow unit dsm import'])
+        c, k = pem_pair()
+        j = job(c, k)
+        for f in j['files']:
+            f['path'] = f['path'].replace(CERTS, os.path.join(link, 'certs'))
+        was = SY.CERTS
+        SY.CERTS = os.path.join(link, 'certs')          # as on the NAS: the package's link
+        try:
+            got = self.run_job(j)
+        finally:
+            SY.CERTS = was
+        self.assertTrue(got['ok'], got)
+        self.assertTrue(os.path.isfile(os.path.join(real, 'certs', 'www.crt')))
+        self.assertTrue([x for x in FAKE['d'].certs if x['desc'] == 'acme-www.example.test'])
+        # another folder behind a link is still refused
+        other = os.path.join(TMP, 'elsewhere')
+        os.makedirs(other, exist_ok=True)
+        j = job(c, k)
+        for f in j['files']:
+            f['path'] = os.path.join(other, os.path.basename(f['path']))
+        with self.assertRaises(AG.Refused):
+            self.run_job(j)
+
     def test_the_same_files_nothing_run(self):
         c, k = pem_pair()
         self.assertTrue(self.run_job(job(c, k))['ok'])

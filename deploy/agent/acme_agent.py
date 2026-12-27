@@ -2231,6 +2231,33 @@ def file_rule(pol, path, owner=None, group=None):
     return best
 
 
+def real_file(path):
+    """1.0.293: the file's path with its folder's links resolved (a Synology NAS: the package's
+    /var/packages/acmeagent/var is a link to /volumeN/@appdata/acmeagent, and the policy holds
+    the real folder - "allow file" resolves it) - the path itself when nothing is a link."""
+    if WINDOWS:
+        return path
+    d, n = os.path.split(path)
+    try:
+        return os.path.join(os.path.realpath(d), n)
+    except (OSError, ValueError):
+        return path
+
+
+def file_rule_real(pol, path, owner=None, group=None):
+    """file_rule, the path also read with its folder's links resolved (what is written lands
+    there) - (rule, the path it matched)."""
+    rule = file_rule(pol, path, owner, group)
+    if rule is not None:
+        return rule, path
+    rp = real_file(path)
+    if rp != path:
+        got = file_rule(pol, rp, owner, group)
+        if got is not None:
+            return got, rp
+    return None, path
+
+
 def owner_ids(user, group):
     import grp
     import pwd
@@ -2390,7 +2417,17 @@ def plan_check(pol, args):
             raise Refused(why)
         owner = str(f.get('owner') or '')
         u, g = (owner.split(':', 1) + [''])[:2] if owner else (None, None)
-        rule = file_rule(pol, path, u, g or u)
+        rule, where = file_rule_real(pol, path, u, g or u)
+        if rule is not None and where != path:
+            # named through a link (a NAS's package folder): written where it lands - the
+            # writer never walks a link - and judged there
+            why = protected(where) or runs_from(pol, where)
+            if why:
+                raise Refused(why)
+            if (where.lower() if WINDOWS else where) in seen:
+                raise Refused('%s twice' % where)
+            seen.add(where.lower() if WINDOWS else where)
+            path = where
         if rule is None:
             d = split_path(path)[0]
             needs.append({'kind': 'file', 'what': path, 'allow': allow_file_words(
@@ -2413,9 +2450,11 @@ def plan_check(pol, args):
             p = norm_dir(p, real=False)
         except Refused:
             continue
-        if file_rule(pol, p) and (p.lower() if WINDOWS else p) not in seen and \
-                not protected(p) and not runs_from(pol, p):
-            plan['stale'].append(p)
+        rule, where = file_rule_real(pol, p)
+        if rule and (p.lower() if WINDOWS else p) not in seen and \
+                (where.lower() if WINDOWS else where) not in seen and \
+                not protected(where) and not runs_from(pol, where):
+            plan['stale'].append(where)
     for k in ('pre', 'test', 'reload', 'post'):
         ops = args.get(k) or []
         if not isinstance(ops, list) or len(ops) > 16:
@@ -3268,24 +3307,26 @@ class Root(object):
                 p = norm_dir(p, real=False)
             except Refused:
                 continue
-            if not file_rule(pol, p):
+            rule, where = file_rule_real(pol, p)
+            if not rule:
                 out.append({'path': p, 'sha256': None, 'said': 'not in a folder the policy '
                                                                'allows'})
                 continue
+            asked, p = p, where                     # 1.0.293: read where a link leads
             if protected(p):
-                out.append({'path': p, 'sha256': None, 'said': protected(p)})
+                out.append({'path': asked, 'sha256': None, 'said': protected(p)})
                 continue
             d, name = split_path(p)
             try:
                 dfd = open_dir(d or '/')
             except Refused as e:
-                out.append({'path': p, 'sha256': None, 'said': str(e)})
+                out.append({'path': asked, 'sha256': None, 'said': str(e)})
                 continue
             try:
                 data, _st = read_at(dfd, name, pol['limits']['size'] * 4)
-                out.append({'path': p, 'sha256': _sha(data) if data is not None else None})
+                out.append({'path': asked, 'sha256': _sha(data) if data is not None else None})
             except Refused as e:
-                out.append({'path': p, 'sha256': None, 'said': str(e)})
+                out.append({'path': asked, 'sha256': None, 'said': str(e)})
             finally:
                 dir_close(dfd)
         return {'ok': True, 'files': out}
