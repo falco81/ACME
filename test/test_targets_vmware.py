@@ -421,6 +421,50 @@ class VCenterAutoTest(unittest.TestCase):
             t.deploy(bundle('rsa'), {})
         self.assertIn('does not say the new certificate', str(e.exception))
 
+    def test_chain_without_its_root_takes_the_stored_root(self):
+        """1.0.295: Let's Encrypt's chain ends without its root - the root from this system's
+        trusted roots is added and sent; none known: refused before anything is sent."""
+        b = bundle('rsa')
+        root = b.chain_pems[0]
+
+        class NoRoot(type(b)):
+            stored = None
+
+            @property
+            def stored_root_pem(self):
+                return self.stored
+        nb = NoRoot()
+        nb.family = 'rsa'
+        nb.chain_pems = []
+        nb.stored = root
+        ctx = FakeCtx(vc_routes('8.0.3'))
+        make('vcenter', '', ctx, host='vc1', user='u', password='p').deploy(nb, {})
+        put = ctx.json(ctx.find('PUT', 'vcenter/tls')[0])
+        self.assertEqual(put['root_cert'].strip(), root.strip())
+        added = [ctx.json(c)['cert_chain']['cert_chain'][0].strip()
+                 for c in ctx.find('POST', 'trusted-root-chains')]
+        self.assertEqual(added, [root.strip()])
+        nb.stored = None
+        ctx = FakeCtx(vc_routes('8.0.3'))
+        with self.assertRaises(PluginError) as e:
+            make('vcenter', '', ctx, host='vc1', user='u', password='p').deploy(nb, {})
+        self.assertIn('Root CA certificate', str(e.exception))
+        self.assertEqual([m for m, _p in changed(ctx) if m != 'DELETE' and _p != '/api/session'],
+                         [])
+
+    def test_no_issuer_said_in_words(self):
+        put = (500, {'error_type': 'ERROR', 'messages': [{
+            'args': ['No issuer certificate for certificate in certification path found.'],
+            'default_message': 'Exception found (No issuer certificate for certificate in '
+                               'certification path found.)'}]})
+        ctx = FakeCtx(vc_routes('8.0.3', put=put))
+        with self.assertRaises(PluginError) as e:
+            make('vcenter', '', ctx, host='vc1', user='u', password='p').deploy(
+                bundle('rsa'), {})
+        self.assertIn('cannot build the certificate\'s path', str(e.exception))
+        self.assertFalse(e.exception.retry)
+        self.assertEqual(len(ctx.find('PUT', 'vcenter/tls')), 1)
+
     def test_restart_by_version(self):
         for ver, restarts in (('7.0.3', True), ('8.0.1', True), ('8.0.2', False),
                               ('9.1.0', False)):

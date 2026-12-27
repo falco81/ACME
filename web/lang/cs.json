@@ -86175,6 +86175,18 @@
   "z_5241": {
    "source": "vCenter 9.x",
    "text": "vCenter 9.x"
+  },
+  "z_5242": {
+   "source": "the chain ends without its root - the root above it from this system's trusted roots is used",
+   "text": "řetězec končí bez kořene – použije se kořen nad ním z důvěryhodných kořenů tohoto systému"
+  },
+  "z_5243": {
+   "source": "the chain ends without its root CA and acme does not know it - put it into \"Root CA certificate\" of the deployment (ISRG Root X1 for Let's Encrypt): vCenter checks the whole path",
+   "text": "řetězec končí bez kořenové CA a acme ji nezná – vložte ji do „Kořenový certifikát CA“ u nasazení (pro Let's Encrypt ISRG Root X1): vCenter ověřuje celou cestu"
+  },
+  "z_5244": {
+   "source": "its top certificate",
+   "text": "jeho nejvyššího certifikátu"
   }
  },
  "patterns": {
@@ -119921,6 +119933,10 @@
   "pz_1900": {
    "source": "signed in to {0} ({1}); its certificate: {2}, valid to {3}{4}",
    "text": "přihlášeno do {0} ({1}); jeho certifikát: {2}, platný do {3}{4}"
+  },
+  "pz_1901": {
+   "source": "vCenter cannot build the certificate's path to a root it trusts (\"No issuer certificate ... found\") - check that \"Root CA certificate\" is the root the chain ends in (the issuer of {0}) and that the chain has every intermediate",
+   "text": "vCenter nedokáže sestavit cestu certifikátu ke kořeni, kterému věří („No issuer certificate ... found“) – ověřte, že „Kořenový certifikát CA“ je kořen, kterým řetězec končí (vydavatel {0}), a že řetězec obsahuje všechny mezilehlé"
   }
  },
  "rich": {

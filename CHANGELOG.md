@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.295 - not released
 
+- vCenter: a chain that ends without its root (Let's Encrypt, Sectigo and most public CAs) failed
+  with 500 "No issuer certificate for certificate in certification path found" - the root above
+  it is now taken from this system's trusted roots, added to vCenter's trusted roots and sent as
+  root_cert; when acme does not know it, the deployment stops before anything is sent and says
+  to fill in "Root CA certificate". vCenter's "No issuer" answer is said in words.
+- Agent (1.0.294 regression): a file written through a link to an allowed folder (a Synology NAS)
+  was refused with "a secret does not open" - its secret was opened for the real folder's path,
+  while acme seals it for the path it names; now opened for the named path.
+
 ## 1.0.294 - 2026-12-27
 
 ## 1.0.293 - 2026-12-27

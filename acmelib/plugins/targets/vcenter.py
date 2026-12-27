@@ -109,6 +109,15 @@ def _cut(e):
         bool(re.search(r'timed? ?out|reset|closed|broken pipe|eof', str(e), re.I))
 
 
+def _issuer_cn(pem):
+    try:
+        from acmelib.certs import pki
+        i = pki.cert_info(pem)
+        return i.get('issuer_dn') or str(i.get('issuer') or '')
+    except Exception:                                   # noqa: BLE001
+        return ''
+
+
 def _already(e):
     return _status(e) == 400 and bool(re.search(r'already[_ ]?exists', '%s %s' % (
         e, getattr(e, 'detail', '') or ''), re.I))
@@ -342,6 +351,21 @@ class VCenterTarget(HttpTarget):
                 return self.same(bundle, 'served by vCenter')
             self.said_current(info)
             chain, root = split_chain(bundle, options.get('root_pem'))
+            if not root:
+                # 1.0.295: a chain that ends without its root (Let's Encrypt and most public
+                # CAs): the root above it from this system's trusted roots - vCenter checks the
+                # whole path and answers 500 "No issuer certificate for certificate in
+                # certification path found" without it
+                root = text(getattr(bundle, 'stored_root_pem', None) or '').strip() or None
+                if root:
+                    root += '\n'
+                    self.ctx.step('the chain ends without its root - the root above it from '
+                                  'this system\'s trusted roots is used')
+                else:
+                    raise PluginError('the chain ends without its root CA and acme does not '
+                                      'know it - put it into "Root CA certificate" of the '
+                                      'deployment (ISRG Root X1 for Let\'s Encrypt): vCenter '
+                                      'checks the whole path', retry=False)
             trust = as_bool(self.opt(options, 'trust_chain', True), True)
             if trust:
                 cas = ([root] if root else []) + list(reversed(chain))
@@ -362,6 +386,15 @@ class VCenterTarget(HttpTarget):
                     ' and restarts its services (minutes)' if restarts else
                     ' - no restart, new connections get it'), 'ok')
             except PluginError as e:
+                if re.search(r'no issuer certificate', '%s %s' % (e, e.detail or ''), re.I):
+                    raise PluginError(
+                        'vCenter cannot build the certificate\'s path to a root it trusts ("No '
+                        'issuer certificate ... found") - check that "Root CA certificate" is '
+                        'the root the chain ends in (the issuer of %s) and that the chain has '
+                        'every intermediate' % (_issuer_cn(chain[-1] if chain else
+                                                           text(bundle.as_format('cert-pem')))
+                                                or 'its top certificate'),
+                        detail=e.detail, retry=False)
                 if _already(e):
                     self.ctx.step('vCenter serves this certificate already (AlreadyExists)')
                     self.remember(bundle, options)

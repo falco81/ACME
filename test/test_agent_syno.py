@@ -220,8 +220,17 @@ class Deploy(unittest.TestCase):
                 'allow unit dsm import'])
         c, k = pem_pair()
         j = job(c, k)
+        # sealed as acme seals it: for the path it names (through the link) - 1.0.295
+        import secrets as _sec
+        from acmelib.certs import agents as ACMEG
+        priv = _sec.token_bytes(32)
+        AG._write(os.path.join(AG.ROOT_STATE, 'enc.key'), priv.hex(), 0o600)
+        pub = base64.b64encode(AG.x25519_public(priv)).decode()
+        aid = AG.Root().conf().get('agent_id') or ''
         for f in j['files']:
             f['path'] = f['path'].replace(CERTS, os.path.join(link, 'certs'))
+            f['sealed'] = ACMEG.seal(pub, aid, 'file ' + f['path'],
+                                     base64.b64decode(f.pop('data')))
         was = SY.CERTS
         SY.CERTS = os.path.join(link, 'certs')          # as on the NAS: the package's link
         try:

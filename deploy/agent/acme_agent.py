@@ -2417,6 +2417,7 @@ def plan_check(pol, args):
             raise Refused(why)
         owner = str(f.get('owner') or '')
         u, g = (owner.split(':', 1) + [''])[:2] if owner else (None, None)
+        named = path                # as acme names it - what its secret is sealed for
         rule, where = file_rule_real(pol, path, u, g or u)
         if rule is not None and where != path:
             # named through a link (a NAS's package folder): written where it lands - the
@@ -2432,7 +2433,7 @@ def plan_check(pol, args):
             d = split_path(path)[0]
             needs.append({'kind': 'file', 'what': path, 'allow': allow_file_words(
                 d, u or 'root', g or u or 'root', mode | (0o600 if mode else 0))})
-            plan['files'].append({'path': path})
+            plan['files'].append({'path': path, 'named': named})
             continue
         u = u or rule['owner']
         g = g or (rule['group'] if not owner else u)
@@ -2444,7 +2445,7 @@ def plan_check(pol, args):
                           'allow': allow_file_words(rule['dir'], rule['owner'], rule['group'],
                                                     rule['mode'] | mode)})
         plan['files'].append({'path': path, 'mode': mode, 'owner': u, 'group': g,
-                              'rule': rule['dir']})
+                              'rule': rule['dir'], 'named': named})
     for p in args.get('stale') or []:
         try:
             p = norm_dir(p, real=False)
@@ -5208,7 +5209,10 @@ class Deploy(object):
             elif f.get('sealed'):
                 if priv is None:
                     raise Refused('this agent has no key to open secrets with (join again)')
-                data = unseal(f['sealed'], priv, self.agent_id, 'file ' + p['path'])
+                # 1.0.295: sealed for the path acme named (a NAS: through the package's link),
+                # whatever folder it is written in
+                data = unseal(f['sealed'], priv, self.agent_id,
+                              'file ' + (p.get('named') or p['path']))
             else:
                 data = _unb64(f.get('data'), None, p['path'])
             if len(data) > pol['limits']['size']:

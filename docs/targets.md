@@ -1547,6 +1547,8 @@ connection or 502 - 504 = unknown - **not sent again**, checked; then signed in 
 `GET .../tls` asked until it says the new certificate (with a restart 40 × 30 s, without
 12 × 5 s); then the served check.
 
+A chain that ends without its root (1.0.295): the root above it from this system's trusted roots (added to vCenter's and sent as `root_cert`); none known: stopped before anything is sent ("Root CA certificate"). vCenter answers 500 "No issuer certificate for certificate in certification path found" when the path to a root cannot be built.
+
 Before sending: an RSA key only (2048 - 8192); a warning for a wildcard name or a host not
 among the certificate's names (vCenter needs its PNID in the SAN).
 
