@@ -417,6 +417,34 @@ class LibKept(unittest.TestCase):
             shutil.rmtree(os.path.join(VAR, 'lib'), ignore_errors=True)
 
 
+class WindowInDsm(unittest.TestCase):
+    """1.0.282: DSM opens it as its own window (appWindow), and a refusal says why."""
+
+    def test_config_opens_a_window(self):
+        with open(os.path.join(ROOT, 'deploy', 'synology', 'ui', 'config')) as f:
+            cfg = json.load(f)['.url']
+        key, e = next(iter(cfg.items()))
+        self.assertEqual(e['type'], 'legacy')
+        self.assertEqual(e['appWindow'], key)
+
+    def test_refusal_says_why(self):
+        env = dict(os.environ)
+        try:
+            os.environ.pop('HTTP_COOKIE', None)
+            os.environ['QUERY_STRING'] = 'a=state'
+            self.assertIsNone(SY.signed_in_admin())
+            self.assertIn('SynoToken', SY.WHY)
+            os.environ['HTTP_COOKIE'] = 'id=nobody'
+            os.environ['QUERY_STRING'] = 'a=state&SynoToken=x'
+            self.assertIsNone(SY.signed_in_admin())
+            self.assertEqual(SY.WHY, 'nobody is not in the group administrators')
+            os.environ['HTTP_COOKIE'] = 'id=boss'
+            self.assertEqual(SY.signed_in_admin(), 'boss')
+        finally:
+            os.environ.clear()
+            os.environ.update(env)
+
+
 class UpdateFromAcme(unittest.TestCase):
     """acme's push (op update): the signed package checked, written to VAR/lib, both sides and
     the package's own process started again in it."""

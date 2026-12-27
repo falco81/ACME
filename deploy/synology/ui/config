@@ -8,7 +8,11 @@
             "icon": "images/icon_{0}.png",
             "url": "/webman/3rdparty/acmeagent/index.cgi",
             "grantPrivilege": "local",
-            "advanceGrantPrivilege": true
+            "advanceGrantPrivilege": true,
+            "appWindow": "SYNO.SDS._ThirdParty.App.acmeagent",
+            "allowMultiInstance": false,
+            "width": 1060,
+            "height": 760
         }
     }
 }

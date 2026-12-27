@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.282 - not released
 
+- Synology NAS agent: DSM opened the package's window as a page in a new browser tab, where
+  it had no SynoToken, so every request said "Only an administrator signed in to DSM can use
+  the acme agent". It now opens as a window on DSM's desktop (`appWindow` in its config),
+  asks DSM's login.cgi for the token when it is opened elsewhere, also checks the group
+  administrators through the system (`id -Gn`), and a refusal says why (no SynoToken, DSM
+  did not say who is signed in, the user is not in the group administrators).
+- Synology NAS agent: its window looks like DSM 7's own applications - the sections in a list
+  on the left with icons, white sections on a light grey background, DSM's buttons, fields and
+  tabs, no title of its own inside DSM's window.
+
 ## 1.0.281 - 2026-12-27
 
 - Synology NAS with acme-agent: a new kind of agent target and a package for DSM 7

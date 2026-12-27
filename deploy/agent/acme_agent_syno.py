@@ -982,18 +982,45 @@ def _admins():
         return []
 
 
+def _in_admins(user):
+    if user in _admins():
+        return True
+    if os.environ.get('ACME_SYNO_ADMINS') is not None:
+        return False
+    # 1.0.282: a member DSM keeps elsewhere (a domain/LDAP administrator, /etc/group not
+    # listing it): the groups the system says
+    try:
+        p = subprocess.run(['id', '-Gn', user], capture_output=True, timeout=10)
+        return 'administrators' in p.stdout.decode('utf-8', 'replace').split()
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+WHY = ''
+
+
 def signed_in_admin():
     """The DSM user of this request (DSM's own authenticate.cgi says it from the request's
-    cookie and SynoToken) - only one in the administrators group; else None."""
+    cookie and SynoToken) - only one in the administrators group; else None (WHY says why)."""
+    global WHY
+    WHY = ''
+    q = urllib.parse.parse_qs(os.environ.get('QUERY_STRING') or '')
+    if not (q.get('SynoToken') or [''])[0] and not os.environ.get('HTTP_X_SYNO_TOKEN'):
+        WHY = 'no SynoToken came with the request'
     try:
         p = subprocess.run([AUTH_CGI], capture_output=True, timeout=15, env=dict(os.environ))
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired) as e:
+        WHY = 'DSM\'s authenticate.cgi did not run: %s' % _text(e, 120)
         return None
     user = p.stdout.decode('utf-8', 'replace').strip().splitlines()
     user = user[-1].strip() if user else ''
     if p.returncode != 0 or not re.fullmatch(r'[A-Za-z0-9._@\\-]{1,128}', user or ''):
+        WHY = WHY or 'DSM did not say who is signed in'
         return None
-    return user if user in _admins() else None
+    if not _in_admins(user):
+        WHY = '%s is not in the group administrators' % user
+        return None
+    return user
 
 
 def _cgi_out(status, ctype, body, extra=()):
@@ -1022,7 +1049,7 @@ def cgi_main():
     user = signed_in_admin()
     if not user:
         _cgi_out('403 Forbidden', 'application/json', json.dumps(
-            {'error': 'only an administrator signed in to DSM'}))
+            {'error': 'only an administrator signed in to DSM', 'why': WHY}))
         return 0
     body = {}
     if method == 'POST':
