@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.297 - not released
+## 1.0.297 - 2026-12-27
 
 - Settings → Target agents: the Synology package and the Home Assistant app show the same
   "signed by acme's release key" badge as the Linux and Windows packages (they were signed
