@@ -824,6 +824,8 @@ def run_commands(text):
         except ValueError:
             out.append({'line': ln, 'ok': False, 'said': 'it cannot be read as a command'})
             continue
+        if argv == ['audit', 'chain']:
+            argv = ['audit', 'on']          # 1.0.288: the policy's own line, pasted as a command
         if not argv or argv[0] not in CMD_VERBS or (
                 argv[0] == 'audit' and argv[1:] not in (['on'], ['off'], ['verify'])):
             out.append({'line': ln, 'ok': False,
@@ -843,10 +845,27 @@ def _policy_said(got):
             'entries': len(A.policy_lines(got['pol'])) if got.get('pol') else 0}
 
 
+def package_version():
+    """The version DSM has of the installed package (its INFO) - 1.0.288. acme's update
+    replaces the agent's program, not the package: DSM keeps the package's version, name, icon
+    and window until the package is updated in Package Center."""
+    for p in ('/var/packages/acmeagent/INFO',):
+        try:
+            with open(p) as f:
+                for ln in f:
+                    m = re.match(r'^version="?([^"\s]+)"?', ln.strip())
+                    if m:
+                        return m.group(1)
+        except OSError:
+            pass
+    return ''
+
+
 def panel_status():
     acct = dsm_account()
     out = {'agent': A.status_facts(), 'policy': A._read(A.POLICY, '') or '',
            'recommended': '\n'.join(recommended()), 'dsm': dsm_facts(), 'version': A.VERSION,
+           'package': package_version(),
            'account': account(), 'folder': CERTS,
            'dsm_account': {'user': acct.get('user') or '', 'totp': bool(acct.get('totp')),
                            'device': bool(acct.get('device_id')),

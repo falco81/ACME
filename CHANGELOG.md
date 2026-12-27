@@ -6,6 +6,15 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.288 - not released
 
+- Synology NAS agent window (and the Home Assistant panel): "The lines for this NAS" gave
+  `acme-agent audit chain`, which the window refused ("not one the window runs"). The button
+  writes `acme-agent audit on`, and `audit chain` pasted as a command is taken as `audit on`.
+
+- Synology NAS agent: acme's update replaces the agent's program, not the DSM package - its
+  name, icon, window and the version Package Center compares stay until the package is updated
+  in Package Center (which then offers it). The window's Overview now says so when the two
+  differ ("package in DSM: X - update it in Package Center").
+
 ## 1.0.287 - 2026-12-27
 
 - Deploying to an agent of a Synology NAS: the agent writes its folder's real place in its

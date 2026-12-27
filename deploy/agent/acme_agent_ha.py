@@ -1805,6 +1805,8 @@ def run_commands(text):
         except ValueError:
             out.append({'line': ln, 'ok': False, 'said': 'it cannot be read as a command'})
             continue
+        if argv == ['audit', 'chain']:
+            argv = ['audit', 'on']          # 1.0.288: the policy's own line, pasted as a command
         if not argv or argv[0] not in CMD_VERBS or (
                 argv[0] == 'audit' and argv[1:] not in (['on'], ['off'], ['verify'])):
             out.append({'line': ln, 'ok': False,

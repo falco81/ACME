@@ -203,6 +203,7 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
   'use strict';
   var CS = {
     'Overview': 'Přehled', 'Connection to acme': 'Připojení k acme', 'DSM account': 'Účet DSM', 'Certificates': 'Certifikáty', 'Policy': 'Politika',
+    'package in DSM: {0} - update it in Package Center': 'balíček v DSM: {0} - aktualizujte ho v Centru balíčků',
     'How a certificate gets here': 'Jak se sem certifikát dostane', 'this agent (signed jobs)': 'tento agent (podepsané úlohy)',
     'its folder on the NAS': 'jeho složka na NAS', "DSM's certificates": 'certifikáty DSM', 'the services': 'služby',
     "acme sends the certificate only as a job this agent checks against its own policy. The agent writes it into its own folder and imports it into DSM through DSM's API on this NAS - replaced in place (its services stay with it) or a new one each time - and gives it the services the deployment names. DSM restarts its web server by itself.":
@@ -309,7 +310,10 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
     $('d-dsm').className = 'dot ' + (acct.user ? 'ok' : 'bad');
     var tl = $('tiles'); clear(tl);
     tl.appendChild(tile(t('acme'), t(joined ? 'connected' : waiting ? 'waiting for confirmation' : 'not connected'), joined ? [].concat(a.acme || []).join(', ') : '', joined ? 'ok' : waiting ? 'warn' : 'bad'));
-    tl.appendChild(tile(t('The agent'), 'acme-agent ' + (S.version || ''), t('runs as') + ' ' + (S.account || ''), 'ok'));
+    // 1.0.288: acme's update replaces the program; the package in DSM (its name, icon, window,
+    // the version Package Center compares) stays until it is updated in Package Center
+    var pkg = String(S.package || '').replace(/-\d+$/, ''), behind = pkg && S.version && pkg !== S.version;
+    tl.appendChild(tile(t('The agent'), 'acme-agent ' + (S.version || ''), behind ? t('package in DSM: {0} - update it in Package Center').replace('{0}', pkg) : t('runs as') + ' ' + (S.account || ''), behind ? 'warn' : 'ok'));
     tl.appendChild(tile(t('DSM account'), acct.user ? acct.user : t('not set up'), acct.user ? (acct.totp ? t('2-step secret') : acct.device ? t('device token') : t('Password')) : '', acct.user ? 'ok' : 'bad'));
     var pol = a.policy || {};
     tl.appendChild(tile(t('The policy'), (pol.entries || 0) + ' ' + t('entries'), (pol.problems || []).length ? t('problems') + ': ' + pol.problems.length : '', (pol.problems || []).length ? 'warn' : pol.entries ? 'ok' : 'warn'));
@@ -428,7 +432,7 @@ try { if (window.top !== window.self) document.documentElement.classList.add('fr
   });
   function ptabs(x) { ptab = x; ['cmd', 'ent', 'txt'].forEach(function (k) { $('t-' + k).classList.toggle('on', k === x); $('p-' + k).hidden = k !== x; }); }
   ['cmd', 'ent', 'txt'].forEach(function (k) { $('t-' + k).onclick = function () { ptabs(k); }; });
-  $('c-rec').onclick = function () { $('cmds').value = String(S && S.recommended || '').split('\n').filter(function (l) { return l && l[0] !== '#'; }).map(function (l) { return 'acme-agent ' + l; }).join('\n'); $('cmds').focus(); };
+  $('c-rec').onclick = function () { $('cmds').value = String(S && S.recommended || '').split('\n').filter(function (l) { return l && l[0] !== '#'; }).map(function (l) { return 'acme-agent ' + (l === 'audit chain' ? 'audit on' : l); }).join('\n'); $('cmds').focus(); };
   $('c-run').onclick = function () {
     var b = $('c-run'), out = $('c-res'); b.disabled = true; clear(out);
     call('commands', {text: $('cmds').value}).then(function (r) {

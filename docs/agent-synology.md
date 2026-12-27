@@ -119,6 +119,13 @@ to `/var/packages/acmeagent/var/lib`, because the package's own folder belongs t
 both sides and the package's own process start again in it, with no restart of the package
 and no Package Center. A newer `.spk` installed in Package Center replaces an older update.
 
+Such an update replaces the agent's program only. What belongs to the DSM package - its name
+and icon in DSM's main menu, its window, and the version Package Center compares with acme's
+package source - stays as the package was installed, so Package Center still offers
+**Update**. Click it (or install the newer `.spk`) to bring the package up to the same
+version; the window's Overview says *package in DSM: X - update it in Package Center* until
+then. Nothing breaks meanwhile: the agent runs the new program either way.
+
 ## Files on the NAS
 
 | Path | What |

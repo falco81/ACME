@@ -331,6 +331,16 @@ class Window(unittest.TestCase):
         self.assertIn('allow unit dsm import', text)
         self.assertIn('allow self-update', text)
 
+    def test_audit_chain_and_audit_on_both_taken(self):
+        # 1.0.288: "The lines for this NAS" gave "acme-agent audit chain" - refused by the window
+        st, _h, body = cgi('POST', 'commands', {'text': 'acme-agent audit chain'})
+        r = json.loads(body)
+        self.assertTrue(r['results'][0]['ok'], body)
+        with open(AG.POLICY) as f:
+            self.assertIn('audit chain', f.read())
+        st, _h, body = cgi('POST', 'commands', {'text': 'acme-agent audit on'})
+        self.assertTrue(json.loads(body)['results'][0]['ok'], body)
+
     def test_policy_apply_block_as_acme_gives_it(self):
         block = ("sudo acme-agent policy apply - <<'EOF'\nallow unit dsm import\nallow discover\n"
                  "EOF\n")
