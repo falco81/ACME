@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.291 - not released
+## 1.0.291 - 2026-12-27
 
 - Deploying to an agent (the form with files and a preview): a list of the target's - the
   NAS's certificates under **Find on the NAS** - was asked of the sources ("there is no issuer
