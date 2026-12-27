@@ -86287,6 +86287,10 @@
   "z_5269": {
    "source": "This acme runs from a source tree: Home Assistant builds the app from the last release on GitHub.",
    "text": "Toto acme běží ze zdrojového stromu: Home Assistant sestaví aplikaci z posledního vydání na GitHubu."
+  },
+  "z_5270": {
+   "source": "this acme has another version now - refresh Package Center",
+   "text": "toto acme má teď jinou verzi - obnovte Centrum balíčků"
   }
  },
  "patterns": {

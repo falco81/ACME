@@ -81,6 +81,15 @@ class SynoSource(unittest.TestCase):
         st, hd, png = self.get(p['thumbnail'][1][len(base):])
         self.assertEqual(st, 200)
         self.assertTrue(png.startswith(b'\x89PNG'))
+        # 1.0.298: DSM kept an older catalogue - the version it was offered then, made here
+        # before and still in acme's folder, is given as it was; one never made: 404
+        folder = os.path.join(self.tmp, 'state', 'agent-package')
+        old = 'acme-agent-0.0.1-synology.spk'
+        with open(os.path.join(folder, old), 'wb') as f:
+            f.write(b'older spk')
+        st, hd, body = self.get(path + '/' + old)
+        self.assertEqual((st, body), (200, b'older spk'))
+        self.assertEqual(self.get(path + '/acme-agent-0.0.2-synology.spk')[0], 404)
         # a wrong key
         self.assertEqual(self.get('/agent-dl/syno/' + '0' * 48)[0], 404)
         # signed in only for the address

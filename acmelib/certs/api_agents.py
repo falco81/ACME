@@ -695,11 +695,20 @@ def _syno_source_file(h):
     if not re.match(r'^acme-agent-\d+\.\d+\.\d+-synology\.spk$', name):
         raise E.ApiError(404, 'not found')
     pkg = G.package_synology()[0]
-    if not pkg or pkg['name'] != name:
-        raise E.ApiError(404, 'this acme has another version now')
-    with open(pkg['path'], 'rb') as f:
+    if pkg and pkg['name'] == name:
+        path = pkg['path']
+    else:
+        # 1.0.298: DSM keeps the catalogue it read - after acme was updated it asks for the
+        # version it was offered then. That package, made here before, is still in acme's
+        # folder: given as it was (its MD5 is the one the catalogue said)
+        path = os.path.join(str(G.E.STATE_DIR), 'agent-package', name)
+        if not os.path.isfile(path) or os.path.islink(path):
+            raise E.ApiError(404, 'this acme has another version now - refresh Package Center')
+    with open(path, 'rb') as f:
         data = f.read()
-    return {'filename': name, 'mime': 'application/octet-stream', 'sha256': pkg['sha256'],
+    import hashlib
+    return {'filename': name, 'mime': 'application/octet-stream',
+            'sha256': hashlib.sha256(data).hexdigest(),
             'data_b64': base64.b64encode(data).decode('ascii')}
 
 

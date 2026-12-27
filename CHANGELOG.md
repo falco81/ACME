@@ -6,6 +6,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.298 - not released
 
+- Synology package source: Package Center's update failed with "Failed to download" when acme
+  was updated after DSM read the catalogue - DSM asked for the version it was offered then, and
+  acme gave only its current one (404). The package of that version, made by acme before and
+  still in its folder, is now given as it was (its MD5 the catalogue's); else 404 says to
+  refresh Package Center.
+
 ## 1.0.297 - 2026-12-27
 
 - Settings → Target agents: the Synology package and the Home Assistant app show the same
