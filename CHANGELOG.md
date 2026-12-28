@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.302 - not released
+
 ## 1.0.301 - 2026-12-28
 
 - Tuning PostgreSQL in a replicated cluster does every node: each works out the settings for
