@@ -5005,3 +5005,9 @@ details.ds-how > summary{cursor:pointer;font-weight:600;margin-bottom:10px}
 
 .tn-state .tn-big-ic{align-self:center}
 .tn-big-ic{color:var(--accent)}
+
+.tn-ask{gap:6px}
+.tn-ask > span{color:var(--muted);font-size:12px}
+.tn-ask.got{border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.tn-ask.got svg{color:var(--ok)}
+.tn-read{display:flex;align-items:center;gap:6px;margin-top:-2px}

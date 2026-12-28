@@ -266,6 +266,10 @@ class Cluster(unittest.TestCase):
                 mock.patch.object(E, 'tune_plan_for', lambda store, typed, probe=True: {'rows': []}):
             got = E.tune_read_all(self.st, 'admin')
             self.assertEqual(got['asked'], ['n2'])
+            self.assertTrue(got['at'] > 0)
+            ev = self.st.db.rows('SELECT * FROM events')
+            self.assertTrue(any('to work out its database settings again' in str(dict(e))
+                                for e in ev))
             v = E.tune_nodes(self.st)
             by = {n['name']: n for n in v['nodes']}
             self.assertTrue(by['n2']['reading'])
@@ -275,7 +279,10 @@ class Cluster(unittest.TestCase):
             row['took'] = [a['id']]
             self.st.set_meta('tune:node:n2', json.dumps(row))
             v = E.tune_nodes(self.st)
-        self.assertFalse({n['name']: n for n in v['nodes']}['n2']['reading'])
+        by = {n['name']: n for n in v['nodes']}
+        self.assertFalse(by['n2']['reading'])
+        self.assertIn('read_at', by['n2'])
+        self.assertTrue(v['now'] > 0)
 
 
 class WalFollows(unittest.TestCase):

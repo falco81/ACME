@@ -966,6 +966,8 @@ def tune_nodes(store):
                 'changes': len(ch),
                 'restart': any(x.get('restart') for x in ch) or bool(p['pending']),
                 'alive': bool(host_alive(store).get(n)),
+                # 1.0.307: when its settings were worked out (this node: now)
+                'read_at': time.time() if n == me else float(r.get('read_at') or 0),
                 'maint': bool((maintenance_row(store, n) or {}).get('on')), 'stale': stale,
                 # 1.0.306: asked to read its plan again (Read again), not answered yet
                 'reading': n != me and any(
@@ -988,6 +990,7 @@ def tune_nodes(store):
     jobs = {x['name']: x['job'] for x in nodes if x.get('job')}
     first = [x for x in nodes if order and x['name'] == order[0]]
     return {'cluster': True, 'me': me, 'nodes': nodes, 'order': order, 'jobs': jobs,
+            'now': time.time(),
             'both_why_not': first[0]['why_not'] if first else ''}
 
 
@@ -997,6 +1000,7 @@ TUNE_READ_S = 45
 def tune_read_all(store, by):
     """Read again (1.0.306): this node's plan worked out now, every other node asked to work its
     own out anew - all at once; the window shows each as being read until it has answered."""
+    at = time.time()
     try:
         tune_publish(store)
     except Exception:                                   # noqa: BLE001
@@ -1006,7 +1010,9 @@ def tune_read_all(store, by):
         if n != node_name():
             tune_ask(store, n, 'read', by)
             asked.append(n)
-    return {'asked': asked, 'at': time.time()}
+    store.add_event('settings', 'every node asked by %s to work out its database settings again'
+                    % by, 'info', who=by)
+    return {'asked': asked, 'at': at}
 
 
 def tune_go(store, node, by, user='', password=''):

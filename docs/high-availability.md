@@ -204,9 +204,12 @@ What each node does (asked through the database, one node at a time, never two a
    maintenance**, and the next one is not asked); **maintenance off**;
 3. 20 s back in service, then it asks the next node itself.
 
-**Read again** (1.0.306) asks every node at once to work its settings out anew: the window says
-*Reading every node again*, and each node's card *Reading again* with a turning icon until that node
-has answered (a few seconds; at most 45 s), nothing offered meanwhile.
+**Read again** (1.0.306, the look of otp 1.0.379 since 1.0.307) asks every node at once to work its
+settings out anew: *Asking every node for its settings* with a chip for each node - *asking*, then
+*answered* - and the card of a node not answered yet *Reading again - it works its settings out
+now*; nothing is offered meanwhile. It ends by itself (*Every node read again just now*); a node
+silent for 30 s is named, and its card keeps what it said last. Each card says when its node last
+worked its settings out (*worked out 12 s ago*). The ask is in the events.
 
 After a run (1.0.305, as otp 1.0.378) the window reads every node again until each has worked its
 settings out anew - *Reading every node again after the run*, the node's card *Reading again* and

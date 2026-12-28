@@ -1249,8 +1249,10 @@ def _db_do(h):
         if act == 'tune_read':
             if not tune_cluster():
                 raise ApiError(400, 'not a cluster of replicated nodes')
-            tune_read_all(h.store, s['name'])
-            return tune_nodes(h.store)
+            got = tune_read_all(h.store, s['name'])
+            out = tune_nodes(h.store)
+            out['asked_at'] = got['at']
+            return out
         if act == 'tune_go':
             if not tune_cluster():
                 raise ApiError(400, 'not a cluster of replicated nodes')

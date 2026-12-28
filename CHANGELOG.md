@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.307 - not released
 
+- Tuning on every node, Read again as otp 1.0.379: a chip for each node (asking, then answered), the
+  card of a node not answered yet "Reading again - it works its settings out now", "Every node read
+  again just now" at the end, a node silent for 30 s named; each card says when its node last worked
+  its settings out ("worked out 12 s ago"). The ask is written in the events.
+
 ## 1.0.306 - 2026-12-28
 
 - Tuning on every node: Read again asks every node at once to work its settings out anew, and the

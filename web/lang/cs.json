@@ -86563,6 +86563,34 @@
   "z_5338": {
    "source": "its settings for its machine - in a few seconds",
    "text": "jeho nastavení pro jeho stroj - za pár sekund"
+  },
+  "z_5339": {
+   "source": "Asking every node for its settings",
+   "text": "Ptám se všech uzlů na jejich nastavení"
+  },
+  "z_5340": {
+   "source": "Asking for its settings",
+   "text": "Ptám se na nastavení"
+  },
+  "z_5341": {
+   "source": "asking",
+   "text": "ptám se"
+  },
+  "z_5342": {
+   "source": "Each node works its settings out anew for its own machine - a few seconds.",
+   "text": "Každý uzel si nastavení spočítá znovu pro svůj vlastní stroj - pár sekund."
+  },
+  "z_5343": {
+   "source": "it works its settings out now",
+   "text": "právě si počítá nastavení"
+  },
+  "z_5344": {
+   "source": "Every node read again just now",
+   "text": "Všechny uzly právě načteny znovu"
+  },
+  "z_5345": {
+   "source": "Read again just now",
+   "text": "Právě načteno znovu"
   }
  },
  "patterns": {
@@ -120673,6 +120701,18 @@
   "pz_1991": {
    "source": "What {0} said before - read again in a few seconds",
    "text": "Co {0} říkal předtím - znovu se načte za pár sekund"
+  },
+  "pz_1992": {
+   "source": "worked out {0}",
+   "text": "spočítáno {0}"
+  },
+  "pz_1993": {
+   "source": "{0} did not answer within 30 s - its card shows what it said last, and when.",
+   "text": "{0} do 30 s neodpověděl - jeho karta ukazuje, co řekl naposledy a kdy."
+  },
+  "pz_1994": {
+   "source": "every node asked by {0} to work out its database settings again",
+   "text": "{0} požádal všechny uzly o nový výpočet nastavení databáze"
   }
  },
  "rich": {

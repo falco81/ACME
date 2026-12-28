@@ -6129,6 +6129,8 @@ function tnForget() {
   TN.sure = false;
   TN.boxes = null;
   TN.user = TN.pass = '';
+  TN.reading = null;
+  TN.readSaid = '';
   tuneForget();
 }
 function tnGoing(d) {
@@ -6173,29 +6175,57 @@ function tnLoad(button) {
     oops(e);
   });
 }
-/* Read again (1.0.306): every node asked at once; each card says it is being read until it answered. */
+/* Read again (1.0.307, as otp 1.0.379): every node asked at once to work its settings out anew;
+   the popup follows who has answered, for 30 s at most. */
 function tnReadAll(button) {
-  if (TN.inflight) return;
+  if (TN.inflight || TN.reading) return;
   TN.inflight = true;
   TN.asking = true;
-  TN.readSince = Date.now();
+  TN.readSaid = '';
   tnDraw();
   busy(button, true);
   api('db', {action: 'tune_read'}).then(function (d) {
     TN.inflight = false;
     TN.asking = false;
-    if (!modalStill(TN.ticket)) return;
     busy(button, false);
+    if (!modalStill(TN.ticket)) return;
+    TN.reading = {at: d.asked_at || 0, until: Date.now() + 30000};
     TN.d = d;
     tnDraw();
   }).catch(function (e) {
     TN.inflight = false;
     TN.asking = false;
-    if (!modalStill(TN.ticket)) return;
     busy(button, false);
+    if (!modalStill(TN.ticket)) return;
     tnDraw();
     oops(e);
   });
+}
+function tnReadState(d) {
+  /* {asking, answered, silent} while reading; null when not */
+  var nodes = (d && d.nodes) || [];
+  if (TN.asking) return {asking: nodes.map(function (n) { return n.name; }), answered: [], silent: []};
+  var r = TN.reading;
+  if (!r) return null;
+  var out = {asking: [], answered: [], silent: []};
+  nodes.forEach(function (n) {
+    if (n.me || (n.read_at || 0) >= r.at) out.answered.push(n.name);
+    else if (!n.alive) out.silent.push(n.name);
+    else out.asking.push(n.name);
+  });
+  if (!out.asking.length || Date.now() > r.until) {
+    var late = out.asking.concat(out.silent);
+    TN.reading = null;
+    TN.readSaid = late.length ? late : '';
+    if (!late.length) toast(nodes.length > 1 ? 'Every node read again just now' : 'Read again just now', 'ok');
+    return null;
+  }
+  return out;
+}
+function tnAge(n, d) {
+  if (!n.read_at) return '';
+  var skew = d && d.now ? d.now - Date.now() / 1000 : 0;
+  return ago(n.read_at - skew);
 }
 function tnOpen(d) {
   TN.d = d;
@@ -6396,8 +6426,8 @@ function tnDraw() {
   var jobs = d.jobs || {};
   var going = tnGoing(d);
   /* A run has just ended (1.0.305): what each node says is read again before anything is offered. */
-  var settling = !going && (TN.asking || nodes.some(function (n) { return n.stale || n.reading; }));
-  var reading = TN.asking || nodes.some(function (n) { return n.reading; });
+  var settling = !going && nodes.some(function (n) { return n.stale; });
+  var rd = going ? null : tnReadState(d);
   host.appendChild(el('p', 'note', 'Each node works its settings out for its own machine. Put in from here: one node at a time, each by itself. Where a setting takes only at a start, that node goes out of service, the VIP address moves to the other node, PostgreSQL restarts, and the node comes back once the replication goes both ways.'));
   /* The run going on, or the last one of the hour. */
   var show = going || Object.keys(jobs).filter(function (k) {
@@ -6406,14 +6436,41 @@ function tnDraw() {
   if (show) host.appendChild(tnJob(show, jobs[show], d));
   /* What is asked for: both, in their order, or why not. */
   var order = d.order || [];
-  if (settling) {
+  if (!rd && TN.readSaid) {
+    var lb = el('div', 'tn-diff');
+    lb.appendChild(tnIc('flag', 16));
+    lb.appendChild(el('span', '', TN.readSaid.join(', ') + ' did not answer within 30 s - its card shows what it said last, and when.'));
+    host.appendChild(lb);
+  }
+  if (rd) {
+    /* Read again (1.0.307): a chip for each node - asking, then answered */
+    var rb = el('div', 'tn-bar tn-settling tn-reading');
+    var ri = el('span', 'tn-bar-ic');
+    ri.appendChild(tnIc('refresh', 20, 'tn-spin'));
+    rb.appendChild(ri);
+    var rt = el('div', 'tn-bar-t');
+    rt.appendChild(el('b', '', nodes.length > 1 ? 'Asking every node for its settings' : 'Asking for its settings'));
+    var chips = el('span', 'tn-chain');
+    nodes.forEach(function (n) {
+      var got = rd.answered.indexOf(n.name) >= 0;
+      var chip = el('span', 'tn-chip tn-ask' + (got ? ' got' : ''));
+      chip.appendChild(tnIc(got ? 'check' : 'clock', 14));
+      chip.appendChild(noI18n(el('b', '', n.name)));
+      chip.appendChild(el('span', '', got ? 'answered' : (rd.silent.indexOf(n.name) >= 0 ? 'not heard from' : 'asking')));
+      chips.appendChild(chip);
+    });
+    rt.appendChild(chips);
+    rt.appendChild(el('span', 'muted small', 'Each node works its settings out anew for its own machine - a few seconds.'));
+    rb.appendChild(rt);
+    host.appendChild(rb);
+  } else if (settling) {
     var sb = el('div', 'tn-bar tn-settling');
     var si = el('span', 'tn-bar-ic');
     si.appendChild(tnIc('refresh', 20, 'tn-spin'));
     sb.appendChild(si);
     var stx = el('div', 'tn-bar-t');
-    stx.appendChild(el('b', '', reading ? 'Reading every node again' : 'Reading every node again after the run'));
-    stx.appendChild(el('span', 'muted small', reading ? 'Each node works its settings out anew for its machine, all at once - a few seconds.' : 'Each node works its settings out anew once its PostgreSQL is back - a few seconds.'));
+    stx.appendChild(el('b', '', 'Reading every node again after the run'));
+    stx.appendChild(el('span', 'muted small', 'Each node works its settings out anew once its PostgreSQL is back - a few seconds.'));
     sb.appendChild(stx);
     host.appendChild(sb);
   } else if (ADMIN && !going) {
@@ -6464,8 +6521,9 @@ function tnDraw() {
     var j = jobs[n.name] || {};
     var mine = going === n.name && (j.state === 'running' || j.state === 'asked');
     var p = n.plan || {};
-    var rd = !mine && (n.stale || n.reading || TN.asking);
-    var c = el('div', 'tn-node' + (TN.view === n.name ? ' tn-on' : '') + (mine ? ' tn-going' : (rd ? ' tn-unknown tn-reading' : (n.unknown ? ' tn-unknown' : (n.changes ? ' tn-todo' : ' tn-ok')))));
+    var asking = !mine && !!rd && rd.asking.indexOf(n.name) >= 0;
+    var nrd = !mine && (n.stale || asking);
+    var c = el('div', 'tn-node' + (TN.view === n.name ? ' tn-on' : '') + (mine ? ' tn-going' : (nrd ? ' tn-unknown tn-reading' : (n.unknown ? ' tn-unknown' : (n.changes ? ' tn-todo' : ' tn-ok')))));
     c.onclick = function (ev) { if (ev.target.closest('button')) return; TN.view = n.name; tnDraw(); };
     var top = el('div', 'tn-top');
     top.appendChild(tnIc('db', 18, 'tn-ic'));
@@ -6477,14 +6535,22 @@ function tnDraw() {
     c.appendChild(top);
     if (!n.unknown) c.appendChild(tnFacts(p));
     var st = el('div', 'tn-state');
-    if (rd) st.appendChild(tnIc('refresh', 18, 'tn-spin tn-big-ic'));
-    st.appendChild(el('span', 'tn-big', mine ? 'Being tuned' : (rd ? 'Reading again' : (n.unknown ? 'not known yet' : (n.changes ? (n.changes === 1 ? '1 change' : num(n.changes) + ' changes') : 'Tuned')))));
+    if (nrd) st.appendChild(tnIc('refresh', 18, 'tn-spin tn-big-ic'));
+    st.appendChild(el('span', 'tn-big', mine ? 'Being tuned' : (nrd ? 'Reading again' : (n.unknown ? 'not known yet' : (n.changes ? (n.changes === 1 ? '1 change' : num(n.changes) + ' changes') : 'Tuned')))));
     c.appendChild(st);
     var rs = (p.rows || []).filter(function (r) { return r.change && r.restart; }).map(function (r) { return r.name; });
-    c.appendChild(el('div', 'small muted', rd ? (n.stale ? 'its settings after the run - in a few seconds' : 'its settings for its machine - in a few seconds') : n.unknown ? 'it says within a few minutes once it runs this version'
+    c.appendChild(el('div', 'small muted', asking ? 'it works its settings out now' : n.stale ? 'its settings after the run - in a few seconds' : n.unknown ? 'it says within a few minutes once it runs this version'
       : (n.changes ? (rs.length ? 'PostgreSQL restarts for ' + rs.join(', ') : 'all at once - nothing restarts')
         : ((p.pending || []).length ? 'waiting for a start: ' + p.pending.join(', ') : 'every setting is right for this machine'))));
-    if (ADMIN && !n.unknown && !rd && (n.changes || (p.pending || []).length) && !mine) {
+    /* When it last worked them out (1.0.307) */
+    var age = tnAge(n, d);
+    if (age && !asking) {
+      var w = el('div', 'tn-read small muted');
+      w.appendChild(tnIc('clock', 12));
+      w.appendChild(el('span', '', 'worked out ' + age));
+      c.appendChild(w);
+    }
+    if (ADMIN && !n.unknown && !nrd && !rd && (n.changes || (p.pending || []).length) && !mine) {
       var act = el('div', 'tn-act');
       var b1 = cmdButton('Only ' + n.name, 'gear', '');
       b1.disabled = !!n.why_not || !!going;
@@ -6503,17 +6569,18 @@ function tnDraw() {
       var t = el('button', 'tn-tab' + (n.name === TN.view ? ' on' : ''));
       t.type = 'button';
       t.appendChild(noI18n(el('span', '', n.name)));
-      if (n.changes && !n.stale && !n.reading && !TN.asking) t.appendChild(el('span', 'tn-count', String(n.changes)));
+      if (n.changes && !n.stale && !(rd && rd.asking.indexOf(n.name) >= 0)) t.appendChild(el('span', 'tn-count', String(n.changes)));
       t.onclick = function () { TN.view = n.name; tnDraw(); };
       tabs.appendChild(t);
     });
     host.appendChild(tabs);
     var ch = (v.plan.rows || []).filter(function (r) { return r.change; }).length;
-    host.appendChild(el('h4', '', v.stale ? 'What ' + v.name + ' said before the run - read again in a few seconds' : (v.reading || TN.asking) ? 'What ' + v.name + ' said before - read again in a few seconds' : (ch ? 'What would change on ' + v.name : 'Nothing to change on ' + v.name + ': every setting is right for its machine')));
+    host.appendChild(el('h4', '', v.stale ? 'What ' + v.name + ' said before the run - read again in a few seconds' : (rd && rd.asking.indexOf(v.name) >= 0) ? 'What ' + v.name + ' said before - read again in a few seconds' : (ch ? 'What would change on ' + v.name : 'Nothing to change on ' + v.name + ': every setting is right for its machine')));
     host.appendChild(listTable(['Setting', 'Now', 'For this machine', 'Takes', 'Why'], v.plan.rows, tnRow, 'plain tune-table'));
   }
   if (going) tnAgain(2000);
-  else if (settling && !TN.asking) tnAgain(reading ? 1500 : 3000);
+  else if (rd && !TN.asking) tnAgain(1200);
+  else if (settling) tnAgain(3000);
 }
 
 
