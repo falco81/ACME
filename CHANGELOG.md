@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.303 - not released
+## 1.0.303 - 2026-12-28
 
 - The agent fleet: a target switched off is no fault - Ask now and Update leave it out (a plain
   step, "switched off - not asked") and the job is not failed for it; its drift and anomalies are
