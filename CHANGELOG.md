@@ -6,6 +6,16 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.304 - not released
 
+- Tuning PostgreSQL on every node: the window of otp 1.0.377. "Both nodes, one after the other"
+  with the order (the VIP holder last) and Put it in on both nodes, said first in the window;
+  a card for each node (its machine, how many changes, what restarts it, Only node); a tab with
+  each node's table; the run in six steps (settings put in, out of service, VIP address moved,
+  PostgreSQL restarted, replication back, back in service) with what it says; the window carries
+  on by itself while this page's own database restarts. One job per node does it all - put in,
+  then where needed out of service, the VIP address moved (60 s), 10 s drain, restarted, checked,
+  replication both ways, back - and asks the next node 20 s after it is back. "This node only,
+  with a password…" keeps the window of a single server.
+
 ## 1.0.303 - 2026-12-28
 
 - The agent fleet: a target switched off is no fault - Ask now and Update leave it out (a plain

@@ -158,6 +158,86 @@ class Cluster(unittest.TestCase):
             self.assertIn('both ways', E.tune_restart_why_not(self.st, self.me))
 
 
+    def test_one_job_from_start_to_end_then_the_next(self):
+        """1.0.304: put in, out of service, VIP moved, restarted, replication back, in service."""
+        applied = []
+        with mock.patch.object(E, 'tune_apply', lambda st, typed, u, p, by: (
+                applied.append((u, p)), {'done': ['work_mem'], 'later': ['shared_buffers'],
+                                         'failed': []})[1]), \
+                mock.patch.object(E, 'tune_why_not', lambda store, n, info=None: ''), \
+                mock.patch.object(E, 'tune_nodes', lambda store: {'nodes': [
+                    {'name': 'n2', 'changes': 2, 'plan': {'pending': []}}]}), \
+                mock.patch.object(E, 'TUNE_DRAIN_S', 0), mock.patch.object(E, 'TUNE_NEXT_S', 0):
+            pend = iter([['shared_buffers'], []])
+            with mock.patch.object(E, 'tune_pending', lambda db: next(pend)):
+                a = E.tune_ask(self.st, self.me, 'tune', 'boss', 'postgres', 'S3cret', chain=['n2'])
+                self.assertNotIn('S3cret', self.st.get_meta(E.node_key('tune:want', self.me)))
+                E._tune_full_job(FakeDaemon(self.st), a, 'boss')
+        j = E.tune_row(self.st, self.me)['job']
+        self.assertEqual(j['state'], 'done', j)
+        self.assertEqual(j['marks'], list(E.TUNE_STEPS))
+        self.assertTrue(j['restart'])
+        self.assertTrue(j['chained'])
+        self.assertEqual(applied, [('postgres', 'S3cret')])     # unsealed on this node
+        self.assertEqual(self.maint, [True, False])
+        self.assertEqual(len(self.restarted), 1)
+        self.assertTrue(any('every setting is in effect' in x for x in j['lines']), j['lines'])
+        nxt = [x for _k, x in E.tune_asks(self.st, 'n2')]
+        self.assertEqual([(x['do'], x['next']) for x in nxt], [('tune', [])])
+        self.assertEqual(E.unseal_secret(nxt[0]['pw'], 'tune:' + nxt[0]['id']), 'S3cret')
+
+    def test_nothing_at_a_start_nothing_restarted(self):
+        with mock.patch.object(E, 'tune_apply', lambda st, typed, u, p, by: {
+                'done': ['work_mem'], 'later': [], 'failed': []}), \
+                mock.patch.object(E, 'tune_pending', lambda db: []):
+            a = E.tune_ask(self.st, self.me, 'tune', 'boss')
+            E._tune_full_job(FakeDaemon(self.st), a, 'boss')
+        j = E.tune_row(self.st, self.me)['job']
+        self.assertEqual((j['state'], j['marks'], j['restart']), ('done', ['set', 'back'], False))
+        self.assertEqual((self.maint, self.restarted), ([], []))
+
+    def test_the_vip_that_does_not_move_restarts_nothing(self):
+        import itertools
+        clock = itertools.count(time.time(), 5.0)
+
+        def stuck(store, on, why='', by='', name=None):
+            self.maint.append(bool(on))
+        with mock.patch.object(E, 'tune_apply', lambda st, typed, u, p, by: {
+                'done': [], 'later': ['shared_buffers'], 'failed': []}), \
+                mock.patch.object(E, 'tune_pending', lambda db: ['shared_buffers']), \
+                mock.patch.object(E, 'maintenance_set', stuck), \
+                mock.patch.object(E.time, 'time', lambda: next(clock)):
+            a = E.tune_ask(self.st, self.me, 'tune', 'boss', chain=['n2'])
+            E._tune_full_job(FakeDaemon(self.st), a, 'boss')
+        j = E.tune_row(self.st, self.me)['job']
+        self.assertEqual(j['state'], 'failed')
+        self.assertIn('VIP address did not move', j['said'])
+        self.assertEqual(j['marks'], ['set', 'maint'])
+        self.assertEqual((self.restarted, self.maint), ([], [True, False]))
+        self.assertEqual(E.tune_asks(self.st, 'n2'), [])        # the next one not asked
+
+    def test_the_order_puts_the_vip_last(self):
+        rows = [{'name': 'shared_buffers', 'change': True, 'restart': True}]
+        plan = {'facts': {'ram': 2 << 30, 'cpus': 2, 'disk': 'ssd'}, 'version': 'PostgreSQL 16.4',
+                'rows': rows, 'restart': {'may': True}}
+        self.st.set_meta('tune:node:n2', json.dumps({'plan': plan, 'read_at': time.time(),
+                                                     'vip': False}))
+        self.vip['here'] = True
+        with mock.patch.object(E, 'tune_plan_for', lambda store, typed, probe=True: plan):
+            v = E.tune_nodes(self.st)
+        self.assertEqual(v['order'], ['n2', self.me])
+        by = {n['name']: n for n in v['nodes']}
+        self.assertEqual((by[self.me]['vip'], by['n2']['changes'], by['n2']['restart']),
+                         (True, 1, True))
+        self.assertEqual(v['both_why_not'], '')
+        self.assertEqual(by['n2']['plan']['pg'], 'PostgreSQL 16.4')
+        # one being tuned: the other refused
+        E.tune_ask(self.st, 'n2', 'tune', 'boss')
+        with mock.patch.object(E, 'tune_plan_for', lambda store, typed, probe=True: plan):
+            v = E.tune_nodes(self.st)
+        self.assertEqual(v['jobs']['n2']['state'], 'asked')
+        self.assertIn('one node at a time', v['both_why_not'])
+
 
 class AfterReload(unittest.TestCase):
     """1.0.302: pg_reload_conf() only asks; what was put in is read back once it is in effect."""

@@ -169,37 +169,45 @@ node's step and when its certificate ends; `acme --ha-tls-repair` does what
 the button does (and starts stuck steps again). A node renamed or given a new
 address: [renaming-and-readdressing.md](renaming-and-readdressing.md).
 
-## Tuning PostgreSQL on every node (1.0.301)
+## Tuning PostgreSQL on every node (1.0.301, the window of 1.0.304)
 
 Each node has a PostgreSQL of its own, and its settings (`ALTER SYSTEM`, kept in that server's
 `postgresql.auto.conf`) are not replicated - logical replication carries the rows of the tables,
 not the servers' own settings. *Settings → The database → Tuning* therefore shows every node:
 each works out the settings for **its own machine** (its memory, processors and disk - two nodes
-with different memory get different values) and publishes them, and the window shows each node's
-card: what it has, what would change, and what it is doing.
+with different memory get different values) and publishes them every 10 minutes.
 
-* **Put it in on both nodes**: this node puts its settings in at once; the other is asked through
-  the database and does the same for itself within seconds. The administrator typed in the
-  window (only where acme's own account may not change them) goes to the other node sealed with
-  the cluster's key, in a row of the asking node's own, and is taken out of the database as soon
-  as that node has answered - or after 10 minutes.
-* **Restart PostgreSQL on both nodes…**: what takes effect only at a start (`shared_buffers`,
-  `wal_buffers`, `max_worker_processes`) waits for one. Each node in turn, never two at once:
-  1. the node goes into **maintenance** - the VIP address moves to the other node, which answers
-     everything meanwhile; if the VIP address has not moved in 90 s, nothing is restarted;
-  2. PostgreSQL is restarted there (as the single-node button does: through systemd where
-     `install.sh` allowed it, or the database server's agent), and waited for;
-  3. once the **replication goes both ways again**, the node is back in service;
-  4. only then is the next node asked. The node holding the VIP address goes last, so the
-     address moves once.
+The window (as otp 1.0.377):
 
-  Refused while another node is not in service, while the replication does not go both ways,
-  or while an upgrade, a system update, a restart or a rebuild is under way. If the replication
-  does not come back within 5 minutes, the node **stays in maintenance** and the next one is not
-  restarted - High availability says what is wrong.
+* **Both nodes, one after the other** - the order, the node holding the VIP address last (the
+  address moves once, to a node already done), and **Put it in on both nodes**. What it will do
+  is said in the window first (**Yes, put it in** / **No, leave it**).
+* A card for each node: its machine, how many settings would change, what makes PostgreSQL
+  restart, and **Only node** for that node alone. *The machines are not alike* when their memory
+  differs by more than 15 % or their processors do.
+* A tab for each node with its table: setting, now, for this machine, when it takes, why.
+* While a node is tuned, its run in six steps - **Settings put in · Out of service · VIP address
+  moved · PostgreSQL restarted · Replication back · Back in service** (two, when nothing needs a
+  start), what it says, and *Next: node* once it is done. When this page's own database restarts,
+  the window says so and carries on by itself.
+* **This node only, with a password…** - the window of a single server, with Undo.
 
-The steps of each node are on its card while it works; the events say who asked, from which
-node, and how it went.
+What each node does (asked through the database, one node at a time, never two at once):
+
+1. its settings put in (with acme's own account, or the administrator given in the window -
+   to the other node sealed with the cluster's key and taken out once it has answered);
+2. where a setting takes only at a start, in a cluster: **maintenance on**; **waiting for the
+   VIP address to move** to the other node (60 s at most - if it does not move, nothing is
+   restarted, the node is back in service and the settings wait for the next start); 10 s for
+   what was under way; **PostgreSQL restarted**; whether anything still waits for a start;
+   **the replication both ways again** (5 minutes at most - otherwise the node **stays in
+   maintenance**, and the next one is not asked); **maintenance off**;
+3. 20 s back in service, then it asks the next node itself.
+
+Refused (and said by the button, HTTP 409 by the API) while another node is being tuned, while
+an upgrade, a system update, a restart or a rebuild is under way, while the node is not heard
+from, and - where it restarts - while no other node is in service, the replication is broken or
+does not go both ways. Every step is in the events: who asked, from which node, how it ended.
 
 ## Who renews and deploys
 

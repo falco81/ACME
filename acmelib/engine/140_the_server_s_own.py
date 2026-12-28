@@ -535,7 +535,12 @@ def tune_publish(store):
     except Exception as e:                              # noqa: BLE001
         keep = {'error': str(e).split('\n')[0][:300]}
     TUNE_WORK['published'] = time.monotonic()
-    return tune_row_put(store, plan=keep, read_at=time.time())
+    try:
+        v = vip_conf(store)
+        vip = bool(v.get('on') and vip_here(v.get('address')))
+    except Exception:                                   # noqa: BLE001
+        vip = False
+    return tune_row_put(store, plan=keep, read_at=time.time(), vip=vip)
 
 
 def tune_asks(store, name, mine_only=False):
@@ -562,7 +567,10 @@ def tune_busy(store):
         r = tune_row(store, n)
         if r.get('state') == 'restarting' and time.time() - float(r.get('at') or 0) < 900:
             return n
-        if any(a.get('do') == 'restart' for _k, a in tune_asks(store, n)):
+        j = r.get('job') if isinstance(r.get('job'), dict) else {}
+        if j.get('state') == 'running' and time.time() - float(r.get('at') or 0) < 900:
+            return n
+        if any(a.get('do') in ('restart', 'tune') for _k, a in tune_asks(store, n)):
             return n
     return ''
 
@@ -603,7 +611,7 @@ def tune_ask(store, name, do, by, user='', password='', chain=None):
     """An ask of `do` written for the node `name` (this one too: its tick takes it)."""
     a = {'id': secrets.token_hex(6), 'do': do, 'by': str(by)[:100], 'at': time.time(),
          'from': node_name(), 'next': [str(x) for x in (chain or [])][:4]}
-    if do == 'apply' and user:
+    if do in ('apply', 'tune') and user:
         a['user'] = str(user)[:100]
         a['pw'] = seal_secret(password or '', 'tune:' + a['id'])
     k = node_key('tune:want', name)
@@ -618,7 +626,8 @@ def tune_ask(store, name, do, by, user='', password='', chain=None):
     if do != 'read':
         store.add_event('settings', '%s asked %s of the database server of %s%s' % (
             by, {'apply': 'the tuning for its machine', 'restart': 'a restart (maintenance, '
-                 'the VIP address moved)'}[do], name,
+                 'the VIP address moved)', 'tune': 'the tuning for its machine (out of '
+                 'service, the VIP address moved, where it restarts)'}[do], name,
             '' if name == node_name() else ' (from %s)' % node_name()), 'warn', who=by)
     return a
 
@@ -728,6 +737,8 @@ def _tune_go(daemon, a):
             tune_publish(store)
         elif a.get('do') == 'restart':
             _tune_restart_job(daemon, a, by)
+        elif a.get('do') == 'tune':
+            _tune_full_job(daemon, a, by)
     except Exception as e:                              # noqa: BLE001
         log('the tuning of the database server: %s' % e, 'warn')
     finally:
@@ -803,6 +814,267 @@ def _tune_restart_job(daemon, a, by):
         _tune_took(store, a, state='failed', ended=time.time(), said=said, steps=steps[-20:])
         store.add_event('settings', 'PostgreSQL of %s was not restarted for its tuning: %s'
                         % (me, said), 'bad')
+        try:
+            tune_publish(store)
+        except Exception:                               # noqa: BLE001
+            pass
+
+
+# ---- one node tuned from start to end, then the next (1.0.304, as otp 1.0.377) --------------
+# The steps the pages show: the settings put in; where a setting takes only at a start: out of
+# service, the VIP address moved, PostgreSQL restarted, the replication both ways again, back
+# in service. The next node is asked by this one once it has been back for TUNE_NEXT_S.
+TUNE_STEPS = ('set', 'maint', 'vip', 'restarted', 'repl', 'back')
+TUNE_NEXT_S = 20
+TUNE_VIP_S = 60
+TUNE_DRAIN_S = 10
+TUNE_STALE_S = 1800
+
+
+def tune_short_version(v):
+    return re.sub(r'\s*\(.*\)\s*$', '', str(v or '')).split(' on ')[0].split(',')[0]
+
+
+def tune_node_plan(plan, vip=False):
+    """A node's plan, in the few words the pages need."""
+    plan = plan or {}
+    f = plan.get('facts') or {}
+    rows = plan.get('rows') or plan.get('items') or []
+    return {'ram': f.get('ram'), 'cpus': f.get('cpus'), 'disk': f.get('disk'),
+            'pg': tune_short_version(plan.get('version')), 'rows': rows,
+            'pending': [r['name'] for r in rows if r.get('pending') or r.get('waiting')],
+            'error': plan.get('error') or '', 'need_facts': bool(plan.get('need_facts')),
+            'may_restart': (plan.get('restart') or {}).get('may'),
+            'restart_why': (plan.get('restart') or {}).get('why') or ''}
+
+
+def tune_why_not(store, name, info=None):
+    """Why `name` may not be tuned from the pages now, or ''."""
+    info = info or {}
+    if name not in host_nodes(store):
+        return 'there is no node called %s' % name
+    if info.get('unknown'):
+        return '%s has not said its plan yet - it says within a few minutes once it runs ' \
+               'this version' % name
+    p = info.get('plan') or {}
+    if p.get('error'):
+        return p['error']
+    if p.get('need_facts'):
+        return 'what the machine of %s has could not be read on it' % name
+    if not info.get('changes') and not p.get('pending'):
+        return 'nothing to change on %s' % name
+    busy = tune_busy(store)
+    if busy:
+        return '%s is being tuned - one node at a time' % busy
+    try:
+        other = sums_other_work(store)
+    except Exception:                                   # noqa: BLE001
+        other = ''
+    if other:
+        return '%s - wait for it to end' % other
+    if not host_alive(store).get(name):
+        return '%s is not heard from' % name
+    if info.get('restart'):
+        if p.get('may_restart') is False:
+            return 'acme cannot restart PostgreSQL on %s: %s' % (name, p.get('restart_why') or '?')
+        why = tune_restart_why_not(store, name)
+        if why:
+            return why
+    return ''
+
+
+def tune_nodes(store):
+    """Every node for the pages: its machine, its plan, its job, the order and why not."""
+    me = node_name()
+    nodes = []
+    for n in host_nodes(store):
+        r = tune_row(store, n)
+        if n == me:
+            try:
+                plan = tune_plan_for(store, {}, probe=False)
+            except ValueError as e:
+                plan = {'error': str(e)}
+            try:
+                v = vip_conf(store)
+                vip = bool(v.get('on') and vip_here(v.get('address')))
+            except Exception:                           # noqa: BLE001
+                vip = False
+            unknown = False
+        else:
+            plan = r.get('plan') or {}
+            vip = bool(r.get('vip'))
+            unknown = not r.get('read_at') or time.time() - float(r.get('read_at') or 0) > \
+                TUNE_STALE_S
+        p = tune_node_plan(plan)
+        ch = [x for x in p['rows'] if x.get('change')]
+        info = {'name': n, 'me': n == me, 'vip': vip, 'unknown': unknown, 'plan': p,
+                'changes': len(ch),
+                'restart': any(x.get('restart') for x in ch) or bool(p['pending']),
+                'alive': bool(host_alive(store).get(n)),
+                'maint': bool((maintenance_row(store, n) or {}).get('on'))}
+        j = r.get('job') if isinstance(r.get('job'), dict) else {}
+        if j and (j.get('state') == 'running' or
+                  time.time() - float(j.get('ended') or j.get('at') or 0) < 3600):
+            info['job'] = j
+        asked = [a for _k, a in tune_asks(store, n) if a.get('do') == 'tune']
+        if asked and not (j and j.get('id') == asked[-1]['id']):
+            info['job'] = {'id': asked[-1]['id'], 'state': 'asked', 'at': asked[-1].get('at'),
+                           'by': asked[-1].get('by'), 'then': asked[-1].get('next') or []}
+        nodes.append(info)
+    order = [x['name'] for x in sorted(
+        [x for x in nodes if (x['changes'] or x['plan']['pending']) and not x['unknown']],
+        key=lambda x: (x['vip'], x['me']))]
+    for x in nodes:
+        x['why_not'] = tune_why_not(store, x['name'], x) if x['name'] in order else ''
+    jobs = {x['name']: x['job'] for x in nodes if x.get('job')}
+    first = [x for x in nodes if order and x['name'] == order[0]]
+    return {'cluster': True, 'me': me, 'nodes': nodes, 'order': order, 'jobs': jobs,
+            'both_why_not': first[0]['why_not'] if first else ''}
+
+
+def tune_go(store, node, by, user='', password=''):
+    """Put it in on `node` ('*': every node with something to change, in its order)."""
+    v = tune_nodes(store)
+    order = v['order'] if node == '*' else [node]
+    if not order:
+        raise ValueError('nothing to change on any node')
+    info = [x for x in v['nodes'] if x['name'] == order[0]]
+    why = tune_why_not(store, order[0], info[0] if info else None)
+    if why:
+        raise ValueError(why)
+    a = tune_ask(store, order[0], 'tune', by, user, password, chain=order[1:])
+    return {'asked': a['id'], 'order': order,
+            'message': 'asked of %s%s' % (order[0], (' - then ' + ', '.join(order[1:]))
+                                          if order[1:] else '')}
+
+
+def _tune_full_job(daemon, a, by):
+    """This node's settings put in, and where one takes only at a start: out of service, the VIP
+    address gone, PostgreSQL restarted, the replication both ways again, back in service. Then
+    the next node of the chain, once this one has been back in service a while."""
+    store = daemon.store
+    me = node_name()
+    job = {'id': a['id'], 'state': 'running', 'by': by, 'at': time.time(),
+           'began': time.time(), 'marks': [], 'lines': [], 'then': list(a.get('next') or []),
+           'chained': False, 'chain_said': '', 'restart': None, 'said': ''}
+
+    def put(**kw):
+        job.update(kw)
+        job['lines'] = job['lines'][-40:]
+        tune_row_put(store, job=dict(job))
+
+    def mark(k, line=''):
+        if k and k not in job['marks']:
+            job['marks'].append(k)
+        if line:
+            job['lines'].append(line)
+        put()
+    _tune_took(store, a, job=dict(job), state='', said='', steps=[])
+    put_maint = False
+    restarted = False
+    try:
+        pw = ''
+        if a.get('pw'):
+            try:
+                pw = unseal_secret(a['pw'], 'tune:' + a['id'])
+            except Exception:                           # noqa: BLE001
+                pw = ''
+        got = tune_apply(store, {}, a.get('user') or '', pw, by)
+        names = (got.get('done') or []) + (got.get('later') or [])
+        mark('set', '[ ok ] the settings put in on %s: %s' % (me, ', '.join(names))
+             if names else '[ ok ] nothing to change on %s' % me)
+        if got.get('failed'):
+            job['lines'].append('[warn] refused: ' + '; '.join(got['failed']))
+            raise ValueError('the server refused: %s' % '; '.join(got['failed']))
+        waiting = tune_pending(store.db)
+        put(restart=bool(waiting))
+        if not waiting:
+            mark('back', '[ ok ] every setting took at once')
+        else:
+            why = tune_restart_why_not(store, me) if tune_cluster() else ''
+            # this very job counts as busy: not a reason
+            if why and 'is being restarted' not in why:
+                raise ValueError(why)
+            if not (maintenance_row(store) or {}).get('on'):
+                maintenance_set(store, True, 'PostgreSQL restarted for its tuning, asked by %s'
+                                % (a.get('by') or '?'), by)
+                put_maint = True
+            mark('maint', '[ ok ] %s: in maintenance' % me)
+            v = vip_conf(store)
+            t0 = time.time()
+            end = t0 + TUNE_VIP_S
+            while v.get('on') and vip_here(v.get('address')) and time.time() < end:
+                time.sleep(1)
+            if v.get('on') and vip_here(v.get('address')):
+                raise ValueError('the VIP address did not move to the other node in %d s - '
+                                 'nothing was restarted; the settings wait for the next start'
+                                 % TUNE_VIP_S)
+            mark('vip', '  the VIP address %s moved to the other node (%d s)'
+                 % (v.get('address'), time.time() - t0) if v.get('on')
+                 else '  no VIP address is set up')
+            time.sleep(TUNE_DRAIN_S)
+            t0 = time.time()
+            r = tune_restart(store, by)
+            restarted = True
+            mark('restarted', '  PostgreSQL restarted (%d s)' % (time.time() - t0))
+            left = tune_pending(store.db)
+            job['lines'].append('[ ok ] every setting is in effect' if not left else
+                                '[warn] still waiting for a start: ' + ', '.join(left))
+            put(said=r.get('message') or '')
+            end = time.time() + 300
+            healthy = False
+            while time.time() < end:
+                try:
+                    if ha_repl_state(store).get('healthy'):
+                        healthy = True
+                        break
+                except Exception:                       # noqa: BLE001
+                    pass
+                time.sleep(3)
+            if not healthy:
+                raise ValueError('PostgreSQL is back, but the replication does not go both '
+                                 'ways yet after 5 minutes - this node stays in maintenance; '
+                                 'look at High availability')
+            mark('repl', '[ ok ] the replication goes both ways again')
+            if put_maint:
+                maintenance_set(store, False, '', by)
+                put_maint = False
+            mark('back', '[ ok ] %s is back in service' % me)
+        put(state='done', ended=time.time())
+        store.add_event('settings', 'the database server of %s was tuned for its machine '
+                        '(asked by %s)%s' % (me, a.get('by') or '?', ' - PostgreSQL restarted '
+                                             'out of service' if job['restart'] else ''), 'info')
+        tune_publish(store)
+        nxt = [n for n in (a.get('next') or []) if n in host_nodes(store) and n != me]
+        if nxt:
+            time.sleep(TUNE_NEXT_S)
+            v = tune_nodes(store)
+            info = [x for x in v['nodes'] if x['name'] == nxt[0]]
+            info = info[0] if info else None
+            if info and not info['changes'] and not info['plan']['pending']:
+                nxt = nxt[1:]
+                info = None
+            if nxt:
+                why = tune_why_not(store, nxt[0], info)
+                if why:
+                    put(chain_said=why)
+                    store.add_event('settings', '%s was not asked to tune its database server: %s'
+                                    % (nxt[0], why), 'warn')
+                else:
+                    tune_ask(store, nxt[0], 'tune', a.get('by') or by, a.get('user') or '', pw,
+                             chain=nxt[1:])
+                    put(chained=True)
+    except Exception as e:                              # noqa: BLE001
+        said = str(e).split('\n')[0][:400]
+        if put_maint and 'stays in maintenance' not in said:
+            try:
+                maintenance_set(store, False, '', by)
+            except Exception:                           # noqa: BLE001
+                pass
+        job['lines'].append('[fail] ' + said)
+        put(state='failed', ended=time.time(), said=said, restarted=restarted)
+        store.add_event('settings', 'the database server of %s was not tuned: %s' % (me, said),
+                        'bad')
         try:
             tune_publish(store)
         except Exception:                               # noqa: BLE001

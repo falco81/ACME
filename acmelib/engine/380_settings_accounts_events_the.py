@@ -1240,6 +1240,20 @@ def _db_do(h):
             return {'message': 'forgotten: %s' % (', '.join(
                 '%d of %s' % (n, t) for t, n in sorted(gone.items())) or 'nothing'),
                     'gone': gone}
+        if act == 'tune_nodes':
+            # 1.0.304: every node of a cluster, for the window of the pages
+            if not tune_cluster() or h.store.db.engine != 'postgres' or \
+                    len(host_nodes(h.store)) < 2:
+                return {'cluster': False}
+            return tune_nodes(h.store)
+        if act == 'tune_go':
+            if not tune_cluster():
+                raise ApiError(400, 'not a cluster of replicated nodes')
+            try:
+                return tune_go(h.store, str(b.get('node') or '*'), s['name'],
+                               str(b.get('admin_user') or ''), str(b.get('admin_password') or ''))
+            except ValueError as e:
+                raise ApiError(409, str(e))
         if act == 'tune_plan':
             got = tune_plan_for(h.store, b.get('machine') or {})
             if tune_cluster():
