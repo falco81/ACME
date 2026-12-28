@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.303 - not released
+
 ## 1.0.302 - 2026-12-28
 
 - Tuning the database server: after putting the settings in, acme waits (up to 5 s) until the
