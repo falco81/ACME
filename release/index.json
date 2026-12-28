@@ -1,5 +1,26 @@
 [
   {
+    "name": "acme-1.0.307.tar.gz",
+    "version": "1.0.307",
+    "size": 25116236,
+    "sha256": "b92afe884e5d7ea279c4e26b1b2ca021b590980f10da5daedf0e7546edcb30cd",
+    "date": "2026-12-28T21:04:31Z",
+    "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.307.tar.gz",
+    "agent_windows": {
+      "name": "acme-agent-1.0.307-windows-x64.msi",
+      "size": 14245376,
+      "sha256": "f77fb008613849d3e796d9b8a3de6cffa675e2ad5872420c6df72b21b5b6e0ab",
+      "product_code": "{1A1AC691-66A1-5C28-8277-A539E9645D5F}",
+      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.307-windows-x64.msi"
+    },
+    "agent_synology": {
+      "name": "acme-agent-1.0.307-synology.spk",
+      "size": 450560,
+      "sha256": "2130c34be18b576f69318291f2f8433bd1e14bfd34ae7611a6c9394128cb3495",
+      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.307-synology.spk"
+    }
+  },
+  {
     "name": "acme-1.0.306.tar.gz",
     "version": "1.0.306",
     "size": 25114944,
@@ -186,27 +207,6 @@
       "size": 450560,
       "sha256": "ff75ad0c674e1e5d49fb7bd4efbaeb24d594f060174d4fefef69eb5d9db43d96",
       "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.298-synology.spk"
-    }
-  },
-  {
-    "name": "acme-1.0.297.tar.gz",
-    "version": "1.0.297",
-    "size": 25080797,
-    "sha256": "1ceb03fcc27df2e31b2cb4367849d3a410955399c03ba8938718d7f91d960a29",
-    "date": "2026-12-27T17:25:39Z",
-    "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.297.tar.gz",
-    "agent_windows": {
-      "name": "acme-agent-1.0.297-windows-x64.msi",
-      "size": 14244352,
-      "sha256": "641eefff2a4fa62c3b7c81bc256ca2d3bbf8abfbde94e307f250ebc0244d6d65",
-      "product_code": "{A69323BA-CD45-539D-B4DE-8D35FA542DBD}",
-      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.297-windows-x64.msi"
-    },
-    "agent_synology": {
-      "name": "acme-agent-1.0.297-synology.spk",
-      "size": 450560,
-      "sha256": "52a93eea1ed4b32fde678d49593d9c94775ae23d7f1215e905f94e78916b0e96",
-      "download_url": "https://raw.githubusercontent.com/falco81/ACME/main/release/acme-agent-1.0.297-synology.spk"
     }
   }
 ]
