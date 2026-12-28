@@ -6,6 +6,14 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.301 - not released
 
+- Tuning PostgreSQL in a replicated cluster does every node: each works out the settings for
+  its own machine and puts them in itself (ALTER SYSTEM is not replicated); the window shows
+  every node's card. The administrator's password goes to the other node sealed with the
+  cluster's key and is taken out once it answered. Restart PostgreSQL on both nodes: one at a
+  time, each in maintenance with the VIP address moved to the other node, back in service once
+  the replication goes both ways again - then the next one; the VIP holder last.
+- The "waiting for a start" tag of the tuning window is in the page's language.
+
 ## 1.0.300 - 2026-12-27
 
 - Lists keep where they were scrolled: after a switch, an edit opened and closed, a refresh, a

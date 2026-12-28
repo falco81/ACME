@@ -957,6 +957,11 @@ class Daemon(object):
                 except Exception as e:          # noqa: BLE001
                     log_sparing('sums-tick', 'the data checksums: %s' % e, 'warn', every=600)
                 try:
+                    tune_tick(self)             # the tuning of each node's PostgreSQL (1.0.301)
+                except Exception as e:          # noqa: BLE001
+                    log_sparing('tune-tick', 'the tuning of the database: %s' % e, 'warn',
+                                every=600)
+                try:
                     osup_tick(self)             # the updates of the system (1.0.158)
                 except Exception as e:          # noqa: BLE001
                     log_sparing('osup-tick', 'the update of the system: %s' % e, 'warn',

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Tuning the database server on every node of a cluster (1.0.301).
+
+Each node has a PostgreSQL of its own and ALTER SYSTEM is not replicated: each node works out
+the settings for its own machine and puts them in itself, asked through the database. A restart
+takes the node out of service first (maintenance, the VIP address moved), one node at a time.
+
+Here on one store with the cluster's helpers replaced: the asks and their sealed password taken
+out once answered, the order and the chain of the restarts, a restart refused while the other
+node is not in service, the VIP address that does not move, replication not back.
+"""
+import json
+import os
+import sys
+import time
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+try:
+    import tmpclean  # noqa: F401,E402
+except ImportError:
+    from test import tmpclean  # noqa: F401,E402
+import acme  # noqa: E402,F401
+import acmelib.engine as E  # noqa: E402
+
+
+class FakeDaemon(object):
+    def __init__(self, store):
+        self.store = store
+
+
+class Cluster(unittest.TestCase):
+    def setUp(self):
+        self.st = E.Storage(E.open_db())
+        self.st.db.run("DELETE FROM meta WHERE k LIKE 'tune:%' OR k LIKE 'maint:%'")
+        E.TUNE_WORK['busy'] = False
+        self.me = E.node_name()
+        self.p = []
+        for name, value in (('tune_cluster', lambda: True),
+                            ('host_nodes', lambda store: [self.me, 'n2']),
+                            ('host_alive', lambda store: {self.me: True, 'n2': True}),
+                            ('ha_repl_state', lambda store: {'healthy': True}),
+                            ('sums_other_work', lambda store: ''),
+                            ('vip_conf', lambda store: {'on': True, 'address': '192.0.2.10'})):
+            m = mock.patch.object(E, name, value)
+            m.start()
+            self.p.append(m)
+        self.vip = {'here': True}
+        m = mock.patch.object(E, 'vip_here', lambda a: self.vip['here'])
+        m.start()
+        self.p.append(m)
+        self.maint = []
+
+        def mset(store, on, why='', by='', name=None):
+            self.maint.append(bool(on))
+            if on:
+                self.vip['here'] = False          # the VIP address goes to the other node
+            store.set_meta('maint:' + (name or self.me), json.dumps({'on': bool(on)}))
+        m = mock.patch.object(E, 'maintenance_set', mset)
+        m.start()
+        self.p.append(m)
+        m = mock.patch.object(E, 'tune_pending', lambda db: ['shared_buffers'])
+        m.start()
+        self.p.append(m)
+        self.restarted = []
+        m = mock.patch.object(E, 'tune_restart', lambda store, by: (
+            self.restarted.append(by), {'message': 'postgresql started again'})[1])
+        m.start()
+        self.p.append(m)
+        m = mock.patch.object(E, 'tune_publish', lambda store: E.tune_row_put(
+            store, plan={'items': []}, read_at=time.time()))
+        m.start()
+        self.p.append(m)
+        m = mock.patch.object(E.time, 'sleep', lambda s: None)
+        m.start()
+        self.p.append(m)
+
+    def tearDown(self):
+        for m in reversed(self.p):
+            m.stop()
+
+    def test_the_password_goes_sealed_and_is_taken_out_once_answered(self):
+        a = E.tune_ask(self.st, 'n2', 'apply', 'boss', 'postgres', 'S3cret-pw')
+        raw = self.st.get_meta(E.node_key('tune:want', 'n2'))
+        self.assertNotIn('S3cret-pw', raw)
+        self.assertEqual(E.unseal_secret(a['pw'], 'tune:' + a['id']), 'S3cret-pw')
+        self.assertEqual([x['id'] for _k, x in E.tune_asks(self.st, 'n2')], [a['id']])
+        # n2 answers in a row of its own
+        self.st.set_meta('tune:node:n2', json.dumps({'took': [a['id']], 'state': 'applied'}))
+        E.TUNE_WORK['published'] = time.monotonic()
+        E.tune_tick(FakeDaemon(self.st))
+        self.assertIsNone(self.st.get_meta(E.node_key('tune:want', 'n2')))
+        self.assertEqual(E.tune_asks(self.st, 'n2'), [])
+
+    def test_an_old_ask_is_dropped_with_its_password(self):
+        a = E.tune_ask(self.st, 'n2', 'apply', 'boss', 'postgres', 'pw')
+        k = E.node_key('tune:want', 'n2')
+        old = json.loads(self.st.get_meta(k))
+        old[0]['at'] = time.time() - E.TUNE_ASK_S - 5
+        self.st.set_meta(k, json.dumps(old))
+        E.TUNE_WORK['published'] = time.monotonic()
+        E.tune_tick(FakeDaemon(self.st))
+        self.assertIsNone(self.st.get_meta(k))
+        self.assertTrue(a['id'])
+
+    def test_a_restart_in_maintenance_then_the_next_node(self):
+        a = E.tune_ask(self.st, self.me, 'restart', 'boss', chain=['n2'])
+        E._tune_restart_job(FakeDaemon(self.st), a, 'boss')
+        row = E.tune_row(self.st, self.me)
+        self.assertEqual(row['state'], 'restarted', row)
+        self.assertEqual(self.maint, [True, False])           # in, and back out
+        self.assertEqual(len(self.restarted), 1)
+        words = [s[1] for s in row['steps']]
+        self.assertTrue(any('maintenance on' in w for w in words), words)
+        self.assertTrue(any('both ways again' in w for w in words), words)
+        self.assertIn('next: n2', words)
+        nxt = [x for _k, x in E.tune_asks(self.st, 'n2')]
+        self.assertEqual([(x['do'], x['next']) for x in nxt], [('restart', [])])
+
+    def test_no_restart_when_the_vip_does_not_move(self):
+        def stuck(store, on, why='', by='', name=None):
+            self.maint.append(bool(on))
+        import itertools
+        clock = itertools.count(time.time(), 5.0)
+        with mock.patch.object(E, 'maintenance_set', stuck), \
+                mock.patch.object(E.time, 'time', lambda: next(clock)):
+            a = E.tune_ask(self.st, self.me, 'restart', 'boss')
+            E._tune_restart_job(FakeDaemon(self.st), a, 'boss')
+        row = E.tune_row(self.st, self.me)
+        self.assertEqual(row['state'], 'failed')
+        self.assertIn('VIP address did not move', row['said'])
+        self.assertEqual(self.restarted, [])
+        self.assertEqual(self.maint, [True, False])           # put back in service
+
+    def test_replication_not_back_keeps_it_in_maintenance(self):
+        with mock.patch.object(E, 'ha_repl_state', lambda store: {'healthy': False}), \
+                mock.patch.object(E.time, 'time', side_effect=[t * 100.0 for t in range(1, 400)]):
+            a = {'id': 'x1', 'do': 'restart', 'by': 'boss', 'at': 0, 'from': self.me, 'next': ['n2']}
+            E._tune_restart_job(FakeDaemon(self.st), a, 'boss')
+        row = E.tune_row(self.st, self.me)
+        self.assertEqual(row['state'], 'failed')
+        self.assertIn('stays in maintenance', row['said'])
+        self.assertEqual(self.maint, [True])                  # not put back on a broken link
+        self.assertEqual(E.tune_asks(self.st, 'n2'), [])      # and the next node not asked
+
+    def test_refused_while_the_other_node_is_not_in_service(self):
+        self.st.set_meta('maint:n2', json.dumps({'on': True}))
+        self.assertIn('no other node', E.tune_restart_why_not(self.st, self.me))
+        self.st.set_meta('maint:n2', json.dumps({'on': False}))
+        self.assertEqual(E.tune_restart_why_not(self.st, self.me), '')
+        E.tune_ask(self.st, 'n2', 'restart', 'boss')
+        self.assertIn('one node at a time', E.tune_restart_why_not(self.st, self.me))
+        with mock.patch.object(E, 'ha_repl_state', lambda store: {'healthy': False}):
+            self.st.db.run("DELETE FROM meta WHERE k LIKE 'tune:want:%'")
+            self.assertIn('both ways', E.tune_restart_why_not(self.st, self.me))
+
+
+if __name__ == '__main__':
+    unittest.main()

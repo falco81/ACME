@@ -6060,7 +6060,7 @@ function drawTune(d) {
 }
 
 var TUNE = null;
-function tuneAdminBoxes(body, engine) {
+function tuneAdminBoxes(body, engine, many) {
   var g = el('div', 'formgrid');
   var who = textBox(TUNE && TUNE.user || '', engine === 'postgres' ? 'postgres' : 'root', '');
   who.autocomplete = 'off';
@@ -6068,12 +6068,15 @@ function tuneAdminBoxes(body, engine) {
   var word = maskBox('', '', '');
   word.setAttribute('data-lpignore', 'true');
   word.value = TUNE && TUNE.pass || '';
-  g.appendChild(formField('An administrator on that server', who, 'Only where acme’s own account may not change them. Used for this one request and stored nowhere: not in the settings, not in the database, not in any log.'));
+  g.appendChild(formField(many ? 'An administrator on those servers' : 'An administrator on that server', who, many
+    ? 'Only where acme’s own account may not change them. Used for this one request: to the other node it goes sealed with the cluster’s key, and is taken out of the database as soon as that node has answered. Not in the settings, not in any log.'
+    : 'Only where acme’s own account may not change them. Used for this one request and stored nowhere: not in the settings, not in the database, not in any log.'));
   g.appendChild(formField('Its password', word));
   body.appendChild(g);
   return {who: who, word: word};
 }
 function tuneForget() {
+  if (TUNE) clearTimeout(TUNE.poll);
   TUNE = null;
   Array.prototype.forEach.call(document.querySelectorAll('#modal-body input'), function (i) { i.value = ''; });
 }
@@ -6105,10 +6108,13 @@ function tuneLook(button) {
   var ask = tuneAsked();
   var ticket = modalTicket();
   if (button) busy(button, true);
-  api('db', {action: 'tune_plan', machine: ask.machine}).then(function (d) {
+  var first = !TUNE.asked;
+  TUNE.asked = true;
+  api('db', {action: 'tune_plan', machine: ask.machine, ask_others: first || !!button}).then(function (d) {
     if (!modalStill(ticket)) return;
     TUNE.plan = d;
-    tuneDraw(d);
+    if (d.nodes && d.nodes.length > 1) { if (first || button) TUNE.since = Date.now() / 1000; tuneDrawCluster(d); }
+    else tuneDraw(d);
   }).catch(function (e) {
     if (!modalStill(ticket)) return;
     if (button) busy(button, false);
@@ -6193,7 +6199,7 @@ function tuneDraw(d, done) {
         tr.appendChild(noI18n(el('td', 'mono', tuneValue(it.now))));
         var want = el('td', 'mono ' + (it.change ? 'good' : 'muted'));
         want.appendChild(noI18n(el('span', '', tuneValue(it.want))));
-        if (it.waiting) { want.appendChild(document.createTextNode(' ')); want.appendChild(el('span', 'tag warn', 'waiting for a start')); }
+        if (it.waiting) { want.appendChild(document.createTextNode(' ')); want.appendChild(el('span', 'tag warn', typeof i18nText === 'function' ? (i18nText('waiting for a start') || 'waiting for a start') : 'waiting for a start')); }
         tr.appendChild(want);
         tr.appendChild(el('td', it.restart ? 'warn' : 'muted', it.takes));
         tr.appendChild(el('td', 'muted small', it.why));
@@ -6219,9 +6225,131 @@ function tuneDraw(d, done) {
   }, buttons, 'tune');
   MODAL_CLOSE = tuneForget;
 }
-function tuneApply(button) {
+/* ---- every node of a cluster (1.0.301): each node's PostgreSQL is its own - each works out
+   the settings for its own machine and puts them in itself; a restart takes the node out of
+   service first (maintenance, the VIP address to the other node), one node at a time. */
+function tuneNodeWork(n) {
+  if ((n.asked || []).length) return 'asked';
+  if (n.state === 'applying' || n.state === 'restarting') return n.state;
+  return '';
+}
+function tuneDrawCluster(d) {
+  var nodes = d.nodes || [];
+  var changes = 0, waiting = [], working = false;
+  nodes.forEach(function (n) {
+    var items = (n.plan || {}).items || [];
+    changes += items.filter(function (it) { return it.change; }).length;
+    if (items.some(function (it) { return it.waiting || it.pending; })) waiting.push(n.name);
+    var since = TUNE.since || 0;
+    if (tuneNodeWork(n) || (!n.me && !(n.read_at >= since - 5) && Date.now() / 1000 - since < 30)) working = true;
+  });
+  var buttons = [
+    {words: 'Read again', icon: 'refresh', left: true, go: function (b) { tuneLook(b); }},
+    {words: 'Close', close: true}
+  ];
+  if (changes && !working) {
+    buttons.splice(1, 0, {words: 'Put it in on both nodes', cls: 'primary', icon: 'gear', admin: true,
+                          go: function (b) { tuneApply(b, nodes.map(function (n) { return n.name; })); }});
+  }
+  if (waiting.length && !working) {
+    buttons.splice(1, 0, {words: waiting.length > 1 ? 'Restart PostgreSQL on both nodes…' : 'Restart PostgreSQL on ' + waiting[0] + '…',
+                          cls: changes ? '' : 'primary', icon: 'power', admin: true,
+                          go: function () { tuneRestartCluster(waiting); }});
+  }
+  modal('Tuning ' + (d.words || 'the database server') + ' on every node', function (body) {
+    body.appendChild(el('p', 'note', 'Each node has a PostgreSQL of its own, and its settings are not replicated: each node works them out for its own machine and puts them in itself.'));
+    nodes.forEach(function (n) {
+      var p = n.plan || {}, f = p.facts || {};
+      var card = el('section', 'tune-node' + (n.me ? ' me' : ''));
+      var head = el('div', 'tune-node-head');
+      var nm = el('b', 'tune-node-name');
+      nm.appendChild(noI18n(el('span', '', n.name)));
+      head.appendChild(nm);
+      if (n.me) head.appendChild(el('span', 'tag info', 'this node'));
+      if (n.maint) head.appendChild(el('span', 'tag warn', 'in maintenance'));
+      var w = tuneNodeWork(n);
+      if (w === 'asked') head.appendChild(el('span', 'tag info', 'asked - waiting for it'));
+      else if (w === 'applying') head.appendChild(el('span', 'tag info', 'putting it in'));
+      else if (w === 'restarting') head.appendChild(el('span', 'tag warn', 'restarting'));
+      else if (n.state === 'failed') head.appendChild(el('span', 'tag crit', 'failed'));
+      else if (n.state === 'restarted' || n.state === 'applied') head.appendChild(el('span', 'tag ok', n.state === 'restarted' ? 'restarted' : 'put in'));
+      if (!n.me && n.read_at) head.appendChild(el('span', 'muted small', 'read ' + ago(n.read_at)));
+      card.appendChild(head);
+      var facts = [];
+      if (f.ram) facts.push(['Memory', bytes(f.ram)]);
+      if (f.cpus) facts.push(['Processors', num(f.cpus)]);
+      facts.push(['Disk', f.disk === 'hdd' ? 'a disk that spins' : 'SSD']);
+      if (p.version) facts.push(['Server', String(p.version).replace(/\s*\(.*\)\s*$/, '')]);
+      card.appendChild(peekFacts(facts));
+      if (n.said && (n.state === 'failed' || n.state === 'applied' || n.state === 'restarted'))
+        card.appendChild(el('p', 'note ' + (n.state === 'failed' ? 'bad' : 'good'), n.said));
+      if ((n.steps || []).length && (w === 'restarting' || n.state === 'failed' || n.state === 'restarted')) {
+        var ul = el('ul', 'tune-steps');
+        n.steps.forEach(function (st) { ul.appendChild(el('li', '', st[1])); });
+        card.appendChild(ul);
+      }
+      if (p.error) card.appendChild(el('p', 'note bad', p.error));
+      else if (!n.me && !n.read_at) card.appendChild(el('p', 'note', 'Asking ' + n.name + ' what its machine has…'));
+      else if (p.need_facts) card.appendChild(el('p', 'note bad', 'What this machine has could not be read on it.'));
+      var items = p.items || [];
+      if (items.length) {
+        var ch = items.filter(function (it) { return it.change; }).length;
+        card.appendChild(el('h4', '', ch ? 'What would change' : 'Nothing to change: every setting is right for this machine'));
+        card.appendChild(listTable(['Setting', 'Now', 'For this machine', 'Takes', 'Why'], items, function (it) {
+          var tr = el('tr', it.change ? 'tune-change' : '');
+          tr.appendChild(noI18n(el('td', 'mono', it.name)));
+          tr.appendChild(noI18n(el('td', 'mono', tuneValue(it.now))));
+          var want = el('td', 'mono ' + (it.change ? 'good' : 'muted'));
+          want.appendChild(noI18n(el('span', '', tuneValue(it.want))));
+          if (it.waiting || it.pending) { want.appendChild(document.createTextNode(' ')); want.appendChild(el('span', 'tag warn', typeof i18nText === 'function' ? (i18nText('waiting for a start') || 'waiting for a start') : 'waiting for a start')); }
+          tr.appendChild(want);
+          tr.appendChild(el('td', it.restart ? 'warn' : 'muted', it.takes));
+          tr.appendChild(el('td', 'muted small', it.why));
+          return tr;
+        }, 'plain tune-table'));
+      }
+      var rs = p.restart || {};
+      if (items.some(function (it) { return it.restart && (it.change || it.waiting || it.pending); }) && rs.may === false && rs.why)
+        card.appendChild(el('p', 'note bad', 'acme cannot restart it on ' + n.name + ': ' + rs.why + '.'));
+      body.appendChild(card);
+    });
+    body.appendChild(el('p', 'btnhelp', 'What takes effect only at the next start waits for it. Restart PostgreSQL does each node in turn: the node goes into maintenance, the VIP address moves to the other node, PostgreSQL starts again, and once the replication goes both ways again the node is back in service - then the next one.'));
+    body.appendChild(el('h4', '', 'Who changes them'));
+    TUNE.boxes = tuneAdminBoxes(body, d.engine || 'postgres', true);
+  }, buttons, 'tune');
+  MODAL_CLOSE = tuneForget;
+  if (working) {
+    var ticket = modalTicket();
+    clearTimeout(TUNE.poll);
+    TUNE.poll = setTimeout(function () { if (modalStill(ticket) && TUNE) tuneLook(); }, 3000);
+  }
+}
+function tuneRestartCluster(names) {
+  var rem = TUNE;
+  modal('Restart PostgreSQL on ' + names.join(' and '), function (body) {
+    body.appendChild(el('p', 'note', 'One node at a time, so that the other always answers: the node goes into maintenance and the VIP address moves to the other node; PostgreSQL is stopped and started again; once the replication goes both ways again the node is back in service, and only then the next one.'));
+    body.appendChild(el('p', 'note', 'Not done when another node is not in service, when the replication does not go both ways, or while an upgrade, a system update or a restart is under way. If the VIP address does not move in 90 s, nothing is restarted.'));
+  }, [{words: 'Not now', go: function () { TUNE = rem; tuneLook(); }}, {words: 'Restart them', cls: 'primary', icon: 'power', go: function (b) {
+    busy(b, true);
+    api('db', {action: 'tune_restart', nodes: names}).then(function (d) {
+      toast(d.message, 'good');
+      TUNE = rem;
+      tuneLook();
+    }).catch(function (e) { busy(b, false); oops(e); });
+  }}], true);
+}
+function tuneApply(button, nodes) {
   var ask = tuneAsked();
   busy(button, true);
+  if (nodes) {
+    api('db', {action: 'tune_apply', machine: ask.machine, admin_user: ask.admin_user,
+               admin_password: ask.admin_password, nodes: nodes}).then(function (d) {
+      TUNE.plan = d;
+      tuneDrawCluster(d);
+      loadDb();
+    }).catch(function (e) { busy(button, false); oops(e); });
+    return;
+  }
   api('db', {action: 'tune_apply', machine: ask.machine, admin_user: ask.admin_user,
              admin_password: ask.admin_password}).then(function (d) {
     TUNE.plan = d;

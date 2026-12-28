@@ -1109,6 +1109,12 @@
   table.tune-table td.tune-want{font-weight:650;color:var(--info)}
   table.tune-table td.tune-restart{color:var(--warn)}
   table.tune-table td.tune-why{color:var(--tx-mut);font-size:12.5px;min-width:200px}
+  .tune-node{border:1px solid var(--line);border-radius:12px;padding:12px 14px 4px;margin:12px 0;background:var(--panel2)}
+  .tune-node.me{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+  .tune-node-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:6px}
+  .tune-node-name{font-size:15px;margin-right:4px}
+  .tune-steps{margin:4px 0 8px;padding-left:20px;font-size:12.5px;color:var(--tx-dim)}
+  .tune-steps li{margin:2px 0}
   table.tune-table tr.tune-same td{color:var(--tx-mut)}
   table.tune-table tr.tune-change td{background:rgba(88,166,255,.06)}
   table.tune-table tr.tune-change td:first-child{box-shadow:inset 3px 0 0 var(--info)}

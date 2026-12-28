@@ -86291,6 +86291,82 @@
   "z_5270": {
    "source": "this acme has another version now - refresh Package Center",
    "text": "toto acme má teď jinou verzi - obnovte Centrum balíčků"
+  },
+  "z_5271": {
+   "source": "Each node has a PostgreSQL of its own, and its settings are not replicated: each node works them out for its own machine and puts them in itself.",
+   "text": "Každý uzel má vlastní PostgreSQL a jeho nastavení se nereplikuje: každý uzel si ho spočítá pro svůj stroj a sám ho nastaví."
+  },
+  "z_5272": {
+   "source": "asked - waiting for it",
+   "text": "požádáno - čeká se na něj"
+  },
+  "z_5273": {
+   "source": "putting it in",
+   "text": "nastavuje se"
+  },
+  "z_5274": {
+   "source": "restarted",
+   "text": "restartováno"
+  },
+  "z_5275": {
+   "source": "What this machine has could not be read on it.",
+   "text": "Co tento stroj má, se na něm nepodařilo zjistit."
+  },
+  "z_5276": {
+   "source": "What takes effect only at the next start waits for it. Restart PostgreSQL does each node in turn: the node goes into maintenance, the VIP address moves to the other node, PostgreSQL starts again, and once the replication goes both ways again the node is back in service - then the next one.",
+   "text": "Co platí až při příštím startu, na něj čeká. Restartovat PostgreSQL to udělá na uzlech postupně: uzel přejde do údržby, adresa VIP se přesune na druhý uzel, PostgreSQL se znovu spustí, a jakmile replikace zase jde oběma směry, uzel se vrátí do provozu - pak přijde na řadu další."
+  },
+  "z_5277": {
+   "source": "An administrator on those servers",
+   "text": "Administrátor na těchto serverech"
+  },
+  "z_5278": {
+   "source": "Only where acme’s own account may not change them. Used for this one request: to the other node it goes sealed with the cluster’s key, and is taken out of the database as soon as that node has answered. Not in the settings, not in any log.",
+   "text": "Jen tam, kde je vlastní účet acme nesmí měnit. Použije se jen pro tento jeden požadavek: druhému uzlu se pošle zapečetěný klíčem clusteru a z databáze se odstraní, jakmile ten uzel odpoví. Není v nastavení ani v žádném logu."
+  },
+  "z_5279": {
+   "source": "Put it in on both nodes",
+   "text": "Nastavit na obou uzlech"
+  },
+  "z_5280": {
+   "source": "Restart PostgreSQL on both nodes…",
+   "text": "Restartovat PostgreSQL na obou uzlech…"
+  },
+  "z_5281": {
+   "source": "One node at a time, so that the other always answers: the node goes into maintenance and the VIP address moves to the other node; PostgreSQL is stopped and started again; once the replication goes both ways again the node is back in service, and only then the next one.",
+   "text": "Vždy jen jeden uzel, aby druhý stále odpovídal: uzel přejde do údržby a adresa VIP se přesune na druhý uzel; PostgreSQL se zastaví a znovu spustí; jakmile replikace zase jde oběma směry, uzel se vrátí do provozu a teprve pak přijde na řadu další."
+  },
+  "z_5282": {
+   "source": "Not done when another node is not in service, when the replication does not go both ways, or while an upgrade, a system update or a restart is under way. If the VIP address does not move in 90 s, nothing is restarted.",
+   "text": "Neprovede se, když jiný uzel není v provozu, když replikace nejde oběma směry nebo když právě probíhá upgrade, aktualizace systému či restart. Pokud se adresa VIP do 90 s nepřesune, nic se nerestartuje."
+  },
+  "z_5283": {
+   "source": "Restart them",
+   "text": "Restartovat je"
+  },
+  "z_5284": {
+   "source": "no such node",
+   "text": "takový uzel není"
+  },
+  "z_5285": {
+   "source": "nothing waits for a restart here",
+   "text": "tady na restart nic nečeká"
+  },
+  "z_5286": {
+   "source": "PostgreSQL is back, but the replication does not go both ways yet after 5 minutes - this node stays in maintenance; look at High availability",
+   "text": "PostgreSQL už běží, ale replikace ani po 5 minutách nejde oběma směry - tento uzel zůstává v údržbě; podívejte se do Vysoké dostupnosti"
+  },
+  "z_5287": {
+   "source": "the VIP address is on the other node",
+   "text": "adresa VIP je na druhém uzlu"
+  },
+  "z_5288": {
+   "source": "the replication goes both ways again",
+   "text": "replikace zase jde oběma směry"
+  },
+  "z_5289": {
+   "source": "nothing at once",
+   "text": "nic hned"
   }
  },
  "patterns": {
@@ -120089,6 +120165,70 @@
   "pz_1913": {
    "source": "{0} has expired (put aside: renewed by hand, its targets switched off)",
    "text": "{0} vypršel (odstavený: obnovuje se ručně, jeho cíle jsou vypnuté)"
+  },
+  "pz_1914": {
+   "source": "Tuning {0} on every node",
+   "text": "Ladění {0} na všech uzlech"
+  },
+  "pz_1915": {
+   "source": "Asking {0} what its machine has…",
+   "text": "Zjišťuji od {0}, co má jeho stroj…"
+  },
+  "pz_1916": {
+   "source": "acme cannot restart it on {0}: {1}.",
+   "text": "acme ho na {0} nemůže restartovat: {1}."
+  },
+  "pz_1917": {
+   "source": "Restart PostgreSQL on {0}…",
+   "text": "Restartovat PostgreSQL na {0}…"
+  },
+  "pz_1918": {
+   "source": "Restart PostgreSQL on {0}",
+   "text": "Restartovat PostgreSQL na {0}"
+  },
+  "pz_1919": {
+   "source": "PostgreSQL of {0} is being restarted - one node at a time",
+   "text": "PostgreSQL na {0} se právě restartuje - vždy jen jeden uzel"
+  },
+  "pz_1920": {
+   "source": "PostgreSQL is restarted on {0}, one node at a time, each out of service meanwhile",
+   "text": "PostgreSQL se restartuje na {0}, vždy jen jeden uzel, každý mezitím mimo provoz"
+  },
+  "pz_1921": {
+   "source": "restarting PostgreSQL ({0})",
+   "text": "restartuje se PostgreSQL ({0})"
+  },
+  "pz_1922": {
+   "source": "next: {0}",
+   "text": "další: {0}"
+  },
+  "pz_1923": {
+   "source": "PostgreSQL restarted for its tuning, asked by {0}",
+   "text": "PostgreSQL restartován kvůli ladění, požádal {0}"
+  },
+  "pz_1924": {
+   "source": "PostgreSQL of {0} was not restarted for its tuning: {1}",
+   "text": "PostgreSQL na {0} nebyl kvůli ladění restartován: {1}"
+  },
+  "pz_1925": {
+   "source": "{0} asked the tuning for its machine of the database server of {1}",
+   "text": "{0} požádal o ladění databázového serveru na {1} pro jeho stroj"
+  },
+  "pz_1926": {
+   "source": "{0} asked the tuning for its machine of the database server of {1} (from {2})",
+   "text": "{0} požádal o ladění databázového serveru na {1} pro jeho stroj (z {2})"
+  },
+  "pz_1927": {
+   "source": "{0} asked a restart (maintenance, the VIP address moved) of the database server of {1}",
+   "text": "{0} požádal o restart databázového serveru na {1} (údržba, přesun adresy VIP)"
+  },
+  "pz_1928": {
+   "source": "{0} asked a restart (maintenance, the VIP address moved) of the database server of {1} (from {2})",
+   "text": "{0} požádal o restart databázového serveru na {1} (údržba, přesun adresy VIP) (z {2})"
+  },
+  "pz_1929": {
+   "source": "put in: {0}",
+   "text": "nastaveno: {0}"
   }
  },
  "rich": {

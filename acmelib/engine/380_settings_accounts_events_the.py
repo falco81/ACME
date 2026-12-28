@@ -1038,6 +1038,21 @@ def _db_do(h):
             raise ApiError(400, str(e))
     if act == 'tune_restart':
         try:
+            if tune_cluster():
+                # 1.0.301: in a cluster each node one after the other, out of service meanwhile
+                want = [str(x) for x in (b.get('nodes') or [node_name()])]
+                nodes = [n for n in host_nodes(h.store) if n in want]
+                if not nodes:
+                    raise ValueError('no such node')
+                v = vip_conf(h.store)
+                if v.get('on') and vip_here(v.get('address')) and node_name() in nodes:
+                    nodes = [n for n in nodes if n != node_name()] + [node_name()]
+                why = tune_restart_why_not(h.store, nodes[0])
+                if why:
+                    raise ValueError(why)
+                tune_ask(h.store, nodes[0], 'restart', s['name'], chain=nodes[1:])
+                return {'asked': nodes, 'message': 'PostgreSQL is restarted on %s, one node at a '
+                        'time, each out of service meanwhile' % ', then '.join(nodes)}
             return tune_restart(h.store, s['name'])
         except ValueError as e:
             raise ApiError(400, str(e))
@@ -1226,10 +1241,36 @@ def _db_do(h):
                 '%d of %s' % (n, t) for t, n in sorted(gone.items())) or 'nothing'),
                     'gone': gone}
         if act == 'tune_plan':
-            return tune_plan_for(h.store, b.get('machine') or {})
+            got = tune_plan_for(h.store, b.get('machine') or {})
+            if tune_cluster():
+                # 1.0.301: every node's plan, each for its own machine
+                if b.get('ask_others'):
+                    for n in host_nodes(h.store):
+                        if n != node_name():
+                            tune_ask(h.store, n, 'read', s['name'])
+                got['nodes'] = tune_cluster_view(h.store, b.get('machine') or {}, got)
+                got['me'] = node_name()
+            return got
         if act == 'tune_apply':
-            return tune_apply(h.store, b.get('machine') or {}, str(b.get('admin_user') or ''),
-                              str(b.get('admin_password') or ''), s['name'])
+            want = [str(x) for x in (b.get('nodes') or [])]
+            user, pw = str(b.get('admin_user') or ''), str(b.get('admin_password') or '')
+            if tune_cluster() and want:
+                for n in host_nodes(h.store):
+                    if n in want and n != node_name():
+                        tune_ask(h.store, n, 'apply', s['name'], user, pw)
+            if not want or node_name() in want or not tune_cluster():
+                got = tune_apply(h.store, b.get('machine') or {}, user, pw, s['name'])
+                if tune_cluster():
+                    tune_row_put(h.store, state='applied', ended=time.time(), done={
+                        'done': got.get('done') or [], 'later': got.get('later') or [],
+                        'failed': got.get('failed') or []})
+                    tune_publish(h.store)
+            else:
+                got = tune_plan_for(h.store, b.get('machine') or {}, probe=False)
+            if tune_cluster():
+                got['nodes'] = tune_cluster_view(h.store, b.get('machine') or {}, got)
+                got['me'] = node_name()
+            return got
         if act == 'tune_undo':
             return tune_undo(h.store, str(b.get('admin_user') or ''),
                              str(b.get('admin_password') or ''), s['name'])

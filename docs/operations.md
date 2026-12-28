@@ -236,7 +236,9 @@ moving to PostgreSQL.
    ```
 
 5. Optional tuning: *Settings → The database → Tuning* on the pages offers
-   values for this machine's memory and disk, and can apply them.
+   values for this machine's memory and disk, and can apply them. In a replicated
+   cluster it does every node, each for its own machine - see
+   [high-availability.md](high-availability.md#tuning-postgresql-on-every-node-1.0.301).
 
 Nothing else is needed for one server. The cluster wizard later switches
 `wal_level` to `logical`, makes PostgreSQL listen on the network and lets

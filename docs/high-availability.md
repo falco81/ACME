@@ -169,6 +169,38 @@ node's step and when its certificate ends; `acme --ha-tls-repair` does what
 the button does (and starts stuck steps again). A node renamed or given a new
 address: [renaming-and-readdressing.md](renaming-and-readdressing.md).
 
+## Tuning PostgreSQL on every node (1.0.301)
+
+Each node has a PostgreSQL of its own, and its settings (`ALTER SYSTEM`, kept in that server's
+`postgresql.auto.conf`) are not replicated - logical replication carries the rows of the tables,
+not the servers' own settings. *Settings → The database → Tuning* therefore shows every node:
+each works out the settings for **its own machine** (its memory, processors and disk - two nodes
+with different memory get different values) and publishes them, and the window shows each node's
+card: what it has, what would change, and what it is doing.
+
+* **Put it in on both nodes**: this node puts its settings in at once; the other is asked through
+  the database and does the same for itself within seconds. The administrator typed in the
+  window (only where acme's own account may not change them) goes to the other node sealed with
+  the cluster's key, in a row of the asking node's own, and is taken out of the database as soon
+  as that node has answered - or after 10 minutes.
+* **Restart PostgreSQL on both nodes…**: what takes effect only at a start (`shared_buffers`,
+  `wal_buffers`, `max_worker_processes`) waits for one. Each node in turn, never two at once:
+  1. the node goes into **maintenance** - the VIP address moves to the other node, which answers
+     everything meanwhile; if the VIP address has not moved in 90 s, nothing is restarted;
+  2. PostgreSQL is restarted there (as the single-node button does: through systemd where
+     `install.sh` allowed it, or the database server's agent), and waited for;
+  3. once the **replication goes both ways again**, the node is back in service;
+  4. only then is the next node asked. The node holding the VIP address goes last, so the
+     address moves once.
+
+  Refused while another node is not in service, while the replication does not go both ways,
+  or while an upgrade, a system update, a restart or a rebuild is under way. If the replication
+  does not come back within 5 minutes, the node **stays in maintenance** and the next one is not
+  restarted - High availability says what is wrong.
+
+The steps of each node are on its card while it works; the events say who asked, from which
+node, and how it went.
+
 ## Who renews and deploys
 
 Both nodes answer the pages, the API and DNS, but only one renews and deploys
