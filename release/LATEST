@@ -1,6 +1,6 @@
-1.0.300
-acme-1.0.300.tar.gz
-sha256 06f4dfec3f375c8853643f72f7806a84ab8b032427f6d21a77c4c70b91ab35ac
-size 25088992
-date 2026-12-27T21:53:29Z
-url https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.300.tar.gz
+1.0.301
+acme-1.0.301.tar.gz
+sha256 96ec82e14891b6d0dbc59d54f7dfdfa032dc7cb5f87f62cb7206ce72313956e9
+size 25100210
+date 2026-12-28T15:03:40Z
+url https://raw.githubusercontent.com/falco81/ACME/main/release/acme-1.0.301.tar.gz
