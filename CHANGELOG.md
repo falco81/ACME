@@ -6,6 +6,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.305 - not released
 
+- Tuning on every node, the fixes of otp 1.0.378: after a run the window reads every node again
+  until each has said its plan anew ("Reading every node again after the run", "Reading again",
+  nothing offered meanwhile) - no more "1 change" right after a run. A node publishes its plan at
+  once when its PostgreSQL started again or was tuned. wal_buffers left to PostgreSQL follows
+  shared_buffers: it is now written with it ("with shared_buffers"), so one restart is enough.
+
 ## 1.0.304 - 2026-12-28
 
 - Tuning PostgreSQL on every node: the window of otp 1.0.377. "Both nodes, one after the other"

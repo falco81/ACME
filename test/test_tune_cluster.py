@@ -239,6 +239,61 @@ class Cluster(unittest.TestCase):
         self.assertIn('one node at a time', v['both_why_not'])
 
 
+    def test_a_plan_older_than_the_run_is_read_again(self):
+        """1.0.305 (otp 1.0.378): after a run, nothing is offered until the node said anew."""
+        rows = [{'name': 'shared_buffers', 'change': True, 'restart': True}]
+        plan = {'facts': {'ram': 2 << 30, 'cpus': 2}, 'rows': rows, 'restart': {'may': True}}
+        now = time.time()
+        self.st.set_meta('tune:node:n2', json.dumps({
+            'plan': plan, 'read_at': now - 30, 'job': {'id': 'j', 'state': 'done',
+                                                       'ended': now - 10}}))
+        with mock.patch.object(E, 'tune_plan_for', lambda store, typed, probe=True: {'rows': []}):
+            v = E.tune_nodes(self.st)
+            by = {n['name']: n for n in v['nodes']}
+            self.assertTrue(by['n2']['stale'])
+            self.assertEqual(v['order'], [])                  # nothing offered meanwhile
+            self.st.set_meta('tune:node:n2', json.dumps({
+                'plan': plan, 'read_at': now, 'job': {'id': 'j', 'state': 'done',
+                                                      'ended': now - 10}}))
+            v = E.tune_nodes(self.st)
+        self.assertFalse({n['name']: n for n in v['nodes']}['n2']['stale'])
+        self.assertEqual(v['order'], ['n2'])
+
+
+class WalFollows(unittest.TestCase):
+    """1.0.305 (otp 1.0.378): wal_buffers of -1 follows shared_buffers - written with it."""
+
+    class Db(object):
+        def __init__(self, src):
+            self.src = src
+
+        def value(self, sql, *a):
+            return self.src
+
+    def rows(self, sb_want='348MB', sb_change=True):
+        return [{'name': 'shared_buffers', 'want': sb_want, 'change': sb_change},
+                {'name': 'wal_buffers', 'want': '16MB', 'now': '16MB', 'change': False}]
+
+    def test_auto(self):
+        self.assertEqual(E.tune_wal_auto('348MB'), '11136kB')
+        self.assertEqual(E.tune_wal_auto('1GB'), '16384kB')
+        self.assertEqual(E.tune_wal_auto('1MB'), '64kB')
+        self.assertEqual(E.tune_wal_auto('x'), '')
+
+    def test_written_with_shared_buffers(self):
+        rows = self.rows()
+        E.tune_wal_follows(self.Db('default'), rows)
+        self.assertEqual((rows[1]['change'], rows[1].get('follows')), (True, 'shared_buffers'))
+
+    def test_left_alone(self):
+        for db, rows in ((self.Db('configuration file'), self.rows()),     # set by hand
+                         (self.Db('default'), self.rows('1024MB')),        # 16MB either way
+                         (self.Db('default'), self.rows(sb_change=False))):
+            E.tune_wal_follows(db, rows)
+            self.assertFalse(rows[1]['change'])
+            self.assertNotIn('follows', rows[1])
+
+
 class AfterReload(unittest.TestCase):
     """1.0.302: pg_reload_conf() only asks; what was put in is read back once it is in effect."""
 

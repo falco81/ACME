@@ -4994,3 +4994,9 @@ details.ds-how > summary{cursor:pointer;font-weight:600;margin-bottom:10px}
 .tn-admin{margin-top:10px}
 .tn-admin summary{cursor:pointer;color:var(--tx-dim);font-size:13px}
 .tn-admin .formgrid{margin-top:10px}
+
+.tn-settling{border-color:var(--line)}
+@keyframes tn-spin{to{transform:rotate(360deg)}}
+.tn-spin{display:inline-flex;animation:tn-spin 1.2s linear infinite}
+@media (prefers-reduced-motion:reduce){.tn-spin{animation:none}}
+.tune-table td .tag.info{margin-left:6px}

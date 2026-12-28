@@ -204,6 +204,13 @@ What each node does (asked through the database, one node at a time, never two a
    maintenance**, and the next one is not asked); **maintenance off**;
 3. 20 s back in service, then it asks the next node itself.
 
+After a run (1.0.305, as otp 1.0.378) the window reads every node again until each has worked its
+settings out anew - *Reading every node again after the run*, the node's card *Reading again* and
+no button meanwhile (for ten minutes after the run at most). A node publishes its plan again at once
+when its PostgreSQL started again or was tuned. `wal_buffers` left to PostgreSQL (`-1`, a 32nd of
+`shared_buffers`, 64 kB to 16 MB) is written together with a changed `shared_buffers` - tagged
+*with shared_buffers* - so that one restart is enough; set by hand in a configuration file, it stays.
+
 Refused (and said by the button, HTTP 409 by the API) while another node is being tuned, while
 an upgrade, a system update, a restart or a rebuild is under way, while the node is not heard
 from, and - where it restarts - while no other node is in service, the replication is broken or

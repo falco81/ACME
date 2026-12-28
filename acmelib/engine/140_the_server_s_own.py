@@ -262,6 +262,8 @@ def tune_plan_for(store, typed, probe=True):
         if n in pending and n in put and tune_same(db.engine, put[n], v):
             row.update(change=False, waiting=True)
         rows.append(row)
+    if db.engine == 'postgres':
+        tune_wal_follows(db, rows)
     out['rows'] = out['items'] = rows
     if db.engine == 'mariadb':
         out['snippet'] = out['cnf'] = (
@@ -270,6 +272,47 @@ def tune_plan_for(store, typed, probe=True):
             '[mariadb]\n' % __version__) + ''.join('%s = %s\n' % (r['name'], r['want'])
                                                     for r in rows)
     return out
+
+
+def tune_wal_auto(shared):
+    """What PostgreSQL makes of wal_buffers = -1 for this shared_buffers: a 32nd, 64kB to 16MB."""
+    m = re.match(r'^(\d+(?:\.\d+)?)\s*(kB|MB|GB|TB)\Z', str(shared).strip(), re.I)
+    if not m:
+        return ''
+    kb = float(m.group(1)) * {'kb': 1, 'mb': 1024, 'gb': 1048576,
+                              'tb': 1073741824}[m.group(2).lower()]
+    return '%dkB' % int(min(max(kb / 32, 64), 16384))
+
+
+def tune_wal_follows(db, rows):
+    """wal_buffers written with a changed shared_buffers when PostgreSQL works it out itself
+    (1.0.305, as otp 1.0.378): else the restart for shared_buffers changed wal_buffers too, and
+    a second run was needed. Set by hand (in a configuration file) it stays as it is."""
+    by = {r['name']: r for r in rows}
+    sb, wb = by.get('shared_buffers'), by.get('wal_buffers')
+    if not sb or not wb or wb.get('change') or wb.get('waiting'):
+        return
+    if not (sb.get('change') or sb.get('waiting')):
+        return
+    try:
+        src = str(db.value("SELECT source FROM pg_settings WHERE name = 'wal_buffers'") or '')
+    except Exception:                                   # noqa: BLE001
+        return
+    if src == 'configuration file':
+        return
+    after = tune_wal_auto(sb.get('want'))
+    if after and not tune_same('postgres', after, wb.get('want')):
+        wb.update(change=True, same=False, follows='shared_buffers')
+
+
+def tune_stamp(store):
+    """What says the plan of this node may have changed: when its PostgreSQL started, and the
+    last tuning written down (1.0.305)."""
+    try:
+        started = str(store.db.value('SELECT pg_postmaster_start_time()') or '')
+    except Exception:                                   # noqa: BLE001
+        started = ''
+    return '%s|%s' % (started, store.get_meta('tune_last:' + node_name()) or '')
 
 
 def tune_apply(store, typed, admin_user, admin_password, by):
@@ -536,6 +579,10 @@ def tune_publish(store):
         keep = {'error': str(e).split('\n')[0][:300]}
     TUNE_WORK['published'] = time.monotonic()
     try:
+        TUNE_WORK['stamp'] = tune_stamp(store)
+    except Exception:                                   # noqa: BLE001
+        pass
+    try:
         v = vip_conf(store)
         vip = bool(v.get('on') and vip_here(v.get('address')))
     except Exception:                                   # noqa: BLE001
@@ -686,7 +733,9 @@ def tune_tick(daemon):
                 store.db.run('DELETE FROM meta WHERE k = ?', (k,))
     if store.db.engine != 'postgres':
         return
-    if time.monotonic() - TUNE_WORK['published'] > TUNE_PUBLISH_S:
+    # 1.0.305: published again at once when PostgreSQL started again or was tuned
+    if time.monotonic() - TUNE_WORK['published'] > TUNE_PUBLISH_S or \
+            tune_stamp(store) != TUNE_WORK.get('stamp'):
         tune_publish(store)
     asks = tune_asks(store, me)
     if asks:
@@ -907,12 +956,17 @@ def tune_nodes(store):
                 TUNE_STALE_S
         p = tune_node_plan(plan)
         ch = [x for x in p['rows'] if x.get('change')]
+        j = r.get('job') if isinstance(r.get('job'), dict) else {}
+        # 1.0.305: a plan older than the end of the node's run is read again before anything
+        # is offered (for ten minutes after it at most)
+        ended = float(j.get('ended') or 0)
+        stale = n != me and j.get('state') in ('done', 'failed') and ended > 0 and \
+            float(r.get('read_at') or 0) < ended and time.time() - ended < 600
         info = {'name': n, 'me': n == me, 'vip': vip, 'unknown': unknown, 'plan': p,
                 'changes': len(ch),
                 'restart': any(x.get('restart') for x in ch) or bool(p['pending']),
                 'alive': bool(host_alive(store).get(n)),
-                'maint': bool((maintenance_row(store, n) or {}).get('on'))}
-        j = r.get('job') if isinstance(r.get('job'), dict) else {}
+                'maint': bool((maintenance_row(store, n) or {}).get('on')), 'stale': stale}
         if j and (j.get('state') == 'running' or
                   time.time() - float(j.get('ended') or j.get('at') or 0) < 3600):
             info['job'] = j
@@ -922,7 +976,8 @@ def tune_nodes(store):
                            'by': asked[-1].get('by'), 'then': asked[-1].get('next') or []}
         nodes.append(info)
     order = [x['name'] for x in sorted(
-        [x for x in nodes if (x['changes'] or x['plan']['pending']) and not x['unknown']],
+        [x for x in nodes if (x['changes'] or x['plan']['pending']) and not x['unknown']
+         and not x['stale']],
         key=lambda x: (x['vip'], x['me']))]
     for x in nodes:
         x['why_not'] = tune_why_not(store, x['name'], x) if x['name'] in order else ''

@@ -86531,6 +86531,26 @@
   "z_5330": {
    "source": "not a cluster of replicated nodes",
    "text": "nejde o cluster replikovaných uzlů"
+  },
+  "z_5331": {
+   "source": "with shared_buffers",
+   "text": "s shared_buffers"
+  },
+  "z_5332": {
+   "source": "Reading every node again after the run",
+   "text": "Po běhu se znovu čtou všechny uzly"
+  },
+  "z_5333": {
+   "source": "Each node works its settings out anew once its PostgreSQL is back - a few seconds.",
+   "text": "Každý uzel si nastavení spočítá znovu, jakmile jeho PostgreSQL zase běží - pár sekund."
+  },
+  "z_5334": {
+   "source": "Reading again",
+   "text": "Čte se znovu"
+  },
+  "z_5335": {
+   "source": "its settings after the run - in a few seconds",
+   "text": "jeho nastavení po běhu - za pár sekund"
   }
  },
  "patterns": {
@@ -120633,6 +120653,10 @@
   "pz_1989": {
    "source": "{0} asked the tuning for its machine (out of service, the VIP address moved, where it restarts) of the database server of {1} (from {2})",
    "text": "{0} požádal o ladění databázového serveru na {1} pro jeho stroj (mimo provoz, přesun VIP adresy, kde je třeba restart) (z {2})"
+  },
+  "pz_1990": {
+   "source": "What {0} said before the run - read again in a few seconds",
+   "text": "Co {0} říkal před během - znovu se načte za pár sekund"
   }
  },
  "rich": {
