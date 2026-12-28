@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.306 - not released
 
+- Tuning on every node: Read again asks every node at once to work its settings out anew, and the
+  window shows it - "Reading every node again", each card "Reading again" with a turning icon until
+  that node answered; before, it only read what each node had said up to ten minutes ago.
+
 ## 1.0.305 - 2026-12-28
 
 - Tuning on every node, the fixes of otp 1.0.378: after a run the window reads every node again

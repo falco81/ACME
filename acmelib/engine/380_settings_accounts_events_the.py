@@ -1246,6 +1246,11 @@ def _db_do(h):
                     len(host_nodes(h.store)) < 2:
                 return {'cluster': False}
             return tune_nodes(h.store)
+        if act == 'tune_read':
+            if not tune_cluster():
+                raise ApiError(400, 'not a cluster of replicated nodes')
+            tune_read_all(h.store, s['name'])
+            return tune_nodes(h.store)
         if act == 'tune_go':
             if not tune_cluster():
                 raise ApiError(400, 'not a cluster of replicated nodes')

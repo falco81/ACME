@@ -260,6 +260,24 @@ class Cluster(unittest.TestCase):
         self.assertEqual(v['order'], ['n2'])
 
 
+    def test_read_again_asks_every_other_node_at_once(self):
+        """1.0.306: Read again - each other node asked, shown as being read until it answers."""
+        with mock.patch.object(E, 'tune_publish', lambda store: None), \
+                mock.patch.object(E, 'tune_plan_for', lambda store, typed, probe=True: {'rows': []}):
+            got = E.tune_read_all(self.st, 'admin')
+            self.assertEqual(got['asked'], ['n2'])
+            v = E.tune_nodes(self.st)
+            by = {n['name']: n for n in v['nodes']}
+            self.assertTrue(by['n2']['reading'])
+            self.assertFalse(by[E.node_name()]['reading'])
+            a = [x for _k, x in E.tune_asks(self.st, 'n2')][0]
+            row = json.loads(self.st.get_meta('tune:node:n2') or '{}')
+            row['took'] = [a['id']]
+            self.st.set_meta('tune:node:n2', json.dumps(row))
+            v = E.tune_nodes(self.st)
+        self.assertFalse({n['name']: n for n in v['nodes']}['n2']['reading'])
+
+
 class WalFollows(unittest.TestCase):
     """1.0.305 (otp 1.0.378): wal_buffers of -1 follows shared_buffers - written with it."""
 

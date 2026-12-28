@@ -204,6 +204,10 @@ What each node does (asked through the database, one node at a time, never two a
    maintenance**, and the next one is not asked); **maintenance off**;
 3. 20 s back in service, then it asks the next node itself.
 
+**Read again** (1.0.306) asks every node at once to work its settings out anew: the window says
+*Reading every node again*, and each node's card *Reading again* with a turning icon until that node
+has answered (a few seconds; at most 45 s), nothing offered meanwhile.
+
 After a run (1.0.305, as otp 1.0.378) the window reads every node again until each has worked its
 settings out anew - *Reading every node again after the run*, the node's card *Reading again* and
 no button meanwhile (for ten minutes after the run at most). A node publishes its plan again at once

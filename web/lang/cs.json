@@ -86551,6 +86551,18 @@
   "z_5335": {
    "source": "its settings after the run - in a few seconds",
    "text": "jeho nastavení po běhu - za pár sekund"
+  },
+  "z_5336": {
+   "source": "Reading every node again",
+   "text": "Znovu se čtou všechny uzly"
+  },
+  "z_5337": {
+   "source": "Each node works its settings out anew for its machine, all at once - a few seconds.",
+   "text": "Každý uzel si znovu spočítá nastavení pro svůj stroj, všechny najednou - pár sekund."
+  },
+  "z_5338": {
+   "source": "its settings for its machine - in a few seconds",
+   "text": "jeho nastavení pro jeho stroj - za pár sekund"
   }
  },
  "patterns": {
@@ -120657,6 +120669,10 @@
   "pz_1990": {
    "source": "What {0} said before the run - read again in a few seconds",
    "text": "Co {0} říkal před během - znovu se načte za pár sekund"
+  },
+  "pz_1991": {
+   "source": "What {0} said before - read again in a few seconds",
+   "text": "Co {0} říkal předtím - znovu se načte za pár sekund"
   }
  },
  "rich": {

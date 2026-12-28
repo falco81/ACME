@@ -6173,6 +6173,30 @@ function tnLoad(button) {
     oops(e);
   });
 }
+/* Read again (1.0.306): every node asked at once; each card says it is being read until it answered. */
+function tnReadAll(button) {
+  if (TN.inflight) return;
+  TN.inflight = true;
+  TN.asking = true;
+  TN.readSince = Date.now();
+  tnDraw();
+  busy(button, true);
+  api('db', {action: 'tune_read'}).then(function (d) {
+    TN.inflight = false;
+    TN.asking = false;
+    if (!modalStill(TN.ticket)) return;
+    busy(button, false);
+    TN.d = d;
+    tnDraw();
+  }).catch(function (e) {
+    TN.inflight = false;
+    TN.asking = false;
+    if (!modalStill(TN.ticket)) return;
+    busy(button, false);
+    tnDraw();
+    oops(e);
+  });
+}
 function tnOpen(d) {
   TN.d = d;
   TN.sure = false;
@@ -6185,7 +6209,7 @@ function tnOpen(d) {
     host.id = 'tn-host';
     body.appendChild(host);
   }, [
-    {words: 'Read again', icon: 'refresh', left: true, go: function (b) { tnLoad(b); }},
+    {words: 'Read again', icon: 'refresh', left: true, go: function (b) { tnReadAll(b); }},
     {words: 'This node only, with a password…', icon: 'key', left: true, admin: true,
      go: function () { clearTimeout(TN.timer); TN.ticket = -1; tuneLook(); }},
     {words: 'Close', close: true}
@@ -6372,7 +6396,8 @@ function tnDraw() {
   var jobs = d.jobs || {};
   var going = tnGoing(d);
   /* A run has just ended (1.0.305): what each node says is read again before anything is offered. */
-  var settling = !going && nodes.some(function (n) { return n.stale; });
+  var settling = !going && (TN.asking || nodes.some(function (n) { return n.stale || n.reading; }));
+  var reading = TN.asking || nodes.some(function (n) { return n.reading; });
   host.appendChild(el('p', 'note', 'Each node works its settings out for its own machine. Put in from here: one node at a time, each by itself. Where a setting takes only at a start, that node goes out of service, the VIP address moves to the other node, PostgreSQL restarts, and the node comes back once the replication goes both ways.'));
   /* The run going on, or the last one of the hour. */
   var show = going || Object.keys(jobs).filter(function (k) {
@@ -6387,8 +6412,8 @@ function tnDraw() {
     si.appendChild(tnIc('refresh', 20, 'tn-spin'));
     sb.appendChild(si);
     var stx = el('div', 'tn-bar-t');
-    stx.appendChild(el('b', '', 'Reading every node again after the run'));
-    stx.appendChild(el('span', 'muted small', 'Each node works its settings out anew once its PostgreSQL is back - a few seconds.'));
+    stx.appendChild(el('b', '', reading ? 'Reading every node again' : 'Reading every node again after the run'));
+    stx.appendChild(el('span', 'muted small', reading ? 'Each node works its settings out anew for its machine, all at once - a few seconds.' : 'Each node works its settings out anew once its PostgreSQL is back - a few seconds.'));
     sb.appendChild(stx);
     host.appendChild(sb);
   } else if (ADMIN && !going) {
@@ -6439,7 +6464,8 @@ function tnDraw() {
     var j = jobs[n.name] || {};
     var mine = going === n.name && (j.state === 'running' || j.state === 'asked');
     var p = n.plan || {};
-    var c = el('div', 'tn-node' + (TN.view === n.name ? ' tn-on' : '') + (mine ? ' tn-going' : (n.stale ? ' tn-unknown' : (n.unknown ? ' tn-unknown' : (n.changes ? ' tn-todo' : ' tn-ok')))));
+    var rd = !mine && (n.stale || n.reading || TN.asking);
+    var c = el('div', 'tn-node' + (TN.view === n.name ? ' tn-on' : '') + (mine ? ' tn-going' : (rd ? ' tn-unknown tn-reading' : (n.unknown ? ' tn-unknown' : (n.changes ? ' tn-todo' : ' tn-ok')))));
     c.onclick = function (ev) { if (ev.target.closest('button')) return; TN.view = n.name; tnDraw(); };
     var top = el('div', 'tn-top');
     top.appendChild(tnIc('db', 18, 'tn-ic'));
@@ -6451,13 +6477,14 @@ function tnDraw() {
     c.appendChild(top);
     if (!n.unknown) c.appendChild(tnFacts(p));
     var st = el('div', 'tn-state');
-    st.appendChild(el('span', 'tn-big', mine ? 'Being tuned' : (n.stale ? 'Reading again' : (n.unknown ? 'not known yet' : (n.changes ? (n.changes === 1 ? '1 change' : num(n.changes) + ' changes') : 'Tuned')))));
+    if (rd) st.appendChild(tnIc('refresh', 18, 'tn-spin tn-big-ic'));
+    st.appendChild(el('span', 'tn-big', mine ? 'Being tuned' : (rd ? 'Reading again' : (n.unknown ? 'not known yet' : (n.changes ? (n.changes === 1 ? '1 change' : num(n.changes) + ' changes') : 'Tuned')))));
     c.appendChild(st);
     var rs = (p.rows || []).filter(function (r) { return r.change && r.restart; }).map(function (r) { return r.name; });
-    c.appendChild(el('div', 'small muted', n.stale ? 'its settings after the run - in a few seconds' : n.unknown ? 'it says within a few minutes once it runs this version'
+    c.appendChild(el('div', 'small muted', rd ? (n.stale ? 'its settings after the run - in a few seconds' : 'its settings for its machine - in a few seconds') : n.unknown ? 'it says within a few minutes once it runs this version'
       : (n.changes ? (rs.length ? 'PostgreSQL restarts for ' + rs.join(', ') : 'all at once - nothing restarts')
         : ((p.pending || []).length ? 'waiting for a start: ' + p.pending.join(', ') : 'every setting is right for this machine'))));
-    if (ADMIN && !n.unknown && !n.stale && (n.changes || (p.pending || []).length) && !mine) {
+    if (ADMIN && !n.unknown && !rd && (n.changes || (p.pending || []).length) && !mine) {
       var act = el('div', 'tn-act');
       var b1 = cmdButton('Only ' + n.name, 'gear', '');
       b1.disabled = !!n.why_not || !!going;
@@ -6476,17 +6503,17 @@ function tnDraw() {
       var t = el('button', 'tn-tab' + (n.name === TN.view ? ' on' : ''));
       t.type = 'button';
       t.appendChild(noI18n(el('span', '', n.name)));
-      if (n.changes && !n.stale) t.appendChild(el('span', 'tn-count', String(n.changes)));
+      if (n.changes && !n.stale && !n.reading && !TN.asking) t.appendChild(el('span', 'tn-count', String(n.changes)));
       t.onclick = function () { TN.view = n.name; tnDraw(); };
       tabs.appendChild(t);
     });
     host.appendChild(tabs);
     var ch = (v.plan.rows || []).filter(function (r) { return r.change; }).length;
-    host.appendChild(el('h4', '', v.stale ? 'What ' + v.name + ' said before the run - read again in a few seconds' : (ch ? 'What would change on ' + v.name : 'Nothing to change on ' + v.name + ': every setting is right for its machine')));
+    host.appendChild(el('h4', '', v.stale ? 'What ' + v.name + ' said before the run - read again in a few seconds' : (v.reading || TN.asking) ? 'What ' + v.name + ' said before - read again in a few seconds' : (ch ? 'What would change on ' + v.name : 'Nothing to change on ' + v.name + ': every setting is right for its machine')));
     host.appendChild(listTable(['Setting', 'Now', 'For this machine', 'Takes', 'Why'], v.plan.rows, tnRow, 'plain tune-table'));
   }
   if (going) tnAgain(2000);
-  else if (settling) tnAgain(3000);
+  else if (settling && !TN.asking) tnAgain(reading ? 1500 : 3000);
 }
 
 

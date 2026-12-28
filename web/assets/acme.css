@@ -5000,3 +5000,6 @@ details.ds-how > summary{cursor:pointer;font-weight:600;margin-bottom:10px}
 .tn-spin{display:inline-flex;animation:tn-spin 1.2s linear infinite}
 @media (prefers-reduced-motion:reduce){.tn-spin{animation:none}}
 .tune-table td .tag.info{margin-left:6px}
+
+.tn-state .tn-big-ic{align-self:center}
+.tn-big-ic{color:var(--accent)}

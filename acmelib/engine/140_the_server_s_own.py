@@ -966,7 +966,11 @@ def tune_nodes(store):
                 'changes': len(ch),
                 'restart': any(x.get('restart') for x in ch) or bool(p['pending']),
                 'alive': bool(host_alive(store).get(n)),
-                'maint': bool((maintenance_row(store, n) or {}).get('on')), 'stale': stale}
+                'maint': bool((maintenance_row(store, n) or {}).get('on')), 'stale': stale,
+                # 1.0.306: asked to read its plan again (Read again), not answered yet
+                'reading': n != me and any(
+                    a.get('do') == 'read' and time.time() - float(a.get('at') or 0) < TUNE_READ_S
+                    for _k, a in tune_asks(store, n))}
         if j and (j.get('state') == 'running' or
                   time.time() - float(j.get('ended') or j.get('at') or 0) < 3600):
             info['job'] = j
@@ -977,7 +981,7 @@ def tune_nodes(store):
         nodes.append(info)
     order = [x['name'] for x in sorted(
         [x for x in nodes if (x['changes'] or x['plan']['pending']) and not x['unknown']
-         and not x['stale']],
+         and not x['stale'] and not x['reading']],
         key=lambda x: (x['vip'], x['me']))]
     for x in nodes:
         x['why_not'] = tune_why_not(store, x['name'], x) if x['name'] in order else ''
@@ -985,6 +989,24 @@ def tune_nodes(store):
     first = [x for x in nodes if order and x['name'] == order[0]]
     return {'cluster': True, 'me': me, 'nodes': nodes, 'order': order, 'jobs': jobs,
             'both_why_not': first[0]['why_not'] if first else ''}
+
+
+TUNE_READ_S = 45
+
+
+def tune_read_all(store, by):
+    """Read again (1.0.306): this node's plan worked out now, every other node asked to work its
+    own out anew - all at once; the window shows each as being read until it has answered."""
+    try:
+        tune_publish(store)
+    except Exception:                                   # noqa: BLE001
+        pass
+    asked = []
+    for n in host_nodes(store):
+        if n != node_name():
+            tune_ask(store, n, 'read', by)
+            asked.append(n)
+    return {'asked': asked, 'at': time.time()}
 
 
 def tune_go(store, node, by, user='', password=''):
