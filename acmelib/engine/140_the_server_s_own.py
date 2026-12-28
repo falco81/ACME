@@ -302,6 +302,17 @@ def tune_apply(store, typed, admin_user, admin_password, by):
     finally:
         if db is not store.db:
             db.close()
+    if plan['engine'] == 'postgres' and done:
+        # 1.0.302: pg_reload_conf() only asks - the server reads its files again a moment
+        # later. Read back at once, a setting put in looked unchanged, and the node
+        # published a plan that still wanted it.
+        want = {r['name']: r['want'] for r in plan['rows'] if r['name'] in done}
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            now = tune_current(store.db, want.keys())
+            if all(tune_same('postgres', now.get(n, ''), v) for n, v in want.items()):
+                break
+            time.sleep(0.25)
     store.set_meta('tune_before:' + node_name(), json.dumps(before))
     if done or later:
         store.set_meta('tune_last:' + node_name(), json.dumps({
@@ -681,6 +692,14 @@ def _tune_took(store, a, **kw):
     return tune_row_put(store, took=took, **kw)
 
 
+def tune_said(got):
+    return 'put in: %s%s%s' % (', '.join(got.get('done') or []) or 'nothing at once',
+                               ' · at the next start: ' + ', '.join(got['later'])
+                               if got.get('later') else '',
+                               ' · refused: ' + '; '.join(got['failed'])
+                               if got.get('failed') else '')
+
+
 def _tune_go(daemon, a):
     store = daemon.store
     me = node_name()
@@ -702,11 +721,7 @@ def _tune_go(daemon, a):
                 _tune_took(store, a, state='applied', ended=time.time(), done={
                     'done': got.get('done') or [], 'later': got.get('later') or [],
                     'failed': got.get('failed') or []},
-                    said='put in: %s%s%s' % (', '.join(got.get('done') or []) or 'nothing at once',
-                                             ' · at the next start: ' + ', '.join(got['later'])
-                                             if got.get('later') else '',
-                                             ' · refused: ' + '; '.join(got['failed'])
-                                             if got.get('failed') else ''))
+                    said=tune_said(got))
             except Exception as e:                      # noqa: BLE001
                 _tune_took(store, a, state='failed', ended=time.time(),
                            said=str(e).split('\n')[0][:400])

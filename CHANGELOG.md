@@ -6,6 +6,12 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.302 - not released
 
+- Tuning the database server: after putting the settings in, acme waits (up to 5 s) until the
+  server has read them again before it reads them back - pg_reload_conf() only asks, and read
+  at once a setting put in looked unchanged, so a node published a plan that still wanted it
+  and a second "Put it in" seemed needed. In a cluster each node's card also says what was put
+  in, what waits for a start and what the server refused (in red).
+
 ## 1.0.301 - 2026-12-28
 
 - Tuning PostgreSQL in a replicated cluster does every node: each works out the settings for

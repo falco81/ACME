@@ -158,5 +158,43 @@ class Cluster(unittest.TestCase):
             self.assertIn('both ways', E.tune_restart_why_not(self.st, self.me))
 
 
+
+class AfterReload(unittest.TestCase):
+    """1.0.302: pg_reload_conf() only asks; what was put in is read back once it is in effect."""
+
+    def test_waits_until_the_values_are_in_effect(self):
+        st = E.Storage(E.open_db())
+        rows = [{'name': 'work_mem', 'now': '4MB', 'want': '6MB', 'restart': False, 'change': True},
+                {'name': 'wal_buffers', 'now': '4MB', 'want': '16MB', 'restart': True, 'change': True}]
+        plan = {'engine': 'postgres', 'rows': rows}
+        ran = []
+
+        class Db(object):
+            engine = 'postgres'
+
+            def run(self, sql, *a):
+                ran.append(sql)
+
+            def close(self):
+                pass
+        reads = iter([{'work_mem': '4MB'}, {'work_mem': '4MB'}, {'work_mem': '6MB'}])
+        seen = []
+
+        def current(db, names):
+            seen.append(list(names))
+            return next(reads)
+        with mock.patch.object(E, 'tune_plan_for', lambda store, typed, probe=True: dict(plan)), \
+                mock.patch.object(E, 'tune_connect', lambda store, u, p: Db()), \
+                mock.patch.object(E, 'tune_current', current), \
+                mock.patch.object(E.time, 'sleep', lambda x: None):
+            got = E.tune_apply(st, {}, 'postgres', 'pw', 'boss')
+        self.assertEqual(got['done'], ['work_mem'])
+        self.assertEqual(got['later'], ['wal_buffers'])
+        self.assertIn('SELECT pg_reload_conf()', ran)
+        self.assertEqual(len(seen), 3)                   # read until in effect
+        self.assertEqual(seen[0], ['work_mem'])          # only what takes effect at once
+        self.assertEqual(E.tune_said(got), 'put in: work_mem · at the next start: wal_buffers')
+
+
 if __name__ == '__main__':
     unittest.main()

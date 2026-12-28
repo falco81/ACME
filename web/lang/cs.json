@@ -120229,6 +120229,18 @@
   "pz_1929": {
    "source": "put in: {0}",
    "text": "nastaveno: {0}"
+  },
+  "pz_1930": {
+   "source": "put in: {0} · at the next start: {1}",
+   "text": "nastaveno: {0} · při příštím startu: {1}"
+  },
+  "pz_1931": {
+   "source": "put in: {0} · refused: {1}",
+   "text": "nastaveno: {0} · odmítnuto: {1}"
+  },
+  "pz_1932": {
+   "source": "put in: {0} · at the next start: {1} · refused: {2}",
+   "text": "nastaveno: {0} · při příštím startu: {1} · odmítnuto: {2}"
   }
  },
  "rich": {

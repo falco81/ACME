@@ -1263,7 +1263,7 @@ def _db_do(h):
                 if tune_cluster():
                     tune_row_put(h.store, state='applied', ended=time.time(), done={
                         'done': got.get('done') or [], 'later': got.get('later') or [],
-                        'failed': got.get('failed') or []})
+                        'failed': got.get('failed') or []}, said=tune_said(got), steps=[])
                     tune_publish(h.store)
             else:
                 got = tune_plan_for(h.store, b.get('machine') or {}, probe=False)

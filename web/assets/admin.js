@@ -6282,7 +6282,7 @@ function tuneDrawCluster(d) {
       if (p.version) facts.push(['Server', String(p.version).replace(/\s*\(.*\)\s*$/, '')]);
       card.appendChild(peekFacts(facts));
       if (n.said && (n.state === 'failed' || n.state === 'applied' || n.state === 'restarted'))
-        card.appendChild(el('p', 'note ' + (n.state === 'failed' ? 'bad' : 'good'), n.said));
+        card.appendChild(el('p', 'note ' + (n.state === 'failed' || ((n.done || {}).failed || []).length ? 'bad' : 'good'), n.said));
       if ((n.steps || []).length && (w === 'restarting' || n.state === 'failed' || n.state === 'restarted')) {
         var ul = el('ul', 'tune-steps');
         n.steps.forEach(function (st) { ul.appendChild(el('li', '', st[1])); });
