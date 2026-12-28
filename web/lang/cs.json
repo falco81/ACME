@@ -120241,6 +120241,18 @@
   "pz_1932": {
    "source": "put in: {0} · at the next start: {1} · refused: {2}",
    "text": "nastaveno: {0} · při příštím startu: {1} · odmítnuto: {2}"
+  },
+  "pz_1933": {
+   "source": "{0}: switched off - not asked",
+   "text": "{0}: vypnutý - nedotazován"
+  },
+  "pz_1934": {
+   "source": "{0} of {1} agent(s) answered · {2} switched off",
+   "text": "odpovědělo {0} z {1} agentů · {2} vypnuto"
+  },
+  "pz_1935": {
+   "source": "{0} of {1} agent(s) answered",
+   "text": "odpovědělo {0} z {1} agentů"
   }
  },
  "rich": {

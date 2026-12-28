@@ -292,6 +292,27 @@ class GroupsAndDrift(unittest.TestCase):
         self.assertEqual(sorted(asked), ['gd-web1', 'gd-web2'])
         self.assertTrue(j['ok'], j)
         self.assertIn('2 of 2 agent(s) answered', j['said'])
+        # 1.0.303: a target switched off is not asked, and is no fault
+        STORE.db.run('UPDATE cert_targets SET enabled = 0 WHERE id = ?', (self.b['id'],))
+        asked[:] = []
+        G.look = look
+        try:
+            got = FL.act(STORE, 'ask', [self.a['id'], self.b['id']], 'tester')
+            end = time.time() + 30
+            while time.time() < end:
+                j = jobs.job_view(STORE, got['job_id'])
+                if not j['live']:
+                    break
+                time.sleep(0.1)
+            v = FL.view(STORE)
+        finally:
+            G.look = keep
+            STORE.db.run('UPDATE cert_targets SET enabled = 1 WHERE id = ?', (self.b['id'],))
+        self.assertEqual(asked, ['gd-web1'])
+        self.assertTrue(j['ok'], j)
+        self.assertIn('1 of 1 agent(s) answered · 1 switched off', j['said'])
+        off = [x for x in v['agents'] if x['name'] == 'gd-web2'][0]
+        self.assertEqual((off['health'], off['drift'], off['watch']), ('idle', None, None))
         with self.assertRaises(ValueError):
             FL.act(STORE, 'reboot', [self.a['id']], 'tester')
         with self.assertRaises(ValueError):

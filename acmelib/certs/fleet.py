@@ -1118,7 +1118,7 @@ def _agent_row(store, row, gmap, offered, gs=None):
     except Exception:                                   # noqa: BLE001
         t = None
     d = None
-    if t:
+    if t and a.get('state') != 'off':     # 1.0.303: a target switched off is not weighed
         try:
             d = drift(store, row, a.get('policy'), t)
         except Exception:                               # noqa: BLE001
@@ -1142,7 +1142,8 @@ def _agent_row(store, row, gmap, offered, gs=None):
                       'extra': len(d['extra'])} if d else None,
             'addon': (t or {}).get('addon') or len((addon_get(store, a['id']) or {}).get('lines')
                                                     or []),
-            'policy': bool(a.get('policy')), 'watch': _watch_short(store, row)}
+            'policy': bool(a.get('policy')),
+            'watch': None if a.get('state') == 'off' else _watch_short(store, row)}
 
 
 def _watch_short(store, row):
@@ -1286,6 +1287,8 @@ def watch_many(store, ids, check=False):
     G = _G()
     out = []
     for row in _rows_for(store, ids):
+        if _is_off(row):
+            continue                    # 1.0.303: switched off - nothing of it is weighed
         st = G.state(store, row['id'])
         if check:
             try:
@@ -1330,6 +1333,10 @@ def watch_ack(store, ids, what, by):
 ACTIONS = ('ask', 'update')
 
 
+def _is_off(row):
+    return not (row.get('enabled') is None or int(row.get('enabled') or 0))
+
+
 def _rows_for(store, ids):
     G = _G()
     have = {int(r['id']): r for r in G.rows(store)}
@@ -1347,8 +1354,13 @@ def act(store, action, ids, by):
     G = _G()
 
     def ask_all(job):
-        ok = bad = 0
+        ok = bad = off = 0
         for row in rows:
+            if _is_off(row):
+                # 1.0.303: switched off on purpose - not asked, and no fault
+                off += 1
+                job.step('%s: switched off - not asked' % row['name'])
+                continue
             try:
                 a = G.look(store, row, by)
             except Exception as e:                      # noqa: BLE001
@@ -1360,7 +1372,10 @@ def act(store, action, ids, by):
             else:
                 bad += 1
                 job.step('%s: %s' % (row['name'], a.get('said') or a.get('state') or '?'), 'warn')
-        return (bad == 0), '%d of %d agent(s) answered' % (ok, len(rows))
+        said = '%d of %d agent(s) answered' % (ok, len(rows) - off)
+        if off:
+            said += ' · %d switched off' % off
+        return (bad == 0), said
 
     def update_all(job):
         cand = {c['id']: c for c in G.update_candidates(store)}
@@ -1375,7 +1390,8 @@ def act(store, action, ids, by):
                 continue
             if not c['ok']:
                 skipped += 1
-                job.step('%s: not updated - %s' % (row['name'], c['why']), 'warn')
+                job.step('%s: not updated - %s' % (row['name'], c['why']),
+                         'info' if _is_off(row) else 'warn')
                 continue
             try:
                 G.update_agent(store, row, by)

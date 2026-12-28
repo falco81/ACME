@@ -6,6 +6,11 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.303 - not released
 
+- The agent fleet: a target switched off is no fault - Ask now and Update leave it out (a plain
+  step, "switched off - not asked") and the job is not failed for it; its drift and anomalies are
+  not weighed, so the fleet and its group count it neither as drifted nor among the anomalies.
+  It stays in the list as switched off (and with its older version, where it has one).
+
 ## 1.0.302 - 2026-12-28
 
 - Tuning the database server: after putting the settings in, acme waits (up to 5 s) until the
