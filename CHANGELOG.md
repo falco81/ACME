@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.306 - not released
+
 ## 1.0.305 - 2026-12-28
 
 - Tuning on every node, the fixes of otp 1.0.378: after a run the window reads every node again
