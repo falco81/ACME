@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.304 - not released
+## 1.0.304 - 2026-12-28
 
 - Tuning PostgreSQL on every node: the window of otp 1.0.377. "Both nodes, one after the other"
   with the order (the VIP holder last) and Put it in on both nodes, said first in the window;
