@@ -128,9 +128,62 @@ class PauseTest(unittest.TestCase):
         P.apply(STORE, self.wild, {'checks': {str(self.c_any): False}}, 'tester')
         P.resume(STORE, self.wild, 'tester')
         said = ' '.join(str(dict(e)) for e in STORE.db.rows('SELECT * FROM events'))
-        self.assertIn('switched off for a while by tester', said)
+        self.assertIn('switched off by tester', said)
         self.assertIn('switched on again by tester', said)
 
+
+
+class OneSwitchTest(unittest.TestCase):
+    """1.0.309: a test's switch in Tests and on its certificate is one switch."""
+    @classmethod
+    def setUpClass(cls):
+        from acmelib.certs import checks as C
+        cls.C = C
+        A.family_save(STORE, 'issuer', {'name': 'Own SS2', 'kind': 'selfsigned', 'config': {}}, 'tester')
+        for n in ('solo', 'both'):
+            A.family_save(STORE, 'check', {'name': 'os-' + n, 'kind': 'tls',
+                                           'config': {'host': n + '.example.test', 'port': 443}}, 'tester')
+        cls.a = A.cert_save(STORE, {'name': 'os-a.example.test', 'names': ['os-a.example.test'],
+                                    'issuer': 'Own SS2'}, 'tester')
+        cls.b = A.cert_save(STORE, {'name': 'os-b.example.test', 'names': ['os-b.example.test'],
+                                    'issuer': 'Own SS2'}, 'tester')
+        cls.solo = check(cls.a, 'os-solo', '')
+        cls.both_a = check(cls.a, 'os-both', '')
+        cls.both_b = check(cls.b, 'os-both', '')
+
+    def on_(self, name):
+        return bool(STORE.db.row('SELECT enabled FROM cert_tests WHERE name = ?', (name,))['enabled'])
+
+    def here(self, ident):
+        return bool(STORE.db.row('SELECT enabled FROM cert_checks WHERE id = ?', (ident,))['enabled'])
+
+    def test_attached_once_follows_both_ways(self):
+        self.C.switch(STORE, self.solo, False, 'tester')
+        self.assertFalse(self.on_('os-solo'))             # the test itself follows
+        self.C.switch(STORE, self.solo, True, 'tester')
+        self.assertTrue(self.on_('os-solo'))
+        tid = STORE.db.row('SELECT id FROM cert_tests WHERE name = ?', ('os-solo',))['id']
+        A.family_save(STORE, 'check', {'id': tid, 'name': 'os-solo', 'kind': 'tls', 'enabled': False}, 'tester')
+        self.assertFalse(self.here(self.solo))                # the certificate's follows the test
+        A.family_save(STORE, 'check', {'id': tid, 'name': 'os-solo', 'kind': 'tls', 'enabled': True}, 'tester')
+        self.assertTrue(self.here(self.solo))
+        self.assertEqual(self.C.row_public(STORE, STORE.db.row('SELECT * FROM cert_checks WHERE id = ?',
+                                                               (self.solo,)))['test_shared'], 0)
+
+    def test_attached_to_several(self):
+        self.C.switch(STORE, self.both_a, False, 'tester')
+        self.assertTrue(self.on_('os-both'))              # others go on: only "off here"
+        self.assertTrue(self.here(self.both_b))
+        tid = STORE.db.row('SELECT id FROM cert_tests WHERE name = ?', ('os-both',))['id']
+        A.family_save(STORE, 'check', {'id': tid, 'name': 'os-both', 'kind': 'tls', 'enabled': False}, 'tester')
+        self.assertFalse(self.here(self.both_a) or self.here(self.both_b))
+        A.family_save(STORE, 'check', {'id': tid, 'name': 'os-both', 'kind': 'tls', 'enabled': True}, 'tester')
+        self.assertTrue(self.here(self.both_a) and self.here(self.both_b))
+        # its other settings saved, the switch left alone: nothing follows
+        self.C.switch(STORE, self.both_a, False, 'tester')
+        A.family_save(STORE, 'check', {'id': tid, 'name': 'os-both', 'kind': 'tls', 'enabled': True,
+                                       'note': 'n'}, 'tester')
+        self.assertFalse(self.here(self.both_a))
 
 if __name__ == '__main__':
     unittest.main()

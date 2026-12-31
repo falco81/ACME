@@ -4258,8 +4258,8 @@ function certRow(c) {
     var pz = el('button', 'tag warn ct-paused');
     pz.type = 'button';
     pz.innerHTML = iconMarkup('power', 12);
-    pz.appendChild(el('span', '', 'off for a while'));
-    explain(pz, 'Switched off for a while - deployments, tests or the renewal. Click for what is off; Switch on again turns it all back on.');
+    pz.appendChild(el('span', '', 'switched off'));
+    explain(pz, 'Switched off - deployments, tests or the renewal. Click for what is off; Switch on again turns it all back on.');
     pz.onclick = function (ev) { ev.stopPropagation(); pauseDialog(c); };
     pz.style.marginLeft = '6px';
     nc.appendChild(pz);
@@ -4958,7 +4958,7 @@ function certBody(body, c, versions, deploys, jobs, back) {
     dr.appendChild(add);
     /* 1.0.308: its deployments, their tests and the renewal switched off for a while, in one go */
     if (arr(deploys).length) {
-      var pz = cmdButton(c.paused ? 'Switched off for a while…' : 'Switch off for a while…', 'power', 'small' + (c.paused ? ' ps-btn-on' : ''));
+      var pz = cmdButton('Switch on / off…', 'power', 'small' + (c.paused ? ' ps-btn-on' : ''));
       pz.onclick = function () { pauseDialog(c, back); };
       dr.appendChild(pz);
     }
@@ -11276,8 +11276,10 @@ function certTests(c, back, deploys, sec) {
       sc.appendChild(ckBadge(x.last_state));
       if (x.test_missing) sc.appendChild(el('span', 'tag crit', 'test missing'));
       /* 1.0.308: as plain as "target switched off" - it was grey, easy to miss */
+      /* 1.0.309: a test of this certificate only has one switch, here and in Tests - one tag */
+      else if (!x.test_shared && (!x.test_enabled || x.enabled === 0)) sc.appendChild(el('span', 'tag warn', 'off'));
       else if (!x.test_enabled) sc.appendChild(el('span', 'tag warn', 'test off'));
-      if (x.enabled === 0) sc.appendChild(el('span', 'tag warn', 'off here'));
+      if (x.test_shared && x.enabled === 0) sc.appendChild(el('span', 'tag warn', 'off here'));
       r.appendChild(sc);
       r.appendChild(td('mono small', x.where || '–'));
       r.appendChild(afterCell(x));
@@ -11299,10 +11301,16 @@ function certTests(c, back, deploys, sec) {
           }).catch(fail).then(function () { busy(run, false); });
         };
         tools.appendChild(run);
-        var sw = iconButton('power', x.enabled === 0 ? 'Switch it on here' : 'Switch it off here');
+        /* 1.0.309: attached here only - the very switch of Tests (both follow each other) */
+        var one = !x.test_shared && !x.test_missing;
+        var isOn = one ? (x.enabled !== 0 && x.test_enabled) : x.enabled !== 0;
+        var sw = iconButton('power', one ? (isOn ? 'Switch it off' : 'Switch it on') : (isOn ? 'Switch it off here' : 'Switch it on here'));
         sw.onclick = function (ev) {
           ev.stopPropagation();
-          capi('checks/switch', {id: x.id, enabled: x.enabled === 0}).then(load).catch(fail);
+          capi('checks/switch', {id: x.id, enabled: !isOn}).then(function () {
+            if (one && LISTS.tests) loadRows('tests', true);
+            load();
+          }).catch(fail);
         };
         tools.appendChild(sw);
         var opt = iconButton('gear', 'Its options on this certificate');
@@ -11831,7 +11839,7 @@ function pauseDialog(c, back) {
       var pb = el('div', 'ps-was');
       pb.appendChild(ic('power', 18));
       var pt = el('div', '');
-      pt.appendChild(el('b', '', 'Switched off for a while'));
+      pt.appendChild(el('b', '', 'Switched off'));
       pt.appendChild(el('span', 'muted small', tr('by') + ' ' + (V.paused.by || '?') + ' · ' + ago(V.paused.at)));
       pb.appendChild(pt);
       host.appendChild(pb);
@@ -11992,12 +12000,12 @@ function pauseDialog(c, back) {
     draw();
   };
   var done = function (x) {
-    toast(x.off && x.off.length ? tr('switched off for a while') + ': ' + x.off.length : tr('switched on again'), 'good');
+    toast(x.off && x.off.length ? tr('switched off') + ': ' + x.off.length : tr('switched on again'), 'good');
     closeModal();
     CT.refresh();
   };
   over(function () {
-    modal(tr('Switch off for a while') + ' · ' + c.name, function (body) {
+    modal(tr('Switch on / off') + ' · ' + c.name, function (body) {
       var host = el('div', 'ps-host');
       host.id = 'ps-host';
       host.appendChild(el('p', 'muted', 'Reading…'));
@@ -12005,7 +12013,7 @@ function pauseDialog(c, back) {
       capi('certs/pause?id=' + encodeURIComponent(c.id)).then(fill).catch(function (e) { fail(e); });
     }, [{words: 'Close', close: true},
         {words: 'Switch on again', icon: 'refresh', left: true, go: function (b) {
-          if (!V || !V.paused) { toast(tr('nothing of this certificate was switched off for a while'), 'bad'); return; }
+          if (!V || !V.paused) { toast(tr('nothing of this certificate is switched off'), 'bad'); return; }
           busy(b, true);
           capi('certs/resume', {id: V.cert.id}).then(done).catch(function (e) { busy(b, false); fail(e); });
         }},

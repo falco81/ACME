@@ -6,6 +6,17 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.309 - not released
 
+- "Switch off for a while…" is now **Switch on / off…** (in the right button and the certificate's
+  Deployments), its tag in the list **switched off**, its events "switched off by ..." - the same
+  window and the same Switch on again.
+
+- One switch for a test: switched off or on in Tests, the certificates it is attached to follow;
+  switched off or on on its certificate (the power button of the certificate's Tests), the test in
+  Tests follows when it is attached to that certificate only. A certificate's test then shows one
+  "off" tag in place of "test off" and "off here". A test attached to several certificates keeps
+  "off here" for one of them. Switching it on again on the certificate also mends the two switches
+  where they differed before (on in Tests, "off here" on the certificate).
+
 ## 1.0.308 - 2026-12-31
 
 - Switched off for a while, in one go: a certificate's right button (or its Deployments section)

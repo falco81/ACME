@@ -156,7 +156,7 @@ def apply(store, cert_id, want, by, full=False):
         (said_on if want['renew'] else said_off).append('the renewal by itself')
     _remember(store, cert['id'], mem)
     if said_off:
-        store.add_event('certificates', '%s: switched off for a while by %s - %s' % (
+        store.add_event('certificates', '%s: switched off by %s - %s' % (
             cert['name'], by, ', '.join(said_off)), who=by)
     if said_on:
         store.add_event('certificates', '%s: switched on again by %s - %s' % (
@@ -177,7 +177,7 @@ def resume(store, cert_id, by, full=False):
     """Everything the switch-off turned off, on again - and nothing else."""
     mem = remembered(store, cert_id) or {}
     if not mem:
-        raise ValueError('nothing of this certificate was switched off for a while')
+        raise ValueError('nothing of this certificate is switched off')
     want = {'deploys': {str(i): True for i in mem.get('deploys') or []},
             'checks': {str(i): True for i in mem.get('checks') or []},
             'targets': {str(n): True for n in mem.get('targets') or []},
@@ -198,7 +198,7 @@ def paused_ids(store):
 
 def _need(h, s, cert_id):
     if not (T.unscoped(s, 'view') and T.unscoped(s, 'manage')):
-        T.need_cert(h.store, s, cert_id, 'manage', 'switch off for a while')
+        T.need_cert(h.store, s, cert_id, 'manage', 'switch on or off')
 
 
 @A.api('GET', '/api/certs/pause', 'certadmin')

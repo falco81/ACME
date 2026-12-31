@@ -2809,6 +2809,12 @@ def family_save(store, family, b, by):
                            secrets_, by)
         if served_before:
             _served_moved(store, name, served_before, by)
+        if family == 'check' and made is None and 'enabled' in b and \
+                bool(_flag(b.get('enabled'), 1)) != bool(int(row.get('enabled') if row.get('enabled')
+                                                             is not None else 1)):
+            # 1.0.309: one switch - the certificates the test is attached to follow it
+            from acmelib.certs import checks as _C
+            _C.follow_test(store, name, bool(_flag(b.get('enabled'), 1)), by)
         if family == 'target' and row is not None and 'enabled' in b and \
                 fields.get('enabled') and not int(row.get('enabled') if row.get('enabled')
                                                   is not None else 1):

@@ -889,10 +889,10 @@ Windows), the file goes by scp straight to the path, with no temporary
 file, chmod or chown.
 
 
-### Switched off for a while
+### Switch on / off
 
 To stop a certificate going to some places for a time - a server being rebuilt, a service moved -
-use **Switch off for a while…** on its right button (or the button in its Deployments section).
+use **Switch on / off…** on its right button (or the button in its Deployments section).
 The window lists:
 
 - **Renewal by itself** - leave it on for a wildcard that must keep renewing for the other places;
@@ -904,10 +904,10 @@ The window lists:
 - **Tests of the certificate** not tied to one deployment.
 
 **Save** switches what you changed, in one go, and acme remembers it. The list then shows an
-**off for a while** tag beside the name. **Switch on again** (the right button, or the tag) turns
-on exactly what was switched off for a while - a deployment or a test someone switched off by hand
+**switched off** tag beside the name. **Switch on again** (the right button, or the tag) turns
+on exactly what was switched off there - a deployment or a test someone switched off by hand
 stays off, and one switched on by hand in the meantime is simply forgotten. Every switch is an
-event ("switched off for a while by ... - the deployment to X, the test Y").
+event ("switched off by ... - the deployment to X, the test Y").
 
 API: `GET /api/certs/pause?id=` (the chains), `POST /api/certs/pause`
 `{id, renew, deploys: {id: on}, checks: {id: on}, targets: {name: on}}`,

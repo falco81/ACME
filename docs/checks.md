@@ -18,6 +18,14 @@ phase of their own, one at a time or side by side, as the deployments.
 Empty *Connect to*: the test connects to the first name of the certificate it
 is attached to - one HTTPS test serves every web certificate.
 
+## Switched on and off (1.0.309)
+
+A test has one switch. Switch it off or on in **Tests**, and the certificates it is attached to
+follow. Switch it off or on on its certificate (the power button in the certificate's **Tests**),
+and the test in **Tests** follows - when it is attached to that certificate only. Then the
+certificate shows one **off** tag. A test attached to several certificates can be switched off for
+one of them only: it shows **off here** there and goes on for the others.
+
 ## What a test says
 
 | | |

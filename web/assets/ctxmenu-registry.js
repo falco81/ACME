@@ -104,9 +104,9 @@ CX.type('cert', {
               go: function () { h.certDeploy(c, null); }});
     out.push({label: 'Run its tests…', icon: 'play', off: capWhy(c, 'manage'), go: function () { h.runTestsDialog(c); }});
     /* Switched off for a while (1.0.308): its deployments with their tests, its renewal - and on again */
-    out.push({label: 'Switch off for a while…', icon: 'power', note: 'deployments with their tests, the renewal - some or all',
+    out.push({label: 'Switch on / off…', icon: 'power', note: 'deployments with their tests, the renewal - some or all',
               off: capWhy(c, 'deploy.manage'), go: function () { h.pauseDialog(c); }});
-    if (c.paused) out.push({label: 'Switch on again', icon: 'refresh', note: 'what was switched off for a while - nothing else',
+    if (c.paused) out.push({label: 'Switch on again', icon: 'refresh', note: 'what was switched off here - nothing else',
               off: capWhy(c, 'deploy.manage'), go: function () { return h.pauseResume(c); }});
     out.push({label: 'Export…', icon: 'export', off: !c.not_after ? 'Nothing is issued yet' : capWhy(c, 'cert.edit'),
               go: function () { return capi('certs/one' + qs({id: c.id})).then(function (d) { h.exportDialog(d.cert, d.versions); }); }});

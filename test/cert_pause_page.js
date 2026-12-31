@@ -4,8 +4,8 @@ const {chromium} = require('playwright');
 const fs = require('fs');
 const [base, pass, lang, step] = process.argv.slice(2);
 const SHOTS = process.env.PAUSE_SHOTS || '';
-const ENGLISH = ['Switch off for a while', 'Renewal by itself', 'This certificate only', 'The whole target',
-  'Everything off', 'Everything on', 'runs after deploying here', 'Switch on again', 'off for a while'];
+const ENGLISH = ['Switch on / off', 'Renewal by itself', 'This certificate only', 'The whole target',
+  'Everything off', 'Everything on', 'runs after deploying here', 'Switch on again', 'switched off'];
 (async () => {
   const out = {errors: []};
   const browser = await chromium.launch();
@@ -42,7 +42,7 @@ const ENGLISH = ['Switch off for a while', 'Renewal by itself', 'This certificat
       await menu(null);
       await shot('pause-menu');
       await page.keyboard.press('Escape');
-      await menu('Switch off for a while…');
+      await menu('Switch on / off…');
       await page.waitForSelector('.ps-chain');
       await page.waitForTimeout(300);
       out.chains = await page.locator('.ps-chain').count();

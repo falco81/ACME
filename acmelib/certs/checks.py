@@ -63,6 +63,10 @@ def row_public(store, r):
     d['protocol'] = getattr(cls, 'protocol', '') if cls else ''
     d['test_missing'] = trow is None
     d['test_enabled'] = bool(trow.get('enabled', 1)) if trow else False
+    # 1.0.309: how many other certificates the test is attached to - none: its switch here and
+    # in Tests is one and the same
+    d['test_shared'] = int((store.db.row('SELECT COUNT(*) AS n FROM cert_checks WHERE test = ? AND id <> ?',
+                                         (r['test'], r['id'])) or {}).get('n') or 0)
     d['where'] = label(trow, cert) if trow else r['test']
     return d
 
@@ -731,10 +735,33 @@ def after(store, ident, target, by):
     return chk
 
 
-def switch(store, ident, on, by):
+def switch(store, ident, on, by, follow=True):
+    """A test switched on or off on a certificate. 1.0.309: one switch with the test itself (the
+    Tests list) - when the test is attached to this certificate only, the test follows; attached
+    to other certificates too, only this certificate's is switched (it is "off here")."""
     store.db.update('cert_checks', int(ident), {'enabled': 1 if on else 0,
                                                  'updated': time.time(),
                                                  'updated_by': str(by)[:190]})
+    if not follow:
+        return
+    row = store.db.row('SELECT id, test FROM cert_checks WHERE id = ?', (int(ident),))
+    if not row:
+        return
+    others = store.db.row('SELECT COUNT(*) AS n FROM cert_checks WHERE test = ? AND id <> ?',
+                          (row['test'], row['id']))
+    if int((others or {}).get('n') or 0):
+        return
+    trow = S.plugin_row(store, 'check', row['test'])
+    if trow and bool(trow.get('enabled', 1)) != bool(on):
+        store.db.update('cert_tests', trow['id'], {'enabled': 1 if on else 0, 'updated': time.time()})
+
+
+def follow_test(store, name, on, by):
+    """The test itself switched on or off (the Tests list, 1.0.309): every certificate it is
+    attached to follows - one switch, not "on" in one place and "off here" in another."""
+    for r in store.db.rows('SELECT id, enabled FROM cert_checks WHERE test = ?', (name,)):
+        if bool(r.get('enabled') if r.get('enabled') is not None else 1) != bool(on):
+            switch(store, r['id'], on, by, follow=False)
 
 
 # ---------------------------------------------------------------------------

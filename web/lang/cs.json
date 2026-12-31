@@ -86727,6 +86727,30 @@
   "z_5379": {
    "source": "the renewal by itself",
    "text": "automatická obnova"
+  },
+  "z_5380": {
+   "source": "Switch on / off…",
+   "text": "Zapnout / vypnout…"
+  },
+  "z_5381": {
+   "source": "Switch on / off",
+   "text": "Zapnout / vypnout"
+  },
+  "z_5382": {
+   "source": "Switched off - deployments, tests or the renewal. Click for what is off; Switch on again turns it all back on.",
+   "text": "Vypnuto - nasazení, testy nebo obnova. Klikněte pro to, co je vypnuté; Znovu zapnout vše vrátí."
+  },
+  "z_5383": {
+   "source": "nothing of this certificate is switched off",
+   "text": "u tohoto certifikátu není nic vypnuto"
+  },
+  "z_5384": {
+   "source": "what was switched off here - nothing else",
+   "text": "co bylo vypnuto tady - nic jiného"
+  },
+  "z_5385": {
+   "source": "switch on or off",
+   "text": "zapnout nebo vypnout"
   }
  },
  "patterns": {
@@ -120893,6 +120917,10 @@
   "pz_2005": {
    "source": "the target {0} (for every certificate)",
    "text": "target {0} (pro všechny certifikáty)"
+  },
+  "pz_2006": {
+   "source": "{0}: switched off by {1} - {2}",
+   "text": "{0}: vypnul {1} - {2}"
   }
  },
  "rich": {
