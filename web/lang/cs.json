@@ -86591,6 +86591,142 @@
   "z_5345": {
    "source": "Read again just now",
    "text": "Právě načteno znovu"
+  },
+  "z_5346": {
+   "source": "Switch off for a while",
+   "text": "Vypnout"
+  },
+  "z_5347": {
+   "source": "Switch off for a while…",
+   "text": "Vypnout…"
+  },
+  "z_5348": {
+   "source": "Switched off for a while…",
+   "text": "Vypnuto…"
+  },
+  "z_5349": {
+   "source": "Switched off for a while",
+   "text": "Vypnuto"
+  },
+  "z_5350": {
+   "source": "Switch on again",
+   "text": "Znovu zapnout"
+  },
+  "z_5351": {
+   "source": "deployments with their tests, the renewal - some or all",
+   "text": "nasazení s jejich testy, obnova - část nebo vše"
+  },
+  "z_5352": {
+   "source": "what was switched off for a while - nothing else",
+   "text": "co bylo vypnuto - nic jiného"
+  },
+  "z_5353": {
+   "source": "Switch off what should not run now - the rest goes on as before. A deployment switched off here is kept with its options; its tests stop with it. What you switch off is remembered: Switch on again turns on that and nothing else.",
+   "text": "Vypněte, co teď nemá běžet - zbytek běží dál jako dřív. Nasazení vypnuté tady zůstane i se svými volbami; jeho testy se zastaví s ním. Co vypnete, si acme pamatuje: Znovu zapnout zapne právě to a nic jiného."
+  },
+  "z_5354": {
+   "source": "Everything off",
+   "text": "Vypnout vše"
+  },
+  "z_5355": {
+   "source": "Everything on",
+   "text": "Zapnout vše"
+  },
+  "z_5356": {
+   "source": "Renewal by itself",
+   "text": "Automatická obnova"
+  },
+  "z_5357": {
+   "source": "renewed before it runs out",
+   "text": "obnoví se před vypršením"
+  },
+  "z_5358": {
+   "source": "not renewed by itself - it stays valid and deployed",
+   "text": "neobnoví se sám - zůstává platný a nasazený"
+  },
+  "z_5359": {
+   "source": "It is not deployed anywhere, and has no tests.",
+   "text": "Není nikde nasazený a nemá žádné testy."
+  },
+  "z_5360": {
+   "source": "This certificate only",
+   "text": "Jen tento certifikát"
+  },
+  "z_5361": {
+   "source": "The whole target",
+   "text": "Celý target"
+  },
+  "z_5362": {
+   "source": "only a full administrator switches a whole target",
+   "text": "celý target vypíná jen plný administrátor"
+  },
+  "z_5363": {
+   "source": "the whole target is off - for every certificate on it",
+   "text": "vypnutý je celý target - pro všechny certifikáty na něm"
+  },
+  "z_5364": {
+   "source": "the whole target is off - no certificate is put there",
+   "text": "vypnutý je celý target - nenasadí se na něj žádný certifikát"
+  },
+  "z_5365": {
+   "source": "only this certificate is deployed there",
+   "text": "je tam nasazený jen tento certifikát"
+  },
+  "z_5366": {
+   "source": "runs after deploying here",
+   "text": "běží po nasazení sem"
+  },
+  "z_5367": {
+   "source": "no test runs after deploying here",
+   "text": "po nasazení sem neběží žádný test"
+  },
+  "z_5368": {
+   "source": "Tests of the certificate",
+   "text": "Testy certifikátu"
+  },
+  "z_5369": {
+   "source": "not tied to one deployment",
+   "text": "nevázané na jedno nasazení"
+  },
+  "z_5370": {
+   "source": "by its schedule only",
+   "text": "jen podle svého plánu"
+  },
+  "z_5371": {
+   "source": "switched off for a while",
+   "text": "vypnuto"
+  },
+  "z_5372": {
+   "source": "switched on again",
+   "text": "znovu zapnuto"
+  },
+  "z_5373": {
+   "source": "nothing of this certificate was switched off for a while",
+   "text": "u tohoto certifikátu nebylo nic vypnuto"
+  },
+  "z_5374": {
+   "source": "off for a while",
+   "text": "vypnuto"
+  },
+  "z_5375": {
+   "source": "Deployments switched off for this certificate only: it is not put there until they are on again.",
+   "text": "Nasazení vypnutá jen pro tento certifikát: nenasadí se tam, dokud je znovu nezapnete."
+  },
+  "z_5376": {
+   "source": "Switched off for a while - deployments, tests or the renewal. Click for what is off; Switch on again turns it all back on.",
+   "text": "Vypnuto - nasazení, testy nebo obnova. Klikněte pro to, co je vypnuté; Znovu zapnout vše vrátí."
+  },
+  "z_5377": {
+   "source": "only a full administrator switches a whole target - switch it off for this certificate only",
+   "text": "celý target vypíná jen plný administrátor - vypněte ho jen pro tento certifikát"
+  },
+  "z_5378": {
+   "source": "a whole target was switched off - only a full administrator switches it on again",
+   "text": "byl vypnutý celý target - znovu ho zapne jen plný administrátor"
+  },
+  "z_5379": {
+   "source": "the renewal by itself",
+   "text": "automatická obnova"
   }
  },
  "patterns": {
@@ -120713,6 +120849,50 @@
   "pz_1994": {
    "source": "every node asked by {0} to work out its database settings again",
    "text": "{0} požádal všechny uzly o nový výpočet nastavení databáze"
+  },
+  "pz_1995": {
+   "source": "{0} other(s)",
+   "text": "další: {0}"
+  },
+  "pz_1996": {
+   "source": "{0} other certificate(s) deployed there go on",
+   "text": "další certifikáty nasazené tam ({0}) běží dál"
+  },
+  "pz_1997": {
+   "source": "switched off: {0}",
+   "text": "vypnuto: {0}"
+  },
+  "pz_1998": {
+   "source": "switched on: {0}",
+   "text": "zapnuto: {0}"
+  },
+  "pz_1999": {
+   "source": "{0} off here",
+   "text": "{0} vypnuto zde"
+  },
+  "pz_2000": {
+   "source": "{0}: {id: on}",
+   "text": "{0}: {id: zapnuto}"
+  },
+  "pz_2001": {
+   "source": "{0}: switched off for a while by {1} - {2}",
+   "text": "{0}: vypnul {1} - {2}"
+  },
+  "pz_2002": {
+   "source": "{0}: switched on again by {1} - {2}",
+   "text": "{0}: znovu zapnuto, zapnul {1} - {2}"
+  },
+  "pz_2003": {
+   "source": "the deployment to {0}",
+   "text": "nasazení na {0}"
+  },
+  "pz_2004": {
+   "source": "the test {0}",
+   "text": "test {0}"
+  },
+  "pz_2005": {
+   "source": "the target {0} (for every certificate)",
+   "text": "target {0} (pro všechny certifikáty)"
   }
  },
  "rich": {

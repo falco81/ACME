@@ -4253,6 +4253,17 @@ function certRow(c) {
     explain(am, 'It left the waiting for approval, but its approval was never recorded - nothing is issued for it until it is approved. Open it to approve or decline it.');
     nc.appendChild(am);
   }
+  /* switched off for a while (1.0.308): a click opens what is off, and switches it on again */
+  if (c.paused) {
+    var pz = el('button', 'tag warn ct-paused');
+    pz.type = 'button';
+    pz.innerHTML = iconMarkup('power', 12);
+    pz.appendChild(el('span', '', 'off for a while'));
+    explain(pz, 'Switched off for a while - deployments, tests or the renewal. Click for what is off; Switch on again turns it all back on.');
+    pz.onclick = function (ev) { ev.stopPropagation(); pauseDialog(c); };
+    pz.style.marginLeft = '6px';
+    nc.appendChild(pz);
+  }
   tr.appendChild(nc);
   tr.appendChild(td('', namesChips(c.names || c.cn, 2)));
   var ic = el('td', 'muted');
@@ -4367,6 +4378,13 @@ function deployCell(c) {
     var o = el('span', 'tag warn', num(off) + ' target(s) off');
     explain(o, 'A target it is deployed on is switched off (Targets): it is not put there until the target is on again.');
     inn.appendChild(o);
+  }
+  /* switched off for this certificate only (1.0.308) */
+  var here = Number(c.deploys_off_here || 0);
+  if (here) {
+    var h = el('span', 'tag warn', num(here) + ' off here');
+    explain(h, 'Deployments switched off for this certificate only: it is not put there until they are on again.');
+    inn.appendChild(h);
   }
   return cell;
 }
@@ -4938,6 +4956,12 @@ function certBody(body, c, versions, deploys, jobs, back) {
     add.onclick = function () { over(function () { deployEdit({cert: c}); }, back); };
     var dr = el('div', 'btnrow');
     dr.appendChild(add);
+    /* 1.0.308: its deployments, their tests and the renewal switched off for a while, in one go */
+    if (arr(deploys).length) {
+      var pz = cmdButton(c.paused ? 'Switched off for a while…' : 'Switch off for a while…', 'power', 'small' + (c.paused ? ' ps-btn-on' : ''));
+      pz.onclick = function () { pauseDialog(c, back); };
+      dr.appendChild(pz);
+    }
     ds._body.appendChild(dr);
   }
   grid.appendChild(ds);
@@ -11251,8 +11275,9 @@ function certTests(c, back, deploys, sec) {
       var sc = el('td');
       sc.appendChild(ckBadge(x.last_state));
       if (x.test_missing) sc.appendChild(el('span', 'tag crit', 'test missing'));
-      else if (!x.test_enabled) sc.appendChild(el('span', 'tag dim', 'test off'));
-      if (x.enabled === 0) sc.appendChild(el('span', 'tag dim', 'off here'));
+      /* 1.0.308: as plain as "target switched off" - it was grey, easy to miss */
+      else if (!x.test_enabled) sc.appendChild(el('span', 'tag warn', 'test off'));
+      if (x.enabled === 0) sc.appendChild(el('span', 'tag warn', 'off here'));
       r.appendChild(sc);
       r.appendChild(td('mono small', x.where || '–'));
       r.appendChild(afterCell(x));
@@ -11790,6 +11815,215 @@ CT.jobLog = jobLog;
 CT.keptSecret = keptSecret;
 CT.api = capi;
 CT.dropZone = dropZone;
+/* Switched off for a while (1.0.308): a certificate's deployments and the tests run after them,
+   and its renewal by itself, switched off in one go - each chain by itself, here only or with the
+   whole target - and on again in one click (what was switched off then, nothing else). */
+function pauseDialog(c, back) {
+  var st = null, V = null;
+  var ic = function (k, n) { var sp = el('span', 'ps-ic'); sp.innerHTML = iconMarkup(k, n); return sp; };
+  var draw = function () {
+    var host = $('ps-host');
+    if (!host || !V) return;
+    clear(host);
+    var full = V.whole_target;
+    host.appendChild(el('p', 'note', 'Switch off what should not run now - the rest goes on as before. A deployment switched off here is kept with its options; its tests stop with it. What you switch off is remembered: Switch on again turns on that and nothing else.'));
+    if (V.paused) {
+      var pb = el('div', 'ps-was');
+      pb.appendChild(ic('power', 18));
+      var pt = el('div', '');
+      pt.appendChild(el('b', '', 'Switched off for a while'));
+      pt.appendChild(el('span', 'muted small', tr('by') + ' ' + (V.paused.by || '?') + ' · ' + ago(V.paused.at)));
+      pb.appendChild(pt);
+      host.appendChild(pb);
+    }
+    /* quick: all, nothing */
+    var quick = el('div', 'ps-quick');
+    var allOff = cmdButton('Everything off', 'power', 'small');
+    allOff.onclick = function () { setAll(false); };
+    var allOn = cmdButton('Everything on', 'check', 'small');
+    allOn.onclick = function () { setAll(true); };
+    quick.appendChild(allOff);
+    quick.appendChild(allOn);
+    host.appendChild(quick);
+    /* the renewal by itself */
+    if (V.cert.may_renew) {
+      var rc = el('div', 'ps-card ps-renew' + (st.renew ? '' : ' ps-off'));
+      var rs = switchBox(st.renew);
+      rs._input.onchange = function () { st.renew = !!rs._get(); draw(); };
+      rc.appendChild(rs);
+      var rt = el('div', 'ps-t');
+      rt.appendChild(el('b', '', 'Renewal by itself'));
+      rt.appendChild(el('span', 'muted small', st.renew ? 'renewed before it runs out' : 'not renewed by itself - it stays valid and deployed'));
+      rc.appendChild(rt);
+      host.appendChild(rc);
+    }
+    if (!V.chains.length && !V.loose.length) host.appendChild(el('p', 'muted', 'It is not deployed anywhere, and has no tests.'));
+    V.chains.forEach(function (ch) {
+      var d = ch.deploy, tg = ch.target;
+      var on = st.deploy[d.id];
+      var card = el('div', 'ps-card ps-chain' + (on ? '' : ' ps-off'));
+      var head = el('div', 'ps-head');
+      var sw = switchBox(on);
+      sw._input.onchange = function () { setChain(ch, !!sw._get()); };
+      head.appendChild(sw);
+      var ht = el('div', 'ps-t');
+      var nm = el('div', 'ps-name');
+      nm.appendChild(ic('net', 16));
+      nm.appendChild(data('b', '', d.target));
+      var chip = depChip(d, '');
+      if (chip) nm.appendChild(chip);
+      ht.appendChild(nm);
+      ht.appendChild(el('span', 'muted small', tg.kind ? plugTitle('target', tg.kind) : ''));
+      head.appendChild(ht);
+      /* how far: this certificate, or the whole target */
+      if (!on || !st.target[tg.name]) {
+        var sc = el('div', 'ps-scope');
+        [['here', 'This certificate only'], ['whole', 'The whole target']].forEach(function (x) {
+          var b = el('button', 'ps-seg' + (st.scope[tg.name] === x[0] ? ' on' : ''), x[1]);
+          b.type = 'button';
+          if (x[0] === 'whole' && !full) {
+            b.disabled = true;
+            b.title = tr('only a full administrator switches a whole target');
+          }
+          b.onclick = function () {
+            st.scope[tg.name] = x[0];
+            if (!st.deploy[d.id]) st.target[tg.name] = x[0] === 'here' ? tg.on : false;
+            draw();
+          };
+          sc.appendChild(b);
+        });
+        head.appendChild(sc);
+      }
+      card.appendChild(head);
+      var hint = el('div', 'ps-hint small');
+      if (!st.target[tg.name]) {
+        hint.appendChild(ic('flag', 14));
+        hint.appendChild(el('span', 'ps-warn', tg.others ? tr('the whole target is off - for every certificate on it') + ' (' + tr('{0} other(s)').replace('{0}', tg.others) + ')' : tr('the whole target is off - no certificate is put there')));
+      } else if (st.scope[tg.name] === 'whole' && !tg.others) {
+        hint.appendChild(el('span', 'muted', 'only this certificate is deployed there'));
+      } else if (tg.others) {
+        hint.appendChild(el('span', 'muted', tr('{0} other certificate(s) deployed there go on').replace('{0}', tg.others)));
+      }
+      if (hint.childNodes.length) card.appendChild(hint);
+      if (ch.tests.length) {
+        var tl = el('div', 'ps-tests');
+        ch.tests.forEach(function (t) { tl.appendChild(testLine(t, 'runs after deploying here')); });
+        card.appendChild(tl);
+      } else card.appendChild(el('div', 'ps-tests ps-none muted small', 'no test runs after deploying here'));
+      host.appendChild(card);
+    });
+    if (V.loose.length) {
+      var lc = el('div', 'ps-card ps-loose');
+      lc.appendChild(el('b', '', 'Tests of the certificate'));
+      lc.appendChild(el('span', 'muted small', 'not tied to one deployment'));
+      var ll = el('div', 'ps-tests');
+      V.loose.forEach(function (t) {
+        ll.appendChild(testLine(t, t.after === 'none' ? 'by its schedule only' : (t.after === 'every' ? 'after every deployment' : 'its deployment is gone')));
+      });
+      lc.appendChild(ll);
+      host.appendChild(lc);
+    }
+    /* what Save does */
+    var ch = changes();
+    var sum = el('div', 'ps-sum' + (ch.n ? ' on' : ''));
+    sum.appendChild(ic(ch.n ? 'info' : 'check', 16));
+    sum.appendChild(el('span', '', ch.n ? ch.words : tr('nothing to change')));
+    host.appendChild(sum);
+  };
+  var testLine = function (t, when) {
+    var l = el('div', 'ps-test' + (st.test[t.id] ? '' : ' ps-off'));
+    var sw = switchBox(st.test[t.id]);
+    sw._input.onchange = function () { st.test[t.id] = !!sw._get(); draw(); };
+    l.appendChild(sw);
+    l.appendChild(ic('shield', 14));
+    l.appendChild(data('span', 'ps-tn', t.test));
+    l.appendChild(el('span', 'muted small', when));
+    if (!t.test_on) l.appendChild(el('span', 'tag warn', 'test off'));
+    return l;
+  };
+  var setChain = function (ch, on) {
+    st.deploy[ch.deploy.id] = on;
+    ch.tests.forEach(function (t) { st.test[t.id] = on; });
+    var tg = ch.target;
+    if (st.scope[tg.name] === 'whole') st.target[tg.name] = on;
+    else if (on) st.target[tg.name] = st.target[tg.name] || tg.on;
+    draw();
+  };
+  var setAll = function (on) {
+    V.chains.forEach(function (ch) {
+      st.deploy[ch.deploy.id] = on;
+      ch.tests.forEach(function (t) { st.test[t.id] = on; });
+      if (st.scope[ch.target.name] === 'whole') st.target[ch.target.name] = on;
+    });
+    V.loose.forEach(function (t) { st.test[t.id] = on; });
+    if (V.cert.may_renew) st.renew = on;
+    draw();
+  };
+  var changes = function () {
+    var body = {id: V.cert.id, deploys: {}, checks: {}, targets: {}};
+    var off = 0, on = 0, w = [];
+    V.chains.forEach(function (ch) {
+      if (st.deploy[ch.deploy.id] !== ch.deploy.on) { body.deploys[ch.deploy.id] = st.deploy[ch.deploy.id]; st.deploy[ch.deploy.id] ? on++ : off++; }
+      if (st.target[ch.target.name] !== ch.target.on && !(ch.target.name in body.targets)) { body.targets[ch.target.name] = st.target[ch.target.name]; st.target[ch.target.name] ? on++ : off++; }
+      ch.tests.forEach(function (t) { if (st.test[t.id] !== t.on) { body.checks[t.id] = st.test[t.id]; st.test[t.id] ? on++ : off++; } });
+    });
+    V.loose.forEach(function (t) { if (st.test[t.id] !== t.on) { body.checks[t.id] = st.test[t.id]; st.test[t.id] ? on++ : off++; } });
+    if (V.cert.may_renew && st.renew !== V.cert.renew) { body.renew = st.renew; st.renew ? on++ : off++; }
+    if (off) w.push(tr('switched off: {0}').replace('{0}', off));
+    if (on) w.push(tr('switched on: {0}').replace('{0}', on));
+    return {n: off + on, words: w.join(' · '), body: body};
+  };
+  var fill = function (v) {
+    V = v;
+    st = {renew: v.cert.renew, deploy: {}, test: {}, target: {}, scope: {}};
+    v.chains.forEach(function (ch) {
+      st.deploy[ch.deploy.id] = ch.deploy.on;
+      st.target[ch.target.name] = ch.target.on;
+      st.scope[ch.target.name] = !ch.target.on || (v.whole_target && !ch.target.others) ? 'whole' : 'here';
+      if (!v.whole_target) st.scope[ch.target.name] = 'here';
+      ch.tests.forEach(function (t) { st.test[t.id] = t.on; });
+    });
+    v.loose.forEach(function (t) { st.test[t.id] = t.on; });
+    /* Switch on again only when something was switched off for a while */
+    var again = tr('Switch on again');
+    Array.prototype.forEach.call(document.querySelectorAll('#modal button'), function (b) {
+      if (b.textContent.trim() === again) b.hidden = !v.paused;
+    });
+    draw();
+  };
+  var done = function (x) {
+    toast(x.off && x.off.length ? tr('switched off for a while') + ': ' + x.off.length : tr('switched on again'), 'good');
+    closeModal();
+    CT.refresh();
+  };
+  over(function () {
+    modal(tr('Switch off for a while') + ' · ' + c.name, function (body) {
+      var host = el('div', 'ps-host');
+      host.id = 'ps-host';
+      host.appendChild(el('p', 'muted', 'Reading…'));
+      body.appendChild(host);
+      capi('certs/pause?id=' + encodeURIComponent(c.id)).then(fill).catch(function (e) { fail(e); });
+    }, [{words: 'Close', close: true},
+        {words: 'Switch on again', icon: 'refresh', left: true, go: function (b) {
+          if (!V || !V.paused) { toast(tr('nothing of this certificate was switched off for a while'), 'bad'); return; }
+          busy(b, true);
+          capi('certs/resume', {id: V.cert.id}).then(done).catch(function (e) { busy(b, false); fail(e); });
+        }},
+        {words: 'Save', cls: 'primary', icon: 'save', go: function (b) {
+          var ch = changes();
+          if (!ch.n) { toast(tr('nothing to change'), ''); return; }
+          busy(b, true);
+          capi('certs/pause', ch.body).then(done).catch(function (e) { busy(b, false); fail(e); });
+        }}], 'large');
+  }, back);
+}
+/* On again in one click, from the right button or the list (1.0.308). */
+function pauseResume(c) {
+  return capi('certs/resume', {id: c.id}).then(function (x) {
+    toast(tr('switched on again') + ': ' + (x.on || []).length, 'good');
+    CT.refresh();
+  }).catch(fail);
+}
 /* The right button's menu (ctxmenu-registry.js, 1.0.138): the functions the rows' buttons and
    the dialogs run, so the menu runs the same code. */
 CT.ctx = {MODS: MODS, LISTS: LISTS, loadRows: loadRows, plugins: plugins, plugOf: plugOf, plugVersion: plugVersion,
@@ -11797,7 +12031,7 @@ CT.ctx = {MODS: MODS, LISTS: LISTS, loadRows: loadRows, plugins: plugins, plugOf
           targetPeek: targetPeek, setDefault: setDefault, certWizard: certWizard, certRenew: certRenew,
           certDeploy: certDeploy, deleteDialog: deleteDialog, runTestsDialog: runTestsDialog,
           exportDialog: exportDialog, revokeDialog: revokeDialog, deployOff: deployOff, jobStarted: jobStarted,
-          mayOn: mayOn, secretsOf: secretsOf, over: over};
+          mayOn: mayOn, secretsOf: secretsOf, over: over, pauseDialog: pauseDialog, pauseResume: pauseResume};
 
 window.ACME_EXTRA_TABS = window.ACME_EXTRA_TABS || [];
 Object.keys(MY_TABS).concat(['overview']).forEach(function (name) {

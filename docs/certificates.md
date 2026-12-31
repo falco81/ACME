@@ -888,6 +888,31 @@ it into place, so the file is replaced whole or not at all. With
 Windows), the file goes by scp straight to the path, with no temporary
 file, chmod or chown.
 
+
+### Switched off for a while
+
+To stop a certificate going to some places for a time - a server being rebuilt, a service moved -
+use **Switch off for a while…** on its right button (or the button in its Deployments section).
+The window lists:
+
+- **Renewal by itself** - leave it on for a wildcard that must keep renewing for the other places;
+- one card per **chain**: a deployment and the tests run after it. Its switch turns both off or on
+  together; each test has its own switch too. Where the chain is switched off, choose **This
+  certificate only** (only this certificate's deployment there; other certificates deployed on
+  the target go on) or **The whole target** (the target itself, for every certificate on it - full
+  administrators only; the default where only this certificate is deployed there);
+- **Tests of the certificate** not tied to one deployment.
+
+**Save** switches what you changed, in one go, and acme remembers it. The list then shows an
+**off for a while** tag beside the name. **Switch on again** (the right button, or the tag) turns
+on exactly what was switched off for a while - a deployment or a test someone switched off by hand
+stays off, and one switched on by hand in the meantime is simply forgotten. Every switch is an
+event ("switched off for a while by ... - the deployment to X, the test Y").
+
+API: `GET /api/certs/pause?id=` (the chains), `POST /api/certs/pause`
+`{id, renew, deploys: {id: on}, checks: {id: on}, targets: {name: on}}`,
+`POST /api/certs/resume {id}`.
+
 ## What happens (the plan of a certificate)
 
 *What happens* in a certificate's window works out, without doing anything, every step

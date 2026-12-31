@@ -6,6 +6,19 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.308 - not released
 
+- Switched off for a while, in one go: a certificate's right button (or its Deployments section)
+  has "Switch off for a while…" - its renewal by itself, and each deployment with the tests run
+  after it, as one switch per target ("chain"). A wildcard on several targets: switch off only the
+  ones you want, keep the renewal on. Per chain "This certificate only" (the default where other
+  certificates are deployed there too) or "The whole target" (full administrators). What was
+  switched off is remembered: "Switch on again" (in the menu, or the "off for a while" tag beside
+  the name in the list) turns on exactly that - nothing switched off by hand before or since.
+  Events say who switched what off and on. New routes: GET/POST /api/certs/pause, POST
+  /api/certs/resume (teams: the deploy.manage capability).
+- A certificate's tests: "test off" and "off here" are now amber like "target switched off" (they
+  were grey and easy to miss); the list shows "N off here" for deployments switched off for that
+  certificate.
+
 ## 1.0.307 - 2026-12-28
 
 - Tuning on every node, Read again as otp 1.0.379: a chip for each node (asking, then answered), the

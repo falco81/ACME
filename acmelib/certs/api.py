@@ -312,14 +312,20 @@ def cert_list(store, search='', state='', issuer='', tag='', owner='', page=1, p
             continue
         for d in store.db.rows(
                 "SELECT d.cert_id, COUNT(*) AS n, SUM(CASE WHEN d.state = 'failed' THEN 1 ELSE 0 "
-                "END) AS f, SUM(CASE WHEN t.enabled = 0 THEN 1 ELSE 0 END) AS o FROM cert_deploys "
+                "END) AS f, SUM(CASE WHEN t.enabled = 0 THEN 1 ELSE 0 END) AS o, SUM(CASE WHEN "
+                "d.enabled = 0 THEN 1 ELSE 0 END) AS h FROM cert_deploys "
                 "d LEFT JOIN cert_targets t ON t.name = d.target WHERE d.cert_id IN (%s) GROUP BY "
                 "d.cert_id" % ', '.join('?' * len(part)), tuple(part)):
             dcounts[int(d['cert_id'])] = d
     held_ids = S.meta_ids(store, S.HOLD_KEY) if rows else set()
+    from acmelib.certs import pause as _pause
+    paused = _pause.paused_ids(store) if rows else set()
     with _portal.prefetched(store, ids):
         for r in rows:
-            out.append(_cert_list_row(store, s, r, caps_of, dcounts, held_ids, held_rows))
+            one = _cert_list_row(store, s, r, caps_of, dcounts, held_ids, held_rows)
+            # switched off for a while (1.0.308): its right button offers "on again"
+            one['paused'] = int(r['id']) in paused
+            out.append(one)
     # the days before the end of one without its own (hunt Rt5: the page said 30 always)
     return {'rows': out, 'total': total, 'page': page, 'per': per,
             'renew_days_default': renewer.renew_days({})}
@@ -336,6 +342,8 @@ def _cert_list_row(store, s, r, caps_of, dcounts, held_ids, held_rows):
     one['deploys_failed'] = int(dc.get('f') or 0)
     # Deployments whose target is switched off (1.0.23): said in the list.
     one['deploys_target_off'] = int(dc.get('o') or 0)
+    # switched off for this certificate only (1.0.308)
+    one['deploys_off_here'] = int(dc.get('h') or 0)
     # Its latest job (1.0.26): the list's "Last job" opens it - a job's window
     # closed while it ran can be opened again from there.
     one['last_job'] = _portal.last_job(store, r['id'])
@@ -565,6 +573,10 @@ def _cert_one(h, s):
     # (hunt Rt5: every button offered to a Viewer of its team, and "30 days" said always)
     c['caps'] = _lib('teams').cert_caps(h.store, s, row)
     out['renew_days_default'] = renewer.renew_days({})
+    # switched off for a while (1.0.308)
+    from acmelib.certs import pause as _pause
+    if isinstance(out.get('cert'), dict) and out['cert'].get('id'):
+        out['cert']['paused'] = bool(_pause.remembered(h.store, out['cert']['id']))
     return out
 
 
@@ -4047,6 +4059,7 @@ from acmelib.certs import api_catalog  # noqa: E402,F401  (a form's lists: a CA'
 from acmelib.certs import api_discover  # noqa: E402,F401  (a form filled in from the account)
 from acmelib.certs import api_modules  # noqa: E402,F401  (the page Modules: versions, uploads)
 from acmelib.certs import api_checks  # noqa: E402,F401  (tests of what the servers serve)
+from acmelib.certs import pause  # noqa: E402,F401  (switched off for a while, on again, 1.0.308)
 from acmelib.certs import api_onlineimport  # noqa: E402,F401  (Import from a source; a key added later)
 from acmelib.certs import api_certview  # noqa: E402,F401  (show a certificate: any file read and described)
 from acmelib.certs import api_csrgen  # noqa: E402,F401  (a key and its CSR made and handed over; the viewer on the portal)
