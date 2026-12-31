@@ -1,3 +1,3 @@
-# 1.0.307
+# 1.0.308
 
-The agent of acme 1.0.307 - what changed is in acme's CHANGELOG.md.
+The agent of acme 1.0.308 - what changed is in acme's CHANGELOG.md.
