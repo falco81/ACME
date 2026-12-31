@@ -4,6 +4,8 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
+## 1.0.310 - not released
+
 ## 1.0.309 - 2026-12-31
 
 - "Switch off for a while…" is now **Switch on / off…** (in the right button and the certificate's
