@@ -4,7 +4,7 @@ Newest first. Each version's section is what the pages show before an
 upgrade (and, going back, what is given up), so it says what changed for
 the people who run acme - one `## X.Y.Z - date` heading per version.
 
-## 1.0.308 - not released
+## 1.0.308 - 2026-12-31
 
 - Switched off for a while, in one go: a certificate's right button (or its Deployments section)
   has "Switch off for a while…" - its renewal by itself, and each deployment with the tests run
