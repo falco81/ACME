@@ -2918,9 +2918,11 @@ var DEPLOY_STATE = {ok: ['deployed', 'ok'], deployed: ['deployed', 'ok'], failed
   pending: ['waiting', 'dim'], 'new': ['not yet', 'dim'], running: ['deploying', 'info'],
   deploying: ['deploying', 'info'], changed: ['options changed', 'warn'],
   outdated: ['old version', 'warn'], disabled: ['switched off', 'warn'], unknown: ['–', 'dim']};
-function deployTag(d, certVersion) {
+function deployTag(d, certVersion, keepState) {
   var st = d.state || (d.last_error ? 'failed' : (d.last_ok ? 'ok' : 'new'));
-  if (d.enabled !== undefined && !truthy(d.enabled)) st = 'disabled';
+  /* keepState (1.0.311): what it last was - deployed, failed - and "switched off" under it */
+  if (d.enabled !== undefined && !truthy(d.enabled) && !keepState) st = 'disabled';
+  if (keepState && st === 'disabled') st = d.last_error ? 'failed' : (d.last_ok ? 'ok' : 'new');
   if ((st === 'ok' || st === 'deployed') && certVersion && d.deployed_version && Number(d.deployed_version) < Number(certVersion)) st = 'outdated';
   var m = DEPLOY_STATE[st] || [st, 'dim'];
   var t = el('span', 'tag ' + m[1], m[0]);
@@ -3076,13 +3078,25 @@ function deployTable(rows, o) {
     tr.appendChild(nc);
     /* Its target switched off (1.0.23): kept, and not put there until it is on again. 1.0.310:
        that one tag only - not "off" and "target switched off" side by side. */
-    var stc;
-    if (d.target_off) {
-      var off = el('span', 'tag warn', 'target switched off');
-      explain(off, 'The target is switched off (Targets): this deployment is kept, but the certificate is not put there until the target is switched on again.');
-      stc = td('', off);
-      tr.classList.add('ct-depoff');
-    } else stc = td('', deployTag(d, (o.cert && o.cert.version) || d.cert_version));
+    /* 1.0.311: what it last was (deployed, failed...), and under it what is switched off */
+    var stc = el('td');
+    var fillState = function () {
+      clear(stc);
+      var col = el('div', 'ct-stcol');
+      col.appendChild(deployTag(d, (o.cert && o.cert.version) || d.cert_version, true));
+      if (d.target_off) {
+        var off = el('span', 'tag warn', 'target switched off');
+        explain(off, 'The target is switched off (Targets): this deployment is kept, but the certificate is not put there until the target is switched on again.');
+        col.appendChild(off);
+      } else if (d.enabled === 0) {
+        var offh = el('span', 'tag warn', 'switched off');
+        explain(offh, 'Switched off for this certificate: kept with its options, the certificate is not put there until it is on again.');
+        col.appendChild(offh);
+      }
+      stc.appendChild(col);
+    };
+    fillState();
+    if (d.target_off) tr.classList.add('ct-depoff');
     /* Switched off for this certificate only (1.0.76) - the tag says "switched off": kept with
        its options, the certificate not put there until it is on again. */
     if (d.enabled === 0) tr.classList.add('ct-depoff');
@@ -3162,8 +3176,7 @@ function deployTable(rows, o) {
           /* the row as it is now, in place: only this certificate on this target */
           d.enabled = on ? 1 : 0;
           tr.classList.toggle('ct-depoff', !on);
-          var tag = stc.querySelector('.tag');
-          if (tag) stc.replaceChild(deployTag(d, (o.cert && o.cert.version) || d.cert_version), tag);
+          fillState();
           var w = on ? 'Switch it off here' : 'Switch it on here';
           sw.classList.toggle('pw-off', !on);
           sw.title = w;
@@ -11291,7 +11304,9 @@ function certTests(c, back, deploys, sec) {
         nc.appendChild(why);
       }
       r.appendChild(nc);
-      var sc = el('td');
+      var sc0 = el('td');
+      var sc = el('div', 'ct-stcol');
+      sc0.appendChild(sc);
       sc.appendChild(ckBadge(x.last_state));
       if (x.test_missing) sc.appendChild(el('span', 'tag crit', 'test missing'));
       /* 1.0.308: as plain as "target switched off" - it was grey, easy to miss */
@@ -11299,7 +11314,7 @@ function certTests(c, back, deploys, sec) {
       else if (!x.test_shared && (!x.test_enabled || x.enabled === 0)) sc.appendChild(el('span', 'tag warn', 'switched off'));
       else if (!x.test_enabled) sc.appendChild(el('span', 'tag warn', 'test switched off'));
       if (x.test_shared && x.enabled === 0) sc.appendChild(el('span', 'tag warn', 'switched off here'));
-      r.appendChild(sc);
+      r.appendChild(sc0);
       r.appendChild(td('mono small', x.where || '–'));
       r.appendChild(afterCell(x));
       r.appendChild(x.last_at ? stampCell(x.last_at) : td('muted', 'never'));

@@ -6,6 +6,10 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.311 - not released
 
+- A certificate's detail: a deployment shows what it last was (deployed, failed, old version...)
+  again, with "target switched off" / "switched off" on its own line under it; a test its result,
+  with "switched off" under it - lined up on the left.
+
 ## 1.0.310 - 2026-12-31
 
 - Agent fleet: after an add-on or a group template is saved or brought up to date, or anomalies
