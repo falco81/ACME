@@ -98,7 +98,7 @@ def view(store, cert_id, full=False):
             loose.append(t)
     return {'cert': {'id': cert['id'], 'name': cert['name'], 'renew': bool(cert.get('auto_renew')),
                      'may_renew': bool(cert.get('issuer'))},
-            'chains': chains, 'loose': loose, 'paused': remembered(store, cert['id']),
+            'chains': chains, 'loose': loose, 'paused': still_off(store, cert['id']),
             'whole_target': bool(full)}
 
 
@@ -191,9 +191,44 @@ def resume(store, cert_id, by, full=False):
     return got
 
 
-def paused_ids(store):
-    """The certificates with something switched off for a while - one statement for a list."""
-    return S.meta_ids(store, KEY)
+def still_off(store, cert_id):
+    """What is remembered as switched off and is still off (1.0.310): one switched on again by
+    hand (its power button, Targets, Tests, the renewal switch) is forgotten - the certificate is
+    not "switched off" when all of it is on."""
+    mem = remembered(store, cert_id)
+    if not mem:
+        return None
+    left = {'deploys': [], 'checks': [], 'targets': [], 'renew': False}
+    for k in mem.get('deploys') or []:
+        r = store.db.row('SELECT enabled FROM cert_deploys WHERE id = ? AND cert_id = ?', (_int(k), int(cert_id)))
+        if r and r.get('enabled') == 0:
+            left['deploys'].append(k)
+    for k in mem.get('checks') or []:
+        r = store.db.row('SELECT k.enabled, t.enabled AS te FROM cert_checks k LEFT JOIN cert_tests t '
+                         'ON t.name = k.test WHERE k.id = ? AND k.cert_id = ?', (_int(k), int(cert_id)))
+        if r and (r.get('enabled') == 0 or r.get('te') == 0):
+            left['checks'].append(k)
+    for k in mem.get('targets') or []:
+        r = store.db.row('SELECT enabled FROM cert_targets WHERE name = ?', (str(k),))
+        if r and r.get('enabled') == 0:
+            left['targets'].append(k)
+    if mem.get('renew'):
+        r = store.db.row('SELECT auto_renew FROM certs WHERE id = ?', (int(cert_id),))
+        left['renew'] = bool(r) and not r.get('auto_renew')
+    keep = dict(mem)
+    keep.update(left)
+    if keep != mem:
+        _remember(store, cert_id, keep)
+    return remembered(store, cert_id)
+
+
+def paused_ids(store, tidy=False):
+    """The certificates with something switched off for a while - one statement for a list
+    (tidy: those still off, 1.0.310)."""
+    ids = S.meta_ids(store, KEY)
+    if tidy:
+        ids = set(i for i in ids if still_off(store, i))
+    return ids
 
 
 def _need(h, s, cert_id):

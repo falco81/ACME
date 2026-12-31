@@ -6,6 +6,22 @@ the people who run acme - one `## X.Y.Z - date` heading per version.
 
 ## 1.0.310 - not released
 
+- Agent fleet: after an add-on or a group template is saved or brought up to date, or anomalies
+  approved, the page is drawn again at once (it needed F5 to show "matches" in place of "drifted").
+
+- The certificates' list: "switched off" on its own line under the name; in Deployed the count
+  stands apart and its tags ("N target(s) off", "N switched off", "N failed") are under each other,
+  lined up whatever the count. A deployment whose target is off is counted once (it was in both
+  "target(s) off" and "off here").
+- A certificate's detail: one tag per row - "target switched off" alone (not "off" beside it), a
+  deployment switched off for this certificate "switched off", a test "switched off" ("test
+  switched off" / "switched off here" when it is shared). The power button of a row is amber while
+  it is off; with the target off it switches the target on (full administrators). The detail's
+  "Switch on / off…" button is gone - the row buttons do it; the right button keeps it for several
+  at once.
+- "Switched off" goes from the name as soon as everything is on again, also when switched on by
+  hand.
+
 ## 1.0.309 - 2026-12-31
 
 - "Switch off for a while…" is now **Switch on / off…** (in the right button and the certificate's

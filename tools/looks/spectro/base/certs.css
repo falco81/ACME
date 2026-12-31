@@ -1728,3 +1728,14 @@ code.gd-ccopy.gd-copied::after{content:'✓';font-size:10px;margin-left:4px;colo
 .ps-sum{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:6px;color:var(--tx-mut);border:1px dashed var(--line)}
 .ps-sum.on{color:var(--tx);border-style:solid;border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .ps-sum.on .ps-ic{color:var(--accent)}
+
+/* 1.0.310: the name's "switched off" on its own line; the Deployed count apart, its tags under
+   each other; a power button amber while what it switches is off */
+.ct-name-off{display:block;margin-top:3px;line-height:1}
+.ct-name-off .ct-paused{margin-left:0}
+.ct-dep-in.ct-dep-in{flex-wrap:nowrap;align-items:flex-start}
+.ct-dep-in .ct-depn{flex:none;min-width:22px;padding-top:3px}
+.ct-dep-tags{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.ct-dep-tags:empty{display:none}
+.iconbtn.pw-off{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 55%,transparent);background:var(--warn-bg)}
+.iconbtn.pw-off:hover{color:var(--warn);background:color-mix(in srgb,var(--warn) 22%,transparent)}

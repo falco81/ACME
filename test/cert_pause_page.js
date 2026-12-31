@@ -65,6 +65,16 @@ const ENGLISH = ['Switch on / off', 'Renewal by itself', 'This certificate only'
         ENGLISH.forEach(w => { if (rt.indexOf(w) >= 0) out.english.push('row: ' + w); });
       }
       await shot('pause-row', row);
+      // the detail: one tag a row, the power buttons amber while off
+      await row.locator('td').nth(1).click();
+      await page.waitForSelector('#modal .ct-depoff, #modal tr', {timeout: 8000});
+      await page.waitForTimeout(800);
+      out.powerOff = await page.locator('#modal .iconbtn.pw-off').count();
+      out.oldButton = await page.evaluate(() => { const w = (window.I18N && I18N.on ? (i18nText('Switch on / off…') || '') : 'Switch on / off…'); return [...document.querySelectorAll('#modal .btnrow button')].some(b => b.textContent.trim() === w); });
+      const dep = page.locator('#modal .ct-depoff').first();
+      if (await dep.count()) { await dep.evaluate(e => e.scrollIntoView({block: 'center'})); await page.waitForTimeout(300); }
+      await shot('pause-detail', page.locator('#modal .modal, #modal').first());
+      await page.keyboard.press('Escape');
     } else {
       await menu('Switch on again');
       await page.waitForTimeout(1500);

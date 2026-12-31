@@ -185,5 +185,20 @@ class OneSwitchTest(unittest.TestCase):
                                        'note': 'n'}, 'tester')
         self.assertFalse(self.here(self.both_a))
 
+
+class HandOnTest(unittest.TestCase):
+    """1.0.310: what is switched on again by hand is no longer "switched off"."""
+    def test_forgotten_when_on_by_hand(self):
+        target('hand1')
+        A.family_save(STORE, 'issuer', {'name': 'Own SS3', 'kind': 'selfsigned', 'config': {}}, 'tester')
+        cid = A.cert_save(STORE, {'name': 'hand.example.test', 'names': ['hand.example.test'],
+                                  'issuer': 'Own SS3'}, 'tester')
+        dep = deploy(cid, 'hand1')
+        P.apply(STORE, cid, {'deploys': {str(dep): False}}, 'tester', True)
+        self.assertIn(cid, P.paused_ids(STORE, tidy=True))
+        STORE.db.run('UPDATE cert_deploys SET enabled = 1 WHERE id = ?', (dep,))   # its power button
+        self.assertFalse(P.still_off(STORE, cid))
+        self.assertNotIn(cid, P.paused_ids(STORE, tidy=True))
+
 if __name__ == '__main__':
     unittest.main()

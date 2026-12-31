@@ -2917,7 +2917,7 @@ function modForm(key, row, p, fromPick, keep) {
 var DEPLOY_STATE = {ok: ['deployed', 'ok'], deployed: ['deployed', 'ok'], failed: ['failed', 'crit'],
   pending: ['waiting', 'dim'], 'new': ['not yet', 'dim'], running: ['deploying', 'info'],
   deploying: ['deploying', 'info'], changed: ['options changed', 'warn'],
-  outdated: ['old version', 'warn'], disabled: ['off', 'dim'], unknown: ['–', 'dim']};
+  outdated: ['old version', 'warn'], disabled: ['switched off', 'warn'], unknown: ['–', 'dim']};
 function deployTag(d, certVersion) {
   var st = d.state || (d.last_error ? 'failed' : (d.last_ok ? 'ok' : 'new'));
   if (d.enabled !== undefined && !truthy(d.enabled)) st = 'disabled';
@@ -3074,15 +3074,15 @@ function deployTable(rows, o) {
     var dch = depChip(d, 'block');
     if (dch) nc.appendChild(dch);
     tr.appendChild(nc);
-    var stc = td('', deployTag(d, (o.cert && o.cert.version) || d.cert_version));
-    /* Its target switched off (1.0.23): kept, and not put there until it is on again. */
+    /* Its target switched off (1.0.23): kept, and not put there until it is on again. 1.0.310:
+       that one tag only - not "off" and "target switched off" side by side. */
+    var stc;
     if (d.target_off) {
       var off = el('span', 'tag warn', 'target switched off');
       explain(off, 'The target is switched off (Targets): this deployment is kept, but the certificate is not put there until the target is switched on again.');
-      stc.appendChild(document.createTextNode(' '));
-      stc.appendChild(off);
+      stc = td('', off);
       tr.classList.add('ct-depoff');
-    }
+    } else stc = td('', deployTag(d, (o.cert && o.cert.version) || d.cert_version));
     /* Switched off for this certificate only (1.0.76) - the tag says "switched off": kept with
        its options, the certificate not put there until it is on again. */
     if (d.enabled === 0) tr.classList.add('ct-depoff');
@@ -3132,9 +3132,29 @@ function deployTable(rows, o) {
       tools.appendChild(run);
     }
     if (mayOn(o.cert, 'deploy.manage')) {
-      var sw = iconButton('power', d.enabled === 0 ? 'Switch it on here' : 'Switch it off here');
+      var sw = iconButton('power', d.target_off ? 'Switch its target on' : (d.enabled === 0 ? 'Switch it on here' : 'Switch it off here'));
+      /* 1.0.310: amber while it is off - this deployment, or its whole target */
+      if (d.enabled === 0 || d.target_off) sw.classList.add('pw-off');
+      var tgOf = (LISTS.targets || []).filter(function (t) { return t.name === d.target; })[0];
+      if (d.target_off && !FULL) {
+        sw.disabled = true;
+        explain(sw, 'Its target is switched off (Targets) - a full administrator switches it on again.');
+      }
       sw.onclick = function (ev) {
         ev.stopPropagation();
+        if (d.target_off) {
+          busy(sw, true);
+          var turnOn = d.enabled === 0 ? capi('deploys/save', {id: d.id, enabled: true}) : Promise.resolve();
+          turnOn.then(function () {
+            return tgOf ? capi('targets/save', {id: tgOf.id, name: tgOf.name, enabled: true}) : null;
+          }).then(function () {
+            toast('switched on - it is deployed there again from the next renewal', 'good');
+            loadRows('targets', true);
+            CT.refresh();
+            if (o.back) o.back();
+          }).catch(function (e) { busy(sw, false); fail(e); });
+          return;
+        }
         busy(sw, true);
         var on = d.enabled === 0;
         capi('deploys/save', {id: d.id, enabled: on}).then(function () {
@@ -3145,6 +3165,7 @@ function deployTable(rows, o) {
           var tag = stc.querySelector('.tag');
           if (tag) stc.replaceChild(deployTag(d, (o.cert && o.cert.version) || d.cert_version), tag);
           var w = on ? 'Switch it off here' : 'Switch it on here';
+          sw.classList.toggle('pw-off', !on);
           sw.title = w;
           sw.setAttribute('aria-label', w);
           CT.refresh();
@@ -4261,8 +4282,9 @@ function certRow(c) {
     pz.appendChild(el('span', '', 'switched off'));
     explain(pz, 'Switched off - deployments, tests or the renewal. Click for what is off; Switch on again turns it all back on.');
     pz.onclick = function (ev) { ev.stopPropagation(); pauseDialog(c); };
-    pz.style.marginLeft = '6px';
-    nc.appendChild(pz);
+    var pl = el('div', 'ct-name-off');
+    pl.appendChild(pz);
+    nc.appendChild(pl);
   }
   tr.appendChild(nc);
   tr.appendChild(td('', namesChips(c.names || c.cn, 2)));
@@ -4372,19 +4394,22 @@ function deployCell(c) {
   var t = el('span', 'ct-depn ' + (bad ? 'crit' : 'ok'), num(n));
   explain(t, n === 1 ? 'Deployed on 1 target.' : 'Deployed on ' + n + ' targets.');
   inn.appendChild(t);
-  if (bad) inn.appendChild(el('span', 'tag crit', num(bad) + ' failed'));
+  /* 1.0.310: the tags under each other, beside the count - lined up whatever the count */
+  var tgs = el('div', 'ct-dep-tags');
+  inn.appendChild(tgs);
+  if (bad) tgs.appendChild(el('span', 'tag crit', num(bad) + ' failed'));
   var off = Number(c.deploys_target_off || 0);
   if (off) {
     var o = el('span', 'tag warn', num(off) + ' target(s) off');
     explain(o, 'A target it is deployed on is switched off (Targets): it is not put there until the target is on again.');
-    inn.appendChild(o);
+    tgs.appendChild(o);
   }
   /* switched off for this certificate only (1.0.308) */
   var here = Number(c.deploys_off_here || 0);
   if (here) {
-    var h = el('span', 'tag warn', num(here) + ' off here');
+    var h = el('span', 'tag warn', num(here) + ' switched off');
     explain(h, 'Deployments switched off for this certificate only: it is not put there until they are on again.');
-    inn.appendChild(h);
+    tgs.appendChild(h);
   }
   return cell;
 }
@@ -4956,12 +4981,6 @@ function certBody(body, c, versions, deploys, jobs, back) {
     add.onclick = function () { over(function () { deployEdit({cert: c}); }, back); };
     var dr = el('div', 'btnrow');
     dr.appendChild(add);
-    /* 1.0.308: its deployments, their tests and the renewal switched off for a while, in one go */
-    if (arr(deploys).length) {
-      var pz = cmdButton('Switch on / off…', 'power', 'small' + (c.paused ? ' ps-btn-on' : ''));
-      pz.onclick = function () { pauseDialog(c, back); };
-      dr.appendChild(pz);
-    }
     ds._body.appendChild(dr);
   }
   grid.appendChild(ds);
@@ -11277,9 +11296,9 @@ function certTests(c, back, deploys, sec) {
       if (x.test_missing) sc.appendChild(el('span', 'tag crit', 'test missing'));
       /* 1.0.308: as plain as "target switched off" - it was grey, easy to miss */
       /* 1.0.309: a test of this certificate only has one switch, here and in Tests - one tag */
-      else if (!x.test_shared && (!x.test_enabled || x.enabled === 0)) sc.appendChild(el('span', 'tag warn', 'off'));
-      else if (!x.test_enabled) sc.appendChild(el('span', 'tag warn', 'test off'));
-      if (x.test_shared && x.enabled === 0) sc.appendChild(el('span', 'tag warn', 'off here'));
+      else if (!x.test_shared && (!x.test_enabled || x.enabled === 0)) sc.appendChild(el('span', 'tag warn', 'switched off'));
+      else if (!x.test_enabled) sc.appendChild(el('span', 'tag warn', 'test switched off'));
+      if (x.test_shared && x.enabled === 0) sc.appendChild(el('span', 'tag warn', 'switched off here'));
       r.appendChild(sc);
       r.appendChild(td('mono small', x.where || '–'));
       r.appendChild(afterCell(x));
@@ -11305,6 +11324,7 @@ function certTests(c, back, deploys, sec) {
         var one = !x.test_shared && !x.test_missing;
         var isOn = one ? (x.enabled !== 0 && x.test_enabled) : x.enabled !== 0;
         var sw = iconButton('power', one ? (isOn ? 'Switch it off' : 'Switch it on') : (isOn ? 'Switch it off here' : 'Switch it on here'));
+        if (!isOn) sw.classList.add('pw-off');
         sw.onclick = function (ev) {
           ev.stopPropagation();
           capi('checks/switch', {id: x.id, enabled: !isOn}).then(function () {

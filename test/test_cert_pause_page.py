@@ -128,6 +128,8 @@ class Page(unittest.TestCase):
             self.assertTrue(got['tagged'], lang)            # the tag in the list after saving
             self.assertTrue(got2['untagged'], lang)         # gone after Switch on again
             self.assertEqual(got['hscroll'], 0, lang)
+            self.assertGreaterEqual(got['powerOff'], 2, lang)   # the deployment and its test
+            self.assertFalse(got['oldButton'], lang)
             if lang == 'cs':
                 self.assertEqual(got['english'], [], got['english'])
 

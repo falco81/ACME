@@ -86654,19 +86654,19 @@
   },
   "z_5361": {
    "source": "The whole target",
-   "text": "Celý target"
+   "text": "Celý cíl"
   },
   "z_5362": {
    "source": "only a full administrator switches a whole target",
-   "text": "celý target vypíná jen plný administrátor"
+   "text": "celý cíl vypíná jen plný administrátor"
   },
   "z_5363": {
    "source": "the whole target is off - for every certificate on it",
-   "text": "vypnutý je celý target - pro všechny certifikáty na něm"
+   "text": "vypnutý je celý cíl - pro všechny certifikáty na něm"
   },
   "z_5364": {
    "source": "the whole target is off - no certificate is put there",
-   "text": "vypnutý je celý target - nenasadí se na něj žádný certifikát"
+   "text": "vypnutý je celý cíl - nenasadí se na něj žádný certifikát"
   },
   "z_5365": {
    "source": "only this certificate is deployed there",
@@ -86718,11 +86718,11 @@
   },
   "z_5377": {
    "source": "only a full administrator switches a whole target - switch it off for this certificate only",
-   "text": "celý target vypíná jen plný administrátor - vypněte ho jen pro tento certifikát"
+   "text": "celý cíl vypíná jen plný administrátor - vypněte ho jen pro tento certifikát"
   },
   "z_5378": {
    "source": "a whole target was switched off - only a full administrator switches it on again",
-   "text": "byl vypnutý celý target - znovu ho zapne jen plný administrátor"
+   "text": "byl vypnutý celý cíl - znovu ho zapne jen plný administrátor"
   },
   "z_5379": {
    "source": "the renewal by itself",
@@ -86751,6 +86751,22 @@
   "z_5385": {
    "source": "switch on or off",
    "text": "zapnout nebo vypnout"
+  },
+  "z_5386": {
+   "source": "test switched off",
+   "text": "test vypnut"
+  },
+  "z_5387": {
+   "source": "switched off here",
+   "text": "vypnuto zde"
+  },
+  "z_5388": {
+   "source": "Switch its target on",
+   "text": "Zapnout jeho cíl"
+  },
+  "z_5389": {
+   "source": "Its target is switched off (Targets) - a full administrator switches it on again.",
+   "text": "Jeho cíl je vypnutý (Cíle) - znovu ho zapne plný administrátor."
   }
  },
  "patterns": {
@@ -120916,11 +120932,15 @@
   },
   "pz_2005": {
    "source": "the target {0} (for every certificate)",
-   "text": "target {0} (pro všechny certifikáty)"
+   "text": "cíl {0} (pro všechny certifikáty)"
   },
   "pz_2006": {
    "source": "{0}: switched off by {1} - {2}",
    "text": "{0}: vypnul {1} - {2}"
+  },
+  "pz_2007": {
+   "source": "{0} switched off",
+   "text": "{0} vypnuto"
   }
  },
  "rich": {

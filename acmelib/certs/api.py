@@ -313,13 +313,13 @@ def cert_list(store, search='', state='', issuer='', tag='', owner='', page=1, p
         for d in store.db.rows(
                 "SELECT d.cert_id, COUNT(*) AS n, SUM(CASE WHEN d.state = 'failed' THEN 1 ELSE 0 "
                 "END) AS f, SUM(CASE WHEN t.enabled = 0 THEN 1 ELSE 0 END) AS o, SUM(CASE WHEN "
-                "d.enabled = 0 THEN 1 ELSE 0 END) AS h FROM cert_deploys "
+                "d.enabled = 0 AND (t.enabled IS NULL OR t.enabled <> 0) THEN 1 ELSE 0 END) AS h FROM cert_deploys "
                 "d LEFT JOIN cert_targets t ON t.name = d.target WHERE d.cert_id IN (%s) GROUP BY "
                 "d.cert_id" % ', '.join('?' * len(part)), tuple(part)):
             dcounts[int(d['cert_id'])] = d
     held_ids = S.meta_ids(store, S.HOLD_KEY) if rows else set()
     from acmelib.certs import pause as _pause
-    paused = _pause.paused_ids(store) if rows else set()
+    paused = _pause.paused_ids(store, tidy=True) if rows else set()
     with _portal.prefetched(store, ids):
         for r in rows:
             one = _cert_list_row(store, s, r, caps_of, dcounts, held_ids, held_rows)
@@ -576,7 +576,7 @@ def _cert_one(h, s):
     # switched off for a while (1.0.308)
     from acmelib.certs import pause as _pause
     if isinstance(out.get('cert'), dict) and out['cert'].get('id'):
-        out['cert']['paused'] = bool(_pause.remembered(h.store, out['cert']['id']))
+        out['cert']['paused'] = bool(_pause.still_off(h.store, out['cert']['id']))
     return out
 
 

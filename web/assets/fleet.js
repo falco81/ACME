@@ -1221,7 +1221,7 @@ function watchDialog(ids, title) {
         var n = arr(x.rows).filter(function (y) { return y.id === r.id; })[0];
         return n || r;
       }), arr(x.done));
-      pane(true);
+      again();
     }).catch(oops).then(function () { busy(b, false); });
   };
   modal(title ? tr('Anomalies') + ' - ' + title : tr('Anomalies'), function (body) {
@@ -1702,7 +1702,7 @@ function tplCheckDialog(ref) {
         var c = x.check || {};
         toast(c.changed ? tr('the group template is brought up to date') : tr('nothing to change'), 'good');
         S.drop = false;
-        return load(null, c).then(function () { if (c.changed) pane(true); });
+        return load(null, c).then(function () { again(); });
       }).catch(oops).then(function () { busy(b, false); });
     }} : null
   ], 'fl-box');
@@ -1827,7 +1827,7 @@ function addonDialog(a) {
         S.edit = false;
         var sv = document.querySelector('#modal-foot .fl-ao-save');
         if (sv) sv.hidden = true;
-        return load().then(function () { pane(true); });
+        return load().then(function () { again(); });
       }).catch(oops).then(function () { busy(b, false); });
     }} : null,
     FULL ? {words: 'Check and update', cls: 'primary', icon: 'save', noConfirm: true, go: function (b) {
@@ -1837,7 +1837,7 @@ function addonDialog(a) {
         toast(c.changed ? tr('the add-on is brought up to date') : tr('nothing to change'), 'good');
         S.drop = false;
         S.edit = false;
-        return load(null, c).then(function () { if (c.changed) pane(true); });
+        return load(null, c).then(function () { again(); });
       }).catch(oops).then(function () { busy(b, false); });
     }} : null
   ], 'fl-box');
