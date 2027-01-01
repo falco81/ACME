@@ -125,7 +125,7 @@ class Page(unittest.TestCase):
         for lang, got, got2 in runs:
             self.assertEqual(got['errors'] + got2['errors'], [], lang)
             self.assertEqual(got['chains'], 2, lang)
-            self.assertTrue(got['tagged'], lang)            # the tag in the list after saving
+            self.assertFalse(got['tagged'], lang)           # one of two off: no tag under the name (1.0.312)
             self.assertTrue(got2['untagged'], lang)         # gone after Switch on again
             self.assertEqual(got['hscroll'], 0, lang)
             self.assertGreaterEqual(got['powerOff'], 2, lang)   # the deployment and its test

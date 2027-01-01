@@ -4288,7 +4288,11 @@ function certRow(c) {
     nc.appendChild(am);
   }
   /* switched off for a while (1.0.308): a click opens what is off, and switches it on again */
-  if (c.paused) {
+  /* 1.0.312: under the name only when all of it is off - every deployment (or, with none, what
+     there is); a part switched off shows in Deployed, and the right button keeps Switch on again */
+  var depN = Number(c.deploys || 0);
+  var depOff = Number(c.deploys_target_off || 0) + Number(c.deploys_off_here || 0);
+  if (c.paused && (depN ? depOff >= depN : true)) {
     var pz = el('button', 'tag warn ct-paused');
     pz.type = 'button';
     pz.innerHTML = iconMarkup('power', 12);
